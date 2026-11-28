@@ -204,7 +204,8 @@ class _Esecuzione:
         self.testo_turno = []                     # tutto il testo visibile del turno (tra un passo e l'altro)
         self.protezione = None
         self.extra = {}                           # del contesto degli strumenti: qui gli esperti sommano il loro costo
-        self.ricontrollato = False                # la guardia dei dati senza fonti (solo a voce) ha già chiesto di rifare
+        self.ricontrollato = False                # la guardia dei dati senza fonti ha già chiesto di rifare
+        self.una_per_una_richiamata = False       # idem per totali e classifiche da record letti uno per uno
         self.grafico_richiamato = False           # il grafico scritto come testo: chiesto una volta di usare lo strumento
 
     def salva_testo(self, forza=False):
@@ -240,6 +241,10 @@ class _Esecuzione:
             return TETTO_MENSILE
         return None
 
+
+# i compiti le cui risposte vanno a una persona (la chat, anche a voce, le pianificate, la ricerca approfondita): lì si
+# guarda se i numeri vengono da letture. Non i titoli, i riassunti, gli esperti (rispondono al modello) e «Scrivi con Ada».
+GUARDATI = ("chat", "pianificate", "ricerca")
 
 BATTITO_OGNI = 20                               # secondi tra due segni di vita mentre il turno non scrive
 BATTITO_MASSIMO = 1800                          # oltre, un turno muto è bloccato davvero: lo si può dichiarare interrotto
@@ -384,10 +389,13 @@ def _esegui(turno_id):
                 dati["mascherato"] = True                 # i blocchi nativi contengono i segnaposto
             Evento.objects.create(conversazione=conversazione, turno=turno, tipo=Evento.ASSISTENTE, dati=dati)
             if not chiamate:
+                # un richiamo cancella la risposta e chiede di rifarla: solo se c'è ancora un passo, altrimenti dopo
+                # resterebbe solo «Mi fermo qui» e la risposta andrebbe persa
+                si_puo_rifare = passo < e.passi and e.oltre_budget() is None
                 from .. import guardia as _grafici
                 if _grafici.grafico_nel_testo("".join(e.testo_turno)):
                     gia_disegnato = Artifact.objects.filter(turno=turno, tipo=Artifact.GRAFICO).exists()
-                    if "grafico" in ammessi and not gia_disegnato and not e.grafico_richiamato:
+                    if "grafico" in ammessi and not gia_disegnato and not e.grafico_richiamato and si_puo_rifare:
                         e.grafico_richiamato = True
                         log.info("turno %s: grafico scritto come testo, si chiede lo strumento", turno.pk)
                         _grafici.richiama_grafico(conversazione, turno)
@@ -395,19 +403,32 @@ def _esegui(turno_id):
                         e.salva_testo(forza=True)
                         continue
                     e.testo_turno = [_grafici.senza_grafico_testo("".join(e.testo_turno))]
-                # a voce e nelle attività pianificate (nessuno guarda mentre si scrive): niente dati senza fonti
-                if turno.voce or turno.compito == "pianificate":
+                # niente dati senza fonti, né totali da record letti uno per uno: si chiede una volta di rifare; poi in
+                # chat lo dice l'etichetta, a voce e nelle pianificate (nessuno la vede) il testo
+                if turno.compito in GUARDATI:
                     from .. import guardia
-                    cifre = guardia.sospetti(turno, "".join(testo_passo))
-                    if cifre and not e.ricontrollato:
+                    nessuno_vede = turno.voce or turno.compito == "pianificate"
+                    finale = "".join(testo_passo)
+                    cifre = guardia.sospetti(turno, finale, solo_da_verificare=not nessuno_vede)
+                    if cifre and not e.ricontrollato and si_puo_rifare:
                         e.ricontrollato = True
-                        log.info("turno %s: risposta a voce con dati senza fonti (%s): si rifà", turno.pk, cifre)
+                        log.info("turno %s: risposta con dati senza fonti (%s): si rifà", turno.pk, cifre)
                         guardia.richiama(conversazione, turno, cifre)
                         e.testo_turno = []
                         e.salva_testo(forza=True)
                         continue
-                    if cifre:
+                    una_per_una = None if cifre else guardia.una_per_una(turno, finale)
+                    if una_per_una and not e.una_per_una_richiamata and si_puo_rifare:
+                        e.una_per_una_richiamata = True
+                        log.info("turno %s: totali da %s record letti uno per uno: si rifà", turno.pk, una_per_una["letti"])
+                        guardia.richiama_una_per_una(conversazione, turno, una_per_una)
+                        e.testo_turno = []
+                        e.salva_testo(forza=True)
+                        continue
+                    if nessuno_vede and cifre:
                         e.testo_turno.append(guardia.AVVISO)
+                    elif nessuno_vede and una_per_una:
+                        e.testo_turno.append(guardia.AVVISO_UNA_PER_UNA.format(**una_per_una))
                 from .. import guardia as _guardia      # ciò che uno strumento chiede di non tacere (es. i passati)
                 for frase in _guardia.da_ricordare(turno, "".join(e.testo_turno)):
                     e.testo_turno.append(f"\n\n{frase}")
@@ -503,6 +524,12 @@ def _chiudi(e, stato, coda="", errore=""):
     if coda:
         e.testo_turno.append(coda)
     testo = "".join(e.testo_turno).strip()
+    if stato == Turno.COMPLETATO and turno.conversazione_id:
+        from .. import link_risposta                   # i link interni che non portano da nessuna parte restano testo
+        try:
+            testo = link_risposta.controlla(turno, testo)
+        except Exception:                          # il controllo è un di più: non deve rompere il turno
+            log.exception("link della risposta del turno %s", turno.pk)
     turno.testo, turno.stato, turno.finito, turno.errore = testo, stato, timezone.now(), errore[:2000]
     turno.battito = turno.finito
     if stato == Turno.COMPLETATO and turno.compito == "ricerca" and turno.conversazione_id:

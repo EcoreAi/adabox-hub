@@ -1,8 +1,8 @@
 {% load humanize %}{# Da dove vengono i dati della risposta (calcolato dal codice a fine turno, non dichiarato dal modello). Ogni chip si apre con una card di dettaglio: fonti consultate, dati personali protetti, token e costo. Con <details> funziona anche senza script; chat.js chiude le altre card, Esc e clic fuori. #}
-{% if pv and pv.esito != "conversazione" or pv.pii or pv.token or pv.previsioni or pv.numeri or pv.riservata %}
+{% if pv and pv.esito != "conversazione" or pv.pii or pv.token or pv.previsioni or pv.numeri or pv.riservata or pv.una_per_una %}
 <div class="ai-provenienza" aria-label="Provenienza della risposta">
-  {% if "fonti" in pv %}
-  {% if pv.fonti %}<details class="ai-pv"><summary class="ai-chip{% if pv.letture_web %} is-avviso{% elif pv.esito == 'verificato' %} is-ok{% endif %}"><svg><use href="#icon-search"/></svg>{{ pv.fonti|length }} {{ pv.fonti|length|pluralize:"fonte consultata,fonti consultate" }}</summary>
+  {% if "fonti" in pv %}{# mai verde: che i numeri compaiano nei dati letti non dice che siano usati bene #}
+  {% if pv.fonti %}<details class="ai-pv"><summary class="ai-chip{% if pv.letture_web %} is-avviso{% endif %}"><svg><use href="#icon-search"/></svg>{{ pv.fonti|length }} {{ pv.fonti|length|pluralize:"fonte letta,fonti lette" }}</summary>
     <div class="ai-pv-card">
       <ul class="ai-pv-fonti">{% for f in pv.fonti %}<li>
         <span class="ai-pv-origine is-{{ f.origine }}">{% if f.origine == "web" %}Web{% elif f.origine == "allegati" %}Allegato{% elif f.origine == "esterni" %}Sistema esterno{% elif f.origine == "documento" %}Documento{% else %}Gestionale{% endif %}</span>
@@ -32,7 +32,7 @@
       <p class="ai-pv-nota">Verifica automatica ({{ c.metodo }}): può sbagliare.</p>
     </div>
   </details>{% endif %}{% endwith %}
-  {% if pv.numeri %}<details class="ai-pv"><summary class="ai-chip is-ok" title="Misure aziendali usate nella risposta: definizione fissa, calcolate dal gestionale"><svg><use href="#icon-check"/></svg>{{ pv.numeri|length }} {{ pv.numeri|length|pluralize:"numero usato,numeri usati" }}</summary>
+  {% if pv.numeri %}<details class="ai-pv"><summary class="ai-chip" title="Misure aziendali usate nella risposta: definizione fissa, calcolate dal gestionale"><svg><use href="#icon-check"/></svg>{{ pv.numeri|length }} {{ pv.numeri|length|pluralize:"numero usato,numeri usati" }}</summary>
     <div class="ai-pv-card">
       <ul class="ai-pv-fonti ai-pv-misure">{% for n in pv.numeri %}<li>
         <span class="ai-pv-origine is-gestionale">Misura</span>
@@ -48,8 +48,17 @@
       <p class="ai-pv-nota">È una stima{% if p.modello %} del modello {{ p.modello }}{% endif %} sulla storia del gestionale, non un dato: con più storia l'affidabilità sale.</p>
     </div>
   </details>{% endfor %}
-  {% if pv.esito == "parziale" %}<span class="ai-badge is-avviso" title="Numeri non trovati nei dati letti: {{ pv.non_verificati|join:', ' }}">⚠ {{ pv.n_non_verificati }} {{ pv.n_non_verificati|pluralize:"numero non trovato,numeri non trovati" }} nei dati letti</span>{% endif %}
-  {% if pv.esito == "senza fonti" %}<span class="ai-badge is-neutro" title="La risposta non viene da dati letti con gli strumenti">Senza dati del gestionale</span>{% endif %}
+  {% if pv.esito == "parziale" or pv.esito == "senza fonti" %}<details class="ai-pv"><summary class="ai-chip is-avviso"><svg><use href="#icon-alert-triangle"/></svg>{% if pv.esito == "parziale" %}{{ pv.n_non_verificati }} {{ pv.n_non_verificati|pluralize:"numero non trovato,numeri non trovati" }} nei dati letti{% else %}Nessun dato letto: numeri non verificati{% endif %}</summary>
+    <div class="ai-pv-card">
+      <p class="ai-pv-titolo"><strong>{% if pv.esito == "parziale" %}Non trovati nei dati letti{% else %}Numeri senza nessuna lettura dei dati{% endif %}:</strong> {{ pv.non_verificati|join:", " }}{% if pv.n_non_verificati > pv.non_verificati|length %} ({{ pv.n_non_verificati }} in tutto){% endif %}</p>
+      <p class="ai-pv-nota">{% if pv.esito == "parziale" %}Possono essere calcoli giusti (somme, differenze, percentuali) o dati sbagliati: controllali prima di usarli.{% else %}In questa risposta non è stato letto nessun dato con gli strumenti: se sono dati dell'azienda, controllali prima di usarli.{% endif %}</p>
+    </div>
+  </details>{% endif %}
+  {% if pv.una_per_una %}<details class="ai-pv"><summary class="ai-chip is-avviso"><svg><use href="#icon-alert-triangle"/></svg>Costruita leggendo {{ pv.una_per_una.letti }} record uno per uno</summary>
+    <div class="ai-pv-card">
+      <p class="ai-pv-nota">Totali e classifiche di questa risposta non vengono da un calcolo del gestionale ma da {{ pv.una_per_una.letti }} record di «{{ pv.una_per_una.vista }}» letti uno alla volta: possono mancare dei dati.</p>
+    </div>
+  </details>{% endif %}
   {% if pv.riservata %}<span class="ai-chip is-protetto" title="Questa chat ha letto dati riservati: risponde solo un modello sui vostri server"><svg><use href="#icon-lock"/></svg>Riservata · solo modelli locali</span>{% endif %}
   {% if pv.pii %}<details class="ai-pv"><summary class="ai-chip is-protetto"><svg><use href="#icon-lock"/></svg>{{ pv.pii }} {{ pv.pii|pluralize:"dato personale protetto,dati personali protetti" }}</summary>
     <div class="ai-pv-card">

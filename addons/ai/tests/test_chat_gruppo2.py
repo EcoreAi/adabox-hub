@@ -485,14 +485,14 @@ def test_web_e_allegati_non_risultano_dati_del_gestionale(s, strumento, origine)
     pv = _turno_con_lettura(s, strumento)
     html = _badge(pv)
     assert pv["letture"] == 0 and [f["origine"] for f in pv["fonti"]] == [origine]
-    assert f"ai-pv-origine is-{origine}" in html and "is-gestionale" not in html and "Senza dati" not in html
+    assert f"ai-pv-origine is-{origine}" in html and "is-gestionale" not in html and "Nessun dato letto" not in html
 
 
 def test_i_record_restano_dati_del_gestionale(s):
     pv = _turno_con_lettura(s, "cerca_record")
     assert pv["letture"] == 1 and pv["letture_web"] == 0
     html = _badge(pv)
-    assert "1 fonte consultata" in html and "ai-pv-origine is-gestionale" in html
+    assert "1 fonte letta" in html and "ai-pv-origine is-gestionale" in html
 
 
 # --- i chip sotto la risposta si aprono con i dettagli ---

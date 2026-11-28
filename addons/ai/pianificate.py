@@ -223,8 +223,8 @@ def _link(p):
 
 def _testo_semplice(testo):
     """Il Markdown della risposta in testo leggibile per Discuss ed email (link come «testo (url)»)."""
-    testo = re.sub(r"\[([^\]\n]+)\]\((/[^\s)]*)\)", lambda m: f"{m.group(1)} ({settings.SITO_URL}{m.group(2)})", testo)
-    testo = re.sub(r"\[([^\]\n]+)\]\((https?://[^\s)]+)\)", r"\1 (\2)", testo)
+    testo = re.sub(r"\[([^\]\n]+)\]\( ?(/[^\s)]*)\)", lambda m: f"{m.group(1)} ({settings.SITO_URL}{m.group(2)})", testo)
+    testo = re.sub(r"\[([^\]\n]+)\]\( ?(https?://[^\s)]+)\)", r"\1 (\2)", testo)
     testo = re.sub(r"^\|?\s*:?-{3,}.*$\n?", "", testo, flags=re.M)               # separatori delle tabelle
     return re.sub(r"^#{1,6}\s+", "", testo, flags=re.M).strip()
 
@@ -235,8 +235,23 @@ def discuss_attivo():
     return "discuss" in settings.ADDONS_ATTIVI and "discuss" not in disattivati()
 
 
+def da_controllare(turno):
+    """La riga per Discuss ed email quando i numeri non tornano: lì non c'è l'etichetta della chat. In testa, così
+    l'estratto di Discuss non la taglia. Il caso «nessuna lettura» dopo il richiamo è già nel testo (guardia.AVVISO)."""
+    from .guardia import AVVISO
+    pv = turno.provenienza or {}
+    numeri = ", ".join(pv.get("non_verificati") or [])
+    if pv.get("esito") == "parziale" and numeri:
+        return f"⚠ Da controllare: numeri non trovati nei dati letti ({numeri})."
+    if pv.get("esito") == "senza fonti" and numeri and AVVISO.strip() not in (turno.testo or ""):
+        return f"⚠ Da controllare: nessun dato letto, numeri non verificati ({numeri})."
+    return ""
+
+
 def consegna(p, turno):
     testo = _testo_semplice(turno.testo)
+    if riga := da_controllare(turno):
+        testo = f"{riga}\n\n{testo}"
     if p.in_discuss and discuss_attivo():
         try:
             _in_discuss(p, testo)

@@ -5,6 +5,26 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-11-28
 
+- **Assistente: controlli a fine risposta** — AI 1.63.0 (nessuna migrazione; `collectstatic` per `parla.js`).
+  - **Cifre senza letture, anche in chat.** Se la risposta dà numeri e nel turno non è riuscita nessuna lettura di dati,
+    Ada viene richiamata una volta a leggerli (o a dire che non lo sa, o che è conoscenza generale), come già a voce e
+    nelle attività pianificate. Una chiamata finita in errore non conta più come lettura. In chat scritta contano solo
+    gli importi e i numeri da 10 in su: orari, date, anni e numeri piccoli non fanno scattare il richiamo. Costa una
+    chiamata in più solo in quei casi.
+  - **Etichette oneste.** Il chip delle fonti non è più verde e si chiama «N fonti lette»: il controllo guarda solo che
+    i numeri compaiano nei dati letti, non che siano usati bene. I numeri non trovati sono in un'etichetta gialla che si
+    apre e li mostra (prima solo passando col mouse, su telefono mai); «nessun dato letto» è gialla anche lei. A voce
+    non compare più «Verificata»: solo le fonti, o l'avviso.
+  - **Totali e classifiche da record letti uno per uno.** Se Ada legge tre o più record della stessa vista uno alla
+    volta, senza nessuna lettura che aggrega, e poi dà totali o una classifica, viene richiamata una volta a calcolarli
+    con uno strumento che aggrega; se insiste, un'etichetta lo dice (a voce e nelle pianificate lo dice il testo).
+  - **Attività pianificate.** Valgono come lette solo le letture dell'esecuzione stessa, non quelle dei giorni prima
+    (la chat è la stessa). Se restano numeri da controllare, l'email e il messaggio in Discuss cominciano con una riga
+    «⚠ Da controllare» che li elenca.
+  - **Link.** I link interni scritti da Ada che non vengono dagli strumenti si controllano: se la pagina non esiste, il
+    record non c'è o non è visibile, o la lista non ha quel filtro (o quel valore), il link resta testo. Un link scritto
+    con lo spazio, «[testo]( /url)», ora si vede come link.
+
 - **Assistente: numeri e agenda giusti alla fonte** — AI 1.62.2, Kernel 1.17.6, Calendario 1.2.1, To-do
   1.3.4 (nessuna migrazione).
   - **A voce le misure.** «Parla con Ada» non aveva lo strumento delle misure: per fatturato, ordinato o incassi
