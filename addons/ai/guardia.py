@@ -1,14 +1,21 @@
-"""Guardia «dati senza fonti» per le risposte a voce (prima che vengano lette) e per le attività pianificate (che
+"""Guardia «dati senza fonti»: in chat, a voce (prima che la risposta venga letta) e nelle attività pianificate (che
 arrivano in Discuss o per email senza che nessuno le abbia viste scrivere).
 
-A voce l'utente non vede fonti né avvisi: una risposta con dati inventati (appuntamenti, importi, numeri) suonerebbe
-vera. Se la risposta finale contiene cifre e nel turno non è stato letto nessun dato del gestionale, il motore chiede
-al modello una volta di rifarla usando gli strumenti (o di dire che non lo sa); se anche la seconda è senza fonti, alla
-risposta si aggiunge un avviso, che la voce legge.
+Se la risposta finale contiene cifre e nel turno non è riuscita nessuna lettura di dati, il motore chiede al modello
+una volta di rifarla usando gli strumenti (o di dire che non lo sa, o che è conoscenza generale). Se anche la seconda è
+senza fonti: in chat lo dice l'etichetta gialla sotto la risposta; a voce e nelle pianificate, dove nessuno la vede,
+alla risposta si aggiunge un avviso. Una chiamata fallita non è una lettura: prima bastava a spegnere la guardia.
 
-Le cifre che stanno già nella domanda, nel contesto (data, ora, giorni) o nei risultati degli strumenti non contano.
-La regola è del codice, non del modello: costa solo nel caso sbagliato. La pagina vocale aspetta a parlare finché non
-sa se la risposta è appoggiata a dati (vedi parla.js), così una risposta scartata non viene letta."""
+In chat scritta contano solo i numeri che la provenienza controlla (non orari, date, anni, numeri piccoli): un saluto o
+«alle 13:30» non devono costare un richiamo. A voce e nelle pianificate qualunque cifra.
+
+Le cifre che stanno già nella domanda, nel contesto (data, ora, giorni) o nei risultati degli strumenti non contano;
+nelle pianificate solo quelle dell'esecuzione stessa (la chat è la stessa ogni giorno: i numeri di ieri non sono
+letti oggi). La regola è del codice, non del modello: costa solo nel caso sbagliato. La pagina vocale aspetta a parlare
+finché non sa se la risposta è appoggiata a dati (vedi parla.js), così una risposta scartata non viene letta.
+
+Stessa idea per le classifiche e i totali costruiti leggendo i record uno per uno (`una_per_una`): si chiede una volta
+di calcolarli con uno strumento che aggrega, poi lo dice l'etichetta (o il testo, a voce e nelle pianificate)."""
 import re
 
 from .models import Evento
@@ -19,9 +26,24 @@ CIFRE = re.compile(r"(?<![\w/])\d+(?:[.,:]\d+)*(?![\w/])")
 MAX_ESEMPI = 5
 RICHIAMO = ("Controllo automatico: la tua risposta contiene dati precisi ({esempi}) ma in questo turno non hai letto "
             "nessun dato con gli strumenti. Se sono dati dell'azienda (appuntamenti, importi, clienti, scadenze...) "
-            "leggili con gli strumenti; se non puoi, di' chiaramente che non lo sai. Non scusarti e non citare questo "
-            "controllo: rispondi di nuovo all'utente, breve.")
+            "leggili con gli strumenti; se non puoi, di' chiaramente che non lo sai. Se sono conoscenza generale e non "
+            "dati dell'azienda, rispondi di nuovo dicendolo. Non scusarti e non citare questo controllo: rispondi di "
+            "nuovo all'utente, breve.")
 AVVISO = "\n\nAttenzione: non ho trovato questi dati negli strumenti, verificali prima di usarli."
+
+# ---------- classifiche e totali da record letti uno per uno ----------
+# Il caso della revisione: tre ordini letti con leggi_record e poi «i 10 prodotti più venduti negli ordini confermati».
+# Con una lettura che aggrega (anche una sola) il totale viene dal gestionale e la regola tace.
+MINIMO_UNA_PER_UNA = 3                                # letture di record singoli della stessa vista
+AGGREGANO = {"misura", "aggrega_record", "grafico", "tabella", "previsione"}
+TOTALI = re.compile(r"\b(?:total[ei]|in tutto|complessiv[oaie]|somma|media|classifica|più vendut[oaie]|meno vendut[oaie]|"
+                    r"più alt[oaie]|i primi \d+|top \d+|nel complesso|in totale)\b", re.IGNORECASE)
+RICHIAMO_UNA_PER_UNA = ("Controllo automatico: hai letto {letti} record di «{vista}» uno per uno e la tua risposta dà totali "
+                        "o una classifica. Calcolali con aggrega_record sulla vista giusta (o con misura, se c'è una misura "
+                        "adatta), con i filtri della domanda; se non si possono calcolare, dillo. Non scusarti e non citare "
+                        "questo controllo.")
+AVVISO_UNA_PER_UNA = ("\n\nAttenzione: ho costruito questa risposta leggendo {letti} record uno per uno, non con un totale "
+                      "calcolato dal gestionale: possono mancare dei dati.")
 
 # ---------- grafico scritto come testo ----------
 # Alcuni modelli scrivono il grafico come markup nel testo (<graph>{…}</graph>, un blocco JSON con «datasets», un
@@ -60,22 +82,37 @@ def richiama_grafico(conversazione, turno):
         "ruolo": "utente", "testo": RICHIAMO_GRAFICO, "richiamo": True})
 
 
-def strumenti_di_dati(turno):
-    """Gli strumenti del turno che hanno letto dati (non quelli che orientano o preparano scritture)."""
-    usati = []
-    for ev in Evento.objects.filter(turno=turno, tipo=Evento.ASSISTENTE):
-        usati += [b["nome"] for b in ev.dati.get("blocchi", []) if b.get("tipo") == "strumento"]
-    return [n for n in usati if n not in NON_FONTI]
+def letture_riuscite(turno):
+    """[(nome, argomenti)] delle chiamate del turno che hanno letto dati e sono andate a buon fine (non quelle che
+    orientano o preparano scritture, né quelle finite in errore)."""
+    chiamate, lette = {}, []
+    for ev in Evento.objects.filter(turno=turno, tipo__in=[Evento.ASSISTENTE, Evento.STRUMENTO]).order_by("pk"):
+        if ev.tipo == Evento.ASSISTENTE:
+            chiamate.update({b.get("id"): b for b in ev.dati.get("blocchi", []) if b.get("tipo") == "strumento"})
+            continue
+        for r in ev.dati.get("risultati", []):
+            b = chiamate.get(r.get("id"))
+            if b and not r.get("errore") and b["nome"] not in NON_FONTI:
+                lette.append((b["nome"], b.get("argomenti") if isinstance(b.get("argomenti"), dict) else {}))
+    return lette
 
 
-def sospetti(turno, testo):
-    """Le cifre della risposta che non vengono da nessuna parte: [] se il turno ha letto dati o se non ce ne sono."""
-    if strumenti_di_dati(turno):
+def _eventi_noti(turno):
+    """Dove cercare le cifre già note: la chat (le domande di seguito usano i dati letti prima); per le pianificate solo
+    l'esecuzione stessa."""
+    qs = Evento.objects.filter(tipo__in=[Evento.UTENTE, Evento.STRUMENTO])
+    qs = qs.filter(turno=turno) if turno.compito == "pianificate" else qs.filter(conversazione_id=turno.conversazione_id)
+    return qs.order_by("-pk")[:300]
+
+
+def sospetti(turno, testo, solo_da_verificare=False):
+    """Le cifre della risposta che non vengono da nessuna parte: [] se il turno ha letto dati o se non ce ne sono.
+    `solo_da_verificare` (chat scritta): solo i numeri che controlla la provenienza, non orari, anni, numeri piccoli."""
+    if letture_riuscite(turno):
         return []
     from . import provenienza
     noti, valori = set(), []
-    # anche i dati letti prima nella stessa chat: «e quelli di ieri?» non è una risposta senza fonti
-    for ev in Evento.objects.filter(conversazione_id=turno.conversazione_id, tipo__in=[Evento.UTENTE, Evento.STRUMENTO]).order_by("-pk")[:300]:
+    for ev in _eventi_noti(turno):
         if ev.dati.get("richiamo"):
             continue                                  # il richiamo stesso contiene le cifre sospette
         testi = [ev.dati.get("testo", "")] if ev.tipo == Evento.UTENTE else [
@@ -84,12 +121,18 @@ def sospetti(turno, testo):
             noti.update(CIFRE.findall(t))
             valori.extend(v for _, v in provenienza.numeri(t, italiano=False))
             valori.extend(v for _, v in provenienza.numeri(t))
+    from .motore import prompt                        # le istruzioni di Ada, come in provenienza.fonti_precedenti
+    valori.extend(v for _, v in provenienza.numeri(prompt.sistema(None)))
+    if solo_da_verificare:                            # con «circa» il margine della provenienza: guardia ed etichetta concordano
+        candidate = [(scritto, approssimato) for scritto, _, approssimato in provenienza.da_verificare(testo)]
+    else:
+        candidate = [(cifra, False) for cifra in CIFRE.findall(LINK.sub(" ", testo or ""))]
     trovati = []
-    for cifra in CIFRE.findall(LINK.sub(" ", testo or "")):
+    for cifra, approssimato in candidate:
         if cifra in noti or cifra in trovati:
             continue
         valore = provenienza._valore(cifra) if ":" not in cifra else None        # «48.250,50» = 48250.5 nei dati
-        if valore is not None and provenienza._trovato(valore, valori):
+        if valore is not None and provenienza._trovato(valore, valori, approssimato):
             continue
         trovati.append(cifra)
     return trovati[:MAX_ESEMPI]
@@ -99,6 +142,31 @@ def richiama(conversazione, turno, cifre):
     """Il richiamo al modello: va nella storia del modello (non tra i messaggi della chat)."""
     Evento.objects.create(conversazione=conversazione, turno=turno, tipo=Evento.UTENTE, dati={
         "ruolo": "utente", "testo": RICHIAMO.format(esempi=", ".join(cifre)), "richiamo": True})
+
+
+def una_per_una(turno, testo):
+    """{"letti": N, "vista": etichetta} se la risposta dà totali o classifiche e il turno ha letto almeno MINIMO_UNA_PER_UNA
+    record della stessa vista uno per uno senza nessuna lettura che aggrega; altrimenti None."""
+    from . import provenienza
+    if not TOTALI.search(testo or "") or not provenienza.numeri(testo):
+        return None
+    letture = letture_riuscite(turno)
+    if any(nome in AGGREGANO for nome, _ in letture):
+        return None
+    per_vista = {}
+    for nome, argomenti in letture:
+        vista = argomenti.get("vista")
+        if nome == "leggi_record" and vista and isinstance(vista, str):       # gli argomenti li scrive il modello
+            per_vista[vista] = per_vista.get(vista, 0) + 1
+    vista, letti = max(per_vista.items(), key=lambda v: v[1], default=("", 0))
+    if letti < MINIMO_UNA_PER_UNA:
+        return None
+    return {"letti": letti, "vista": str(provenienza._vista(vista)[0])}
+
+
+def richiama_una_per_una(conversazione, turno, trovata):
+    Evento.objects.create(conversazione=conversazione, turno=turno, tipo=Evento.UTENTE, dati={
+        "ruolo": "utente", "testo": RICHIAMO_UNA_PER_UNA.format(**trovata), "richiamo": True})
 
 
 # ---------- «da ricordare»: ciò che uno strumento chiede di non tacere ----------

@@ -519,9 +519,10 @@
     } else if (v.esito === 'parziale') {
       verifica_el.textContent = 'Da controllare: ' + (v.non_verificati || []).slice(0, 3).join(', ') + (v.fonti.length ? ' · Fonti: ' + v.fonti.join(', ') : '');
       verifica_el.classList.add('is-avviso');
-    } else {
-      verifica_el.textContent = 'Verificata · ' + (v.fonti.length ? v.fonti.join(', ') : 'dati del gestionale');
-    }
+    } else if (v.fonti.length) {
+      // neutro: il controllo guarda solo che i numeri compaiano nei dati letti, non che siano usati bene
+      verifica_el.textContent = 'Fonti: ' + v.fonti.join(', ');
+    } else { verifica_el.hidden = true; verifica_el.textContent = ''; return; }
     verifica_el.hidden = false;
   }
 

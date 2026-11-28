@@ -1,6 +1,9 @@
 """Provenienza di una risposta, calcolata dal codice a fine turno (non dichiarata dal modello): quali strumenti hanno
-fornito i dati, quanti dati personali sono stati protetti, e quali numeri della risposta non compaiono in nessun dato
-letto nel turno (guardia sui numeri: segnala, non blocca)."""
+fornito i dati, quanti dati personali sono stati protetti, quali numeri della risposta non compaiono in nessun dato
+letto nel turno (guardia sui numeri: segnala, non blocca) e se totali o classifiche vengono da record letti uno per uno.
+
+Il controllo è solo sui numeri: che compaiano da qualche parte nei dati letti non dice che siano usati bene. Per
+questo l'etichetta delle fonti è neutra («3 fonti lette») e mai «verificata»."""
 import re
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
@@ -192,7 +195,8 @@ def _trovato(valore, fonti, approssimato=False):
 
 def fonti_precedenti(turno, eventi=None):
     """I numeri già letti prima in questa conversazione (risultati degli strumenti e domande dell'utente) e quelli delle
-    istruzioni di Ada: in una domanda di seguito («e quelli di ieri?») contano come fonti. Non le risposte di Ada."""
+    istruzioni di Ada: in una domanda di seguito («e quelli di ieri?») contano come fonti. Non le risposte di Ada.
+    Nelle attività pianificate no: la chat è la stessa a ogni esecuzione, e i numeri di ieri non sono letti oggi."""
     if turno.conversazione_id is None:
         return []
     eventi = eventi if eventi is not None else list(Evento.objects.filter(turno=turno).order_by("pk"))
@@ -200,6 +204,8 @@ def fonti_precedenti(turno, eventi=None):
     qs = Evento.objects.filter(conversazione_id=turno.conversazione_id, tipo__in=[Evento.UTENTE, Evento.STRUMENTO])
     if primo is not None:
         qs = qs.filter(pk__lt=primo)
+    if turno.compito == "pianificate":
+        qs = qs.none()
     valori = []
     for ev in qs.order_by("-pk")[:200]:
         if ev.tipo == Evento.UTENTE:
@@ -263,7 +269,9 @@ def calcola(turno, testo, protetti=0, segnaposto=None):
         esito = "conversazione" if not nella_risposta else "senza fonti" if non_verificati else "verificato"
     else:
         esito = "parziale" if non_verificati else "verificato"
-    return {"esito": esito, "strumenti": sorted(set(strumenti)), "letture": letture, "letture_web": fuori["web"], "letture_allegati": fuori["allegati"],
+    from . import guardia
+    una_per_una = guardia.una_per_una(turno, testo)
+    return {"esito": esito, **({"una_per_una": una_per_una} if una_per_una else {}), "strumenti": sorted(set(strumenti)), "letture": letture, "letture_web": fuori["web"], "letture_allegati": fuori["allegati"],
             "letture_esterne": fuori["esterni"], "pii": len(segnaposto) if segnaposto is not None else protetti,
             "segnaposto": sorted(segnaposto or []), "fonti": consultate,
             "riservata": bool(getattr(turno.conversazione, "riservata", False)),

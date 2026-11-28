@@ -15,7 +15,8 @@ GRASSETTO = re.compile(r"\*\*(.+?)\*\*")
 CORSIVO = re.compile(r"(?<![\w*])\*(?!\s)(.{1,300}?)(?<!\s)\*(?![\w*])|(?<!\w)_(?!\s)(.{1,300}?)(?<!\s)_(?!\w)")
 # Negli indirizzi mai il carattere nullo: è quello dei segnaposto di _in_linea, e un segnaposto dentro un href
 # porterebbe l'HTML di un altro link dentro l'attributo. «/\sito» per un browser è «//sito»: non è un link interno.
-LINK = re.compile(r"\[([^\]\[\n]+)\]\((https?://[^\s)\x00]+|/(?![/\\])[^\s)\x00]*)\)")
+# Uno spazio dopo la parentesi («[testo]( /url)», lo scrive qualche modello) è ammesso: prima restava il testo grezzo.
+LINK = re.compile(r"\[([^\]\[\n]+)\]\( ?(https?://[^\s)\x00]+|/(?![/\\])[^\s)\x00]*)\)")
 URL = re.compile(r"(?<![\"'=>])\bhttps?://[^\s<\x00]+[^\s<\x00.,;:!?)\]'\"]")
 SEPARATORE = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$")
 TITOLO = re.compile(r"^(#{1,4})\s+(.*)$")

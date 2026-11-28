@@ -88,7 +88,8 @@ def test_eseguita_dal_worker_una_volta_sola_con_consegna(scena, settings):
     settings.SITO_URL = "https://hub.example.it"
     p = _pianificata(scena, per_email=True, in_discuss=True)
     with finto.con_copione([[("strumento", "cerca_record", {"vista": "vendite.ordini"})],      # legge, poi risponde
-                            ["Ci sono **2 ordini** aperti: [S00012](/vendite/ordini/12/)."]]) as chiamate:
+                            # un link che porta da qualche parte: quello a un record inesistente ora resta testo
+                            ["Ci sono **2 ordini** aperti: [vedi gli ordini](/vendite/ordini/)."]]) as chiamate:
         assert pianificate.esegui_scadute() == "pianificate eseguite: 1"
         assert pianificate.esegui_scadute() == "pianificate eseguite: 0"          # la prossima è già spostata
     p.refresh_from_db()
@@ -99,7 +100,7 @@ def test_eseguita_dal_worker_una_volta_sola_con_consegna(scena, settings):
     assert "Esecuzione pianificata «Ordini aperti»" in chiamate[0]["messaggi"][0]["testo"]       # al modello
     assert MessaggioChat.objects.filter(ruolo="utente").get().testo == "Elenca gli ordini aperti"   # in chat
     email = mail.outbox[-1]
-    assert email.subject == "Ordini aperti" and "S00012 (https://hub.example.it/vendite/ordini/12/)" in email.body
+    assert email.subject == "Ordini aperti" and "vedi gli ordini (https://hub.example.it/vendite/ordini/)" in email.body
     assert f"https://hub.example.it/ai/chat/{p.conversazione_id}/" in email.body
 
 

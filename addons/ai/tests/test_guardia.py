@@ -64,7 +64,8 @@ def test_con_uno_strumento_o_con_le_cifre_della_domanda_niente_richiamo(scena):
     assert t.testo == "Ciao Anna!"
 
 
-def test_la_chat_scritta_non_cambia(scena):
+def test_in_chat_scritta_gli_orari_non_fanno_richiamo(scena):
+    """In chat scritta la guardia guarda solo i numeri che controlla la provenienza (test_controlli_risposta)."""
     t, _ = _turno(scena, "Che appuntamenti ho oggi?", [["Riunione alle 13:30."]], a_voce=False)
     assert t.testo == "Riunione alle 13:30." and not Evento.objects.filter(turno=t, dati__richiamo=True).exists()
 
@@ -169,6 +170,9 @@ def test_grafico_scritto_come_testo_si_rifa_con_lo_strumento(scena):
 
 
 def test_se_lo_riscrive_come_testo_il_markup_sparisce(scena):
-    t, _ = _turno(scena, "Grafico delle aziende per provincia", [[GRAFICO_TESTO], [GRAFICO_TESTO]], a_voce=False)
+    # con una lettura prima, come nel test sopra: senza, ora in chat scatta anche il richiamo sulle cifre senza letture
+    t, _ = _turno(scena, "Grafico delle aziende per provincia", [
+        [("strumento", "aggrega_record", {"vista": "core.aziende", "per": "provincia"})],
+        [GRAFICO_TESTO], [GRAFICO_TESTO]], a_voce=False)
     assert "<graph>" not in t.testo and "datasets" not in t.testo and "Da fare: 15" in t.testo
     assert Evento.objects.filter(turno=t, dati__richiamo=True).count() == 1          # si chiede una volta sola
