@@ -1,5 +1,5 @@
 {% load humanize %}{# Da dove vengono i dati della risposta (calcolato dal codice a fine turno, non dichiarato dal modello). Ogni chip si apre con una card di dettaglio: fonti consultate, dati personali protetti, token e costo. Con <details> funziona anche senza script; chat.js chiude le altre card, Esc e clic fuori. #}
-{% if pv and pv.esito != "conversazione" or pv.pii or pv.token or pv.previsioni or pv.numeri or pv.riservata or pv.una_per_una %}
+{% if pv and pv.esito != "conversazione" or pv.pii or pv.token or pv.previsioni or pv.numeri or pv.riservata or pv.una_per_una or pv.dal_riassunto %}
 <div class="ai-provenienza" aria-label="Provenienza della risposta">
   {% if "fonti" in pv %}{# mai verde: che i numeri compaiano nei dati letti non dice che siano usati bene #}
   {% if pv.fonti %}<details class="ai-pv"><summary class="ai-chip{% if pv.letture_web %} is-avviso{% endif %}"><svg><use href="#icon-search"/></svg>{{ pv.fonti|length }} {{ pv.fonti|length|pluralize:"fonte letta,fonti lette" }}</summary>
@@ -57,6 +57,11 @@
   {% if pv.una_per_una %}<details class="ai-pv"><summary class="ai-chip is-avviso"><svg><use href="#icon-alert-triangle"/></svg>Costruita leggendo {{ pv.una_per_una.letti }} record uno per uno</summary>
     <div class="ai-pv-card">
       <p class="ai-pv-nota">Totali e classifiche di questa risposta non vengono da un calcolo del gestionale ma da {{ pv.una_per_una.letti }} record di «{{ pv.una_per_una.vista }}» letti uno alla volta: possono mancare dei dati.</p>
+    </div>
+  </details>{% endif %}
+  {% if pv.dal_riassunto %}<details class="ai-pv"><summary class="ai-chip"><svg><use href="#icon-info"/></svg>Dalla sintesi della chat</summary>
+    <div class="ai-pv-card">
+      <p class="ai-pv-nota">La chat è lunga: i messaggi più vecchi Ada li vede riassunti, gli ultimi interi. Cifre e dettagli di prima li deve rileggere con gli strumenti: se qualcosa non torna, chiedile di ricontrollare.</p>
     </div>
   </details>{% endif %}
   {% if pv.riservata %}<span class="ai-chip is-protetto" title="Questa chat ha letto dati riservati: risponde solo un modello sui vostri server"><svg><use href="#icon-lock"/></svg>Riservata · solo modelli locali</span>{% endif %}

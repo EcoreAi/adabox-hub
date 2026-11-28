@@ -270,8 +270,10 @@ def calcola(turno, testo, protetti=0, segnaposto=None):
     else:
         esito = "parziale" if non_verificati else "verificato"
     from . import guardia
+    from .motore import compattazione
     una_per_una = guardia.una_per_una(turno, testo)
-    return {"esito": esito, **({"una_per_una": una_per_una} if una_per_una else {}), "strumenti": sorted(set(strumenti)), "letture": letture, "letture_web": fuori["web"], "letture_allegati": fuori["allegati"],
+    return {"esito": esito, **({"una_per_una": una_per_una} if una_per_una else {}),
+            **({"dal_riassunto": True} if compattazione.usato_da(turno) else {}), "strumenti": sorted(set(strumenti)), "letture": letture, "letture_web": fuori["web"], "letture_allegati": fuori["allegati"],
             "letture_esterne": fuori["esterni"], "pii": len(segnaposto) if segnaposto is not None else protetti,
             "segnaposto": sorted(segnaposto or []), "fonti": consultate,
             "riservata": bool(getattr(turno.conversazione, "riservata", False)),

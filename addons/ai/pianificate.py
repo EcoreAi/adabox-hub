@@ -152,6 +152,12 @@ def esegui(p, evento=None):
         _spegni(p, "Il proprietario non può più usare l'assistente.")
         return None
     conversazione = _conversazione(p)
+    if motore.in_corso_di(conversazione) is None:
+        # ogni esecuzione riparte da capo (decisione del 28/11/2026): il modello non rilegge quelle dei giorni prima
+        # (costi da 15.000 a 199.000 token in undici giorni, numeri di ieri davanti a quelli di oggi); nella chat chi
+        # guarda le vede tutte. Con qualcuno che sta scrivendo nella chat non si taglia: si riprova più tardi.
+        from .motore import compattazione
+        compattazione.barriera(conversazione, "pianificata")
     testo = p.istruzioni if evento is None else f"{p.istruzioni}\n\nEvento: {evento['titolo']}"
     turno = motore.avvia(conversazione, testo, p.utente, p.azienda, compito="pianificate", sincrono=True,
                          nota=nota_per_il_modello(p, evento))

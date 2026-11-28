@@ -19,6 +19,11 @@ log = logging.getLogger("ai.protezione")
 
 TIMEOUT = 30
 MAX_CACHE = 2000
+# Il servizio impiega circa mezzo secondo ogni 1.000 caratteri: oltre i 60.000 una chiamata sola superava i 30 secondi
+# (i riassunti delle chat lunghe non sono mai riusciti). I testi lunghi vanno a pezzi, qualcuno alla volta.
+PEZZO = 6000
+SOVRAPPOSIZIONE = 200                           # ogni pezzo guarda un po' prima e un po' dopo il suo tratto
+PARALLELI = 4                                   # oltre, il servizio non va più veloce (misurato il 28/11/2026)
 ESCLUSI_DEFAULT = "DATE,TIME,AMOUNT,AGE,GENDER"
 ISTRUZIONE = (
     "\n\nProtezione dei dati: alcuni dati personali (nomi, codici fiscali, IBAN, email, indirizzi...) ti arrivano "
@@ -89,8 +94,7 @@ def _analizza(url, testo, esclusi):
     return spans
 
 
-def spans(url, testo, esclusi):
-    """Gli span dei dati personali di un testo (con cache: la storia si rimaschera a ogni chiamata)."""
+def _con_cache(url, testo, esclusi):
     chiave = hashlib.sha1(("|".join(esclusi) + "\0" + testo).encode()).hexdigest()
     with _cache_lock:
         if chiave in _cache:
@@ -102,6 +106,48 @@ def spans(url, testo, esclusi):
         while len(_cache) > MAX_CACHE:
             _cache.popitem(last=False)
     return risultato
+
+
+def _pezzi(testo):
+    """[(inizio, fine)]: pezzi di al più PEZZO caratteri, tagliati a fine riga o, se non c'è, a uno spazio."""
+    limiti, inizio = [], 0
+    while len(testo) - inizio > PEZZO:
+        fine = inizio + PEZZO
+        taglio = testo.rfind("\n", inizio + PEZZO // 2, fine)
+        if taglio < 0:
+            taglio = testo.rfind(" ", inizio + PEZZO // 2, fine)
+        taglio = taglio if taglio > inizio else fine
+        limiti.append((inizio, taglio))
+        inizio = taglio
+    limiti.append((inizio, len(testo)))
+    return limiti
+
+
+def spans(url, testo, esclusi):
+    """Gli span dei dati personali di un testo (con cache: la storia si rimaschera a ogni chiamata). Un testo lungo
+    va al servizio a pezzi, PARALLELI alla volta. Ogni pezzo si allarga di SOVRAPPOSIZIONE caratteri da tutte e due le
+    parti e tiene i dati che toccano il suo tratto; i tratti accavallati dello stesso dato trovati da due pezzi si
+    uniscono, così un dato tagliato a metà (un CSV, un JSON senza spazi) si maschera tutto."""
+    if len(testo) <= PEZZO:
+        return _con_cache(url, testo, esclusi)
+    from concurrent.futures import ThreadPoolExecutor
+    limiti = _pezzi(testo)
+
+    def analizza(limite):
+        da = max(0, limite[0] - SOVRAPPOSIZIONE)
+        return da, _con_cache(url, testo[da:limite[1] + SOVRAPPOSIZIONE], esclusi)
+    with ThreadPoolExecutor(min(PARALLELI, len(limiti))) as esecutore:
+        risultati = list(esecutore.map(analizza, limiti))
+    trovati = []
+    for (inizio, fine), (da, pezzo) in zip(limiti, risultati):
+        trovati += [(da + a, da + b, etichetta) for a, b, etichetta in pezzo if da + a < fine and da + b > inizio]
+    uniti = []
+    for a, b, etichetta in sorted(trovati):
+        if uniti and a < uniti[-1][1]:                       # accavallato al precedente: un dato solo
+            uniti[-1] = (uniti[-1][0], max(uniti[-1][1], b), uniti[-1][2])
+        else:
+            uniti.append((a, b, etichetta))
+    return uniti
 
 
 def _numerico(valore):

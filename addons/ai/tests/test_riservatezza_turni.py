@@ -113,10 +113,11 @@ def test_compattazione_di_chat_riservata_in_locale(base):
     vecchio = Turno.objects.create(conversazione=c, utente=base["capo"], azienda=base["azienda"])
     Evento.objects.create(conversazione=c, turno=vecchio, tipo=Evento.UTENTE,
                           dati={"ruolo": "utente", "testo": "x" * (compattazione.SOGLIA + 10)})
-    nuovo = Turno.objects.create(conversazione=c, utente=base["capo"], azienda=base["azienda"])
-    Evento.objects.create(conversazione=c, turno=nuovo, tipo=Evento.UTENTE, dati={"ruolo": "utente", "testo": "e poi?"})
+    for domanda in ("e poi?", "e dopo?"):                     # gli ultimi due scambi restano interi
+        nuovo = Turno.objects.create(conversazione=c, utente=base["capo"], azienda=base["azienda"])
+        Evento.objects.create(conversazione=c, turno=nuovo, tipo=Evento.UTENTE, dati={"ruolo": "utente", "testo": domanda})
     with finto.con_copione([["Riassunto."]]) as chiamate:
-        compattazione.se_serve(nuovo)
+        assert compattazione.dopo_il_turno(nuovo)
     assert [x["modello"] for x in chiamate] == ["finto-locale"]
 
 

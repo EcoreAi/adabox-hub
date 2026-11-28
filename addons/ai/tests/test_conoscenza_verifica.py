@@ -384,10 +384,16 @@ def test_fai_dimenticare_un_documento(scena, archivio, con_servizio, client):
     risultato = Evento.objects.get(conversazione=m.conversazione, tipo="strumento").dati["risultati"][0]["contenuto"]
     assert "sconto segreto" in risultato and "listino-gamma" in risultato
 
+    ultimo = Evento.objects.filter(conversazione=m.conversazione).order_by("-pk").first()
+    for testo in ("Gamma: sconto del 37 per cento.", ""):          # un riassunto e una barriera (vuota)
+        Evento.objects.create(conversazione=m.conversazione, tipo="riassunto", dati={"ruolo": "riassunto", "testo": testo, "fino_a": ultimo.pk})
+
     client.force_login(scena["capo"])
     scheda = client.get(url).content.decode()
     assert "Fai dimenticare ad Ada" in scheda
     client.post(f"/ai/documenti/{segreto.pk}/dimentica/", {"motivo": "richiesta GDPR"})
+    # via il riassunto, che conteneva il dato; la barriera non contiene niente e resta (una pianificata riparte da capo)
+    assert list(Evento.objects.filter(conversazione=m.conversazione, tipo="riassunto").values_list("dati__testo", flat=True)) == [""]
 
     assert not Frammento.objects.filter(object_id=segreto.pk, fonte="documento").exists()
     assert Frammento.objects.filter(object_id=altro.pk, fonte="documento").exists()
@@ -399,6 +405,7 @@ def test_fai_dimenticare_un_documento(scena, archivio, con_servizio, client):
     assert all("37 per cento" not in json.dumps(e.dati) for e in eventi)
     registro = OblioDocumento.objects.get()
     assert (registro.motivo, registro.chat, registro.risposte, registro.azione) == ("richiesta GDPR", 1, 1, "dimenticato")
+    assert registro.riassunti == 1
     assert registro.frammenti >= 1 and "sconto" not in str(registro.__dict__)
 
     # escluso anche se cambia, finché non si riammette

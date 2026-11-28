@@ -96,7 +96,9 @@ def dimentica(documento, utente, motivo=""):
             Evento.objects.filter(pk=ev.pk).update(dati={**{k: v for k, v in ev.dati.items() if k != "nativo"}, "blocchi": nuovi})
     risposte += MessaggioChat.objects.filter(turno_id__in=turni, ruolo=MessaggioChat.ASSISTENTE).update(testo=NOTA_RISPOSTA)
     Turno.objects.filter(pk__in=turni).update(testo=NOTA_RISPOSTA, provenienza={}, avanzamento=[])
-    riassunti = Evento.objects.filter(conversazione_id__in=conversazioni, tipo=Evento.RIASSUNTO).delete()[0]
+    # le barriere (riassunti vuoti: le pianificate ripartono da capo) non contengono niente e restano
+    con_testo = [ev.pk for ev in Evento.objects.filter(conversazione_id__in=conversazioni, tipo=Evento.RIASSUNTO) if ev.dati.get("testo")]
+    riassunti = Evento.objects.filter(pk__in=con_testo).delete()[0]
     documenti_chat = DocumentoChat.objects.filter(conversazione_id__in=conversazioni).count()
     return OblioDocumento.objects.create(
         azienda_id=documento.azienda_id, documento_id=documento.pk, nome=documento.nome[:200], utente=utente,
