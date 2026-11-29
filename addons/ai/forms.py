@@ -174,7 +174,7 @@ class PianificataForm(forms.ModelForm):
     class Meta:
         model = Pianificata
         fields = ["nome", "istruzioni", "ambito", "progetto", "ricorrenza", "alle", "giorni", "giorno_mese", "ogni_ore",
-                  "minuti_prima", "in_discuss", "per_email", "attiva"]
+                  "minuti_prima", "in_discuss", "per_email", "web", "attiva"]
         widgets = {"alle": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
                    "istruzioni": forms.Textarea(attrs={"rows": 4, "data-scrivi-con-ada": "pianificata"})}
 

@@ -160,7 +160,7 @@ def esegui(p, evento=None):
         compattazione.barriera(conversazione, "pianificata")
     testo = p.istruzioni if evento is None else f"{p.istruzioni}\n\nEvento: {evento['titolo']}"
     turno = motore.avvia(conversazione, testo, p.utente, p.azienda, compito="pianificate", sincrono=True,
-                         nota=nota_per_il_modello(p, evento))
+                         nota=nota_per_il_modello(p, evento), web=p.web)
     turno.refresh_from_db()
     p.ultima = timezone.now()
     if turno.compito != "pianificate":                 # l'utente stava scrivendo nella stessa chat: si riprova

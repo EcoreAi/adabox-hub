@@ -188,7 +188,7 @@ class PianificataView(ModelView):
     list_filter = ["attiva", "ricorrenza"]
     search_fields = ["nome", "istruzioni"]
     form_class = PianificataForm
-    form_layout = [("Attività", ["nome", "istruzioni", ("ambito", "progetto")]),
+    form_layout = [("Attività", ["nome", "istruzioni", ("ambito", "progetto"), "web"]),
                    ("Quando", [("ricorrenza", "alle"), "giorni", ("giorno_mese", "ogni_ore", "minuti_prima")]),
                    ("Risultato (sempre anche nella sua chat)", [("in_discuss", "per_email"), "attiva"])]
     readonly_fields = ["utente", "prossima", "ultima", "esito", "errori", "conversazione"]
