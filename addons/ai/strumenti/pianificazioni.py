@@ -47,7 +47,7 @@ def _intero(valore, nome, minimo, massimo):
 
 
 def costruisci(contesto, nome="", istruzioni="", quando="giorni", alle="", giorni=None, giorno_mese=None,
-               ogni_ore=None, minuti_prima=None, in_discuss=True, per_email=False, app=None, preset=""):
+               ogni_ore=None, minuti_prima=None, in_discuss=True, per_email=False, app=None, preset="", web=False):
     """La pianificazione (non salvata) dagli argomenti dello strumento, validati."""
     from core.registry import modules
 
@@ -83,7 +83,7 @@ def costruisci(contesto, nome="", istruzioni="", quando="giorni", alle="", giorn
                     giorni=",".join(map(str, elenco)), giorno_mese=_intero(giorno_mese, "giorno_mese", 1, 28),
                     ogni_ore=_intero(ogni_ore, "ogni_ore", 1, 168),
                     minuti_prima=_intero(minuti_prima, "minuti_prima", 5, 1440),
-                    in_discuss=bool(in_discuss), per_email=bool(per_email))
+                    in_discuss=bool(in_discuss), per_email=bool(per_email), web=web is True)
     p.prossima = calcola_prossima(p)
     return p
 
@@ -104,7 +104,8 @@ def anteprima_crea(contesto, **argomenti):
                 {"campo": "Quando", "dopo": p.frequenza()}]
     if p.ricorrenza != p.EVENTI:
         dettagli.append({"campo": "Prima esecuzione", "dopo": f"{timezone.localtime(p.prossima):%d/%m/%Y %H:%M}"})
-    dettagli += [{"campo": "Risultato", "dopo": _consegna(p)}, {"campo": "App", "dopo": p.ambito or "tutte"}]
+    dettagli += [{"campo": "Risultato", "dopo": _consegna(p)}, {"campo": "App", "dopo": p.ambito or "tutte"},
+                 {"campo": "Ricerca sul web", "dopo": "sì" if p.web else "no"}]
     return {"titolo": f"Pianifica «{p.nome}» {p.frequenza()}", "dettagli": dettagli}
 
 
@@ -144,6 +145,8 @@ registra(Strumento(
         "minuti_prima": {"type": "integer", "description": "per eventi: quanti minuti prima (default 30)"},
         "in_discuss": {"type": "boolean", "description": "anche come messaggio in Discuss (default sì)"},
         "per_email": {"type": "boolean", "description": "anche per email (default no)"},
+        "web": {"type": "boolean", "description": "può cercare e leggere pagine web (default no): solo se le istruzioni "
+                                                  "chiedono informazioni da fuori, come notizie o prezzi pubblici"},
         "app": {"type": "string", "description": "limita a un'app (slug); default quella della chat"},
         "preset": {"type": "string", "enum": ["riepilogo_mattino"]}},
      "required": []}, crea_pianificata, rischio="scrittura", concorrente=False, anteprima=anteprima_crea,

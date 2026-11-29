@@ -433,6 +433,10 @@ class Pianificata(models.Model):
     minuti_prima = models.PositiveSmallIntegerField("minuti prima dell'evento", null=True, blank=True)
     in_discuss = models.BooleanField("invia anche in Discuss", default=True)
     per_email = models.BooleanField("invia anche per email", default=False)
+    # di default no (decisione del 29/11/2026): nessuno la guarda mentre gira, e una pagina letta sul web può dirle che
+    # cosa fare. Vale solo se la ricerca sul web è accesa per l'azienda.
+    web = models.BooleanField("può cercare sul web", default=False,
+                              help_text="ricerca e lettura di pagine web, se accese per l'azienda; spenta, usa solo i dati del gestionale")
     attiva = models.BooleanField("attiva", default=True)
     prossima = models.DateTimeField("prossima esecuzione", null=True, blank=True)
     ultima = models.DateTimeField("ultima esecuzione", null=True, blank=True)

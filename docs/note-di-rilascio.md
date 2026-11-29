@@ -5,6 +5,14 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-11-29
 
+- **Attività pianificate senza web di default** — AI 1.65.0 (migrazione `ai.0045`: campo nuovo).
+  - Nuova casella «può cercare sul web» nell'attività, **spenta di default, anche su quelle esistenti**: un'attività
+    gira senza che nessuno la guardi e non deve uscire sul web da sola (una pagina letta può dirle che cosa fare). Chi
+    la vuole (notizie del settore, prezzi pubblici) la accende nell'attività; vale solo se la ricerca sul web è accesa
+    per l'azienda. Quando Ada prepara un'attività dalla chat la accende solo se le istruzioni lo chiedono, e la
+    proposta da confermare dice «Ricerca sul web: sì/no».
+  - **Da controllare dopo l'aggiornamento:** le attività che leggevano notizie o pagine web vanno riaccese a mano.
+
 - **Assistente: le chat lunghe e le attività pianificate** — AI 1.64.0 (nessuna migrazione).
   - **Il riassunto delle chat lunghe funziona con la protezione dei dati personali.** Il servizio riceveva la
     trascrizione intera in una chiamata sola e dopo 30 secondi rinunciava: nessun riassunto è mai riuscito, la chat
