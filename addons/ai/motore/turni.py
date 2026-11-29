@@ -207,6 +207,7 @@ class _Esecuzione:
         self.extra = {}                           # del contesto degli strumenti: qui gli esperti sommano il loro costo
         self.ricontrollato = False                # la guardia dei dati senza fonti ha già chiesto di rifare
         self.una_per_una_richiamata = False       # idem per totali e classifiche da record letti uno per uno
+        self.ricordo_richiamato = False           # idem per «me lo ricorderò» senza lo strumento ricorda
         self.grafico_richiamato = False           # il grafico scritto come testo: chiesto una volta di usare lo strumento
 
     def salva_testo(self, forza=False):
@@ -420,6 +421,14 @@ def _esegui(turno_id):
                         e.una_per_una_richiamata = True
                         log.info("turno %s: totali da %s record letti uno per uno: si rifà", turno.pk, una_per_una["letti"])
                         guardia.richiama_una_per_una(conversazione, turno, una_per_una)
+                        e.testo_turno = []
+                        e.salva_testo(forza=True)
+                        continue
+                    if (not cifre and not una_per_una and not e.ricordo_richiamato and si_puo_rifare
+                            and guardia.promessa_senza_ricorda(turno, finale, ammessi)):
+                        e.ricordo_richiamato = True
+                        log.info("turno %s: promette di ricordare senza ricorda: si rifà", turno.pk)
+                        guardia.richiama_ricordo(conversazione, turno)
                         e.testo_turno = []
                         e.salva_testo(forza=True)
                         continue

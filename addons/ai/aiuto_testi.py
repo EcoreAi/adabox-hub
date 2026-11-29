@@ -12,7 +12,8 @@ from .models import Conversazione, MessaggioChat, Turno
 COMPITO = "aiuto"
 SEPARATORE_NOTE = "NOTE:"
 # strumenti esclusi anche se di sola lettura: creano qualcosa in chat o escono verso sistemi esterni
-ESCLUSI = {"scrivi_documento", "modifica_documento", "grafico", "tabella", "cerca_web", "leggi_pagina", "ricorda"}
+ESCLUSI = {"scrivi_documento", "modifica_documento", "grafico", "tabella", "cerca_web", "leggi_pagina", "ricorda", "correggi_ricordo",
+           "dimentica_ricordo"}
 
 CAMPI = {
     "progetto": {

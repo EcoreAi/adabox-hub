@@ -26,6 +26,9 @@ def registra_guardia(funzione):
     return funzione
 
 MASSIMO_IN_SCHEDA = 5000
+# A voce non c'è il bottone: si confermano con un «sì» detto (parla.decidi_a_voce) solo i ricordi, che Ada legge per
+# intero. Una scrittura sui dati a voce si conferma nella chat, dove si vede che cosa cambia.
+CONFERMABILI_A_VOCE = {"ricorda", "correggi_ricordo", "dimentica_ricordo"}
 
 
 def per_la_scheda(testo, massimo=MASSIMO_IN_SCHEDA):
@@ -46,6 +49,14 @@ def prepara(strumento, contesto, argomenti):
         strumento=strumento.nome, argomenti=argomenti, titolo=a["titolo"][:250], dettagli=a.get("dettagli", []),
         riepilogo=a.get("riepilogo", ""), rischio=a.get("rischio") or strumento.rischio,
         impronta=a.get("impronta", {}), url=a.get("url", ""))
+    if getattr(contesto.turno, "voce", False) and strumento.nome in CONFERMABILI_A_VOCE:
+        return (f"Proposta n. {p.pk} pronta: «{p.titolo}». NON è ancora salvata. A voce non c'è il bottone: ripeti "
+                "all'utente con le parole esatte che cosa ricorderai (o correggerai, o dimenticherai) e chiedi se "
+                "conferma. Se al prossimo messaggio dice sì la salvo io; non dire che è fatto.")
+    if getattr(contesto.turno, "voce", False):
+        return (f"Proposta n. {p.pk} pronta: «{p.titolo}». NON è eseguita, e a voce non si può confermare: di' "
+                "all'utente in una frase che la trova da confermare nella chat (con «Apri nella chat»), senza dire che "
+                "è fatta.")
     return (f"Proposta n. {p.pk} pronta: «{p.titolo}». NON è ancora eseguita: l'utente la vede sotto la tua risposta "
             "e la conferma con un bottone. Diglielo in una frase, senza ripetere i dettagli e senza dire che è fatta.")
 

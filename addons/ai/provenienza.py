@@ -30,7 +30,7 @@ def _origine(nome):
 
 # strumenti che non leggono dati (orientarsi, preparare una scrittura): non sono fonti
 NON_FONTI = {"data_e_ora", "app_disponibili", "elenco_viste", "descrivi_vista", "crea_record", "modifica_record", "elimina_record",
-             "esegui_bottone", "esegui_azione", "pianifica_attivita", "crea_pianificata", "elenco_pianificate", "ricorda",
+             "esegui_bottone", "esegui_azione", "pianifica_attivita", "crea_pianificata", "elenco_pianificate", "ricorda", "correggi_ricordo", "dimentica_ricordo",
              "scrivi_documento", "modifica_documento", "riassunto", "elenco_esperti", "classifica"}
 SUI_RECORD = {"cerca_record": "ricerca", "leggi_record": "record", "aggrega_record": "totali", "grafico": "grafico",
               "tabella": "tabella", "previsione": "previsione"}

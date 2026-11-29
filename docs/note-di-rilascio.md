@@ -5,6 +5,21 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-11-29
 
+- **Assistente: i ricordi** — AI 1.66.0 (nessuna migrazione).
+  - **A voce i ricordi si confermano dicendo sì.** La pagina vocale non ha il bottone delle proposte: «ricordati
+    che…» preparava una proposta che restava lì. Ora Ada ripete il testo esatto e chiede conferma; il «sì» (o il «no»)
+    detto subito dopo lo salva o lo annulla. Lo decide il codice dalle parole dell'utente, e vale solo per i ricordi:
+    creare o modificare record a voce si conferma nella chat, dove si vede che cosa cambia, e ora Ada lo dice invece di
+    lasciar credere che sia fatto.
+  - **Correggere e togliere un ricordo.** Due strumenti nuovi, `correggi_ricordo` e `dimentica_ricordo`, sempre con
+    conferma: prima Ada sapeva solo aggiungere, e restavano insieme «applica lo sconto» e «non applicare più lo
+    sconto». Lo stesso ricordo non si salva più due volte. Nel contesto ogni ricordo ha numero e data; quando l'elenco
+    cambia (anche dalla pagina Memoria) Ada sa che sostituisce quello di prima.
+  - **Chat riservate.** Lì Ada non salva né corregge ricordi: un ricordo va nel contesto di tutte le chat dopo, anche
+    di quelle a cui risponde un modello cloud.
+  - **«Me lo ricorderò».** Se Ada lo promette senza aver proposto il ricordo viene richiamata una volta a farlo (o a
+    non prometterlo); il prompt dice come usare la memoria.
+
 - **Attività pianificate senza web di default** — AI 1.65.0 (migrazione `ai.0045`: campo nuovo).
   - Nuova casella «può cercare sul web» nell'attività, **spenta di default, anche su quelle esistenti**: un'attività
     gira senza che nessuno la guardi e non deve uscire sul web da sola (una pagina letta può dirle che cosa fare). Chi
