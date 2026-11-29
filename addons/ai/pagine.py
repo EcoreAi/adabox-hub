@@ -665,7 +665,14 @@ def _dati_di_oggi(request, a):
     from .strumenti import Contesto
     if a.utente_id == request.user.pk:
         return artifact.ricalcola(a)
-    return artifact.calcola(a.spec, Contesto(utente=request.user, azienda=getattr(request, "azienda", None)))
+    azienda = a.azienda or getattr(request, "azienda", None)
+    if a.azienda_id is not None:
+        # con l'azienda del grafico, non con quella corrente di chi guarda (finiva sotto il titolo dell'altra)
+        from core.azienda import consentite
+        from .strumenti import ErroreStrumento
+        if a.azienda_id not in {x.pk for x in consentite(request.user)}:
+            raise ErroreStrumento(f"è dell'azienda «{a.azienda}», che non è tra le tue.")
+    return artifact.calcola(a.spec, Contesto(utente=request.user, azienda=azienda))
 
 
 @login_required

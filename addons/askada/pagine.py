@@ -81,8 +81,10 @@ def chiedi(request):
         return HttpResponse(format_html('<p class="ui-alert ui-alert-warning" role="alert">{}</p>', motivo))
     if conversazione is None:
         nome = f"{titolo or 'Chiedi ad Ada'} · {' '.join(testo.split())}"
+        # nell'area corrente, come la voce: istruzioni e record dell'area, e il controllo sull'azienda della chat
         conversazione = Conversazione.objects.create(utente=request.user, ambito=_app(url, request.user), titolo_generato=True,
-                                                     titolo=nome[:117] + ("…" if len(nome) > 117 else ""))
+                                                     titolo=nome[:117] + ("…" if len(nome) > 117 else ""),
+                                                     progetto=aree.corrente(request.user, getattr(request, "azienda", None)))
     from ai import riservatezza
     if (motivo := riservatezza.motivo_pagina(url, getattr(request, "azienda", None))):   # la pagina va nel messaggio
         riservatezza.segna(conversazione, motivo)

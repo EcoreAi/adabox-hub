@@ -249,7 +249,7 @@ registra(Strumento(
     {"type": "object", "properties": {"id": {"type": "integer", "description": "id del documento"},
                                       "pagina": {"type": "integer", "description": "blocco da leggere, da 1"},
                                       "pagina_pdf": {"type": "integer", "description": "solo PDF: parti da questa pagina del file"}},
-     "required": ["id"]}, leggi_documento, app="documenti"))
+     "required": ["id"]}, leggi_documento, app="documenti", ovunque=True))
 registra(Strumento(
     "leggi_foglio", "Le righe di un file Excel o CSV dell'app Documenti (prima riga = intestazione), con un filtro di "
                     "testo facoltativo. Per i numeri su tante righe, riassumi o chiedi un grafico dalle viste.",
@@ -257,4 +257,4 @@ registra(Strumento(
                                       "foglio": {"type": "string", "description": "nome del foglio (default il primo)"},
                                       "testo": {"type": "string", "description": "solo le righe che lo contengono"},
                                       "limite": {"type": "integer", "description": f"righe (max {MAX_RIGHE_FOGLIO})"}},
-     "required": ["id"]}, leggi_foglio, app="documenti"))
+     "required": ["id"]}, leggi_foglio, app="documenti", ovunque=True))

@@ -84,6 +84,11 @@ def costruisci(contesto, nome="", istruzioni="", quando="giorni", alle="", giorn
                     ogni_ore=_intero(ogni_ore, "ogni_ore", 1, 168),
                     minuti_prima=_intero(minuti_prima, "minuti_prima", 5, 1440),
                     in_discuss=bool(in_discuss), per_email=bool(per_email), web=web is True)
+    progetto = getattr(contesto.conversazione, "progetto", None)
+    if progetto is not None and contesto.azienda is not None and progetto.azienda_id == contesto.azienda.pk:
+        from .. import aree                            # creata parlando in un'area: gira con le istruzioni e i record dell'area
+        if aree.puo_vedere(contesto.utente, progetto):
+            p.progetto = progetto
     p.prossima = calcola_prossima(p)
     return p
 

@@ -5,6 +5,26 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-11-29
 
+- **Assistente: i difetti piccoli della revisione** — AI 1.67.0, Chiedi ad Ada 1.0.3 (nessuna migrazione).
+  - **Rigenera** tornava al punto sbagliato dopo un richiamo dei controlli a fine risposta (contava il richiamo come
+    una domanda) e toglieva dalla storia il turno prima; e la domanda rigenerata perdeva gli esiti delle modifiche
+    confermate prima (Ada poteva riproporle) e la pagina da cui era nata la chat in «Chiedi ad Ada».
+  - **Una risposta fermata** risultava gratis: l'uso arriva solo a fine risposta. Ora si addebita una stima (segnata
+    come tale), che conta anche nel tetto mensile. Una cache con prezzo 0 si contava al prezzo dell'input: ora 0 vuol
+    dire gratis, e il prezzo dell'input vale solo con il campo vuoto (**da controllare** nel catalogo dei modelli: chi
+    aveva messo 0 per «non so» lo svuoti).
+  - **Una chat eliminata mentre Ada risponde** lasciava il turno «in corso» per sempre.
+  - **Attività prima degli eventi:** un evento la cui preparazione era rimandata (chat occupata) o fallita non si
+    preparava più. Un'attività creata parlando in un'area di lavoro ora sta in quell'area (istruzioni e record).
+  - **Grafici e tabelle condivisi** si ricalcolavano con l'azienda corrente di chi guarda, sotto il titolo dell'altra:
+    ora con l'azienda del grafico, se chi guarda ci lavora; altrimenti non si ricalcolano.
+  - **Chat limitate a un'app:** Ada trovava i documenti ma non poteva leggerli.
+  - **Azioni su molti record:** il controllo «il record è cambiato dopo la proposta» guardava solo i primi 10.
+    Le proposte di massa ancora da confermare al momento dell'aggiornamento vanno rifatte.
+  - **Link tra parentesi angolari** (`<https://…>`) uscivano rotti; **pagine web dentro un modulo** (molti siti
+    istituzionali) non si leggevano.
+  - **«Chiedi ad Ada»** apriva le chat fuori da ogni area: ora nell'area corrente, come la voce.
+
 - **Assistente: i ricordi** — AI 1.66.0 (nessuna migrazione).
   - **A voce i ricordi si confermano dicendo sì.** La pagina vocale non ha il bottone delle proposte: «ricordati
     che…» preparava una proposta che restava lì. Ora Ada ripete il testo esatto e chiede conferma; il «sì» (o il «no»)

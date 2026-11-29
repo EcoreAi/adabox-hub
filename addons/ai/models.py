@@ -205,8 +205,9 @@ class Modello(models.Model):
         from decimal import Decimal
         milione = Decimal(1_000_000)
         voci = [(uso.get("input", 0), self.prezzo_input), (uso.get("output", 0), self.prezzo_output),
-                (uso.get("cache_scrittura", 0), self.prezzo_cache_scrittura or self.prezzo_input),
-                (uso.get("cache_lettura", 0), self.prezzo_cache_lettura or self.prezzo_input)]
+                # un prezzo 0 (cache gratuita) è un prezzo: solo senza prezzo vale quello dell'input
+                (uso.get("cache_scrittura", 0), self.prezzo_input if self.prezzo_cache_scrittura is None else self.prezzo_cache_scrittura),
+                (uso.get("cache_lettura", 0), self.prezzo_input if self.prezzo_cache_lettura is None else self.prezzo_cache_lettura)]
         return sum((Decimal(n) * (p or 0) / milione for n, p in voci), Decimal(0))
 
 

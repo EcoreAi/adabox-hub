@@ -18,6 +18,8 @@ CORSIVO = re.compile(r"(?<![\w*])\*(?!\s)(.{1,300}?)(?<!\s)\*(?![\w*])|(?<!\w)_(
 # Uno spazio dopo la parentesi («[testo]( /url)», lo scrive qualche modello) è ammesso: prima restava il testo grezzo.
 LINK = re.compile(r"\[([^\]\[\n]+)\]\( ?(https?://[^\s)\x00]+|/(?![/\\])[^\s)\x00]*)\)")
 URL = re.compile(r"(?<![\"'=>])\bhttps?://[^\s<\x00]+[^\s<\x00.,;:!?)\]'\"]")
+# <https://…> (già passato da escape: &lt;…&gt;): diventava un link con «&gt» nell'indirizzo
+TRA_ANGOLARI = re.compile(r"&lt;(https?://(?:(?!&gt;)[^\s<\x00])+)&gt;")
 SEPARATORE = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$")
 TITOLO = re.compile(r"^(#{1,4})\s+(.*)$")
 # alcuni modelli scrivono il grafico come immagine Markdown: il grafico è già sotto la risposta, il segnaposto si toglie
@@ -74,6 +76,8 @@ def _in_linea(testo):
     testo = CODICE.sub(lambda m: proteggi(f"<code>{m.group(1)}</code>"), testo)
     testo = LINK.sub(lambda m: proteggi(f'<a href="{m.group(2)}" target="_blank" rel="noopener noreferrer">'
                                         f'{m.group(1)}</a>'), testo)
+    testo = TRA_ANGOLARI.sub(lambda m: proteggi(f'<a href="{m.group(1)}" target="_blank" rel="noopener noreferrer">'
+                                                f'{m.group(1)}</a>'), testo)
     testo = URL.sub(lambda m: proteggi(f'<a href="{m.group(0)}" target="_blank" rel="noopener noreferrer">'
                                        f'{m.group(0)}</a>'), testo)
     testo = GRASSETTO.sub(r"<strong>\1</strong>", testo)

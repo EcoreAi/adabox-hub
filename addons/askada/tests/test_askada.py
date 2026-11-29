@@ -118,3 +118,12 @@ def test_il_web_e_spento_finche_l_azienda_non_lo_accende(scena, client):
     with finto.con_copione([["Ecco."]]):
         client.post("/askada/chiedi/", {"testo": "E le norme?", "url": "/dashboard/", "titolo": "Dashboard"})
     assert Turno.objects.filter(compito="chat").latest("pk").web is True
+
+
+def test_la_chat_nasce_nell_area_corrente(scena, client):
+    """Le chat di «Chiedi ad Ada» nascevano fuori da ogni area: niente istruzioni dell'area e, per chi ha più aziende,
+    nessun controllo sull'azienda della chat (revisione del 27/11/2026, memoria 9)."""
+    with finto.con_copione([["Ecco."]]):
+        client.post("/askada/chiedi/", {"testo": "Che cos'è?", "url": "/todo/attivita/", "titolo": "Attività"}, HTTP_HX_REQUEST="true")
+    c = Conversazione.objects.get()
+    assert c.progetto is not None and c.progetto.utente == scena

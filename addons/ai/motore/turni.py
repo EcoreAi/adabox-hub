@@ -20,7 +20,7 @@ from ..gateway import ChiamataStrumento, ErroreModello, Fine, Inizio, Testo, Uso
 from core import allegati as core_allegati
 
 from .. import allegati_chat, contesto_utente
-from ..models import Artifact, Evento, MessaggioChat, Proposta, Turno
+from ..models import Artifact, Conversazione, Evento, MessaggioChat, Proposta, Turno
 from . import prompt
 
 log = logging.getLogger("ai.motore")
@@ -84,6 +84,10 @@ def in_corso_di(conversazione):
     return conversazione.turni.filter(stato=Turno.IN_CORSO).exclude(compito__in=("titoli", "riassunti")).first()
 
 
+def compito_di(turno):
+    return getattr(turno, "compito", "chat")
+
+
 class NonSiPuoRipartire(Exception):
     """Il messaggio per l'utente: perché non si può rigenerare o modificare da quel punto."""
 
@@ -97,12 +101,21 @@ def riparti(conversazione, messaggio, testo, utente, azienda=None):
         if in_corso_di(conversazione) is not None:
             raise NonSiPuoRipartire("C'è già una risposta in corso: fermala o aspetta che finisca.")
         posizione = conversazione.messaggi.filter(ruolo=MessaggioChat.UTENTE, pk__lt=messaggio.pk).count()
-        domande = list(conversazione.eventi.filter(tipo=Evento.UTENTE).order_by("pk").values_list("pk", flat=True))
+        # i richiami dei controlli a fine risposta sono eventi dell'utente scritti dal codice, non domande
+        domande = list(conversazione.eventi.filter(tipo=Evento.UTENTE).exclude(dati__has_key="richiamo").order_by("pk")
+                       .values_list("pk", flat=True))
         if messaggio.ruolo != MessaggioChat.UTENTE or posizione >= len(domande):
             raise NonSiPuoRipartire("Da questo messaggio non si può ripartire.")
         da_togliere = conversazione.eventi.filter(pk__gte=domande[posizione])
         domanda = Evento.objects.filter(pk=domande[posizione]).select_related("turno").first()
         originale, conferma = domanda.turno, domanda.dati.get("immagini_confermate")
+        # ciò che la domanda aveva ricevuto con sé: gli esiti delle proposte decise prima (già segnati come comunicati,
+        # non tornerebbero più) e la nota di chi l'ha mandata («Chiedi ad Ada»: la pagina). Non la nota della voce:
+        # si rigenera dalla chat scritta.
+        esiti_prima = domanda.dati.get("esiti") or []
+        # solo dalle chat: la nota di una pianificata («l'utente non è presente») o di «Scrivi con Ada» non vale per il
+        # turno di chat che la rigenera
+        nota_prima = domanda.dati.get("nota_chiamante", "") if compito_di(originale) == "chat" and not getattr(originale, "voce", False) else ""
         compito, con_web = getattr(originale, "compito", "chat"), getattr(originale, "web", True)
         turni_tolti = set(da_togliere.exclude(turno=None).values_list("turno_id", flat=True))
         decise = Proposta.objects.filter(turno_id__in=turni_tolti)
@@ -119,12 +132,13 @@ def riparti(conversazione, messaggio, testo, utente, azienda=None):
     if compito == "ricerca":
         from .. import ricerca
         return avvia(conversazione, testo, utente, azienda, messaggio=messaggio, compito=compito, nota=ricerca.ISTRUZIONI,
-                     immagini_confermate=conferma)
-    return avvia(conversazione, testo, utente, azienda, messaggio=messaggio, web=con_web, immagini_confermate=conferma)
+                     immagini_confermate=conferma, esiti=esiti_prima)
+    return avvia(conversazione, testo, utente, azienda, messaggio=messaggio, web=con_web, immagini_confermate=conferma,
+                 nota=nota_prima, esiti=esiti_prima)
 
 
 def avvia(conversazione, testo, utente, azienda=None, compito="chat", sincrono=False, nota="", file=(), messaggio=None, web=True,
-          immagini_confermate=None, voce=False):
+          immagini_confermate=None, voce=False, esiti=None):
     """Registra la domanda e avvia il turno: in un thread, oppure nel processo stesso con `sincrono` (worker delle
     pianificate) o AI_TURNI_SINCRONI (test). `nota` va al modello nel <contesto>, non nella chat. `file`: gli allegati
     del messaggio, già controllati. `messaggio`: quello esistente, quando si riparte da lì."""
@@ -134,7 +148,8 @@ def avvia(conversazione, testo, utente, azienda=None, compito="chat", sincrono=F
         return in_corso
     with transaction.atomic():
         turno = Turno.objects.create(conversazione=conversazione, utente=utente, azienda=azienda, compito=compito, web=web, voce=voce)
-        esiti = proposte.da_comunicare(conversazione)
+        esiti = [*(esiti or []), *proposte.da_comunicare(conversazione)]
+        nota_chiamante = nota
         if messaggio is None:
             messaggio = MessaggioChat.objects.create(conversazione=conversazione, ruolo=MessaggioChat.UTENTE, testo=testo)
         for f in file:
@@ -151,7 +166,8 @@ def avvia(conversazione, testo, utente, azienda=None, compito="chat", sincrono=F
             conferma = {"utente": utente.username, "quando": timezone.now().isoformat()}
         Evento.objects.create(conversazione=conversazione, turno=turno, tipo=Evento.UTENTE, dati={
             "ruolo": "utente", "testo": prompt.con_contesto(testo, utente, azienda, conversazione.ambito, esiti, nota),
-            **({"immagini": immagini} if immagini else {}), **({"immagini_confermate": conferma} if conferma else {})})
+            **({"immagini": immagini} if immagini else {}), **({"immagini_confermate": conferma} if conferma else {}),
+            **({"esiti": esiti} if esiti else {}), **({"nota_chiamante": nota_chiamante} if nota_chiamante else {})})
         if conferma:
             log.info("immagini verso il cloud confermate da %s (chat %s, allegati %s)", utente.username, conversazione.pk, immagini)
     if sincrono or getattr(settings, "AI_TURNI_SINCRONI", False):
@@ -189,6 +205,22 @@ def ferma_e_attendi(turno, secondi=None, intervallo=0.2):
 
 class _Fermati(Exception):
     pass
+
+
+CARATTERI_PER_TOKEN = 4
+TOKEN_PER_IMMAGINE = 1600                       # circa, per un'immagine da un megapixel
+
+
+def _stima_fermata(sistema, richiesta, strumenti, testo):
+    """L'uso stimato di una risposta fermata prima che il modello lo dicesse. Prompt e strumenti come lettura dalla
+    cache (sono il prefisso che si ripete: con i fornitori senza prezzo della cache vale quello dell'input); le immagini
+    a un costo fisso, non come il loro base64 (prima centinaia di migliaia di token per una foto)."""
+    import json
+    testi = [{k: v for k, v in m.items() if k != "immagini_dati"} for m in richiesta]
+    immagini = sum(len(m.get("immagini_dati") or []) for m in richiesta)
+    return {"input": len(json.dumps(testi, ensure_ascii=False, default=str)) // CARATTERI_PER_TOKEN + immagini * TOKEN_PER_IMMAGINE,
+            "cache_lettura": len(sistema + json.dumps(strumenti, ensure_ascii=False, default=str)) // CARATTERI_PER_TOKEN,
+            "output": max(1, len(testo) // CARATTERI_PER_TOKEN), "stimato": 1}
 
 
 TETTO_MENSILE = "il tetto di spesa mensile dell'assistente"
@@ -352,12 +384,13 @@ def _esegui(turno_id):
                 _chiudi(e, Turno.COMPLETATO, f"\n\n_Mi fermo qui: ho raggiunto {motivo}. {seguito}_")
                 return turno
             turno.passi = passo
-            modello, chiamate, fine = None, [], None
+            modello, chiamate, fine, usato = None, [], None, False
             testo_passo = []
+            richiesta = (messaggi_del_modello(conversazione, turno) if senza_immagini
+                         else allegati_chat.con_immagini(messaggi_del_modello(conversazione, turno))[0])
             try:
                 for pezzo in gateway(catena, protezione=e.protezione, sistema=sistema,
-                                     messaggi=(messaggi_del_modello(conversazione, turno) if senza_immagini
-                                               else allegati_chat.con_immagini(messaggi_del_modello(conversazione, turno))[0]),
+                                     messaggi=richiesta,
                                      strumenti=[s.definizione() for s in ammessi.values()],
                                      max_token=profilo.max_token, effort=profilo.effort):
                     if isinstance(pezzo, Inizio):
@@ -371,11 +404,22 @@ def _esegui(turno_id):
                         chiamate.append(pezzo)
                     elif isinstance(pezzo, Uso):
                         e.aggiungi_uso(modello, pezzo)
+                        usato = True
                     elif isinstance(pezzo, Fine):
                         fine = pezzo
             except _Fermati:
+                if modello is not None and not usato:
+                    # l'uso arriva solo a fine flusso: fermata a metà la risposta risultava gratis (e fuori dal tetto
+                    # mensile). Una stima, segnata come tale
+                    e.turno.addebita(modello, _stima_fermata(sistema, richiesta, [s.definizione() for s in ammessi.values()],
+                                                             "".join(testo_passo)))
                 _registra_parziale(turno, testo_passo)
                 _chiudi(e, Turno.FERMATO, "\n\n_Risposta interrotta._")
+                return turno
+            if not Conversazione.objects.filter(pk=conversazione.pk).exists():
+                # la chat è stata eliminata mentre Ada rispondeva: niente eventi né messaggi di una chat che non c'è
+                log.info("turno %s: chat %s eliminata durante la risposta", turno.pk, conversazione.pk)
+                _chiudi(e, Turno.INTERROTTO, errore="chat eliminata durante la risposta")
                 return turno
             # il costo di questo passo subito nel database: il tetto mensile lo vedono anche gli altri turni in corso,
             # e un turno che muore a metà (riavvio) non perde quello che ha già speso
@@ -531,6 +575,10 @@ def _chiudi(e, stato, coda="", errore=""):
     if coda:
         e.testo_turno.append(coda)
     testo = "".join(e.testo_turno).strip()
+    if turno.conversazione_id and not Conversazione.objects.filter(pk=turno.conversazione_id).exists():
+        # eliminata: il turno si chiude lo stesso, come le righe di costo che restano (segnali._restano_i_costi), senza
+        # testo né altro della conversazione
+        turno.conversazione, testo, turno.avanzamento, turno.provenienza = None, "", [], {}
     if stato == Turno.COMPLETATO and turno.conversazione_id:
         from .. import link_risposta                   # i link interni che non portano da nessuna parte restano testo
         try:

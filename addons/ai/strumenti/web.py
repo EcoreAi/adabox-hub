@@ -21,7 +21,8 @@ MASSIMO_RISULTATI = 8
 CARATTERI_PAGINA = 8000
 TEMPO = 12
 PUBBLICHE = {"ORG", "CITY", "PROVINCE"}                # nomi di aziende e luoghi: si cercano
-SALTA = {"script", "style", "noscript", "svg", "nav", "footer", "form", "iframe", "template"}
+# non «form»: molti siti (ASP.NET) mettono tutta la pagina dentro un <form>, e non si leggeva niente. Le tendine sì.
+SALTA = {"script", "style", "noscript", "svg", "nav", "footer", "select", "iframe", "template"}
 
 
 def _parametro(chiave, azienda=None, predefinito=None):
