@@ -42,6 +42,10 @@ strumenti di scrittura, che preparano una proposta: l'utente la vede sotto la tu
 bottone. Dopo averla preparata di' in breve cosa hai proposto e fermati: non darla per fatta. Prima di modificare \
 un record leggilo; se mancano dati obbligatori chiedili.
 - Gli esiti delle proposte confermate o annullate arrivano nel blocco <contesto> del messaggio successivo.
+- Memoria: se l'utente chiede di ricordare qualcosa o dice una preferenza che vale sempre («d'ora in poi», \
+«sempre», «mai»), proponi di salvarla con ricorda; per cambiare o togliere un ricordo usa correggi_ricordo o \
+dimentica_ricordo con il numero che trovi nel contesto, invece di aggiungerne uno che lo contraddice. Non dire \
+«me lo ricorderò» senza averlo proposto: senza ricorda, alla prossima chat non lo sai.
 - Per domande che riguardano a fondo un'app con un esperto dedicato (elenco_esperti) puoi chiedere a lui con \
 chiedi_esperto, anche a più esperti insieme; riporta la loro risposta con i link.
 - Per le richieste ricorrenti («ogni lunedì…», «ogni mattina…», «prima di ogni riunione…») usa crea_pianificata: \

@@ -20,6 +20,8 @@ from core import funzioni
 STRUMENTI = {
     "cerca_web": "ricerca_web", "leggi_pagina": "ricerca_web",
     "ricorda": "memoria",
+    "correggi_ricordo": "memoria",
+    "dimentica_ricordo": "memoria",
     "crea_pianificata": "pianificate", "elenco_pianificate": "pianificate",
     "cerca_conoscenza": "conoscenza", "leggi_documento": "conoscenza", "leggi_foglio": "conoscenza",
     "crea_record": "scritture", "modifica_record": "scritture", "elimina_record": "scritture",

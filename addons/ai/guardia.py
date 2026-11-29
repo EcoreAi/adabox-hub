@@ -211,3 +211,41 @@ def da_ricordare(turno, testo):
                 if not _detto(voce.get("segno"), testo) and voce["testo"] not in frasi and voce["testo"] not in (testo or ""):
                     frasi.append(str(voce["testo"])[:300])
     return frasi
+
+
+# ---------- «me lo ricorderò» senza ricorda ----------
+# Nelle sonde del 27/11 il modello diceva «da ora in poi ricorderò» senza chiamare ricorda: alla chat dopo non lo sa.
+# solo le promesse di ricordare per le prossime volte: «ho preso nota dell'appuntamento» non lo è
+PROMESSA = re.compile(r"\b(?:(?:lo|la|li|le|me lo|me la|te lo) )?(?:ricorderò|terrò a mente)\b|\bme lo (?:segno|annoto)\b|"
+                      r"\bda (?:ora|adesso|oggi) in poi (?:(?:lo|la|li|le|ti) )?(?:farò|userò|terrò|ricorderò|scriverò|"
+                      r"risponderò|metterò|darò)\b", re.IGNORECASE)
+APPENA_DECISA = 30                                    # minuti: un ricordo appena confermato o ancora da confermare
+MEMORIA = {"ricorda", "correggi_ricordo", "dimentica_ricordo"}
+RICHIAMO_RICORDO = ("Controllo automatico: hai detto che lo ricorderai, ma non hai usato lo strumento ricorda: senza, "
+                    "alla prossima chat non lo saprai. Se l'utente ti ha chiesto di ricordarlo, chiama ricorda (lo "
+                    "conferma lui); altrimenti non promettere di ricordarlo. Non scusarti e non citare questo controllo.")
+
+
+def promessa_senza_ricorda(turno, testo, ammessi):
+    """True se la risposta promette di ricordare, ricorda c'è, nel turno non è stato chiamato nessuno strumento della
+    memoria e nella chat non c'è un ricordo appena confermato o in attesa («Fatto, me lo ricorderò» dopo il sì). Solo in
+    chat: nelle pianificate nessuno potrebbe confermarlo."""
+    if turno.compito != "chat" or "ricorda" not in ammessi or not PROMESSA.search(testo or ""):
+        return False
+    from datetime import timedelta
+
+    from django.db.models import Q
+
+    from .models import Proposta
+    if Proposta.objects.filter(conversazione_id=turno.conversazione_id, strumento__in=MEMORIA).filter(
+            Q(stato=Proposta.IN_ATTESA) | Q(decisa__gte=turno.iniziato - timedelta(minutes=APPENA_DECISA))).exists():
+        return False
+    for ev in Evento.objects.filter(turno=turno, tipo=Evento.ASSISTENTE):
+        if any(b.get("nome") in MEMORIA for b in ev.dati.get("blocchi", []) if b.get("tipo") == "strumento"):
+            return False
+    return True
+
+
+def richiama_ricordo(conversazione, turno):
+    Evento.objects.create(conversazione=conversazione, turno=turno, tipo=Evento.UTENTE, dati={
+        "ruolo": "utente", "testo": RICHIAMO_RICORDO, "richiamo": True})

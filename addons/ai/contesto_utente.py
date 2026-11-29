@@ -1,4 +1,5 @@
 """Ciò che accompagna ogni messaggio oltre al testo: la memoria dell'utente e le istruzioni del progetto."""
+import re
 from itertools import takewhile
 
 from .models import MemoriaUtente
@@ -9,6 +10,8 @@ MASSIMO_CARATTERI = 3000
 
 INTESTAZIONE = "L'utente ti ha chiesto di ricordare:"
 CANCELLATI = "L'utente ha cancellato tutti i ricordi: non usare quelli dei messaggi precedenti."
+AGGIORNATO = "I ricordi sono cambiati: questo elenco sostituisce quello dei messaggi precedenti (ciò che manca non vale più)."
+NUMERO_E_DATA = re.compile(r"^- \(n\. \d+, [\d/]+\) ")
 
 
 def nota_memoria_per(conversazione, utente, azienda):
@@ -17,8 +20,17 @@ def nota_memoria_per(conversazione, utente, azienda):
     attuale = nota_memoria(utente, azienda)
     precedente = _ultima_memoria_vista(conversazione)
     if attuale:
-        return "" if attuale == precedente else attuale
+        if attuale == precedente:
+            return ""
+        # un elenco cambiato (ricordo tolto o corretto dalla pagina Memoria): il vecchio è ancora nei messaggi di prima.
+        # Se cambia solo la forma (numero e data, dal 29/11/2026) l'elenco si rimanda, ma senza dire che è cambiato.
+        cambiato = precedente and _testi(precedente) != _testi(attuale)
+        return f"{AGGIORNATO}\n{attuale}" if cambiato else attuale
     return CANCELLATI if precedente and precedente != CANCELLATI else ""
+
+
+def _testi(blocco):
+    return [NUMERO_E_DATA.sub("- ", riga) for riga in blocco.split("\n")[1:]]
 
 
 def _ultima_memoria_vista(conversazione):
@@ -45,11 +57,14 @@ def nota_memoria(utente, azienda):
     if azienda is None or not funzioni.attiva("memoria"):
         return ""
     righe, totale = [], 0
-    for testo in MemoriaUtente.objects.filter(utente=utente, azienda=azienda).order_by("-pk").values_list("testo", flat=True)[:MASSIMO_VOCI]:
-        totale += len(testo)
+    from django.utils import timezone
+    for pk, testo, creata in MemoriaUtente.objects.filter(utente=utente, azienda=azienda).order_by("-pk").values_list(
+            "pk", "testo", "creata")[:MASSIMO_VOCI]:
+        riga = f"- (n. {pk}, {timezone.localtime(creata):%d/%m/%Y}) {testo}"            # il numero per correggerlo
+        totale += len(riga)
         if totale > MASSIMO_CARATTERI:
             break
-        righe.append(f"- {testo}")
+        righe.append(riga)
     return INTESTAZIONE + "\n" + "\n".join(righe) if righe else ""
 
 

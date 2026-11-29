@@ -259,8 +259,13 @@ def solo_locali(catena, azienda=None):
     return restanti
 
 
+# Scrivono ricordi: un ricordo va nel contesto di ogni chat dopo, anche quelle a cui risponde un modello cloud (la
+# protezione maschera i nomi, non gli importi). Togliere un ricordo invece non porta fuori niente.
+SCRIVONO_RICORDI = {"ricorda", "correggi_ricordo"}
+
+
 def senza_uscite(ammessi, conversazione):
-    """In una chat riservata, via gli strumenti che portano testo fuori: web e sistemi esterni (MCP)."""
+    """In una chat riservata, via gli strumenti che portano testo fuori: web, sistemi esterni (MCP) e ricordi."""
     if not getattr(conversazione, "riservata", False):
         return ammessi
-    return {n: s for n, s in ammessi.items() if n not in USCITE and not n.startswith("mcp")}
+    return {n: s for n, s in ammessi.items() if n not in USCITE | SCRIVONO_RICORDI and not n.startswith("mcp")}

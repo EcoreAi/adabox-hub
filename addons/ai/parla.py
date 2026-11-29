@@ -5,6 +5,9 @@ domanda al motore della chat come un messaggio qualsiasi (la conversazione resta
 con una nota che chiede risposte brevi e parlate. Mentre la risposta si scrive il browser chiede l'audio un pezzo alla
 volta, indicando il tratto del testo del turno: il server legge solo il testo della risposta, mai un testo mandato dal
 browser, così il servizio di lettura (magari a pagamento) non legge altro."""
+import logging
+import re
+
 from django.contrib.auth.decorators import login_required, permission_required
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
@@ -13,17 +16,33 @@ from django.urls import reverse
 from core.decoratori import post_con_accesso
 from core import parametri
 
-from . import apertura, aree, funzioni, limiti, motore, voce
+from . import apertura, aree, funzioni, limiti, motore, proposte, voce
 from .models import Apertura, Conversazione, Turno
+
+log = logging.getLogger("ai.parla")
 
 NOTA_VOCE = (
     "L'utente si chiama {nome}. L'utente ti parla a voce dal telefono e ascolta la risposta letta ad alta voce. Rispondi in poche frasi brevi e "
     "parlate, come in una telefonata: niente tabelle, elenchi puntati, titoli, emoji, codice o link. Numeri, importi, "
     "date e orari scrivili in cifre (13:30, 1.250 €, 16/11): la lettura li pronuncia da sola. Se i risultati sono più di tre o quattro, dai il totale e i più importanti e chiedi se "
     "vuole il dettaglio. Per agenda, scadenze e attività parti da quello che deve ancora succedere; di quello già "
-    "passato di' solo quanti sono e chiedi se vuole sentirli. Prima di creare o modificare qualcosa ripeti in una "
-    "frase cosa farai e chiedi conferma. Se ti chiedono qualcosa che a voce non puoi fare (grafici, tabelle, documenti "
+    "passato di' solo quanti sono e chiedi se vuole sentirli. Per ricordare, correggere o dimenticare un ricordo usa "
+    "subito lo strumento e poi ripeti il testo e chiedi conferma: il sì dell'utente lo salva. Le altre modifiche "
+    "(creare o modificare record, bottoni) a voce le prepari, ripetendo prima in una frase cosa farai, e l'utente le "
+    "conferma nella chat: diglielo. Se ti chiedono qualcosa che a voce non puoi fare (grafici, tabelle, documenti "
     "lunghi, attività pianificate), dillo in una frase e suggerisci di aprire la chat con «Apri nella chat».")
+# «sì» e «no» detti dopo che Ada ha preparato un ricordo e ha chiesto conferma: solo una risposta secca, fatta di sole
+# parole di assenso (o di rifiuto). «Si può scrivere invece…», «Ok, ma cambia il testo» non sono un sì.
+PAROLE_SI = {"sì", "si", "certo", "certamente", "ok", "okay", "va", "bene", "d'accordo", "daccordo", "confermo", "conferma",
+             "esatto", "giusto", "perfetto", "procedi", "fallo", "salva", "salvalo", "ricordalo", "grazie", "pure", "benissimo"}
+PAROLE_NO = {"no", "annulla", "lascia", "stare", "perdere", "non", "serve", "importa", "farlo", "salvarlo", "ricordarlo",
+             "grazie", "niente", "lascia", "fa", "nulla"}
+MASSIMO_PAROLE = 6
+
+
+def _secca(testo, parole):
+    voci = re.findall(r"[\w']+", (testo or "").lower())
+    return 0 < len(voci) <= MASSIMO_PAROLE and all(v in parole for v in voci)
 # il saluto: la prima volta come in una telefonata, poi niente formule ripetute
 NOTA_PRIMO_TURNO = ("È l'inizio della conversazione: se l'utente ti saluta soltanto, rispondi «Ciao {nome}, come posso "
                     "aiutarti?»; se chiede già qualcosa, rispondi subito chiamandolo per nome.")
@@ -37,7 +56,7 @@ NOTA_INTERROTTA = ("Nel turno precedente l'utente ti ha interrotto mentre parlav
 STRUMENTI_VOCE = frozenset({
     "data_e_ora", "calendario_agenda", "misura", "cerca_record", "leggi_record", "aggrega_record", "elenco_viste", "descrivi_vista",
     "cerca_conoscenza", "leggi_documento", "comunicazioni_cerca", "comunicazioni_leggi", "comunicazioni_scrivi",
-    "crea_record", "modifica_record", "pianifica_attivita", "esegui_bottone", "ricorda", "previsione", "notifiche_leggi"})
+    "crea_record", "modifica_record", "pianifica_attivita", "esegui_bottone", "ricorda", "correggi_ricordo", "dimentica_ricordo", "previsione", "notifiche_leggi"})
 # Frasi d'attesa: «attimo» se la risposta tarda, le altre quando parte uno strumento, prima della risposta. Più
 # varianti per non ripetere sempre la stessa; la pagina ne sceglie una a caso (audio preparato una volta, poi in cache).
 FRASI = {"calendario": ["Ok, guardo il calendario.", "Vediamo l'agenda.", "Controllo gli appuntamenti."],
@@ -51,6 +70,29 @@ FRASE_PER_STRUMENTO = {"calendario_agenda": "calendario", "cerca_record": "dati"
                        "comunicazioni_leggi": "comunicazioni", "notifiche_leggi": "comunicazioni"}
 CARATTERI_PEZZO = 600                    # un pezzo da leggere: il browser li fa di 110-300 caratteri
 SENTITO_MASSIMO = 500
+
+
+def decidi_a_voce(conversazione, testo, utente, azienda):
+    """A voce non c'è il bottone: i ricordi che Ada ha preparato nella risposta precedente (e di cui ha chiesto
+    conferma ripetendo il testo) si confermano o si annullano con ciò che l'utente dice adesso. Lo decide il codice
+    dalle parole dell'utente, non il modello; solo i ricordi e solo quelli del turno subito prima. Le proposte decise."""
+    from .models import Proposta
+    from .strumenti import ErroreStrumento
+    ultimo = conversazione.turni.filter(compito="chat").exclude(stato=Turno.IN_CORSO).order_by("-pk").first()
+    if ultimo is None or not ultimo.voce or ultimo.stato != Turno.COMPLETATO:
+        return []                                      # una proposta della chat scritta si conferma con il bottone
+    in_attesa = list(Proposta.objects.filter(turno=ultimo, stato=Proposta.IN_ATTESA, azienda_id=getattr(azienda, "pk", None),
+                                             strumento__in=proposte.CONFERMABILI_A_VOCE))
+    decise = []
+    if _secca(testo, PAROLE_SI):
+        for p in in_attesa:
+            try:
+                decise.append(proposte.conferma(p, utente, azienda))
+            except ErroreStrumento:                    # non più confermabile: resta com'è, la risposta parte lo stesso
+                log.warning("proposta %s non confermata a voce", p.pk)
+    elif _secca(testo, PAROLE_NO):
+        decise = [proposte.annulla(p) for p in in_attesa]
+    return decise
 
 
 @login_required
@@ -236,6 +278,7 @@ def chiedi(request):
     if saluto is not None:
         apertura.segna_detta(saluto)                          # con la voce spenta è la risposta a dire che l'ha letta
     conversazione = None
+    esistente = not nuova or ripresa
     if not nuova:
         conversazione = get_object_or_404(Conversazione.objects.select_related("progetto__azienda"), pk=int(pk),
                                           utente=request.user, nascosta=False)
@@ -254,6 +297,8 @@ def chiedi(request):
         conversazione = Conversazione.objects.create(utente=request.user, progetto=aree.corrente(request.user, azienda),
                                                      titolo=titolo,
                                                      ambito=app if app in {a["slug"] for a in _app(request.user)} else "")
+    if esistente:
+        decidi_a_voce(conversazione, testo, request.user, azienda)     # prima della risposta: l'esito va nel contesto
     nome = apertura.nome_di(request.user)
     if saluto is not None:
         note = [NOTA_VOCE.format(nome=nome), apertura.nota(saluto, ripresa)]
