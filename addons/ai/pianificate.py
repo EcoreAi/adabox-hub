@@ -159,26 +159,40 @@ def esegui(p, evento=None):
         from .motore import compattazione
         compattazione.barriera(conversazione, "pianificata")
     testo = p.istruzioni if evento is None else f"{p.istruzioni}\n\nEvento: {evento['titolo']}"
-    turno = motore.avvia(conversazione, testo, p.utente, p.azienda, compito="pianificate", sincrono=True,
-                         nota=nota_per_il_modello(p, evento), web=p.web)
+    try:
+        turno = motore.avvia(conversazione, testo, p.utente, p.azienda, compito="pianificate", sincrono=True,
+                             nota=nota_per_il_modello(p, evento), web=p.web)
+    except Exception:
+        _da_rifare(p, evento)                          # l'evento non è stato preparato: alla prossima
+        raise
     turno.refresh_from_db()
     p.ultima = timezone.now()
     if turno.compito != "pianificate":                 # l'utente stava scrivendo nella stessa chat: si riprova
         p.prossima = timezone.now() + CONTROLLO_EVENTI
         p.esito = "Rimandata: la conversazione era occupata."
         p.save(update_fields=["ultima", "prossima", "esito"])
+        _da_rifare(p, evento)
         return turno
     if turno.stato == Turno.COMPLETATO:
         p.errori, p.esito = 0, f"Eseguita il {timezone.localtime(p.ultima):%d/%m/%Y alle %H:%M}."
         p.save(update_fields=["ultima", "errori", "esito"])
         consegna(p, turno)
     else:
+        _da_rifare(p, evento)
         p.errori += 1
         p.esito = f"Non riuscita: {turno.errore or turno.get_stato_display()}"[:300]
         p.save(update_fields=["ultima", "errori", "esito"])
         if p.errori >= Pianificata.MAX_ERRORI:
             _spegni(p, f"{Pianificata.MAX_ERRORI} esecuzioni non riuscite di fila. Ultimo errore: {p.esito}")
     return turno
+
+
+def _da_rifare(p, evento):
+    """L'evento non è stato preparato: torna tra quelli da fare (eventi_imminenti lo segna quando lo restituisce, prima
+    dell'esecuzione; senza, un'esecuzione rimandata o in errore lo saltava per sempre)."""
+    if evento is not None and evento.get("id") in (p.eventi_fatti or []):
+        p.eventi_fatti = [e for e in p.eventi_fatti if e != evento["id"]]
+        p.save(update_fields=["eventi_fatti"])
 
 
 def _spegni(p, motivo):

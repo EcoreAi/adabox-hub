@@ -361,7 +361,9 @@ def anteprima_azione(contesto, vista, azione, ids):
     rischio = getattr(metodo, "rischio", "scrittura")
     a = {"titolo": f"{etichetta}: {len(trovati)} {v.verbose_name_plural if len(trovati) != 1 else v.verbose_name}",
          "rischio": rischio, "dettagli": [{"campo": "Record", "dopo": str(o)} for o in trovati[:20]],
-         "impronta": {"hash": "".join(impronta_record(o)["hash"] for o in sorted(trovati, key=lambda o: o.pk))[:200]}}
+         # di tutti i record: si concatenava e si tagliava a 200 caratteri, e contavano solo i primi 10
+         "impronta": {"hash": hashlib.sha256("".join(impronta_record(o)["hash"] for o in sorted(trovati, key=lambda o: o.pk))
+                                             .encode()).hexdigest()}}
     if len(trovati) > 20:
         a["dettagli"].append({"campo": "Record", "dopo": f"… e altri {len(trovati) - 20}"})
     if rischio == "irreversibile":
