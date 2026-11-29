@@ -76,25 +76,29 @@ def test_esperto_in_sola_lettura_in_una_conversazione_interna(scena):
 
 
 def test_compattazione_delle_conversazioni_lunghe(scena, monkeypatch):
+    """Il riassunto si fa a risposta consegnata, per i messaggi successivi, e lascia interi gli ultimi due scambi."""
     conversazione = Conversazione.objects.create(utente=scena["capo"], titolo_generato=True)
     for i in range(3):
         with finto.con_copione([[f"Risposta {i}: " + "dati " * 200]]):
             _avvia(scena, conversazione, f"Domanda {i}")
-    monkeypatch.setattr(compattazione, "SOGLIA", 3000)                     # ora la parte conclusa è oltre
+    monkeypatch.setattr(compattazione, "SOGLIA", 3000)                     # ora la parte vecchia è oltre
     eventi_prima = Evento.objects.filter(conversazione=conversazione).count()
-    with finto.con_copione([["## Intento\nCapire i dati.\n## Dati\nRisposte 0-2."], ["Fatto."]]) as chiamate:
+    with finto.con_copione([["Fatto."], ["## Intento\nCapire i dati.\n## Dati\nRisposte 0-1."]]) as chiamate:
         turno = _avvia(scena, conversazione, "Domanda nuova")
+    risposta, riassunto_chiamata = chiamate
+    assert "Domanda 0" in risposta["messaggi"][0]["testo"]                  # la risposta con la storia intera
+    assert "Domanda 1" in riassunto_chiamata["messaggi"][0]["testo"] and "## Intento" in riassunto_chiamata["sistema"]
+    assert "Domanda 2" not in riassunto_chiamata["messaggi"][0]["testo"]    # gli ultimi due scambi restano interi
     riassunto = Evento.objects.get(tipo="riassunto")
-    assert "Domanda 2" in chiamate[0]["messaggi"][0]["testo"] and "## Intento" in chiamate[0]["sistema"]
-    messaggi = chiamate[1]["messaggi"]
-    assert len(messaggi) == 1 and messaggi[0]["testo"].startswith("<riassunto della conversazione precedente>")
-    assert "Risposte 0-2." in messaggi[0]["testo"] and messaggi[0]["testo"].endswith("Domanda nuova")
-    assert Evento.objects.filter(conversazione=conversazione).count() == eventi_prima + 3     # utente, riassunto, risp.
-    assert riassunto.dati["fino_a"] < Evento.objects.filter(turno=turno, tipo="utente").get().pk
-    assert Turno.objects.filter(compito="riassunti", stato="completato").exists()
-    with finto.con_copione([["Ancora."]]) as chiamate:                     # sotto soglia: si riparte dal riassunto
+    assert Evento.objects.filter(conversazione=conversazione).count() == eventi_prima + 3     # utente, risposta, riass.
+    assert riassunto.dati["fino_a"] < Evento.objects.filter(tipo="utente", dati__testo__endswith="Domanda 2").get().pk
+    turno.refresh_from_db()
+    assert Turno.objects.filter(compito="riassunti", stato="completato").exists() and turno.testo == "Fatto."
+    with finto.con_copione([["Ancora."]]) as chiamate:                     # si riparte dal riassunto
         _avvia(scena, conversazione, "Un'altra")
-    assert chiamate[0]["messaggi"][0]["testo"].startswith("<riassunto") and len(chiamate[0]["messaggi"]) == 3
+    messaggi = chiamate[0]["messaggi"]
+    assert messaggi[0]["testo"].startswith("<riassunto") and "Risposte 0-1." in messaggi[0]["testo"]
+    assert messaggi[0]["testo"].endswith("Domanda 2") and messaggi[-1]["testo"].endswith("Un'altra")
 
 
 def test_valutazione_con_le_domande_d_oro(scena, capsys):

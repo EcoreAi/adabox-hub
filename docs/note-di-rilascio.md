@@ -3,6 +3,28 @@
 Ciò che chi aggiorna un'istanza deve sapere: cambi di comportamento, azioni da fare, migrazioni. Il dettaglio è nei
 commit; qui solo ciò che si vede o che chiede un intervento.
 
+## 2026-11-29
+
+- **Assistente: le chat lunghe e le attività pianificate** — AI 1.64.0 (nessuna migrazione).
+  - **Il riassunto delle chat lunghe funziona con la protezione dei dati personali.** Il servizio riceveva la
+    trascrizione intera in una chiamata sola e dopo 30 secondi rinunciava: nessun riassunto è mai riuscito, la chat
+    continuava a crescere e a costare, e si riprovava a ogni messaggio. Ora i testi lunghi vanno al servizio a pezzi,
+    quattro alla volta (vale per ogni testo, anche un documento lungo incollato in chat). Dopo un tentativo fallito si
+    aspetta un quarto d'ora prima di riprovare.
+  - **Il riassunto si fa dopo la risposta**, per i messaggi successivi: prima si faceva all'inizio e chi aveva scritto
+    aspettava. Gli ultimi due scambi restano interi. A chi riassume si chiede di conservare anche istruzioni e preferenze
+    dette in chat, decisioni, allegati e documenti (con il numero per rileggerli); i risultati lunghi arrivano fino a
+    8.000 caratteri, con il segno del taglio. Al modello si dice che è una sintesi e che cifre e dettagli vanno riletti.
+    Sotto le risposte che lavorano su un riassunto compare «Dalla sintesi della chat». Una chat cresciuta molto (i
+    riassunti non riuscivano) si riassume a rate, un turno dopo l'altro, senza perdere l'inizio. Il riassunto non tocca
+    la mappa dei segnaposto della chat e non vale per il turno già partito; se intanto l'utente rigenera da un messaggio
+    precedente, non si salva.
+  - **Soglia secondo il modello.** Il riassunto scatta a 150.000 caratteri o a metà della finestra del modello che ha
+    risposto, se è più piccola (i modelli locali da 32.000 token perdevano l'inizio della chat ben prima).
+  - **Attività pianificate da capo a ogni esecuzione.** Lavoravano sempre nella stessa chat e il modello rileggeva
+    tutte le esecuzioni precedenti (nella demo da 15.000 a 199.000 token in undici giorni). Ora ogni esecuzione riparte
+    da zero; nella chat dell'attività si vedono ancora tutte.
+
 ## 2026-11-28
 
 - **Assistente: controlli a fine risposta** — AI 1.63.0 (nessuna migrazione; `collectstatic` per `parla.js`).

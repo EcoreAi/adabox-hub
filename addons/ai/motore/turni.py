@@ -45,10 +45,11 @@ MESSAGGI_ERRORE = {
 }
 
 
-def messaggi_del_modello(conversazione):
-    """La storia neutra per il gateway, dal log degli eventi (dall'ultimo riassunto, se la conversazione è lunga)."""
+def messaggi_del_modello(conversazione, turno=None):
+    """La storia neutra per il gateway, dal log degli eventi (dall'ultimo riassunto, se la conversazione è lunga; per
+    un turno, dall'ultimo fatto prima che cominciasse)."""
     from .compattazione import messaggi
-    return messaggi(conversazione)
+    return messaggi(conversazione, turno)
 
 
 def segna_interrotti(conversazione=None):
@@ -78,9 +79,9 @@ def _chiudi_chiamate_aperte(turno, motivo):
 
 
 def in_corso_di(conversazione):
-    """La risposta che l'utente sta aspettando. Il turno del titolo non conta: gira dopo la risposta, e se bloccasse la
-    chat il messaggio scritto in quel momento andrebbe perso."""
-    return conversazione.turni.filter(stato=Turno.IN_CORSO).exclude(compito="titoli").first()
+    """La risposta che l'utente sta aspettando. I turni del titolo e del riassunto non contano: girano dopo la risposta,
+    e se bloccassero la chat il messaggio scritto in quel momento andrebbe perso."""
+    return conversazione.turni.filter(stato=Turno.IN_CORSO).exclude(compito__in=("titoli", "riassunti")).first()
 
 
 class NonSiPuoRipartire(Exception):
@@ -322,7 +323,7 @@ def _esegui(turno_id):
             from .. import aiuto_testi
             ammessi = aiuto_testi.filtra_strumenti(ammessi)
         ammessi = riservatezza.senza_uscite(ammessi, conversazione)   # chat riservata: niente web né sistemi esterni
-        copia, con_immagine, nell_ultimo = allegati_chat.con_immagini(messaggi_del_modello(conversazione))
+        copia, con_immagine, nell_ultimo = allegati_chat.con_immagini(messaggi_del_modello(conversazione, turno))
         senza_immagini = False
         if con_immagine:
             confermate = _immagini_confermate(conversazione)
@@ -332,7 +333,7 @@ def _esegui(turno_id):
                 # l'immagine non può uscire: la descrive un modello sui nostri server e la descrizione (testo, mascherato
                 # come il resto) va al modello della chat, che tiene strumenti e dati del gestionale
                 _descrivi_in_locale(e, conversazione, copia, locali)
-                copia, con_immagine, nell_ultimo = allegati_chat.con_immagini(messaggi_del_modello(conversazione))
+                copia, con_immagine, nell_ultimo = allegati_chat.con_immagini(messaggi_del_modello(conversazione, turno))
         if con_immagine:
             if adatti:
                 catena = adatti
@@ -343,9 +344,6 @@ def _esegui(turno_id):
         sistema = prompt.sistema(assistente)
         contesto = strumenti.Contesto(utente=utente, azienda=turno.azienda, conversazione=conversazione, turno=turno, extra=e.extra)
         e.protezione = protezione.Protezione(conversazione)
-        from . import compattazione
-        if compattazione.se_serve(turno):
-            e.avanzamento({"strumento": "riassunto", "stato": "fatto", "passo": 0})
         for passo in range(1, e.passi + 1):
             motivo = e.oltre_budget()
             if motivo:
@@ -357,8 +355,8 @@ def _esegui(turno_id):
             testo_passo = []
             try:
                 for pezzo in gateway(catena, protezione=e.protezione, sistema=sistema,
-                                     messaggi=(messaggi_del_modello(conversazione) if senza_immagini
-                                               else allegati_chat.con_immagini(messaggi_del_modello(conversazione))[0]),
+                                     messaggi=(messaggi_del_modello(conversazione, turno) if senza_immagini
+                                               else allegati_chat.con_immagini(messaggi_del_modello(conversazione, turno))[0]),
                                      strumenti=[s.definizione() for s in ammessi.values()],
                                      max_token=profilo.max_token, effort=profilo.effort):
                     if isinstance(pezzo, Inizio):
@@ -565,3 +563,9 @@ def _chiudi(e, stato, coda="", errore=""):
             titoli.genera(turno.conversazione, turno.utente, turno.azienda)
         except Exception:                          # il titolo è un di più: non deve rompere il turno
             log.exception("titolo della conversazione %s", turno.conversazione_id)
+    if stato == Turno.COMPLETATO and turno.compito in ("chat", "ricerca") and turno.conversazione_id:
+        from . import compattazione                    # per i prossimi messaggi, a risposta consegnata
+        try:
+            compattazione.dopo_il_turno(turno)
+        except Exception:                          # il riassunto è un di più: la risposta è già consegnata
+            log.exception("riassunto della conversazione %s", turno.conversazione_id)
