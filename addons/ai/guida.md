@@ -130,6 +130,14 @@ procede solo se premi «Conferma».
 2. Ada ti mostra l'attività che preparerà: conferma.
 3. La ritrovi in [[icona ai-sveglia|Attività pianificate]], dove puoi cambiarla o fermarla.
 
+## Il giro guidato e i primi passi
+
+Vuoi rivedere la pagina un pezzo alla volta? [Rifai il giro guidato](url:ai:chat?giro=1).
+
+Nella barra a sinistra, [[icona icon-check|Primi passi]] è la lista delle prime cose da fare: si spuntano da sole
+quando le fai. Da lì trovi anche «Le tue preferenze»: di cosa ti occupi, come vuoi le risposte, del tu o del lei. Hai
+nascosto la lista? [Mostra di nuovo i primi passi](url:ai:chat?primi_passi=1).
+
 ## Chiedilo ad Ada
 
 Non sai come si fa una cosa in un'app? Chiedilo ad Ada: per le domande su come si usa AdaBox risponde da queste guide.
