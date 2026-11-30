@@ -200,3 +200,18 @@ def test_vinta_dopo_persa_ha_la_data_di_oggi_e_niente_motivo(client, commerciale
     client.post(f"/crm/opportunita/{o.pk}/bottone/segna_vinta/")
     o.refresh_from_db()
     assert (o.stato, o.chiusa_il, o.motivo_perdita) == ("vinta", timezone.localdate(), None)
+
+
+def test_etichette_e_motivi_di_perdita_hanno_la_loro_voce_di_menu(dati):
+    """Le pagine c'erano, ma senza voce di menu non si trovavano: chi configura il CRM non sapeva dove cambiarle."""
+    from core.registry import modules
+    responsabile = User.objects.create_user("capo", "capo@example.com", "x")
+    responsabile.groups.add(Group.objects.get(name="CRM / Responsabile"))
+    responsabile = User.objects.get(pk=responsabile.pk)
+    voci = {v["label"]: v["url"] for a in modules.app_visibili(responsabile) if a["slug"] == "crm" for v in a["menu"]}
+    assert voci.get("Etichette") == "/crm/etichette/" and voci.get("Motivi di perdita") == "/crm/motivi/"
+    commerciale = User.objects.create_user("sara2", "sara2@example.com", "x")
+    commerciale.groups.add(Group.objects.get(name="CRM / Commerciale"))
+    commerciale = User.objects.get(pk=commerciale.pk)
+    voci = {v["label"] for a in modules.app_visibili(commerciale) if a["slug"] == "crm" for v in a["menu"]}
+    assert not {"Etichette", "Motivi di perdita"} & voci
