@@ -226,3 +226,37 @@
     ricalcola();
   });
 })();
+
+
+/* Comportamenti dichiarati con attributi dati, al posto dei gestori in linea (on…=), che con la Content-Security-Policy
+   applicata non girerebbero: le conferme salterebbero e le tendine non invierebbero nulla.
+   - form[data-conferma]: chiede conferma prima di partire;
+   - form[data-azione-con="campo"]: mette nell'indirizzo il valore del campo al posto di «/0/»;
+   - select[data-invia-al-cambio]: invia il suo form alla scelta (con la conferma dell'opzione, se ce l'ha; senza
+     conferma torna a data-prima);
+   - input[data-filtra-righe]: mostra solo le righe tr[data-testo] che contengono il testo scritto. */
+document.addEventListener('submit', function (e) {
+  var f = e.target;
+  if (!(f instanceof HTMLFormElement)) return;
+  if (f.dataset.conferma && !window.confirm(f.dataset.conferma)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  if (f.dataset.azioneCon) {
+    var campo = f.elements[f.dataset.azioneCon];
+    if (campo && campo.value) f.action = f.action.replace('/0/', '/' + encodeURIComponent(campo.value) + '/');
+  }
+}, true);
+document.addEventListener('change', function (e) {
+  var s = e.target;
+  if (!(s instanceof HTMLSelectElement) || !('inviaAlCambio' in s.dataset) || !s.value) return;
+  var scelta = s.selectedOptions[0];
+  if (scelta && scelta.dataset.conferma && !window.confirm(scelta.dataset.conferma)) {
+    if ('prima' in s.dataset) s.value = s.dataset.prima;
+    return;
+  }
+  if (s.form) { if (s.form.requestSubmit) s.form.requestSubmit(); else s.form.submit(); }
+});
+document.addEventListener('input', function (e) {
+  var campo = e.target;
+  if (!(campo instanceof HTMLInputElement) || !('filtraRighe' in campo.dataset)) return;
+  var q = campo.value.toLowerCase().trim();
+  document.querySelectorAll('tr[data-testo]').forEach(function (r) { r.hidden = !!q && !r.dataset.testo.includes(q); });
+});

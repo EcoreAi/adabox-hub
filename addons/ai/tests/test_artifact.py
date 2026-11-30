@@ -55,7 +55,8 @@ def test_tabella_con_link_e_salvataggio(scena):
     assert a.dati["colonne"] == ["Azienda", "Provincia"] and a.dati["righe"] == [["Alfa Spa", "MI"],
                                                                                 ["Gamma Srl", "MI"]]
     pagina = scena["client"].get(f"/ai/chat/{scena['conversazione'].pk}/").content.decode()
-    assert f'href="/core/aziende/{scena["azienda"].pk}/"' in pagina and "Aziende di Milano" in pagina
+    # nella stessa finestra, con «Torna alla chat» (dal 30/11)
+    assert f'href="/core/aziende/{scena["azienda"].pk}/?da_chat={scena["conversazione"].pk}"' in pagina and "Aziende di Milano" in pagina
     r = scena["client"].post(f"/ai/artifact/{a.pk}/salva/", HTTP_HX_REQUEST="true")
     a.refresh_from_db()
     assert r.status_code == 200 and a.salvato and 'aria-pressed="true"' in r.content.decode()

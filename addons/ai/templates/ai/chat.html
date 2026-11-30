@@ -4,20 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% if conversazione %}{{ conversazione.titolo }}{% else %}Nuova chat{% endif %} · {{ theme.brand }}</title>
-  <script>document.documentElement.classList.add('js')</script>
-  {% if parla_telefono and not conversazione and not progetto_aperto %}<script>
-  /* Sul telefono la chat si apre con «Parla con Ada», come in adabox v2: la prima volta nella sessione e dopo mezz'ora
-     lontano. Dalla pagina vocale «Apri nella chat» riporta qui senza rimbalzare. */
-  (function () {
-    try {
-      if (!window.matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('scritta')) return;
-      var ora = Date.now(), ultima = Number(localStorage.getItem('ai-chat-ultima') || 0);
-      localStorage.setItem('ai-chat-ultima', String(ora));
-      if (sessionStorage.getItem('ai-parla-vista') && ora - ultima < 30 * 60 * 1000) return;
-      location.replace('{% url "ai:parla" %}');
-    } catch (e) { /* senza storage resta la chat scritta */ }
-  })();
-  </script>{% endif %}
+  <script src="{% statico 'theme/js.js' %}"></script>
+  {% if parla_telefono and not conversazione and not progetto_aperto %}<script src="{% statico 'ai/apri_parla.js' %}" data-parla="{% url 'ai:parla' %}"></script>{% endif %}
   <link rel="stylesheet" href="{% statico 'theme/ui.css' %}">
   <link rel="stylesheet" href="{% statico 'ai/chat.css' %}">
   <link rel="icon" type="image/svg+xml" href="{% url 'theme:favicon' %}">
@@ -67,7 +55,7 @@
       {% if ricevuti.totale %}
       <details class="ai-preferiti-gruppo" data-filtra-gruppo open><summary>Condivisi con me <span class="ai-conta">{{ ricevuti.totale }}</span></summary>
         <ul class="ai-elenco">{% for d in ricevuti.documenti %}<li data-cerca="{{ d.titolo }} {{ d.utente.first_name|default:d.utente.username }}"><a href="{% url 'ai:documento_condiviso' d.pk %}"><span class="ai-elenco-titolo">{{ d.titolo }}</span><span class="ai-elenco-data">Documento · da {{ d.utente.first_name|default:d.utente.username }}</span></a></li>{% endfor %}
-        {% for a in ricevuti.artifact %}<li data-cerca="{{ a.titolo }} {{ a.utente.first_name|default:a.utente.username }}"><a href="{% url 'ai:artifact' a.pk %}" target="_blank" rel="noopener"><span class="ai-elenco-titolo">{{ a.titolo }}</span><span class="ai-elenco-data">{{ a.get_tipo_display }} · da {{ a.utente.first_name|default:a.utente.username }}</span></a></li>{% endfor %}</ul></details>
+        {% for a in ricevuti.artifact %}<li data-cerca="{{ a.titolo }} {{ a.utente.first_name|default:a.utente.username }}"><a href="{% url 'ai:artifact' a.pk %}"><span class="ai-elenco-titolo">{{ a.titolo }}</span><span class="ai-elenco-data">{{ a.get_tipo_display }} · da {{ a.utente.first_name|default:a.utente.username }}</span></a></li>{% endfor %}</ul></details>
       {% endif %}
     </section>
     <section data-contenuto="progetti" data-filtra hidden>
@@ -126,7 +114,7 @@
           {% if conversazione.riservata %}<span class="ai-chip is-protetto" title="Motivo: {{ conversazione.riservata_motivo }}. Da qui risponde solo un modello sui vostri server."><svg aria-hidden="true"><use href="#icon-lock"/></svg>Riservata · solo modelli locali</span>{% endif %}
           <span class="ai-spazio"></span>
           {% if not sola_lettura %}
-          {% if not conversazione.riservata %}<form method="post" action="{% url 'ai:riservata' conversazione.pk %}" onsubmit="return confirm('Rendere riservata questa chat? Da qui risponderanno solo modelli locali, e non si torna indietro.')">{% csrf_token %}<button type="submit" class="ai-azione" data-tip="Rendi riservata: solo modelli locali" aria-label="Rendi riservata la chat"><svg><use href="#icon-lock"/></svg></button></form>{% endif %}
+          {% if not conversazione.riservata %}<form method="post" action="{% url 'ai:riservata' conversazione.pk %}" data-conferma="Rendere riservata questa chat? Da qui risponderanno solo modelli locali, e non si torna indietro.">{% csrf_token %}<button type="submit" class="ai-azione" data-tip="Rendi riservata: solo modelli locali" aria-label="Rendi riservata la chat"><svg><use href="#icon-lock"/></svg></button></form>{% endif %}
           {% if puo_condividere %}<form method="post" action="{% url 'ai:condividi_chat' conversazione.pk %}">{% csrf_token %}<button type="submit" class="ai-azione{% if conversazione.condivisa %} is-preferita{% endif %}" aria-pressed="{{ conversazione.condivisa|yesno:'true,false' }}" data-tip="{% if conversazione.condivisa %}Condivisa con l'area: torna privata{% else %}Condividi con l'area di lavoro (gli altri membri la leggono){% endif %}" aria-label="Condividi con l'area di lavoro"><svg><use href="#ai-persone"/></svg></button></form>{% endif %}
           <button type="button" class="ai-azione" data-apri-rinomina data-tip="Rinomina" aria-label="Rinomina la chat"><svg><use href="#icon-edit"/></svg></button>
           <a class="ai-azione" href="{% url 'ai:esporta' conversazione.pk %}" data-tip="Esporta in Markdown" aria-label="Esporta la chat"><svg><use href="#icon-download"/></svg></a>
@@ -134,7 +122,7 @@
             <button type="submit" class="ai-azione{% if conversazione.preferita %} is-preferita{% endif %}" aria-pressed="{{ conversazione.preferita|yesno:'true,false' }}"
                     data-tip="{% if conversazione.preferita %}Togli dalle preferite{% else %}Aggiungi alle preferite{% endif %}" aria-label="Preferita"><svg><use href="#ai-stella"/></svg></button>
           </form>
-          <form method="post" action="{% url 'ai:elimina' conversazione.pk %}" onsubmit="return confirm('Eliminare questa conversazione?')">{% csrf_token %}
+          <form method="post" action="{% url 'ai:elimina' conversazione.pk %}" data-conferma="Eliminare questa conversazione?">{% csrf_token %}
             <button type="submit" class="ai-azione" data-tip="Elimina" aria-label="Elimina la conversazione"><svg><use href="#icon-trash"/></svg></button>
           </form>
           {% endif %}
@@ -160,7 +148,7 @@
         <form class="ai-composer" method="post" enctype="multipart/form-data" hx-encoding="multipart/form-data"
               action="{% if conversazione %}{% url 'ai:invia_conversazione' conversazione.pk %}{% else %}{% url 'ai:invia' %}{% endif %}"
               hx-post="{% if conversazione %}{% url 'ai:invia_conversazione' conversazione.pk %}{% else %}{% url 'ai:invia' %}{% endif %}"
-              hx-target="#ai-messaggi" hx-swap="beforeend">
+              hx-target="#ai-messaggi" hx-swap="beforeend" hx-sync="this:drop">
           {% csrf_token %}
           <input type="hidden" name="ambito" value="{% if conversazione %}{{ conversazione.ambito }}{% else %}{{ ambito_nuova }}{% endif %}" data-ambito>
           {% if documento %}<input type="hidden" name="documento" value="{{ documento.pk }}">{% endif %}
@@ -295,6 +283,7 @@
 </div>
 <script src="{% statico 'theme/vendor/htmx.min.js' %}" defer></script>
 <script src="{% statico 'theme/ui.js' %}"></script>
+<script src="{% statico 'theme/rete.js' %}" defer></script>
 <script src="{% statico 'theme/vendor/chart.umd.js' %}" defer></script>
 <script src="{% statico 'core/grafici.js' %}" defer></script>
 <script src="{% statico 'ai/chat.js' %}" defer></script>

@@ -5,7 +5,7 @@
   {% if puo_creare %}<div class="ui-pagehead-actions"><a class="ui-btn ui-btn-secondary" href="{% url 'ai:progetti_nuovo' %}"><svg><use href="#icon-plus"/></svg> Nuova area di lavoro</a></div>{% endif %}</div>
 {% if da_collegare and perms.ai.change_progettochat %}
 <section class="ui-card is-revealed ui-section"><div class="ui-card-body">
-  <form method="post" class="ar-collega" onsubmit="this.action=this.action.replace('/0/', '/' + this.area.value + '/')" action="{% url 'ai:collega_app' 0 %}">{% csrf_token %}
+  <form method="post" class="ar-collega" data-azione-con="area" action="{% url 'ai:collega_app' 0 %}">{% csrf_token %}
     <input type="hidden" name="app" value="{{ slug }}"><input type="hidden" name="da" value="{{ request.path }}">
     <label class="ui-label" for="ar-area">Collega una tua area a {{ nome_app }}</label>
     <select class="ui-input" id="ar-area" name="area">{% for a in da_collegare %}<option value="{{ a.pk }}">{{ a.nome }}{% if a.personale %} · personale{% endif %}</option>{% endfor %}</select>

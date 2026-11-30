@@ -83,8 +83,31 @@
   input.addEventListener('input', aggiorna);
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      // sul telefono Invio va a capo, come in ogni app di messaggi: si invia con il bottone
+      if (window.matchMedia && window.matchMedia('(pointer: coarse) and (hover: none) and (max-width: 820px)').matches) return;
       e.preventDefault();
+      // tenuto premuto, o premuto di nuovo mentre il messaggio parte: una richiesta sola (prima nella chat nuova
+      // nascevano due chat uguali, con due risposte pagate)
+      if (e.repeat || invia.disabled) return;
       if (input.value.trim() || (campoFile && campoFile.files.length)) form.requestSubmit();
+    }
+  });
+
+  // --- bozza: ciò che si sta scrivendo resta, per conversazione, se l'invio porta all'accesso (sessione scaduta) o
+  // la pagina si ricarica; si toglie quando il messaggio è partito ---
+  const chiaveBozza = `ai-bozza-${form.getAttribute('action') || ''}`;
+  try {
+    const bozza = sessionStorage.getItem(chiaveBozza);
+    if (bozza && !input.value) { input.value = bozza; aggiorna(); }
+  } catch (err) { /* senza storage niente bozza */ }
+  input.addEventListener('input', () => { try { sessionStorage.setItem(chiaveBozza, input.value); } catch (err) { /* idem */ } });
+  form.addEventListener('htmx:afterRequest', (e) => {
+    // partito: 200 con il messaggio, o la chat nuova aperta (204 verso la conversazione). Un rifiuto (204 con un
+    // avviso) o la pagina di accesso (sessione scaduta) tengono la bozza
+    const xhr = e.detail.xhr;
+    const verso = (xhr && xhr.getResponseHeader('HX-Redirect')) || '';
+    if (xhr && (xhr.status === 200 || (xhr.status === 204 && verso.includes('/ai/chat/')))) {
+      try { sessionStorage.removeItem(chiaveBozza); } catch (err) { /* idem */ }
     }
   });
 
@@ -429,12 +452,16 @@
       sorgente.close();
       document.dispatchEvent(new CustomEvent('ai:risposta-finita'));
       const dati = JSON.parse(e.data);
+      // in fondo solo se chi legge era già in fondo, e il cursore nel campo solo se non sta scrivendo altrove: prima a
+      // fine risposta la pagina tornava giù e il cursore saltava nel campo anche mentre si leggeva o si scriveva altro
+      const eraInFondo = scorri.scrollHeight - scorri.scrollTop - scorri.clientHeight < 120;
       if (dati.html) bolla.outerHTML = dati.html; else bolla.remove();
       if (window.htmx) window.htmx.process(messaggi);
       decora();
       aggiorna();
-      inFondo();
-      input.focus();
+      if (eraInFondo) inFondo();
+      const attivo = document.activeElement;
+      if (!attivo || attivo === document.body || attivo === input) input.focus();
     });
   };
   const seguiInCorso = () => messaggi.querySelectorAll('[data-flusso]').forEach(segui);

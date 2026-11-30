@@ -10,8 +10,8 @@
     <label class="ai-barra-area-etichetta" for="ai-area-scelta">Area</label>
     <select id="ai-area-scelta" class="ai-barra-area-scelta" name="{% if conversazione %}progetto{% else %}area{% endif %}" data-prima="{{ area.pk }}"
             aria-label="Area di lavoro della chat"
-            onchange="var o=this.selectedOptions[0]; if({% if conversazione %}o.dataset.condivisa{% else %}false{% endif %} && !confirm('Sposti la chat in un\'area condivisa: i membri potranno vederla se la condividi. Continuare?')){this.value=this.dataset.prima;return;} this.form.submit()">
-      {% for p in progetti %}<option value="{{ p.pk }}"{% if p.pk == area.pk %} selected{% endif %}{% if p.n_membri or p.utente_id != request.user.pk %} data-condivisa="1"{% endif %}>{{ p.nome }}{% if p.personale %} · personale{% elif p.n_membri or p.utente_id != request.user.pk %} · condivisa{% endif %}</option>{% endfor %}
+            data-invia-al-cambio>
+      {% for p in progetti %}<option value="{{ p.pk }}"{% if p.pk == area.pk %} selected{% endif %}{% if p.n_membri or p.utente_id != request.user.pk %} data-condivisa="1"{% if conversazione %} data-conferma="Sposti la chat in un'area condivisa: i membri potranno vederla se la condividi. Continuare?"{% endif %}{% endif %}>{{ p.nome }}{% if p.personale %} · personale{% elif p.n_membri or p.utente_id != request.user.pk %} · condivisa{% endif %}</option>{% endfor %}
     </select>
   </form>
   <a class="ai-barra-area-apri" href="{% url 'ai:progetto' area.pk %}" data-tip="Apri l'area" aria-label="Apri l'area {{ area.nome }}">↗</a>

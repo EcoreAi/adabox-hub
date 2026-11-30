@@ -26,6 +26,14 @@ TITOLO = re.compile(r"^(#{1,4})\s+(.*)$")
 SEGNAPOSTO_ARTIFACT = re.compile(r"(?<![ \t])[ \t]*!\[[^\]\[\n]*\]\(artifact:\d+\)")
 
 
+def _link(etichetta, url, ritorno):
+    if url.startswith("/") and ritorno:
+        from .templatetags.ai import con_ritorno
+        return f'<a href="{escape(con_ritorno(unescape(url), ritorno))}">{etichetta}</a>'
+    return (f'<a href="{url}" target="_blank" rel="noopener noreferrer">{etichetta}</a>'
+            f'{_dominio_accanto(etichetta, url)}')
+
+
 def _dominio_accanto(etichetta, url):
     """Per un link esterno, il sito accanto al testo: il testo lo sceglie il modello, e un «scheda completa» può portare
     altrove (anche con dei dati nell'indirizzo). Niente per i link interni o se il testo dice già il sito."""
@@ -77,7 +85,7 @@ def sezioni(testo):
 SEGNAPOSTO = re.compile(r"\x00(\d+)\x00")
 
 
-def _in_linea(testo):
+def _in_linea(testo, ritorno=None):
     """Su testo già passato da escape. Codice e link si mettono da parte con segnaposto \\x00N\\x00 (grassetto e
     corsivo non devono toccarli): per questo i caratteri nulli del testo si tolgono prima, altrimenti uno scritto
     nella risposta varrebbe come segnaposto (e con un numero che non c'è la pagina andava in errore).
@@ -91,8 +99,7 @@ def _in_linea(testo):
         return f"\x00{len(segnaposti) - 1}\x00"
 
     testo = CODICE.sub(lambda m: proteggi(f"<code>{m.group(1)}</code>"), testo)
-    testo = LINK.sub(lambda m: proteggi(f'<a href="{m.group(2)}" target="_blank" rel="noopener noreferrer">'
-                                        f'{m.group(1)}</a>{_dominio_accanto(m.group(1), m.group(2))}'), testo)
+    testo = LINK.sub(lambda m: proteggi(_link(m.group(1), m.group(2), ritorno)), testo)
     testo = TRA_ANGOLARI.sub(lambda m: proteggi(f'<a href="{m.group(1)}" target="_blank" rel="noopener noreferrer">'
                                                 f'{m.group(1)}</a>'), testo)
     testo = URL.sub(lambda m: proteggi(f'<a href="{m.group(0)}" target="_blank" rel="noopener noreferrer">'
@@ -125,15 +132,17 @@ def _celle(riga):
     return [c.strip() for c in riga.strip().strip("|").split("|")]
 
 
-def rendi(testo, ancore=False):
-    """Con ancore=True i titoli hanno un id (le pagine della wiki: le citazioni puntano alla sezione)."""
+def rendi(testo, ancore=False, ritorno=None):
+    """Con ancore=True i titoli hanno un id (le pagine della wiki: le citazioni puntano alla sezione). Con `ritorno`
+    (la conversazione) i link interni si aprono nella stessa finestra con «← Torna alla chat» (?da_chat): prima tutti
+    i link si aprivano in una scheda nuova, contro la regola data. Quelli esterni restano in una scheda nuova."""
     righe = escape(SEGNAPOSTO_ARTIFACT.sub("", (testo or "").replace("\x00", ""))).replace("\r\n", "\n").split("\n")
     html, i, usate = [], 0, {}
     paragrafo = []
 
     def chiudi_paragrafo():
         if paragrafo:
-            html.append("<p>" + "<br>".join(_in_linea(r) for r in paragrafo) + "</p>")
+            html.append("<p>" + "<br>".join(_in_linea(r, ritorno) for r in paragrafo) + "</p>")
             paragrafo.clear()
 
     while i < len(righe):
@@ -153,7 +162,7 @@ def rendi(testo, ancore=False):
             chiudi_paragrafo()
             livello = min(len(titolo.group(1)) + 2, 6)
             id_ = f' id="{_ancora(unescape(titolo.group(2).strip()), usate)}"' if ancore else ""
-            html.append(f"<h{livello}{id_}>{_in_linea(titolo.group(2))}</h{livello}>")
+            html.append(f"<h{livello}{id_}>{_in_linea(titolo.group(2), ritorno)}</h{livello}>")
             i += 1
             continue
         if riga.strip().startswith("|") and i + 1 < len(righe) and SEPARATORE.match(righe[i + 1].strip()):
@@ -164,8 +173,8 @@ def rendi(testo, ancore=False):
                 corpo.append(_celle(righe[i]))
                 i += 1
             html.append('<div class="ai-tabella"><table><thead><tr>'
-                        + "".join(f"<th>{_in_linea(c)}</th>" for c in testa) + "</tr></thead><tbody>"
-                        + "".join("<tr>" + "".join(f"<td>{_in_linea(c)}</td>" for c in r) + "</tr>" for r in corpo)
+                        + "".join(f"<th>{_in_linea(c, ritorno)}</th>" for c in testa) + "</tr></thead><tbody>"
+                        + "".join("<tr>" + "".join(f"<td>{_in_linea(c, ritorno)}</td>" for c in r) + "</tr>" for r in corpo)
                         + "</tbody></table></div>")
             continue
         elenco = re.match(r"^\s*([-*]|\d+[.)])\s+(.*)$", riga)
@@ -175,7 +184,7 @@ def rendi(testo, ancore=False):
             voci = []
             while i < len(righe) and (m := re.match(r"^\s*([-*]|\d+[.)])\s+(.*)$", righe[i])) \
                     and m.group(1)[0].isdigit() == numerato:
-                voci.append(f"<li>{_in_linea(m.group(2))}</li>")
+                voci.append(f"<li>{_in_linea(m.group(2), ritorno)}</li>")
                 i += 1
             tag = "ol" if numerato else "ul"
             html.append(f"<{tag}>{''.join(voci)}</{tag}>")

@@ -28,7 +28,7 @@ def test_utente_loggato_vede_header_nav_e_footer():
     assert "Mario Rossi" in html
     assert "Ichnobyte" in html
     assert "theme/ui.css" in html and "theme/ui.js" in html
-    assert "classList.add('js')" in html
+    assert "theme/js.js" in html                   # la classe «js» da un file (niente script in linea: CSP)
 
 
 def test_anonimo_vede_solo_public_content():

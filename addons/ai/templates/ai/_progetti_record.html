@@ -7,7 +7,7 @@
     {% include "ai/_area_riquadro.html" %}
     {% empty %}<p class="ui-help">Nessuna area di lavoro collegata. Collegandone una, Ada conosce questo record in tutte le chat dell'area, e quello che ci nasce compare qui.</p>{% endfor %}
     {% if pr.liberi and perms.ai.change_progettochat %}
-    <form method="post" class="ui-form-row" style="margin-top:10px;align-items:center;gap:8px" onsubmit="this.action=this.action.replace('/0/', '/' + this.progetto.value + '/')" action="{% url 'ai:collega' 0 %}">{% csrf_token %}
+    <form method="post" class="ui-form-row" style="margin-top:10px;align-items:center;gap:8px" data-azione-con="progetto" action="{% url 'ai:collega' 0 %}">{% csrf_token %}
       <input type="hidden" name="ct" value="{{ pr.ct }}"><input type="hidden" name="record" value="{{ obj.pk }}"><input type="hidden" name="indietro" value="{{ request.get_full_path }}">
       <select class="ui-input" name="progetto" aria-label="Area di lavoro da collegare" style="max-width:280px">{% for p in pr.liberi %}<option value="{{ p.pk }}">{{ p.nome }}</option>{% endfor %}</select>
       <button type="submit" class="ui-btn ui-btn-ghost ui-btn-sm">Collega un'area che esiste già</button>
