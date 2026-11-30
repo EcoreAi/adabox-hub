@@ -58,8 +58,6 @@ def aliquota_per(contatto, prodotto, aliquota, data=None):
 
 
 def scorporo(prezzo, aliquota):
-    """Il prezzo senza IVA da uno IVA inclusa."""
-    from decimal import Decimal
-    if prezzo is None or aliquota is None or not aliquota.percentuale:
-        return prezzo
-    return (Decimal(prezzo) * 100 / (100 + aliquota.percentuale)).quantize(Decimal("0.0001"))
+    """Il prezzo senza IVA da uno IVA inclusa: sta in fiscale.calcoli (serve anche senza Fatturazione)."""
+    from fiscale.calcoli import scorporo as calcola
+    return calcola(prezzo, aliquota)

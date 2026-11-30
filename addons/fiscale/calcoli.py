@@ -11,6 +11,13 @@ def arrotonda(valore):
     return Decimal(valore or 0).quantize(CENTESIMO, rounding=ROUND_HALF_UP)
 
 
+def scorporo(prezzo, aliquota):
+    """Il prezzo senza IVA da uno IVA inclusa (per esempio da un listino al pubblico)."""
+    if prezzo is None or aliquota is None or not aliquota.percentuale:
+        return prezzo
+    return (Decimal(prezzo) * 100 / (100 + aliquota.percentuale)).quantize(Decimal("0.0001"))
+
+
 def importo_riga(quantita, prezzo, sconto=0):
     """Imponibile di una riga: quantità × prezzo, meno lo sconto percentuale, arrotondato al centesimo."""
     lordo = Decimal(quantita or 0) * Decimal(prezzo or 0)
