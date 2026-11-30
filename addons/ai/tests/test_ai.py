@@ -19,6 +19,12 @@ def utente(db, client):
 
 
 def test_pagina_vuota_a_tre_colonne(client, utente):
+    from django.utils import timezone
+
+    from ai import primo_accesso
+    s = primo_accesso.stato(utente)                  # chi ha già chiuso il benvenuto del primo accesso vede il saluto
+    s.benvenuto_chiuso = timezone.now()
+    s.save()
     html = client.get("/ai/chat/").content.decode()
     assert "Ciao, Chiara" in html and 'id="ai-pannello-sinistra" hidden' in html
     assert "data-larghezze" in html and 'data-larghezza="1100"' in html and "data-maniglia" in html    # larghezza della chat
