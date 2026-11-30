@@ -173,3 +173,30 @@ def test_aggiornare_il_modulo_non_cancella_i_colori_scelti(dati):
     call_command("loaddata", str(CARTELLA / "data" / "iniziali.json"), verbosity=0)
     assert FaseCrm.objects.get(vinta=True).colore == "rosa"
     assert EtichettaCrm.objects.get(nome="Rinnovo").colore == "indaco"
+
+
+# ---------- trovati scrivendo la guida del CRM ----------
+
+def test_persa_funziona_anche_su_un_opportunita_vinta(client, commerciale):
+    """«Persa» lasciava l'opportunità nella fase di vittoria: al salvataggio applica_fase la rimetteva vinta."""
+    from django.utils import timezone
+    o = _opp(fase=FaseCrm.objects.filter(vinta=True).first())
+    assert o.stato == "vinta"
+    client.post(f"/crm/opportunita/{o.pk}/bottone/segna_persa/")
+    o.refresh_from_db()
+    assert (o.stato, o.probabilita, o.chiusa_il) == ("persa", 0, timezone.localdate()) and not o.fase.vinta
+
+
+def test_vinta_dopo_persa_ha_la_data_di_oggi_e_niente_motivo(client, commerciale):
+    """«Vinta» su un'opportunità persa teneva la data di chiusura e il motivo della perdita."""
+    import datetime
+
+    from django.utils import timezone
+
+    from crm.models import MotivoPerdita
+    motivo = MotivoPerdita.objects.first() or MotivoPerdita.objects.create(nome="Prezzo troppo alto")
+    o = _opp()
+    Opportunita.objects.filter(pk=o.pk).update(stato="persa", probabilita=0, chiusa_il=datetime.date(2026, 1, 15), motivo_perdita=motivo)
+    client.post(f"/crm/opportunita/{o.pk}/bottone/segna_vinta/")
+    o.refresh_from_db()
+    assert (o.stato, o.chiusa_il, o.motivo_perdita) == ("vinta", timezone.localdate(), None)

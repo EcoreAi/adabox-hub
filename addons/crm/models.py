@@ -112,8 +112,9 @@ class Opportunita(AziendaMixin, ProprietaMixin):
         della fase, se il parametro lo prevede e la fase è cambiata."""
         cambiata = self.fase_id != self._fase_caricata
         if self.fase_id and self.fase.vinta:
+            if self.stato != self.VINTA:                 # appena vinta, anche da persa: chiusa oggi, senza motivo di perdita
+                self.chiusa_il, self.motivo_perdita = timezone.localdate(), None
             self.stato, self.probabilita = self.VINTA, 100
-            self.chiusa_il = self.chiusa_il or timezone.localdate()
         elif self.stato == self.VINTA:
             self.stato, self.chiusa_il = self.APERTA, None
         if cambiata and self.stato == self.APERTA and self.fase_id and _probabilita_dalla_fase(self.azienda_id):
@@ -124,7 +125,7 @@ class Opportunita(AziendaMixin, ProprietaMixin):
         if self.team_id is None and self.commerciale_id and self._state.adding:     # il team del commerciale
             self.team = TeamVendita.objects.filter(azienda_id=self.azienda_id, membri=self.commerciale_id, attivo=True).first()
         if kwargs.get("update_fields") is not None and "fase" in kwargs["update_fields"]:
-            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"stato", "probabilita", "chiusa_il"}
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"stato", "probabilita", "chiusa_il", "motivo_perdita"}
         super().save(*args, **kwargs)
         self._fase_caricata = self.fase_id
 

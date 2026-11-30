@@ -134,6 +134,8 @@ class OpportunitaView(ModelView):
     segna_vinta.short_description = "Vinta"
 
     def segna_persa(self, request, obj):
+        if obj.fase_id and obj.fase.vinta:              # fuori dalla fase di vittoria, se no il salvataggio la rimette vinta
+            obj.fase = FaseCrm.objects.filter(vinta=False).order_by("-ordine").first() or obj.fase
         obj.stato, obj.probabilita, obj.chiusa_il = Opportunita.PERSA, 0, timezone.localdate()
         self._salva(request, obj)
         return f"«{obj}» persa. Indica il motivo nella scheda."
