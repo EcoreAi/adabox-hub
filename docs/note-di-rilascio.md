@@ -5,6 +5,18 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-11-30
 
+- **Sicurezza della contabilità, primo gruppo** — Kernel 1.20.0, SDI 1.4.3 (migrazione `sdi.0006_pec_cifrata`), Pagamenti
+  online 1.1.2 (entrambi `min_core` 1.20). Ricaricare gunicorn dopo l'aggiornamento.
+  - **Pulsanti delle schede**: si premono solo quando la scheda li mostra. Un POST a un pulsante non disponibile in quello
+    stato o per quella persona risponde 403, come già la API e Ada.
+  - **«Carica file dello SDI»**: fatture e notifiche solo delle aziende in cui lavora chi carica (prima si cercavano fra
+    tutte le aziende dell'istanza). Una fattura emessa dall'azienda stessa non diventa più una fattura ricevuta. La
+    lettura della PEC non cambia.
+  - **Pagamenti online**: il livello «Lavoro» dei ruoli non riceve più «Pagamenti / Gestore» (fornitori e chiavi di
+    Stripe e PayPal); i gruppi «/ Gestore» contano come quelli «/ Responsabile». I ruoli si riallineano da soli
+    all'aggiornamento di Pagamenti online. La pagina del pagamento simulato vuole un indirizzo firmato.
+  - **Credenziali della PEC cifrate**: nuovo tipo di parametro «segreto» (cifrato, non si rilegge nelle Impostazioni,
+    vuoto tiene quello salvato); server di invio e casella della PEC lo usano e la migrazione cifra quelli già salvati.
 - **Le guide della contabilità** — SDI 1.4.2, Banca 1.4.1, Cassa 1.0.1, Analitica 1.0.1, IVA 1.0.2, Impostazioni fiscali
   1.1.2, Pagamenti online 1.1.1, Contratti ricorrenti 1.0.2, Distinte di pagamento 1.0.2, Finanziamenti 1.0.1 (nessuna
   migrazione). Nella pagina «Guida» e nel «?» delle loro pagine; Ada le usa per rispondere a «come si fa». Da rileggere
