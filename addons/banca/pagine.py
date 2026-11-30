@@ -14,6 +14,7 @@ from .models import Abbinamento, Conto, MovimentoBanca, RegolaMovimento
 
 PER_PAGINA = 40
 PERMESSO_ABBINA = "banca.add_abbinamento"
+PERMESSO_ATTIVE, PERMESSO_PASSIVE = "fatturazione.view_scadenza", "sdi.view_scadenzapassiva"
 
 
 def _movimento(request, pk):
@@ -33,7 +34,7 @@ def riconcilia(request):
     tutti = queryset(request, MovimentoBanca).filter(stato__in=(MovimentoBanca.DA_ABBINARE, MovimentoBanca.PARZIALE)).select_related("conto")
     if conto:
         tutti = tutti.filter(conto=conto)
-    attive, passive = motore.aperte_attive(request.azienda), motore.aperte_passive(request.azienda)
+    attive, passive = _aperte(request)
     storia = memoria.di(request.azienda)
     schede, sicuri = [], 0
     for m in tutti.order_by("-data", "-pk")[:PER_PAGINA]:
@@ -46,6 +47,13 @@ def riconcilia(request):
         "entrate": tutti.filter(importo__gt=0).aggregate(t=Sum("importo"))["t"] or 0, "uscite": tutti.filter(importo__lt=0).aggregate(t=Sum("importo"))["t"] or 0,
         "puo_abbinare": request.user.has_perm(PERMESSO_ABBINA), "categorie": _categorie(request),
         "regole": queryset(request, RegolaMovimento).filter(attiva=True).exists()})
+
+
+def _aperte(request):
+    """Le scadenze da proporre: delle fatture emesse e di quelle ricevute, solo se chi guarda può vederle."""
+    utente = request.user
+    return (motore.aperte_attive(request.azienda) if utente.has_perm(PERMESSO_ATTIVE) else [],
+            motore.aperte_passive(request.azienda) if utente.has_perm(PERMESSO_PASSIVE) else [])
 
 
 def _categorie(request):
@@ -92,11 +100,12 @@ def scegli(request, pk):
     """Quando il suggerimento non c'è: si cerca a mano la fattura, e si possono scegliere più scadenze per un unico bonifico."""
     m = _movimento(request, pk)
     testo = request.GET.get("q", "").strip()
+    attive, passive = _aperte(request)
     if m.importo > 0:
-        tutte = motore.aperte_attive(request.azienda)
+        tutte = attive
         filtro = lambda s: testo.lower() in f"{s.fattura.numero} {s.fattura.cliente.nome}".lower()      # noqa: E731
     else:
-        tutte = motore.aperte_passive(request.azienda)
+        tutte = passive
         filtro = lambda s: testo.lower() in f"{s.fattura.numero} {s.fattura.fornitore.nome}".lower()    # noqa: E731
     scelte = [motore._valuta(m, s, m.importo < 0) for s in tutte if not testo or filtro(s)]
     scelte.sort(key=lambda p: -p.punti)
