@@ -1068,7 +1068,10 @@ def _record_per_ada(request, valore, azienda=None):
                     riservatezza.motivo_record(vista, obj, azienda))
         modello = ContentType.objects.get_for_id(int(ct)).model_class()
         vista = registry.per_modello(modello) if modello else None
-        return (f"Un nuovo record di tipo {vista.verbose_name}", "") if vista and vista.has_add_permission(request) else ("", "")
+        if not vista or not vista.has_add_permission(request):
+            return "", ""
+        # un record nuovo è dell'app della sua vista: prima risultava sempre «non riservato»
+        return f"Un nuovo record di tipo {vista.verbose_name}", riservatezza.motivo_record(vista, modello(), azienda)
     except (Http404, PermissionDenied, ContentType.DoesNotExist):
         return "", ""
 

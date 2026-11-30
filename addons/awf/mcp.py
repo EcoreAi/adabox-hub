@@ -230,7 +230,7 @@ def chiama(nome, argomenti, meta):
     from ai.strumenti import Contesto
     contesto = Contesto(utente=agente.utente, azienda=azienda)
     from ai import riservatezza
-    if riservatezza.fonte_riservata(esposta.strumento.nome, argomenti, "", azienda, esposta.strumento.app):
+    if riservatezza.fonte_riservata(esposta.strumento.nome, argomenti, "", azienda, esposta.strumento.app, agente.utente):
         _registra(agente, esposta, argomenti, Chiamata.RIFIUTATA, "fonte riservata")
         return _risultato("Fonte riservata: si consulta solo dentro adabox, con modelli locali.",
                           {"stato": "fonte_riservata"}, errore=True)

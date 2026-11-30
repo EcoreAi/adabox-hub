@@ -351,7 +351,8 @@ def carica_registrazione(request, token):
     except allegati.AllegatoNonValido as e:
         return HttpResponse(str(e), status=422)
     with transaction.atomic():
-        r = Registrazione.objects.create(chiamata=p.chiamata, avviata_da=p.utente)
+        from .ia import azienda_per
+        r = Registrazione.objects.create(chiamata=p.chiamata, avviata_da=p.utente, azienda=azienda_per(request, p.utente))
         allegati.salva(r, file, p.utente)
         Chiamata.objects.filter(pk=p.chiamata_id).update(registrando=False)
         segnala(p.chiamata, "registra", si=False)

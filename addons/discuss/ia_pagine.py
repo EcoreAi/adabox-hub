@@ -22,7 +22,7 @@ def riassunto(request, pk):
     if request.method == "POST":
         ambito = request.POST.get("ambito") if request.POST.get("ambito") in dict(ia.AMBITI) else "oggi"
         if not Riassunto.objects.filter(canale=canale, utente=request.user, stato=Riassunto.IN_CORSO).exists():
-            r = Riassunto.objects.create(canale=canale, utente=request.user, ambito=ambito)
+            r = Riassunto.objects.create(canale=canale, utente=request.user, ambito=ambito, azienda=ia.azienda_per(request, request.user))
             lavori.accoda("discuss.ia.riassumi", riassunto=r.pk, max_tentativi=1)
     ultimo = Riassunto.objects.filter(canale=canale, utente=request.user).first()
     return render(request, "discuss/_pannello_riassunto.html", {"canale": canale, "r": ultimo, "ambiti": ia.AMBITI})

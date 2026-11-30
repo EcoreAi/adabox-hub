@@ -201,7 +201,7 @@ def chiama(collegamento, nome, argomenti):
         registra(Chiamata.RIFIUTATA, "app fuori dal collegamento")
         return Esito("Questa app non è tra quelle comprese nel collegamento: l'utente può aggiungerla ricollegando adabox.", errore=True)
     from ai import riservatezza
-    if riservatezza.fonte_riservata(nome, argomenti, "", collegamento.azienda, strumento.app):
+    if riservatezza.fonte_riservata(nome, argomenti, "", collegamento.azienda, strumento.app, getattr(collegamento, "utente", None)):
         registra(Chiamata.RIFIUTATA, "fonte riservata")
         return Esito(RISERVATA, errore=True)
 

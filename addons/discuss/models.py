@@ -275,6 +275,8 @@ class Riassunto(models.Model):
     IN_CORSO, PRONTO, ERRORE = "in_corso", "pronto", "errore"
     canale = models.ForeignKey(Canale, on_delete=models.CASCADE, related_name="riassunti")
     utente = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    # l'azienda di chi lo chiede: app riservate e tetto di spesa sono per azienda (senza, «discuss» non era mai riservata)
+    azienda = models.ForeignKey("core.Azienda", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     stato = models.CharField("stato", max_length=10, default=IN_CORSO)
     ambito = models.CharField("periodo", max_length=10, default="oggi")
     n_messaggi = models.PositiveIntegerField("messaggi letti", default=0)
@@ -293,6 +295,7 @@ class Registrazione(models.Model):
     TRASCRIVO, PRONTA, SOLO_AUDIO, ERRORE = "trascrivo", "pronta", "solo_audio", "errore"
     chiamata = models.ForeignKey(Chiamata, on_delete=models.CASCADE, related_name="registrazioni")
     avviata_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    azienda = models.ForeignKey("core.Azienda", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     stato = models.CharField("stato", max_length=10, default=TRASCRIVO)
     trascrizione = models.TextField("trascrizione", blank=True)
     sintesi = models.TextField("sintesi", blank=True)

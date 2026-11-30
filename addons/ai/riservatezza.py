@@ -110,15 +110,32 @@ def _motivo_viste_documenti(nome, argomenti, azienda):
     return "Documenti con cartelle riservate"
 
 
-def fonte_riservata(nome, argomenti, contenuto, azienda, app_strumento=""):
+def _aziende_lette(argomenti, pezzi, utente):
+    """Le aziende di un consolidato («aziende»: "tutte" o id) tra quelle dell'utente. [] se non è un consolidato o se
+    non si sa chi legge (allora conta l'azienda della chiamata: le aziende di tutti bloccherebbero ogni consolidato)."""
+    valori = [a.get("aziende") for a in [argomenti, *pezzi] if isinstance(a, dict) and a.get("aziende")]
+    if not valori or utente is None:
+        return []
+    from core.azienda import consentite
+    tutte = list(consentite(utente))
+    if any(v == "tutte" for v in valori):
+        return tutte
+    ids = {int(x) for v in valori for x in (v if isinstance(v, (list, tuple)) else str(v).split(",")) if str(x).strip().isdigit()}
+    return [a for a in tutte if a.pk in ids]
+
+
+def fonte_riservata(nome, argomenti, contenuto, azienda, app_strumento="", utente=None):
     """Il motivo per cui lo strumento `nome`, chiamato con `argomenti` e con risultato `contenuto`, ha letto una fonte
-    riservata; "" se non l'ha fatto. Chi chiama passa solo i risultati riusciti."""
+    riservata; "" se non l'ha fatto. Chi chiama passa solo i risultati riusciti. In un consolidato su più aziende
+    contano le app riservate di tutte quelle lette, non solo dell'azienda della chat."""
     argomenti = argomenti or {}
-    app = app_riservate(azienda)
+    # anche i pezzi di una dashboard (analisi_crea_dashboard): ognuno ha la sua vista o misura
+    pezzi = argomenti.get("pezzi") if isinstance(argomenti.get("pezzi"), list) else []
+    app = set(app_riservate(azienda))
+    for altra in _aziende_lette(argomenti, pezzi, utente):
+        app |= app_riservate(altra)
     if app:
         candidate = []
-        # anche i pezzi di una dashboard (analisi_crea_dashboard): ognuno ha la sua vista o misura
-        pezzi = argomenti.get("pezzi") if isinstance(argomenti.get("pezzi"), list) else []
         for a in [argomenti, *(p for p in pezzi if isinstance(p, dict))]:
             if isinstance(a.get("vista"), str):
                 candidate.append(a["vista"].partition(".")[0])
@@ -184,9 +201,10 @@ def filtra(catena, conversazione, azienda=None):
 
 # ---------- dati che entrano nella chat prima di qualunque strumento ----------
 
-PAGINE_DI_TUTTE = {"", "grafici", "riepilogo"}           # home, Analisi, riepilogo: dati di ogni app
+PAGINE_DI_TUTTE = {"", "grafici", "riepilogo"}           # home, Analisi, riepilogo: dati di ogni app (sono app)
 _PAGINA_DOCUMENTI = re.compile(r"^/documenti/(documenti|cartelle)/(\d+)")
-USCITE = {"cerca_web", "leggi_pagina"}                   # strumenti che portano testo fuori dal server
+# strumenti che portano testo fuori dal server (catalogo_agenti: il testo del modello va al negozio esterno)
+USCITE = {"cerca_web", "leggi_pagina", "catalogo_agenti", "richiedi_squadra", "stato_richieste_agenti"}
 
 
 def motivo_record(vista, obj, azienda):
@@ -202,6 +220,11 @@ def motivo_record(vista, obj, azienda):
     return f"cartella «{cartelle[pk]}»" if pk in cartelle else ""
 
 
+def _app_installate():
+    from core.registry import modules
+    return {slug.lower() for slug in modules.manifests_attivi()}
+
+
 def motivo_pagina(url, azienda):
     """Il motivo per cui una pagina (Chiedi ad Ada) mostra dati riservati; "" se non li mostra."""
     from urllib.parse import urlsplit
@@ -210,7 +233,9 @@ def motivo_pagina(url, azienda):
     app = app_riservate(azienda)
     if slug in app:
         return f"app «{slug}»"
-    if app and slug in PAGINE_DI_TUTTE:
+    # rovesciata: con delle app riservate, è libera solo la pagina di un'app non riservata. Dashboard, Cerca ovunque,
+    # Le mie attività, Approvazioni mostrano dati di tutte le app (prima l'elenco ne conosceva tre)
+    if app and (slug in PAGINE_DI_TUTTE or slug not in _app_installate()):
         return "pagina con dati di app riservate"
     if (m := _PAGINA_DOCUMENTI.match(percorso)):
         pk = int(m.group(2))
