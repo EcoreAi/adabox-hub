@@ -91,7 +91,7 @@ class OrdineView(ModelView):
         """Solo i bottoni che hanno senso nello stato del documento."""
         ammessi = {OrdineVendita.BOZZA: {"invia", "conferma", "annulla"},
                    OrdineVendita.INVIATO: {"invia", "conferma", "annulla", "riporta_in_bozza"},
-                   OrdineVendita.CONFERMATO: {"annulla"},
+                   OrdineVendita.CONFERMATO: {"invia", "annulla"},          # la conferma d'ordine al cliente
                    OrdineVendita.ANNULLATO: {"riporta_in_bozza"}}[obj.stato]
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in ammessi]
 
