@@ -141,3 +141,35 @@ def test_demo_e_dashboard(client, superuser, scena):
     assert all(o.totale > 0 for o in OrdineVendita.objects.all())
     schede = {s["slug"]: s for s in client.get("/dashboard/").context["schede"]}
     assert schede["vendite"]["kpi"][1]["valore"] == 2
+
+
+def test_l_ordine_confermato_si_manda_per_email(client, superuser, scena):
+    """Il testo «Invio dell'ordine al cliente» c'era, ma sugli ordini confermati «Invia per email» non compariva."""
+    azienda, cliente, monitor, _ = scena
+    o = OrdineVendita.objects.create(azienda=azienda, cliente=cliente, numero="PV/X/3")
+    RigaVendita.objects.create(ordine=o, prodotto=monitor)
+    client.post(f"/vendite/ordini/{o.pk}/bottone/conferma/")
+    o.refresh_from_db()
+    assert o.stato == "confermato"
+    assert "/bottone/invia/" in client.get(f"/vendite/ordini/{o.pk}/").content.decode()
+    mail.outbox.clear()
+    client.post(f"/vendite/ordini/{o.pk}/bottone/invia/")
+    o.refresh_from_db()
+    (email,) = mail.outbox
+    assert o.stato == "confermato" and email.to == ["ordini@rossi.it"] and o.numero_ordine in email.subject
+
+
+def test_listino_iva_inclusa_senza_fatturazione(scena, monkeypatch):
+    """Un listino «Prezzi IVA inclusa» si scorporava solo con la Fatturazione installata: senza, la riga teneva il prezzo
+    con l'IVA e l'IVA si aggiungeva di nuovo (totale gonfiato). Succede a chi vende con AdaBox e fattura altrove."""
+    from prodotti.models import Listino, PrezzoListino
+    from vendite import models as modelli_vendite
+    azienda, cliente, monitor, _ = scena
+    vero = modelli_vendite.apps.is_installed
+    monkeypatch.setattr(modelli_vendite.apps, "is_installed", lambda nome: nome != "fatturazione" and vero(nome))
+    pubblico = Listino.objects.create(azienda=azienda, nome="Pubblico", iva_inclusa=True)
+    PrezzoListino.objects.create(listino=pubblico, prodotto=monitor, prezzo=Decimal("244"))
+    o = OrdineVendita.objects.create(azienda=azienda, cliente=cliente, listino=pubblico)
+    riga = RigaVendita.objects.create(ordine=o, prodotto=monitor)
+    assert monitor.aliquota_iva.percentuale == 22
+    assert riga.prezzo == Decimal("200.0000")                         # 244 IVA inclusa = 200 + 22%

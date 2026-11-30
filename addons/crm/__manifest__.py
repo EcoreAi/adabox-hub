@@ -1,7 +1,7 @@
 {
     "name": "CRM",
     "summary": "Opportunità commerciali in pipeline, dal primo contatto al contratto",
-    "version": "1.5.1",
+    "version": "1.5.2",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Vendite",
     "depends": ["contatti"],
@@ -19,6 +19,8 @@
         {"label": "Obiettivi", "url_name": "crm:obiettivi_lista", "permission": "crm.view_obiettivovendita"},
         {"label": "Team di vendita", "url_name": "crm:team_lista", "permission": "crm.change_teamvendita"},
         {"label": "Fasi", "url_name": "crm:fasi_lista", "permission": "crm.change_fasecrm"},
+        {"label": "Etichette", "url_name": "crm:etichette_lista", "permission": "crm.change_etichettacrm"},
+        {"label": "Motivi di perdita", "url_name": "crm:motivi_lista", "permission": "crm.change_motivoperdita"},
         {"label": "Moduli del sito", "url_name": "crm:moduli_lista", "permission": "crm.change_moduloweb"},
     ],
     "groups": {

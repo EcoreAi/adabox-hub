@@ -79,7 +79,8 @@ provvigioni dei commerciali.
 1. Apri il preventivo, nello stato «Preventivo» o «Preventivo inviato», e premi «Conferma l'ordine».
 2. Lo stato diventa «Ordine confermato» e il documento prende il numero d'ordine (per esempio OV/2026/0004). Le righe
    opzionali che il cliente non ha scelto si tolgono.
-3. Da qui l'ordine non si modifica più: resta solo «Annulla».
+3. Da qui l'ordine non si modifica più. Con «Invia per email» mandi al cliente la conferma d'ordine, con il PDF
+   dell'ordine; con «Annulla» lo annulli.
 
 Se con questo ordine il cliente supera il suo fido, la scheda mostra il riquadro «Fido». Con «Da valutare» la conferma
 passa, con un avviso; con «Conferma bloccata» l'ordine non si conferma finché non si riduce quanto il cliente ha già

@@ -7,7 +7,8 @@ fiscali. Le altre app, come Vendite e Fatturazione, prendono i contatti da qui.
   contatto anche per codice, email, partita IVA, codice fiscale o città. La vista «Kanban» divide aziende e persone e su
   ogni scheda dice se il contatto è cliente, fornitore o non attivo. Nella scheda di un contatto ci sono anagrafica,
   recapiti, dati fiscali e altri indirizzi, e nelle aziende le persone che ci lavorano; «Scheda contatto» la stampa
-  in PDF.
+  in PDF. La sezione «Andamento» mostra la «Classe ABC» e il «Fatturato ultimi 12 mesi», ricalcolati ogni notte:
+  si leggono, non si cambiano.
 - [Categorie](url:contatti:categorie_lista): le etichette colorate con cui raggruppi i contatti, per esempio Prospect,
   Partner o Pubblica amministrazione. Le scegli nel campo «Categorie» del contatto e le usi come filtro nella lista.
 - [Segmenti](url:contatti:segmenti_lista): liste di contatti fatte con regole salvate (per esempio i clienti di alcune
@@ -94,7 +95,7 @@ Se il VIES non risponde, AdaBox te lo dice: riprova più tardi.
 Ada risponde con i contatti che puoi vedere tu: chiedile quanti sono, dove sono e chi ci lavora.
 
 > **Esempio.** «Quanti clienti abbiamo in provincia di Bari?» · «Trova i contatti senza email» · «Chi lavora presso
-> Rossi S.r.l.?» · «Quanti contatti ha il segmento Dormienti?»
+> Rossi S.r.l.?» · «Quanti contatti ha il segmento Dormienti?» · «Quali clienti sono in classe A?»
 
 ## Per chi amministra {permesso: core.change_parametro}
 

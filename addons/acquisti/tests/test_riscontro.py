@@ -402,3 +402,22 @@ def test_utente_senza_azienda_non_vede_le_pagine(client, scena):
     client.force_login(u)
     assert client.get("/acquisti/riordino/").status_code == 403
     assert client.get("/acquisti/valutazione/").status_code == 403
+
+
+def test_residuo_e_reso_solo_a_chi_lavora_in_magazzino(client, scena):
+    """«Ricevi ciò che manca» e «Reso al fornitore» creano un ricevimento e una consegna del Magazzino, ma chiedevano
+    solo il permesso di cambiare l'ordine: li vedeva (e li premeva) anche un buyer che il Magazzino non lo usa."""
+    azienda, _, _ = scena
+    o = _confermato(*scena)
+    _ricevi(o, 4)
+    buyer = User.objects.create_user("buyer2", "b2@example.com", "pass12345!")
+    buyer.user_permissions.add(*Permission.objects.filter(content_type__app_label="acquisti"))
+    buyer.profilo.aziende.add(azienda)
+    client.force_login(User.objects.get(pk=buyer.pk))
+    pagina = client.get(f"/acquisti/ordini/{o.pk}/").content.decode()
+    assert "bottone/rendi" not in pagina and "bottone/ricevi_residuo" not in pagina
+    buyer.user_permissions.add(*Permission.objects.filter(content_type__app_label="magazzino",
+                                                          codename__in=["add_ricevimento", "add_consegna", "view_ricevimento", "view_consegna"]))
+    client.force_login(User.objects.get(pk=buyer.pk))
+    pagina = client.get(f"/acquisti/ordini/{o.pk}/").content.decode()
+    assert "bottone/rendi" in pagina and "bottone/ricevi_residuo" in pagina

@@ -159,6 +159,7 @@ class OrdineAcquistoView(ModelView):
             return " ".join(e.messages)
         return redirect(reverse("magazzino:ricevimenti_dettaglio", args=[ricevimento.pk]))
     ricevi_residuo.short_description = "Ricevi ciò che manca"
+    ricevi_residuo.permission = "magazzino.add_ricevimento"      # crea un ricevimento del Magazzino
 
     def rendi(self, request, obj):
         try:
@@ -167,6 +168,7 @@ class OrdineAcquistoView(ModelView):
             return " ".join(e.messages)
         return redirect(reverse("magazzino:consegne_dettaglio", args=[reso.pk]))
     rendi.short_description = "Reso al fornitore"
+    rendi.permission = "magazzino.add_consegna"                  # crea la consegna di reso del Magazzino
 
     def annulla(self, request, obj):
         try:

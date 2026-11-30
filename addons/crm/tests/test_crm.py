@@ -173,3 +173,45 @@ def test_aggiornare_il_modulo_non_cancella_i_colori_scelti(dati):
     call_command("loaddata", str(CARTELLA / "data" / "iniziali.json"), verbosity=0)
     assert FaseCrm.objects.get(vinta=True).colore == "rosa"
     assert EtichettaCrm.objects.get(nome="Rinnovo").colore == "indaco"
+
+
+# ---------- trovati scrivendo la guida del CRM ----------
+
+def test_persa_funziona_anche_su_un_opportunita_vinta(client, commerciale):
+    """«Persa» lasciava l'opportunità nella fase di vittoria: al salvataggio applica_fase la rimetteva vinta."""
+    from django.utils import timezone
+    o = _opp(fase=FaseCrm.objects.filter(vinta=True).first())
+    assert o.stato == "vinta"
+    client.post(f"/crm/opportunita/{o.pk}/bottone/segna_persa/")
+    o.refresh_from_db()
+    assert (o.stato, o.probabilita, o.chiusa_il) == ("persa", 0, timezone.localdate()) and not o.fase.vinta
+
+
+def test_vinta_dopo_persa_ha_la_data_di_oggi_e_niente_motivo(client, commerciale):
+    """«Vinta» su un'opportunità persa teneva la data di chiusura e il motivo della perdita."""
+    import datetime
+
+    from django.utils import timezone
+
+    from crm.models import MotivoPerdita
+    motivo = MotivoPerdita.objects.first() or MotivoPerdita.objects.create(nome="Prezzo troppo alto")
+    o = _opp()
+    Opportunita.objects.filter(pk=o.pk).update(stato="persa", probabilita=0, chiusa_il=datetime.date(2026, 1, 15), motivo_perdita=motivo)
+    client.post(f"/crm/opportunita/{o.pk}/bottone/segna_vinta/")
+    o.refresh_from_db()
+    assert (o.stato, o.chiusa_il, o.motivo_perdita) == ("vinta", timezone.localdate(), None)
+
+
+def test_etichette_e_motivi_di_perdita_hanno_la_loro_voce_di_menu(dati):
+    """Le pagine c'erano, ma senza voce di menu non si trovavano: chi configura il CRM non sapeva dove cambiarle."""
+    from core.registry import modules
+    responsabile = User.objects.create_user("capo", "capo@example.com", "x")
+    responsabile.groups.add(Group.objects.get(name="CRM / Responsabile"))
+    responsabile = User.objects.get(pk=responsabile.pk)
+    voci = {v["label"]: v["url"] for a in modules.app_visibili(responsabile) if a["slug"] == "crm" for v in a["menu"]}
+    assert voci.get("Etichette") == "/crm/etichette/" and voci.get("Motivi di perdita") == "/crm/motivi/"
+    commerciale = User.objects.create_user("sara2", "sara2@example.com", "x")
+    commerciale.groups.add(Group.objects.get(name="CRM / Commerciale"))
+    commerciale = User.objects.get(pk=commerciale.pk)
+    voci = {v["label"] for a in modules.app_visibili(commerciale) if a["slug"] == "crm" for v in a["menu"]}
+    assert not {"Etichette", "Motivi di perdita"} & voci

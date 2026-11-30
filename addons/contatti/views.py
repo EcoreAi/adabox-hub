@@ -39,9 +39,10 @@ class ContattoView(ModelView):
         ("Dati fiscali", [("partita_iva", "codice_fiscale", "codice_sdi"), "pubblica_amministrazione",
                           ("vies_valido", "vies_il")]),
         ("Fido", [("fido", "fido_blocca")]),
+        ("Andamento", [("classe_abc", "fatturato_12_mesi")]),       # calcolati ogni notte: si leggono, non si scrivono
         ("Altro", ["note", "attivo", "@proprieta"]),
     ]
-    readonly_fields = ["codice", "vies_valido", "vies_il"]
+    readonly_fields = ["codice", "vies_valido", "vies_il", "classe_abc", "fatturato_12_mesi"]
     company_field = "azienda"
     sequence_field = ("codice", "contatti.contatto")
     list_group_by = ["tipo", "citta", "responsabile"]

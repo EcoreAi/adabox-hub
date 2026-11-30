@@ -5,6 +5,18 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-11-30
 
+- **Difetti trovati scrivendo le guide** — CRM 1.5.2, Contatti 1.4.2, Vendite 1.11.3, Fiscale 1.1.1, Fatturazione 1.7.2,
+  Acquisti 1.6.2 (nessuna migrazione).
+  - CRM: «Persa» funziona anche su un'opportunità vinta (la fase passa all'ultima non vincente); «Vinta» dopo una persa
+    chiude con la data di oggi e toglie il motivo di perdita. «Etichette» e «Motivi di perdita» hanno la loro voce di
+    menu, per chi può modificarli.
+  - Contatti: «Aggiungi persona» solo a chi può aggiungere contatti; classe ABC e fatturato degli ultimi 12 mesi nella
+    scheda (sezione «Andamento», sola lettura) e leggibili da Ada.
+  - Vendite: l'ordine confermato si può mandare per email («Invia»), non solo il preventivo.
+  - Listino «IVA inclusa»: il prezzo dell'ordine di vendita si scorpora anche senza Fatturazione installata (prima
+    restava ivato e i totali risultavano gonfiati).
+  - Acquisti: «Ricevi ciò che manca» e «Reso al fornitore» chiedono i permessi del Magazzino (aggiungere ricevimenti e
+    consegne), non quello di modificare l'ordine.
 - **Le guide di Contatti, Prodotti, CRM, Vendite, Fatturazione e Acquisti** — Contatti 1.4.1, Prodotti 1.7.1, CRM 1.5.1, Vendite 1.11.2, Fatturazione 1.7.1, Acquisti 1.6.1 (nessuna migrazione).
   Nella pagina «Guida» e nel «?» delle loro pagine; Ada le usa per rispondere a «come si fa». Da rileggere con chi
   conosce il prodotto.

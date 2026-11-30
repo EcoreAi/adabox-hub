@@ -149,9 +149,8 @@ class RigaVendita(models.Model):
                 self.prezzo = prezzo(self.prodotto, self.ordine.listino, self.quantita_base, self.ordine.data) * self.per_unita
                 if self._state.adding and not self.sconto:  # sconto automatico solo sui prezzi che decide il sistema
                     self.sconto = sconto_per(self.ordine.cliente, self.prodotto, self.quantita_base, self.ordine.data) or self.sconto
-                if self.ordine.listino_id and self.ordine.listino.iva_inclusa and apps.is_installed("fatturazione"):
-                    from fatturazione.posizioni import scorporo
-                    self.prezzo = scorporo(self.prezzo, self.prodotto.aliquota_iva)
+                if self.ordine.listino_id and self.ordine.listino.iva_inclusa:     # anche senza Fatturazione
+                    self.prezzo = calcoli.scorporo(self.prezzo, self.prodotto.aliquota_iva)
             if self.aliquota_id is None:
                 self.aliquota = self.prodotto.aliquota_iva
                 if apps.is_installed("fatturazione"):      # posizione fiscale e dichiarazione d'intento del cliente

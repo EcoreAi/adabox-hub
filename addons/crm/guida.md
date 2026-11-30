@@ -20,6 +20,8 @@ segni vinte o perse e vedi quanto stai per vincere, mese per mese e rispetto agl
 - [Obiettivi](url:crm:obiettivi_lista): quanto vincere in un periodo, per una persona o per un team.
 - [Team di vendita](url:crm:team_lista): i team, con responsabile e membri.
 - [Fasi](url:crm:fasi_lista): le fasi della pipeline, con ordine, probabilità e colore.
+- [Etichette](url:crm:etichette_lista): le etichette da mettere sulle opportunità, ognuna con il suo colore.
+- [Motivi di perdita](url:crm:motivi_lista): i motivi tra cui scegliere quando un'opportunità è persa.
 - [Moduli del sito](url:crm:moduli_lista): i moduli «contattaci» da mettere sul sito dell'azienda. Chi li compila
   diventa un'opportunità.
 
@@ -54,7 +56,7 @@ trattative chiuse dell'azienda, e mostra i fattori che pesano di più. Si aggior
 1. Apri la scheda dell'opportunità: nella Pipeline premi il titolo.
 2. In alto premi «Vinta» o «Persa».
 3. «Vinta» la porta nella fase di vittoria, con la probabilità al 100%: è come trascinarla in quella colonna della
-   Pipeline. «Persa» mette la probabilità a 0 e la chiude con la data di oggi.
+   Pipeline. «Persa» mette la probabilità a 0. Tutte e due la chiudono con la data di oggi.
 4. Se l'hai persa, premi «Modifica», scegli il «Motivo di perdita» nella sezione «Altro» (per esempio «Prezzo troppo
    alto» o «Scelto un concorrente») e premi «Salva».
 
@@ -106,6 +108,12 @@ In [Fasi](url:crm:fasi_lista) decidi le colonne della Pipeline. All'inizio sono 
 - «Probabilità (%)»: quella che prende un'opportunità quando entra nella fase;
 - «Fase di vittoria»: un'opportunità che entra in questa fase è vinta, al 100%; il pulsante «Vinta» porta qui;
 - «Colore»: il colore della colonna.
+
+### Etichette e motivi di perdita {permesso: crm.change_motivoperdita}
+
+In [Etichette](url:crm:etichette_lista) e [Motivi di perdita](url:crm:motivi_lista) aggiungi, rinomini o togli le voci
+che i commerciali scelgono nelle opportunità: per le etichette anche il colore. Premi «Nuovo», scrivi il «Nome» e
+premi «Salva».
 
 ### La probabilità dalla fase {permesso: core.change_parametro}
 

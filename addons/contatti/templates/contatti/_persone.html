@@ -2,7 +2,7 @@
 <section class="ui-card is-revealed ui-section">
   <div class="ui-card-head"><div class="ui-card-title">Persone ({{ obj.persone.count }})</div>
     <div class="spacer"></div>
-    <a class="ui-btn ui-btn-ghost ui-btn-sm" href="{% url 'contatti:contatti_nuovo' %}?tipo=persona&societa={{ obj.pk }}">Aggiungi persona</a></div>
+    {% if perms.contatti.add_contatto %}<a class="ui-btn ui-btn-ghost ui-btn-sm" href="{% url 'contatti:contatti_nuovo' %}?tipo=persona&societa={{ obj.pk }}">Aggiungi persona</a>{% endif %}</div>
   <div class="ui-card-body">
     {% for p in obj.persone.all %}
     <div class="ui-allegato"><a class="ui-link" href="{% url 'contatti:contatti_dettaglio' p.pk %}">{{ p.nome }}</a>

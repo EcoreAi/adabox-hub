@@ -191,3 +191,32 @@ def test_kanban_ricco_non_fa_una_query_per_scheda(client, utente_contatti, djang
         Contatto.objects.create(azienda=azienda, nome=f"Altro {i}", responsabile=utente_contatti)
     with django_assert_max_num_queries(len(una)):
         client.get("/contatti/contatti/kanban/")
+
+
+# ---------- trovati scrivendo la guida di Contatti ----------
+
+def test_aggiungi_persona_solo_a_chi_puo_aggiungere_contatti(client, prima, db):
+    """«Aggiungi persona» si vedeva anche a chi non può aggiungere contatti, e poi il modulo lo rifiutava."""
+    from django.contrib.auth.models import Permission
+    societa = Contatto.objects.create(azienda=prima, nome="Rossi Srl", tipo="azienda", cliente=True)
+    lettore = User.objects.create_user("lettore", "lettore@example.com", "x")
+    lettore.user_permissions.add(Permission.objects.get(content_type__app_label="contatti", codename="view_contatto"))
+    client.force_login(User.objects.get(pk=lettore.pk))
+    html = client.get(f"/contatti/contatti/{societa.pk}/").content.decode()
+    assert "Persone (0)" in html and "Aggiungi persona" not in html
+    lettore.user_permissions.add(Permission.objects.get(content_type__app_label="contatti", codename="add_contatto"))
+    client.force_login(User.objects.get(pk=lettore.pk))
+    assert "Aggiungi persona" in client.get(f"/contatti/contatti/{societa.pk}/").content.decode()
+
+
+def test_la_classe_abc_si_vede_nella_scheda_e_ada_la_legge(client, utente_contatti, prima):
+    """Classe ABC e fatturato degli ultimi 12 mesi si calcolano ogni notte, ma non comparivano nella scheda e Ada non
+    li poteva leggere (si poteva solo filtrare per classe)."""
+    from core.viste import registry
+    from core.viste.interroga import campi_leggibili
+    c = Contatto.objects.create(azienda=prima, nome="Bianchi Spa", cliente=True)
+    Contatto.objects.filter(pk=c.pk).update(classe_abc="A", fatturato_12_mesi=125000)
+    html = client.get(f"/contatti/contatti/{c.pk}/").content.decode()
+    assert "classe abc" in html.lower() and "A (primo 80% del fatturato)" in html and "125000,00" in html
+    nomi = {getattr(f, "name", f) for f in campi_leggibili(registry.per_modello(Contatto))}
+    assert {"classe_abc", "fatturato_12_mesi"} <= nomi
