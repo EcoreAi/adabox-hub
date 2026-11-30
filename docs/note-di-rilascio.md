@@ -5,6 +5,10 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-11-30
 
+- **Le guide della contabilità** — SDI 1.4.2, Banca 1.4.1, Cassa 1.0.1, Analitica 1.0.1, IVA 1.0.2, Impostazioni fiscali
+  1.1.2, Pagamenti online 1.1.1, Contratti ricorrenti 1.0.2, Distinte di pagamento 1.0.2, Finanziamenti 1.0.1 (nessuna
+  migrazione). Nella pagina «Guida» e nel «?» delle loro pagine; Ada le usa per rispondere a «come si fa». Da rileggere
+  con chi conosce il prodotto.
 - **Difetti trovati scrivendo le guide** — CRM 1.5.2, Contatti 1.4.2, Vendite 1.11.3, Fiscale 1.1.1, Fatturazione 1.7.2,
   Acquisti 1.6.2 (nessuna migrazione).
   - CRM: «Persa» funziona anche su un'opportunità vinta (la fase passa all'ultima non vincente); «Vinta» dopo una persa
