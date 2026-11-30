@@ -30,6 +30,7 @@ class AiConfig(AppConfig):
         hooks.sezione_dettaglio("ai.Provider", "ai/_provider_catalogo.html", order=5, permission="ai.view_modello")
         hooks.condizione_guida("ai.ricerca_web", "ai.condizioni_guida.ricerca_web")   # sezioni {se: …} delle guide
         hooks.condizione_guida("ai.voce", "ai.condizioni_guida.voce")
+        hooks.pagina_primo_accesso("ai.primo_accesso.pagina", "ai")     # il primo login arriva nella chat
         post_delete.connect(allegati_chat.togli_file, sender=MessaggioChat, dispatch_uid="ai.togli_allegati")
         post_delete.connect(allegati_chat.togli_file, sender=ProgettoChat, dispatch_uid="ai.togli_file_progetto")
         from django.db.models.signals import pre_delete
