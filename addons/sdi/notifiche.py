@@ -67,20 +67,22 @@ MESSAGGI = {
 
 
 @transaction.atomic
-def registra(contenuto, nome_file, azienda=None):
+def registra(contenuto, nome_file, azienda=None, consentite=None):
     """Salva la notifica (una volta sola per nome di file) e aggiorna la trasmissione a cui si riferisce.
+    Con `consentite` (i pk delle aziende di chi carica a mano) si cercano solo le loro trasmissioni.
     Restituisce (notifica, nuova)."""
     esistente = NotificaSdi.objects.filter(nome_file=nome_file).first()
     if esistente is not None:
         return esistente, False
     dati = leggi(contenuto, nome_file)
+    trasmissioni = Trasmissione.objects.all() if consentite is None else Trasmissione.objects.filter(azienda_id__in=consentite)
     trasmissione = None
     if dati["file_fattura"]:
-        trasmissione = Trasmissione.objects.filter(nome_file=dati["file_fattura"]).order_by("-pk").first()
+        trasmissione = trasmissioni.filter(nome_file=dati["file_fattura"]).order_by("-pk").first()
     if trasmissione is None and dati["identificativo_sdi"]:
-        trasmissione = Trasmissione.objects.filter(identificativo_sdi=dati["identificativo_sdi"]).first()
+        trasmissione = trasmissioni.filter(identificativo_sdi=dati["identificativo_sdi"]).first()
     if trasmissione is None and (m := NOME.match(nome_file)):
-        trasmissione = Trasmissione.objects.filter(
+        trasmissione = trasmissioni.filter(
             nome_file=f"{m['emittente']}_{m['progressivo']}.xml").order_by("-pk").first()
     notifica = NotificaSdi.objects.create(
         trasmissione=trasmissione, azienda=trasmissione.azienda if trasmissione else azienda, tipo=dati["tipo"],

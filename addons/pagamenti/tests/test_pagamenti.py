@@ -131,7 +131,7 @@ def test_dal_portale_con_il_fornitore_simulato(client, s):
     assert client.post(reverse("pagamenti:paga_portale", args=[altrui.pk])).status_code == 404
     r = client.post(reverse("pagamenti:paga_portale", args=[mia.pk]))
     p = Pagamento.objects.get()
-    assert r.url == reverse("pagamenti:finto", args=[p.pk])
+    assert r.url == p.url_pagamento and r.url.startswith(f"/pagamenti/simulato/{p.pk}/")
     r = client.post(r.url, {"azione": "paga"})
     assert "Pagamento ricevuto" in client.get(r.url).content.decode()
     mia.refresh_from_db()
@@ -254,3 +254,30 @@ def test_link_nelle_email_della_fattura(s):
     assert operazioni.frase_pagamento(f).startswith("\nPuò pagarla online da questo link: https://hub.esempio.it/")
     from automazioni import catalogo
     assert catalogo.domini()["fattura"].valori(f)["link_pagamento"].startswith("https://hub.esempio.it/pagamenti/fattura/")
+
+
+def test_il_livello_lavoro_non_gestisce_fornitori_e_chiavi(db):
+    """«Pagamenti / Gestore» ha pagamenti.* (fornitori e chiavi di Stripe e PayPal): è del Responsabile, non di chi
+    ha il livello «Lavoro», che di partenza è il livello di tutti."""
+    from core import ruoli
+    from core.registry import modules
+    m = modules.manifests_attivi()["pagamenti"]
+    assert ruoli.gruppi_per_livello(m, ruoli.LAVORO) == {"Pagamenti / Amministrazione"}
+    assert ruoli.gruppi_per_livello(m, ruoli.RESPONSABILE) == {"Pagamenti / Amministrazione", "Pagamenti / Gestore"}
+    assert ruoli.livello_dai_gruppi({"Pagamenti / Gestore"}, m) == ruoli.RESPONSABILE
+
+
+def test_la_pagina_simulata_vuole_la_firma(client, s):
+    """Chi indovina il numero di un pagamento non lo segna pagato: l'indirizzo della pagina simulata è firmato."""
+    FornitorePagamento.objects.create(azienda=s["azienda"], tipo="finto")
+    f = _fattura(s)
+    p = servizi.avvia(f)
+    assert f"/pagamenti/simulato/{p.pk}/" in p.url_pagamento and p.url_pagamento.rstrip("/") != f"/pagamenti/simulato/{p.pk}"
+    for indirizzo in (f"/pagamenti/simulato/{p.pk}/", f"/pagamenti/simulato/{p.pk}/falsa/"):
+        assert client.post(indirizzo, {"azione": "paga"}).status_code == 404
+    p.refresh_from_db()
+    f.refresh_from_db()
+    assert p.stato == Pagamento.AVVIATO and f.residuo > 0
+    assert client.post(p.url_pagamento, {"azione": "paga"}).status_code == 302
+    p.refresh_from_db()
+    assert p.stato == Pagamento.PAGATO

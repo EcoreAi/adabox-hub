@@ -16,6 +16,7 @@ SETTINGS = [
     {"chiave": "attivo", "label": "Attivo", "tipo": "booleano", "default": True},
     {"chiave": "dal", "label": "Dal", "tipo": "data"},
     {"chiave": "modo", "label": "Modo", "tipo": "scelta", "scelte": [["a", "A"], ["b", "B"]], "default": "a"},
+    {"chiave": "server", "label": "Server", "tipo": "segreto", "per_azienda": True},
 ]
 
 
@@ -124,3 +125,32 @@ def test_dopo_un_errore_si_riapre_la_sezione_inviata(client):
     r = client.post(reverse("core:impostazioni"), {"modulo": "alfa", "giorni": "x", "soglia": "1", "modo": "a"})
     assert 'data-aperta="alfa"' in r.content.decode()
     assert "data-aperta" not in client.get(reverse("core:impostazioni")).content.decode()
+
+
+def test_segreto_cifrato_nel_database(aziende):
+    prima, _ = aziende
+    parametri.scrivi("alfa.server", "smtps://utente:password@smtp.esempio.it:465", azienda=prima)
+    salvato = Parametro.objects.get(chiave="alfa.server").valore
+    assert "password" not in salvato
+    assert parametri.leggi("alfa.server", prima) == "smtps://utente:password@smtp.esempio.it:465"
+
+
+def test_segreto_scritto_in_chiaro_prima_si_legge_ancora(aziende):
+    prima, _ = aziende
+    Parametro.objects.create(chiave="alfa.server", azienda=prima, valore="smtps://vecchio:pw@smtp.esempio.it:465")
+    assert parametri.leggi("alfa.server", prima) == "smtps://vecchio:pw@smtp.esempio.it:465"
+
+
+@pytest.mark.django_db
+def test_segreto_non_si_rilegge_nella_pagina_e_vuoto_resta(client, aziende):
+    prima, _ = aziende
+    _utente(client, "change_parametro")
+    parametri.scrivi("alfa.server", "smtps://utente:password@smtp.esempio.it:465", azienda=prima)
+    html = client.get(reverse("core:impostazioni")).content.decode()
+    assert "password@smtp" not in html and 'type="password"' in html
+    dati = {"modulo": "alfa", "giorni": "2", "soglia": "1.50", "attivo": "on", "dal": "2026-11-01", "modo": "a"}
+    assert client.post(reverse("core:impostazioni"), {**dati, "server": ""}).status_code == 302
+    client.post(reverse("core:impostazioni"), {**dati, "server": ""})
+    assert parametri.leggi("alfa.server", prima) == "smtps://utente:password@smtp.esempio.it:465"
+    client.post(reverse("core:impostazioni"), {**dati, "server": "smtps://nuovo:altra@smtp.esempio.it:465"})
+    assert parametri.leggi("alfa.server", prima) == "smtps://nuovo:altra@smtp.esempio.it:465"

@@ -44,4 +44,6 @@ class BottoneView(VistaBase):
         metodo = getattr(vista, nome)
         if not vista.permesso_metodo(request, metodo):
             raise PermissionDenied
+        if nome not in {n for n, _ in vista.get_buttons(request, obj)}:      # stato del record e persona: come la API e Ada
+            raise PermissionDenied
         return _esito(request, metodo(request, obj), vista.url("dettaglio", pk=obj.pk))

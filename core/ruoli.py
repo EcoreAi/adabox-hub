@@ -18,7 +18,7 @@ from .registry import groups, modules
 NESSUNO, LETTURA, LAVORO, RESPONSABILE = "nessuno", "lettura", "lavoro", "responsabile"
 LIVELLI = Ruolo.LIVELLI
 ETICHETTE = dict(LIVELLI)
-ALTI = ("/ Responsabile", "/ Amministratore")
+ALTI = ("/ Responsabile", "/ Amministratore", "/ Gestore")       # i gruppi che il livello «Lavoro» non riceve
 PIATTAFORMA = "Piattaforma / Amministratore"
 PERMESSI_PIATTAFORMA = ["core.*", "auth.view_user", "auth.add_user", "auth.change_user", "auth.view_group"]
 

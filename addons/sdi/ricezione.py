@@ -5,24 +5,27 @@ import zipfile
 from . import notifiche, passive
 
 
-def ricevi(nome, contenuto, azienda=None):
-    """(esito, oggetto): "notifica", "passiva" (fattura di un fornitore), "doppione", "zip" o "ignorato"."""
+def ricevi(nome, contenuto, azienda=None, consentite=None):
+    """(esito, oggetto): "notifica", "passiva" (fattura di un fornitore), "doppione", "zip", "ignorato" o
+    "rifiutato" (con il motivo). `consentite`: i pk delle aziende di chi carica a mano; None dalla PEC."""
     if nome.lower().endswith(".zip"):
         risultati = []
         with zipfile.ZipFile(io.BytesIO(contenuto)) as archivio:
             for info in archivio.infolist()[:500]:
                 if not info.is_dir() and info.file_size < 20 * 1024 * 1024:
-                    risultati.append(ricevi(info.filename.rsplit("/", 1)[-1], archivio.read(info), azienda))
+                    risultati.append(ricevi(info.filename.rsplit("/", 1)[-1], archivio.read(info), azienda, consentite))
         return "zip", risultati
     if nome.lower().endswith(".p7m") or passive.e_fattura(contenuto):
         try:
-            risultati = passive.importa(nome, contenuto, azienda)
+            risultati = passive.importa(nome, contenuto, azienda, consentite)
+        except passive.FatturaRifiutata as e:
+            return "rifiutato", str(e)
         except passive.FatturaNonValida:
             return "ignorato", nome
         nuove = [f for f, nuova in risultati if nuova]
         return ("passiva", nuove[0]) if nuove else ("doppione", risultati[0][0])
     try:
-        notifica, nuova = notifiche.registra(contenuto, nome, azienda)
+        notifica, nuova = notifiche.registra(contenuto, nome, azienda, consentite)
     except notifiche.FileNonRiconosciuto:
         return "ignorato", nome
     if nuova:

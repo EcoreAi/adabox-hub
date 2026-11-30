@@ -7,7 +7,7 @@ from . import pagine
 urlpatterns = [
     path("fattura/<str:token>/", pagine.fattura, name="fattura"),
     path("esito/<int:pk>/<str:firma>/", pagine.esito, name="esito"),
-    path("simulato/<int:pk>/", pagine.finto, name="finto"),
+    path("simulato/<int:pk>/<str:firma>/", pagine.finto, name="finto"),
     path("webhook/<int:pk>/", pagine.webhook, name="webhook"),
 ]
 

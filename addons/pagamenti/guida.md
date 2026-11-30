@@ -131,6 +131,6 @@ quello che non usi più. Senza fornitori attivi, il link e «Paga ora» sparisco
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 
-Dal menu con il tuo nome, «Utenti e ruoli». Con il livello «Sola lettura» per Pagamenti online si vedono i pagamenti
-e, nella scheda delle fatture, il riquadro «Pagamento online» con il link. Con il livello «Responsabile» si gestiscono
-anche i fornitori e le loro chiavi.
+Dal menu con il tuo nome, «Utenti e ruoli». Con il livello «Sola lettura» o «Lavoro» per Pagamenti online si vedono i
+pagamenti e, nella scheda delle fatture, il riquadro «Pagamento online» con il link. Solo con il livello «Responsabile»
+si gestiscono anche i fornitori e le loro chiavi.
