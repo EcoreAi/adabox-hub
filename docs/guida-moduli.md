@@ -82,6 +82,46 @@ pezzi = esegui(catena, sistema="Estrai le voci del capitolato.", messaggi=[{"ruo
 dati = json.loads("".join(p.testo for p in pezzi if isinstance(p, Testo)))
 ```
 
+## La guida per chi usa il modulo
+
+Ogni modulo con un'app ha un file `guida.md` nella sua cartella: la guida d'uso per chi lavora con l'app (non per chi la
+sviluppa). La pagina «Guida» del kernel (`/guida/`, il «?» nella barra in alto) la mostra a chi vede l'app nel menu;
+Ada la legge per rispondere a «come si fa…». `modulo nuovo` ne scrive una di partenza; `modulo controlla` avvisa se
+manca. Le basi comuni a tutte le app stanno in `core/guida.md`.
+
+Il file comincia con due o tre righe su «a cosa serve» (il titolo è il nome dell'app come la vede la persona: un
+`# Titolo` in testa si toglie) e usa `##` per le sezioni. Lo schema delle guide: **A cosa serve**, **Le pagine** (una
+voce per pagina del menu), **Come si fa** (da tre a sei operazioni frequenti, a passi numerati), **Chiedilo ad Ada**,
+**Per chi amministra**.
+
+Il markdown è quello di sempre, tutto escapato (niente HTML), più:
+
+- passi numerati (`1.`), resi con il numero in un cerchio;
+- `> **Esempio.** …`: un riquadro d'esempio;
+- `[[icona ai-stella|la stella]]`: l'icona vera dell'interfaccia, dagli sprite del tema (`icon-*`) e dei moduli
+  (`templates/<slug>/_icone.html`); il testo dopo `|` è ciò che legge chi usa lo schermo e ciò che legge Ada;
+- `![Schema della pagina](static:<slug>/guida/schema.svg)`: un'immagine dalla cartella statica del modulo (schemi
+  disegnati, non schermate: invecchiano a ogni modifica);
+- `[Ordini](url:vendite:ordini_lista)`: un link a una voce di menu per nome (o alle pagine comuni del kernel: Dashboard,
+  Cerca, Profilo, Due fattori, Attività, Guida). Se la persona non vede quella voce resta testo. Una voce d'elenco che
+  **comincia** con un link `url:` sparisce a chi non vede la voce e prende il nome che il menu mostra nell'istanza
+  (chi amministra può rinominarla): è così che si scrivono «Le pagine»;
+- `[la guida delle Vendite](guida:vendite#ordini)`: un link a un'altra guida, se la persona la vede.
+
+Le sezioni che non valgono per tutti hanno una condizione in fondo al titolo, e spariscono (con le sottosezioni) a chi
+non la soddisfa, nella pagina e per Ada:
+
+- `## Creare un'area {permesso: ai.add_progettochat}`: chi ha il permesso;
+- `## Salvare in Analisi {app: grafici}`: chi vede l'app;
+- `## Farsi ricordare una cosa {funzione: ai.memoria}`: chi vede l'app e ha la funzione nella licenza;
+- `## Cercare sul web {se: ai.ricerca_web}`: una condizione con nome registrata dal modulo nel suo `ready()` con
+  `hooks.condizione_guida("ai.ricerca_web", "ai.condizioni_guida.ricerca_web")` (per ciò che dipende dalle impostazioni
+  dell'azienda).
+
+`core/tests/test_guida_valide.py` controlla la guida di ogni modulo installato: link `url:` che si risolvono e sono voci di
+menu, icone e immagini che esistono, guide citate che esistono, condizioni scritte bene. Una condizione scritta male
+nasconde la sezione e fa fallire quel test.
+
 ## Mandare i dati a un altro software
 
 Con `api = True` sulla vista e il modulo Connettori installato, un webhook sull'evento `bolle.bolla.creato` avvisa il software del cliente con un messaggio firmato. Dall'altra parte c'è anche l'API: `/api/v1/bolle/bolle/`, con token.

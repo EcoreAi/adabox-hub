@@ -92,6 +92,23 @@ class {modello}View(ModelView):
 ''',
         "migrations/__init__.py": "",
         "tests/__init__.py": "",
+        "guida.md": f"""A cosa serve {nome}, in due o tre righe, per chi lo usa (non per chi lo sviluppa).
+
+## Le pagine
+
+- [{nome}](url:{slug}:{slug}_lista): che cosa si trova in questa pagina.
+
+## Come si fa
+
+### Aggiungere un elemento
+
+1. Apri [{nome}](url:{slug}:{slug}_lista).
+2. Premi «Nuovo», compila i campi e salva.
+
+## Chiedilo ad Ada {{app: ai}}
+
+> **Esempio.** «Quanti {vn} abbiamo?»
+""",
         f"tests/test_{slug}.py": f'''"""Le garanzie di base del modulo: restano valide anche quando aggiungi la tua logica."""
 import pytest
 from django.contrib.auth.models import Permission, User
