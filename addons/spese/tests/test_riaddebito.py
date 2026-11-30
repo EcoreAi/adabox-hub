@@ -58,7 +58,7 @@ def test_rimborso_abbinato_al_movimento(client, scena):
     giusto = MovimentoBanca.objects.create(azienda=scena["azienda"], conto=conto, data=OGGI, importo=-nota.totale,
                                            descrizione="Bonifico rimborso Rossi", impronta="a")
     MovimentoBanca.objects.create(azienda=scena["azienda"], conto=conto, data=OGGI, importo=Decimal("-5"), impronta="b")  # troppo piccolo
-    scena["hr_u"].user_permissions.add(Permission.objects.get(codename="view_movimentobanca"))
+    scena["hr_u"].user_permissions.add(*Permission.objects.filter(content_type__app_label="banca", codename__in=["view_movimentobanca", "add_abbinamento"]))
     client.force_login(scena["hr_u"])
     pagina = client.get(f"/spese/rimborso/{nota.pk}/").content.decode()
     assert "Bonifico rimborso Rossi" in pagina and "-5,00" not in pagina and "-5.00" not in pagina and "checked" in pagina
@@ -71,3 +71,14 @@ def test_rimborso_abbinato_al_movimento(client, scena):
     abbina.annulla(abbina.abbinamenti_di(nota).get())                    # dalla banca si toglie l'abbinamento
     giusto.refresh_from_db()
     assert giusto.stato == MovimentoBanca.DA_ABBINARE
+
+
+def test_il_movimento_lo_sceglie_chi_in_banca_puo_abbinare(client, scena):
+    from banca.models import Conto, MovimentoBanca
+    nota = _approvata(scena)
+    conto = Conto.objects.create(azienda=scena["azienda"], nome="Principale", iban="IT60X0542811101000000123456")
+    MovimentoBanca.objects.create(azienda=scena["azienda"], conto=conto, data=OGGI, importo=-nota.totale,
+                                  descrizione="Bonifico rimborso Rossi", impronta="a")
+    scena["hr_u"].user_permissions.add(Permission.objects.get(codename="view_movimentobanca"))   # vede, non abbina
+    client.force_login(scena["hr_u"])
+    assert "Bonifico rimborso Rossi" not in client.get(f"/spese/rimborso/{nota.pk}/").content.decode()

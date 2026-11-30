@@ -57,7 +57,8 @@ def rimborso(request, pk):
     if nota.stato != NotaSpese.APPROVATA:
         messages.error(request, "Si rimborsa solo una nota approvata.")
         return redirect("spese:note_dettaglio", pk=nota.pk)
-    movimenti = riaddebito.movimenti_per(nota) if request.user.has_perm("banca.view_movimentobanca") else []
+    # il movimento della banca lo sceglie chi in Banca può abbinare, non solo vedere i movimenti
+    movimenti = riaddebito.movimenti_per(nota) if request.user.has_perms(("banca.view_movimentobanca", "banca.add_abbinamento")) else []
     casse = riaddebito.casse_per(request) if request.user.has_perm("cassa.add_movimentocassa") else []
     for m in movimenti:
         m.esatto = abs(m.importo) == nota.totale                 # l'importo esatto si propone già scelto

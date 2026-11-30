@@ -103,3 +103,40 @@ def test_nuovo_dal_form_genera_il_piano(client):
     assert r.status_code == 302, (r.context.get("form").errors if r.context and r.context.get("form") is not None else r.content.decode()[-3000:])
     f = Finanziamento.objects.get(nome="Chirografario")
     assert f.rate.count() == 20 and RataFinanziamento.objects.filter(azienda=f.azienda).count() == 20
+
+
+def _con_permessi(nome, *codici):
+    from django.contrib.auth.models import Permission
+    u = User.objects.create_user(nome, f"{nome}@x.it", "x")
+    for codice in codici:
+        app, codename = codice.split(".")
+        u.user_permissions.add(Permission.objects.get(content_type__app_label=app, codename=codename))
+    return User.objects.get(pk=u.pk)
+
+
+@pytest.mark.django_db
+def test_abbinare_alla_banca_vuole_il_permesso_di_abbinare(client):
+    """Chi paga le rate e vede i movimenti, ma in Banca non può abbinare, non sceglie il movimento e non toglie
+    l'abbinamento fatto da altri annullando il pagamento."""
+    if not apps.is_installed("banca"):
+        pytest.skip("Banca non installata")
+    from banca.models import Abbinamento, Conto, MovimentoBanca
+    f = _f()
+    prima, seconda = f.rate.get(numero=1), f.rate.get(numero=2)
+    conto = Conto.objects.create(azienda=f.azienda, nome="Principale", iban="IT60X0542811101000000123456")
+    m1 = MovimentoBanca.objects.create(azienda=f.azienda, conto=conto, data=datetime.date(2026, 2, 16),
+                                       importo=-prima.importo, descrizione="Rata mutuo uno", impronta="y1")
+    m2 = MovimentoBanca.objects.create(azienda=f.azienda, conto=conto, data=datetime.date(2026, 3, 16),
+                                       importo=-seconda.importo, descrizione="Rata mutuo due", impronta="y2")
+    piano.paga(prima, None, None, m1)                                   # abbinata da chi può
+    u = _con_permessi("rate", "finanziamenti.view_ratafinanziamento", "finanziamenti.change_ratafinanziamento",
+                      "finanziamenti.view_finanziamento", "banca.view_movimentobanca")
+    u.profilo.aziende.set([f.azienda])
+    client.force_login(u)
+    assert "Rata mutuo due" not in client.get(f"/finanziamenti/rate/{seconda.pk}/paga/").content.decode()
+    client.post(f"/finanziamenti/rate/{seconda.pk}/paga/", {"movimento": m2.pk, "data": "2026-03-16"})
+    seconda.refresh_from_db()
+    assert seconda.pagata and not Abbinamento.objects.filter(movimento=m2).exists()
+    client.post(f"/finanziamenti/rate/{prima.pk}/bottone/annulla_pagamento/")
+    prima.refresh_from_db()
+    assert prima.pagata and Abbinamento.objects.filter(movimento=m1).exists()

@@ -76,6 +76,16 @@ def _chiudi_se_finito(f):
         chatter.scrivi(f, None, "Tutte le rate sono pagate: finanziamento estinto.", tipo="sistema")
 
 
+PERMESSI_BANCA = ("banca.view_movimentobanca", "banca.add_abbinamento")    # scegliere e togliere un movimento abbinato
+
+
+def abbinata_alla_banca(rata):
+    if not apps.is_installed("banca"):
+        return False
+    from banca import abbina
+    return abbina.abbinamenti_di(rata).exists()
+
+
 @transaction.atomic
 def paga(rata, data, utente=None, movimento=None):
     rata = RataFinanziamento.objects.select_for_update().select_related("finanziamento").get(pk=rata.pk)

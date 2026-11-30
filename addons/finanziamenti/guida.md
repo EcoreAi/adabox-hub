@@ -59,7 +59,7 @@ centesimo.
 Se la banca sposta una scadenza, apri la rata, premi «Modifica» e cambia la «Scadenza»: è l'unico dato della rata che
 si cambia a mano.
 
-#### Con il movimento della banca {app: banca} {permesso: banca.view_movimentobanca}
+#### Con il movimento della banca {app: banca} {permesso: banca.add_abbinamento}
 
 1. Premi «Paga» sulla rata. In «Movimento bancario che la paga» trovi le uscite dei conti, entro 45 giorni dalla
    scadenza, che possono coprire la rata: prima quelle dell'importo esatto e più vicine alla data. Se la prima ha
@@ -74,7 +74,9 @@ si cambia a mano.
 2. Premi «Annulla il pagamento»: la rata torna da pagare. Se era abbinata a un movimento della banca, l'abbinamento si
    toglie; se il finanziamento era «Estinto», torna «In corso».
 
-Se invece togli l'abbinamento dalla Banca, la rata resta pagata: per riaprirla usa «Annulla il pagamento».
+Se la rata è abbinata a un movimento della banca, per annullare il pagamento serve anche il permesso di abbinare i
+movimenti in Banca. Se invece togli l'abbinamento dalla Banca, la rata resta pagata: per riaprirla usa «Annulla il
+pagamento».
 
 ### Cambiare le condizioni del finanziamento {permesso: finanziamenti.change_finanziamento}
 
@@ -121,4 +123,5 @@ Finanziamenti non ha impostazioni. In «Utenti e ruoli» l'app ha due ruoli:
 - **Finanziamenti / Responsabile**: in più inserisce e cambia i finanziamenti, ricalcola il piano e fa l'estinzione
   anticipata.
 
-Per scegliere il movimento della banca quando si paga una rata, serve anche vedere i movimenti della Banca.
+Per scegliere il movimento della banca quando si paga una rata, serve anche poter abbinare i movimenti in Banca
+(livello «Responsabile» della Banca).
