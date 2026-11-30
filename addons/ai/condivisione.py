@@ -77,11 +77,22 @@ def leggibile(modello, utente, pk):
     qs = modello.objects.filter(pk=pk)
     if modello is DocumentoChat:
         qs = qs.filter(conversazione__nascosta=False)
-    return (qs.filter(utente=utente) | qs.filter(condiviso_con=utente)).distinct().first()
+    # ciò che è condiviso, solo finché chi legge lavora nell'azienda dell'oggetto: prima restava leggibile anche a chi
+    # era passato a un'altra azienda del gruppo
+    from django.db.models import Q
+
+    from core.azienda import consentite
+    condivisi = qs.filter(condiviso_con=utente).filter(Q(azienda__isnull=True) | Q(azienda__in=consentite(utente)))
+    return (qs.filter(utente=utente) | condivisi).distinct().first()
 
 
 def ricevuti(utente):
     """(documenti, grafici e tabelle) condivisi con l'utente, i più recenti prima."""
-    documenti = DocumentoChat.objects.filter(condiviso_con=utente, conversazione__nascosta=False).select_related("utente").order_by("-aggiornato")[:100]
-    artifact = Artifact.objects.filter(condiviso_con=utente).select_related("utente").order_by("-pk")[:100]
+    from django.db.models import Q
+
+    from core.azienda import consentite
+    sue = Q(azienda__isnull=True) | Q(azienda__in=consentite(utente))       # come leggibile: solo nelle sue aziende
+    documenti = (DocumentoChat.objects.filter(sue, condiviso_con=utente, conversazione__nascosta=False).select_related("utente")
+                 .order_by("-aggiornato")[:100])
+    artifact = Artifact.objects.filter(sue, condiviso_con=utente).select_related("utente").order_by("-pk")[:100]
     return documenti, artifact

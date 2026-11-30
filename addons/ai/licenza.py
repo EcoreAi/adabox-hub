@@ -50,6 +50,7 @@ class Stato:
     quota_utente: Decimal = Decimal(0)                  # $ al mese sui provider forniti con il piano; 0 = senza limite
     quota_istanza: Decimal = Decimal(0)
     quota_voce: Decimal = Decimal(0)                    # $ al mese di voce cloud compresi; oltre si fattura; 0 = senza quota
+    emessa: str = ""                                    # AAAA-MM-GG: una licenza non lascia il posto a una più vecchia
 
     @property
     def nome_formula(self):
@@ -79,7 +80,7 @@ def leggi(testo):
         return Stato(False, "La licenza non ha una scadenza valida.")
     stato = Stato(True, cliente=str(contenuto.get("cliente", "")), scadenza=scadenza,
                   utenti=int(contenuto.get("utenti") or 0), funzioni=_funzioni(contenuto.get("funzioni")),
-                  quota_voce=quota_voce(contenuto), **termini(contenuto))
+                  quota_voce=quota_voce(contenuto), emessa=str(contenuto.get("emessa") or "")[:10], **termini(contenuto))
     if scadenza < timezone.localdate():
         stato.valida, stato.motivo = False, f"La licenza è scaduta il {scadenza:%d/%m/%Y}."
     return stato
@@ -119,6 +120,15 @@ def comprese():
     l'assistente è spento per intero, e non serve nascondere le singole parti."""
     stato = attuale()
     return stato.funzioni if stato.valida else None
+
+
+def da_rifiutare(nuova):
+    """Il motivo per non caricare una licenza valida, o "": come per la licenza dell'istanza, una valida non lascia il
+    posto a una emessa prima di lei (prima si poteva ricaricare una licenza più larga ancora valida)."""
+    prima = attuale()
+    if prima.valida and not prima.sviluppo and prima.emessa and (not nuova.emessa or nuova.emessa < prima.emessa):
+        return f"è più vecchia di quella in uso (emessa il {prima.emessa})."             # senza data: di prima ancora
+    return ""
 
 
 def attuale():

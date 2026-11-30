@@ -260,6 +260,19 @@ class ServerMCPForm(forms.ModelForm):
             raise forms.ValidationError(f"Indirizzo non valido: {e}.") from e
         return url
 
+    def clean(self):
+        dati = super().clean()
+        from urllib.parse import urlsplit
+        vecchio = ServerMCP.objects.filter(pk=self.instance.pk).values_list("url", flat=True).first() if self.instance.pk else None
+        def origine(url):                              # schema, host e porta: http o un'altra porta è un altro servizio
+            parti = urlsplit(url)
+            return parti.scheme, parti.hostname, parti.port
+        if (vecchio and self.instance.token_cifrato and dati.get("url") and not dati.get("nuovo_token")
+                and origine(vecchio) != origine(dati["url"])):
+            # il token salvato partirebbe verso il server nuovo: come per le chiavi dei provider, si riscrive
+            self.add_error("nuovo_token", "Hai cambiato il server: riscrivi il token (quello salvato non parte verso un altro indirizzo).")
+        return dati
+
     def save(self, commit=True):
         if self.cleaned_data.get("nuovo_token"):
             self.instance.token_cifrato = cifratura.cifra(self.cleaned_data["nuovo_token"])

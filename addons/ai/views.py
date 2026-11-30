@@ -22,6 +22,49 @@ def _senza_gestiti(base):
     return type(base)(base.__name__, (base,), {"__init__": __init__, "__module__": base.__module__})
 
 
+
+class _DelleSueAziende:
+    """Le pagine di amministrazione dell'assistente valgono per tutte le aziende (tra_aziende) solo per il Global Admin;
+    chi amministra l'assistente in un'azienda vede le sue. Le voci di tutta l'istanza (azienda vuota) le vede se
+    `globali`, ma non le cambia. Prima Registro modifiche, Consumi, chiavi, profili e servizi voce erano aperti su tutte
+    le aziende (revisione del 27/11/2026, sicurezza 8)."""
+    globali = True
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if request.user.is_superuser:
+            return qs
+        from django.db.models import Q
+
+        from core.azienda import consentite
+        filtro = Q(azienda__in=consentite(request.user))
+        return qs.filter(filtro | Q(azienda__isnull=True) if self.globali else filtro)
+
+    def _di_tutti(self, request, obj):
+        return obj is not None and getattr(obj, "azienda_id", 0) is None and not request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return not self._di_tutti(request, obj) and super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return not self._di_tutti(request, obj) and super().has_delete_permission(request, obj)
+
+    def get_form_class(self, request=None):
+        base = super().get_form_class(request)
+        if request is None or request.user.is_superuser or "azienda" not in getattr(base, "base_fields", {}):
+            return base
+        from core.azienda import consentite
+        aziende = [a.pk for a in consentite(request.user)]
+
+        class SoloLeSue(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                campo = self.fields.get("azienda")
+                if campo is not None:
+                    campo.queryset = campo.queryset.filter(pk__in=aziende)
+                    campo.required = True
+        return SoloLeSue
+
 @register
 class ProviderView(ModelView):
     model = Provider
@@ -67,7 +110,7 @@ class ProviderView(ModelView):
 
 
 @register
-class ChiaveAziendaView(ModelView):
+class ChiaveAziendaView(_DelleSueAziende, ModelView):
     model = ChiaveAzienda
     api = False                   # contiene segreti o credenziali: niente API
     tra_aziende = True
@@ -119,7 +162,7 @@ class ModelloView(ModelView):
 
 
 @register
-class ProfiloView(ModelView):
+class ProfiloView(_DelleSueAziende, ModelView):
     model = Profilo
     tra_aziende = True
     slug = "profili"
@@ -134,8 +177,9 @@ class ProfiloView(ModelView):
 
 
 @register
-class ConsumiView(ModelView):
+class ConsumiView(_DelleSueAziende, ModelView):
     """Ogni chiamata ai modelli (turni della chat, titoli, pianificate): token, costo, esito."""
+    globali = False
     model = Turno
     storico = False
     tra_aziende = True
@@ -253,9 +297,10 @@ class PianificataView(ModelView):
 
 
 @register
-class RegistroModificheView(ModelView):
+class RegistroModificheView(_DelleSueAziende, ModelView):
     funzione = "scritture"
     """Registro delle modifiche proposte dall'assistente: chi, cosa, quando, esito (solo lettura)."""
+    globali = False
     model = Proposta
     storico = False
     tra_aziende = True
@@ -507,13 +552,14 @@ class ServerMCPView(ModelView):
             voci = mcp.aggiorna(obj)
         except mcp.ErroreMCP as e:
             return f"Strumenti non letti: {e}"
-        return f"Letti {len(voci)} strumenti. Quelli nuovi sono spenti: leggili e accendi solo quelli che servono."
+        return (f"Letti {len(voci)} strumenti. Quelli nuovi o cambiati dal server sono spenti: leggili e accendi solo quelli "
+                "che servono.")
     leggi_strumenti.short_description = "Leggi gli strumenti dal server"
     leggi_strumenti.ai = False
 
 
 @register
-class ServizioVoceView(ModelView):
+class ServizioVoceView(_DelleSueAziende, ModelView):
     funzione = "voce"
     """I servizi vocali: chi legge le risposte (Kokoro in locale o un fornitore cloud) e chi trascrive in cloud."""
     model = ServizioVoce
@@ -558,6 +604,8 @@ class ServizioVoceView(ModelView):
 
     def prova(self, request, obj):
         from . import voce
+        if obj.azienda_id is None and not request.user.is_superuser:      # di tutta l'istanza: lo prova il Global Admin
+            return "Questo servizio vale per tutta l'istanza: lo può provare solo il Global Admin."
         if obj.uso == obj.TRASCRIZIONE:
             try:                                    # un secondo di silenzio: basta a sapere se chiave e modello vanno
                 voce.trascrivi_cloud(obj, voce.silenzio_wav(), "prova.wav", "audio/wav", "it")

@@ -18,6 +18,11 @@ from . import licenza
 from .gateway import ErroreModello
 
 log = logging.getLogger("ai.limiti")
+MASSIMO_IN_CORSO = 3                      # risposte in corso di una persona: oltre, aspetta
+# compiti che non sono consumo di una persona (titoli, riassunti, classificazioni, la chat del sito), né un posto
+DI_SERVIZIO = {"titoli", "riassunti", "classificazione", "servizio", "riassunto_documento", "valutazione", "verifica_citazioni",
+               "voce_lettura", "voce_trascrizione"}                   # la voce è un costo (righe di consumo), non un posto
+INTERATTIVI = {"chat", "ricerca", "aiuto"}       # le risposte che una persona aspetta: solo queste hanno il massimo in corso
 SERVIZIO = "servizio"                     # compito dei lavori chiesti dal sistema (la chat del sito): non sono consumo di una persona
 AVVISO_QUOTA = Decimal("0.8")             # da questa parte della quota in su la chat avvisa
 
@@ -49,7 +54,10 @@ def utenti_del_mese(senza=None):
     utenti del mese, cioè il limite non scattava mai."""
     from .models import Turno
     oggi = timezone.localdate()
-    turni = Turno.objects.filter(iniziato__year=oggi.year, iniziato__month=oggi.month, compito="chat").exclude(stato=Turno.ERRORE)
+    # tutti i compiti di una persona, non solo la chat: chi usava solo ricerca, «Scrivi con Ada» o pianificate non
+    # occupava un posto
+    turni = (Turno.objects.filter(iniziato__year=oggi.year, iniziato__month=oggi.month).exclude(compito__in=DI_SERVIZIO)
+             .exclude(stato=Turno.ERRORE).exclude(utente__isnull=True))
     if senza is not None:
         turni = turni.exclude(pk=senza.pk)
     return set(turni.values_list("utente_id", flat=True))
@@ -136,6 +144,19 @@ def ammessi(catena, utente=None):
     return restanti
 
 
+def _non_troppe_insieme(utente, turno):
+    """Un massimo di risposte in corso per persona: N chat nuove insieme sforavano il tetto di N primi passi. Contano
+    solo le risposte che una persona aspetta (non le pianificate né i lavori di fondo), vive (con un segno di vita
+    recente: una rimasta appesa non blocca nessuno) e partite prima di questa (partite insieme, passano le prime)."""
+    from datetime import timedelta
+
+    from .models import Turno
+    vive = Turno.objects.filter(utente=utente, stato=Turno.IN_CORSO, compito__in=INTERATTIVI, pk__lt=turno.pk,
+                                battito__gte=timezone.now() - timedelta(seconds=90))
+    if vive.count() >= MASSIMO_IN_CORSO:
+        raise ErroreModello("LIMITE", f"Hai già {MASSIMO_IN_CORSO} risposte in corso: aspetta che finiscano.")
+
+
 def verifica(azienda=None, utente=None, funzione="chat", turno=None):
     """`turno`: quello che sta per partire, da non contare tra gli utenti del mese (vedi utenti_del_mese)."""
     stato = licenza.attuale()
@@ -143,6 +164,8 @@ def verifica(azienda=None, utente=None, funzione="chat", turno=None):
         raise ErroreModello("LIMITE", f"L'assistente non è attivo: {stato.motivo} Contatta l'amministratore.")
     if funzione != "chat" and stato.funzioni is not None and funzione not in stato.funzioni:
         raise ErroreModello("LIMITE", "Questa funzione dell'assistente non è compresa nella licenza.")
+    if utente is not None and turno is not None and turno.compito in INTERATTIVI:
+        _non_troppe_insieme(utente, turno)
     if stato.utenti and utente is not None:
         attivi = utenti_del_mese(senza=turno)
         if utente.pk not in attivi and len(attivi) >= stato.utenti:

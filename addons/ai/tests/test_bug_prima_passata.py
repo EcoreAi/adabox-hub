@@ -146,8 +146,8 @@ def test_un_grafico_condiviso_si_calcola_con_l_azienda_del_grafico(s, client, mo
     client.get(reverse("ai:artifact", args=[art.pk]))
     assert usate == [a_az]
     client.force_login(User.objects.get(pk=carlo.pk))
-    pagina = client.get(reverse("ai:artifact", args=[art.pk])).content.decode()
-    assert usate == [a_az] and "Non si può ricalcolare" in pagina                  # nessun calcolo con B sotto il titolo di A
+    # chi non lavora nell'azienda del grafico non lo apre proprio (dal 30/11, condivisione.leggibile): nessun calcolo
+    assert client.get(reverse("ai:artifact", args=[art.pk])).status_code == 404 and usate == [a_az]
 
 
 # ---------- strumenti ----------
