@@ -35,8 +35,10 @@ class Candidato:
 
 
 def _in_distinta(campo):
-    """Scadenze già in una distinta non respinta: non si mettono due volte."""
-    return VoceDistinta.objects.filter(esito__in=(VoceDistinta.ATTESA, VoceDistinta.PAGATA)).values(campo)
+    """Scadenze già in una distinta non respinta: non si mettono due volte. Senza i NULL (le voci dell'altro tipo): in
+    un NOT IN un NULL esclude tutto."""
+    return (VoceDistinta.objects.filter(esito__in=(VoceDistinta.ATTESA, VoceDistinta.PAGATA), **{f"{campo}__isnull": False})
+            .values(campo))
 
 
 def _coordinate(contatto):
