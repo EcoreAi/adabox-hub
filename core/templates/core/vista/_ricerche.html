@@ -1,5 +1,5 @@
 {% if id_vista %}<div class="ui-dropdown">
-  <button type="button" class="ui-btn ui-btn-secondary" aria-haspopup="true" aria-expanded="false">Ricerche{% if ricerche %} ({{ ricerche|length }}){% endif %}</button>
+  <button type="button" class="ui-btn ui-btn-secondary" aria-haspopup="true" aria-expanded="false">Ricerche salvate{% if ricerche %} ({{ ricerche|length }}){% endif %}</button>
   <div class="ui-dropdown-menu is-right ui-ricerche" role="menu">
     {% for r in ricerche %}<div class="ui-ricerca">
       <a href="?{{ r.parametri }}{% if not r.parametri %}tutti=1{% endif %}">{{ r.nome }}{% if r.condivisa and r.utente_id != request.user.pk %} <small>di {{ r.utente.get_username }}</small>{% elif r.condivisa %} <small>condivisa</small>{% endif %}</a>

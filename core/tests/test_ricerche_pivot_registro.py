@@ -45,6 +45,15 @@ def test_salvo_e_ritrovo_la_ricerca(client, s):
     assert "Aperte" in client.get(LISTA).content.decode()
 
 
+def test_il_pulsante_si_chiama_ricerche_salvate(client, s):
+    """«Ricerche» accanto al campo «Cerca…» sembrava un secondo modo di cercare: sono le ricerche salvate."""
+    import re
+    html = client.get(LISTA).content.decode()
+    assert re.search(r'aria-expanded="false">Ricerche salvate</button>', html)
+    _salva(client)
+    assert "Ricerche salvate (1)</button>" in client.get(LISTA).content.decode()
+
+
 def test_solo_ricerca_filtri_ordine_e_gruppo_si_salvano():
     assert salvate.pulisci("q=a&f_stato=b&g=c&o=d&p=3&partial=1&altro=x&formato=csv") == "q=a&f_stato=b&g=c&o=d"
 
