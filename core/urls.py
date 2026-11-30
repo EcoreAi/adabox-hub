@@ -7,12 +7,15 @@ from .viste import chatter as chatter_viste
 from .viste import csp as csp_viste
 from .viste import kanban as kanban_viste
 from .viste import registry
+from .guida import viste as guida_viste
 
 app_name = "core"
 urlpatterns = [
     path("", views.home, name="home"),
     path("csp/segnalazione/", csp_viste.segnalazione, name="csp_segnalazione"),
     path("dashboard/", views.dashboard, name="dashboard"),
+    path("guida/", guida_viste.pagina, name="guida"),
+    path("guida/<slug:slug>/", guida_viste.pagina, name="guida_app"),
     path("dashboard/layout/", views.dashboard_layout, name="dashboard_layout"),
     path("dashboard/ripristina/", views.dashboard_reset, name="dashboard_reset"),
     path("dashboard/ruolo/", views.dashboard_per_ruolo, name="dashboard_per_ruolo"),

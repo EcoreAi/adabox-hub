@@ -222,6 +222,13 @@ def _sicurezza(alberi, cartella, rilievi):
                 rilievi.append(Rilievo(AVVISO, "sicurezza", str(t.relative_to(cartella)), i, "testo senza escape: controlla che non contenga dati degli utenti"))
 
 
+def _guida(cartella, m, rilievi):
+    """Un modulo con un'app ha la sua guida per chi la usa (guida.md, docs/guida-moduli.md)."""
+    if m is not None and m.application and not (cartella / "guida.md").is_file():
+        rilievi.append(Rilievo(AVVISO, "guida", "guida.md", 0,
+                               "Il modulo ha un'app ma non ha guida.md: chi la usa non trova la guida (docs/guida-moduli.md)."))
+
+
 def controlla(cartella):
     """I rilievi su una cartella di modulo, prima gli errori."""
     cartella = Path(cartella)
@@ -243,4 +250,5 @@ def controlla(cartella):
     _richieste(alberi, _con_azienda(locali), rilievi)
     _pagine(alberi, rilievi)
     _sicurezza(alberi, cartella, rilievi)
+    _guida(cartella, m, rilievi)
     return sorted(rilievi, key=lambda r: (r.livello != ERRORE, r.file, r.riga))

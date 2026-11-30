@@ -1,0 +1,41 @@
+{% extends 'core/base_app.html' %}{% load tema %}
+{% block title %}Guida · {{ guida.titolo }} · {{ theme.brand }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% statico 'core/guida.css' %}">{% endblock %}
+{% block app_content %}
+<div class="gd">
+  <nav class="gd-indice" aria-label="Guide">
+    <a class="gd-indice-testa" href="{% url 'core:guida' %}">Guida</a>
+    <form class="gd-cerca" method="get" action="{% url 'core:guida' %}" role="search">
+      <svg aria-hidden="true"><use href="#icon-search"/></svg>
+      <input class="ui-input" type="search" name="q" value="{{ q }}" placeholder="Cerca nella guida" aria-label="Cerca nella guida">
+    </form>
+    {% for g in guide_kernel %}<a class="gd-voce{% if g.slug == guida.slug and not q %} is-attiva{% endif %}" href="{% url 'core:guida' %}"{% if g.slug == guida.slug and not q %} aria-current="page"{% endif %}>{{ g.titolo }}</a>{% endfor %}
+    {% for categoria, voci in gruppi %}
+    <div class="gd-gruppo">{{ categoria|default:"Altre app" }}</div>
+    {% for g in voci %}<a class="gd-voce{% if g.slug == guida.slug and not q %} is-attiva{% endif %}" href="{% url 'core:guida_app' g.slug %}"{% if g.slug == guida.slug and not q %} aria-current="page"{% endif %}>{{ g.titolo }}</a>{% endfor %}
+    {% endfor %}
+    <p class="gd-nota">Vedi le guide delle app che usi. Se un'app non è attiva, la sua guida non compare.</p>
+  </nav>
+
+  <article class="gd-guida">
+    {% if q %}
+    <div class="gd-percorso">Guida · Ricerca</div>
+    <h1>Cerca «{{ q }}»</h1>
+    {% if troppo_corta %}<p>Scrivi almeno una parola di tre lettere.</p>
+    {% elif not trovati %}<p>Nessuna sezione trovata per «{{ q }}».</p>
+    {% else %}<ul class="gd-trovati">{% for v in trovati %}
+      <li><a href="{{ v.url }}">{{ v.t.titolo }}</a> <span class="gd-trovati-guida">{{ v.t.guida.titolo }}</span><p>{{ v.t.estratto }}</p></li>
+    {% endfor %}</ul>{% endif %}
+    {% else %}
+    <div class="gd-percorso">Guida{% if guida.slug != "adabox" %} · {{ guida.titolo }}{% endif %}</div>
+    <h1>{{ guida.titolo }}</h1>
+    <div class="gd-testo">{{ html }}</div>
+    {% endif %}
+
+    {% if chiedi %}<section class="gd-chiedi">
+      <div><h2>Non trovi quello che cerchi?</h2><p>Chiedilo ad Ada: per le domande su come si usa un'app risponde da queste guide.</p></div>
+      <a class="ui-btn ui-btn-primary" href="{{ chiedi }}">Chiedi ad Ada</a>
+    </section>{% endif %}
+  </article>
+</div>
+{% endblock %}

@@ -14,6 +14,7 @@ _parti_dashboard = set()       # app le cui pagine sono schede della dashboard (
 _fonti_ricerca = []            # [dict(funzione, modulo, permission)] altre cose da trovare con «Cerca ovunque»
 _tasca = []                    # [dict(etichetta, url_name, icona, permission, ...)] voci dei moduli nella pagina «In tasca»
 _senza_rete = []               # [dict(url_name, statici, modulo)] pagine dei moduli che il service worker tiene in cache
+_condizioni_guida = {}         # nome -> percorso puntato di f(utente, azienda) -> bool: le sezioni {se: nome} delle guide
 
 
 def _chiave(model):
@@ -231,6 +232,21 @@ def azione(chiave, template, order=100, permission=None, pubblica=False):
 
 def azioni_per(chiave, request):
     return _visibili(_azioni.get(chiave, []), request)
+
+
+def condizione_guida(nome, funzione):
+    """Da chiamare nel ready() dell'app: le sezioni delle guide con il titolo che finisce con {se: nome} compaiono solo
+    se `funzione` (percorso puntato, riceve utente e azienda) dice True. Per ciò che dipende dalle impostazioni
+    dell'azienda (es. «ai.ricerca_web»: la ricerca sul web accesa). Il nome comincia con lo slug del modulo."""
+    _condizioni_guida[nome] = funzione
+
+
+def condizioni_guida():
+    """{nome: percorso puntato} delle condizioni dei moduli non spenti. Non si svuota con svuota(): le registra il
+    ready() dei moduli una volta sola, e le guide dei moduli installati le usano in ogni test."""
+    from .modules import disattivati
+    spenti = disattivati()
+    return {nome: f for nome, f in _condizioni_guida.items() if nome.split(".", 1)[0] not in spenti}
 
 
 def svuota():
