@@ -3,7 +3,8 @@ import pytest
 from django.contrib.auth.models import User
 
 from core.guida.condizioni import soddisfa
-from core.guida.formato import condizioni, filtra
+from core.guida.formato import ContestoGuida, condizioni, filtra, in_testo, rendi, riferimenti
+from core.guida.icone import simboli
 from core.registry import hooks
 
 
@@ -61,3 +62,68 @@ def test_soddisfa(db, monkeypatch, registro_pulito):
     assert soddisfa("se", "prova.vero", capo, azienda) is True
     assert soddisfa("se", "prova.sconosciuta", capo, azienda) is False
     assert soddisfa("se", "prova.rotta", capo, azienda) is False
+
+
+# ---------- markdown della guida ----------
+
+@pytest.fixture
+def contesto_vuoto():
+    return ContestoGuida(utente=None, azienda=None, voci={}, guide={}, verifica=lambda t, v: True)
+
+
+@pytest.fixture
+def contesto_con_voci():
+    return ContestoGuida(utente=None, azienda=None, voci={"vendite:ordini_lista": ("Ordini clienti", "/vendite/ordini/")},
+                         guide={}, verifica=lambda t, v: True, originali={"vendite:ordini_lista": "Ordini"})
+
+
+def test_html_nel_testo_esce_come_testo(contesto_vuoto):
+    html = str(rendi("# T\n\n<script>alert(1)</script> <img src=x onerror=alert(1)>", contesto_vuoto))
+    assert "<script>" not in html and "<img src=x" not in html and "&lt;script&gt;" in html
+
+
+def test_le_pagine_seguono_il_menu_della_persona(contesto_con_voci):
+    testo = ("## Le pagine\n\n- [Ordini](url:vendite:ordini_lista): gli ordini.\n"
+             "- [Listini](url:vendite:listini_lista): i prezzi.")
+    html = str(rendi(testo, contesto_con_voci))
+    assert '<a href="/vendite/ordini/">Ordini clienti</a>: gli ordini.' in html
+    assert "Listini" not in html
+
+
+def test_icone_esempi_passi_e_immagini(contesto_vuoto):
+    html = str(rendi("1. Premi [[icona ai-stella|la stella]].\n\n> **Esempio.** «Quanto ho fatturato?»\n\n"
+                     "![Schema](static:ai/guida/pagina.svg)", contesto_vuoto))
+    assert 'class="gd-passi"' in html and 'aria-label="la stella"' in html
+    assert 'class="gd-esempio"' in html and 'alt="Schema"' in html
+
+
+def test_link_sconosciuti_restano_testo(contesto_vuoto):
+    html = str(rendi("[a](url:nessuna:vista) [b](javascript:alert(1)) [c](guida:vendite) [d](https://esempio.it)",
+                     contesto_vuoto))
+    assert html.count("<a ") == 1 and 'target="_blank"' in html
+
+
+def test_in_testo_per_ada(contesto_con_voci):
+    testo = "Vai in [Ordini](url:vendite:ordini_lista) e premi [[icona ai-stella|la stella]]."
+    assert in_testo(testo, contesto_con_voci) == "Vai in [Ordini clienti](/vendite/ordini/) e premi la stella."
+
+
+def test_un_testo_scritto_apposta_resta(contesto_con_voci):
+    html = str(rendi("Apri [la lista degli ordini](url:vendite:ordini_lista).", contesto_con_voci))
+    assert '<a href="/vendite/ordini/">la lista degli ordini</a>' in html
+
+
+def test_le_sezioni_nascoste_non_arrivano_ne_alla_pagina_ne_ad_ada():
+    contesto = ContestoGuida(utente=None, azienda=None, voci={}, guide={}, verifica=lambda t, v: False)
+    testo = "# T\n\nPer tutti.\n\n## Segreta {permesso: x.y}\n\nNon per te."
+    assert "Non per te" not in str(rendi(testo, contesto)) and "Non per te" not in in_testo(testo, contesto)
+
+
+def test_riferimenti():
+    r = riferimenti("[a](url:x:y) [[icona icon-lock|lucchetto]] ![s](static:a/b.svg) [g](guida:crm)")
+    assert r == {"url": ["x:y"], "icone": ["icon-lock"], "immagini": ["a/b.svg"], "guide": ["crm"]}
+
+
+def test_simboli_del_tema_e_dei_moduli():
+    s = simboli()
+    assert "icon-lock" in s and "icon-help" in s and "ai-stella" in s
