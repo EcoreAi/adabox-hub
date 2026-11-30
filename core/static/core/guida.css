@@ -1,0 +1,57 @@
+/* La pagina «Guida»: elenco delle guide a sinistra, la guida al centro. */
+.gd { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+.gd-indice { flex: 1 1 240px; max-width: 300px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 16px; }
+.gd-indice-testa { font-size: 18px; font-weight: 700; color: var(--ui-text); text-decoration: none; padding: 0 10px 8px; }
+.gd-cerca { position: relative; margin-bottom: 10px; }
+.gd-cerca svg { position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--ui-text-2); pointer-events: none; }
+.gd-cerca .ui-input { width: 100%; min-height: 44px; padding-left: 36px; box-sizing: border-box; }
+.gd-gruppo { margin: 14px 10px 2px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--ui-text-2); }
+.gd-voce { display: flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: var(--radius-input); color: var(--ui-text); text-decoration: none; }
+.gd-voce:hover { background: var(--ui-surface-2); }
+.gd-voce.is-attiva { background: var(--ui-primary-tint); color: var(--ui-primary); font-weight: 600; }
+.gd-nota { margin: 16px 0 0; padding: 12px; border: 1px solid var(--ui-border); border-radius: var(--radius-input); color: var(--ui-text-2); font-size: 13px; }
+
+.gd-guida { flex: 999 1 520px; min-width: 0; max-width: 860px; display: flex; flex-direction: column; gap: 8px; line-height: 1.55; }
+.gd-percorso { color: var(--ui-text-2); font-size: 13px; }
+.gd-guida > h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.15; }
+.gd-testo h2 { margin: 28px 0 8px; font-size: 22px; }
+.gd-testo h3 { margin: 20px 0 6px; font-size: 17px; }
+.gd-testo h4 { margin: 16px 0 4px; font-size: 15px; }
+.gd-testo p { margin: 0 0 12px; }
+.gd-testo ul { margin: 0 0 12px; padding-left: 22px; }
+.gd-testo li { margin: 4px 0; }
+.gd-testo code { font-family: var(--font-mono); font-size: .92em; background: var(--ui-surface-2); padding: 1px 5px; border-radius: 4px; }
+.gd-testo pre { background: var(--ui-surface-2); padding: 12px; border-radius: var(--radius-input); overflow-x: auto; }
+.gd-icona { width: 1.15em; height: 1.15em; vertical-align: -.2em; color: var(--ui-primary); }
+
+/* passi numerati: il numero in un cerchio */
+.gd-passi { list-style: none; counter-reset: passo; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.gd-passi > li { counter-increment: passo; position: relative; padding-left: 36px; margin: 0; min-height: 26px; }
+.gd-passi > li::before { content: counter(passo); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--ui-primary-tint); color: var(--ui-primary); font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+
+/* esempio */
+.gd-esempio { margin: 4px 0 16px; padding: 12px 14px; border-radius: 12px; background: var(--ui-surface-2); }
+
+/* tabelle (es. le icone) */
+.gd-tabella { width: 100%; border-collapse: collapse; margin: 0 0 16px; display: block; overflow-x: auto; }
+.gd-tabella th, .gd-tabella td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--ui-border); vertical-align: top; }
+.gd-tabella th { font-size: 13px; color: var(--ui-text-2); font-weight: 600; }
+
+.gd-immagine { display: block; max-width: 100%; height: auto; margin: 8px 0 16px; border: 1px solid var(--ui-border); border-radius: 12px; }
+
+/* risultati della ricerca */
+.gd-trovati { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.gd-trovati a { font-weight: 600; }
+.gd-trovati-guida { color: var(--ui-text-2); font-size: 13px; margin-left: 6px; }
+.gd-trovati p { margin: 4px 0 0; color: var(--ui-text-2); }
+
+/* chiedi ad Ada */
+.gd-chiedi { margin-top: 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 20px; border-radius: var(--radius-card); background: var(--ui-surface-2); }
+.gd-chiedi > div { flex: 1 1 300px; }
+.gd-chiedi h2 { margin: 0 0 4px; font-size: 17px; }
+.gd-chiedi p { margin: 0; color: var(--ui-text-2); }
+.gd-chiedi .ui-btn { min-height: 44px; }
+
+@media (max-width: 820px) {
+  .gd-indice { position: static; max-width: none; }
+}

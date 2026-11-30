@@ -36,7 +36,17 @@ def piattaforma(request):
         "voci_testata": hooks.voci_testata(request), "voci_profilo": modules.voci_profilo(request.user),
         "avviso_licenza": licenza.avviso() if request.user.has_perm("core.view_modulo") else "",
         "sandbox": sandbox, "funzioni": funzioni.PerPagina(), "torna_alla_chat": _torna_alla_chat(request),
+        "guida_url": partial(_guida_url, request, corrente),     # il «?» della barra: calcolato solo se la pagina lo mostra
     }
+
+
+def _guida_url(request, corrente):
+    """La guida dell'app della pagina, se ne ha una; altrimenti la guida delle basi. Niente per gli utenti esterni."""
+    from .guida import fonti
+    from .middleware import esterno
+    if esterno(request.user):
+        return ""
+    return fonti.url_per(corrente["slug"] if corrente and corrente["slug"] in fonti.tutte() else None)
 
 
 def _torna_alla_chat(request):
