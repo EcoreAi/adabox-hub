@@ -56,7 +56,8 @@
     const sinistra = ricordato('sinistra');
     // dentro un progetto (sua pagina o sua chat) si vede la sua cartella, se il pannello di sinistra è aperto
     if (chat.hasAttribute('data-in-progetto') && sinistra !== '') apri('sinistra', 'progetti', false);
-    else if (sinistra === null) apri('sinistra', 'storico'); else if (sinistra) apri('sinistra', sinistra);
+    else if (sinistra === null) apri('sinistra', chat.hasAttribute('data-apri-primi-passi') ? 'primi-passi' : 'storico');
+    else if (sinistra) apri('sinistra', sinistra);
   }
 
   // --- composer: cresce con il testo; Invio invia, Maiusc+Invio va a capo ---
@@ -122,6 +123,11 @@
     }));
   };
   collegaSuggerimenti();
+
+  chat.querySelectorAll('[data-focus-campo]').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    input.focus();
+  }));
 
   // --- esempi del benvenuto (primo accesso): un clic manda la domanda; quello del documento la scrive e apre la scelta
   //     del file, perché senza il file la domanda non ha senso ---

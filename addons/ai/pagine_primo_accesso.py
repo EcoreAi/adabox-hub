@@ -8,6 +8,23 @@ from . import primo_accesso
 
 
 @post_con_accesso
+def nascondi_primi_passi(request):
+    s = primo_accesso.stato(request.user)
+    s.primi_passi_nascosti = True
+    s.save(update_fields=["primi_passi_nascosti"])
+    return redirect("ai:chat")
+
+
+@post_con_accesso
+def mostra_primi_passi(request):
+    s = primo_accesso.stato(request.user)
+    s.primi_passi_nascosti = False
+    s.primi_passi_finiti = None
+    s.save(update_fields=["primi_passi_nascosti", "primi_passi_finiti"])
+    return redirect("ai:chat")
+
+
+@post_con_accesso
 def salta_benvenuto(request):
     s = primo_accesso.stato(request.user)
     s.benvenuto_chiuso = timezone.now()

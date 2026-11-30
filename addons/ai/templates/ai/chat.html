@@ -18,14 +18,14 @@
 {% include "ai/_icone.html" %}
 {% include 'theme/partials/_tema_anteprima.html' %}
 {% include 'theme/partials/_header.html' %}
-<div class="ai-chat{% if documento %} con-documento{% endif %}" data-ai-chat{% if lettura %} data-lettura{% endif %}{% if sola_lettura %} data-sola-lettura{% endif %}{% if progetto_aperto or conversazione.progetto_id %} data-in-progetto{% endif %}>
+<div class="ai-chat{% if documento %} con-documento{% endif %}" data-ai-chat{% if lettura %} data-lettura{% endif %}{% if sola_lettura %} data-sola-lettura{% endif %}{% if progetto_aperto or conversazione.progetto_id %} data-in-progetto{% endif %}{% if apri_passi %} data-apri-primi-passi{% endif %}>
 
   {# ---------- colonna sinistra: barra di icone ---------- #}
   <nav class="ai-rail" aria-label="Navigazione">
     <a class="ai-rail-btn" href="{% url 'ai:chat' %}" data-tip="Nuova chat" aria-label="Nuova chat"><svg><use href="#ai-piu"/></svg></a>
     {% for chiave, etichetta, icona in pannelli_sinistra %}
     <button type="button" class="ai-rail-btn" data-pannello="{{ chiave }}" data-lato="sinistra" aria-expanded="false"
-            aria-controls="ai-pannello-sinistra" data-tip="{{ etichetta }}" aria-label="{{ etichetta }}"><svg><use href="#{{ icona }}"/></svg></button>
+            aria-controls="ai-pannello-sinistra" data-tip="{{ etichetta }}" aria-label="{{ etichetta }}"><svg><use href="#{{ icona }}"/></svg>{% if chiave == "primi-passi" %}<span class="ai-rail-conta" aria-hidden="true">{{ passi_fatti }}/{{ passi|length }}</span>{% endif %}</button>
     {% endfor %}
     <span class="ai-rail-spazio"></span>
     {% if perms.ai.view_memoriautente and funzioni.ai.memoria %}<a class="ai-rail-btn" href="{% url 'ai:memoria_lista' %}" data-tip="Memoria: ciò che Ada ricorda di te" aria-label="Memoria"><svg><use href="#ai-scintilla"/></svg></a>{% endif %}
@@ -33,6 +33,7 @@
     {% if perms.ai.change_provider %}<a class="ai-rail-btn" href="{% url 'ai:provider_lista' %}" data-tip="Impostazioni dell'assistente: provider, chiavi API, modelli, profili" aria-label="Impostazioni dell'assistente"><svg><use href="#icon-tool"/></svg></a>{% endif %}
   </nav>
   <aside class="ai-pannello" id="ai-pannello-sinistra" hidden>
+    {% if passi %}{% include "ai/_primi_passi.html" %}{% endif %}
     <section data-contenuto="storico" hidden>
       <header class="ai-pannello-testa"><h2>Cronologia</h2><button type="button" class="ai-chiudi" data-chiudi aria-label="Chiudi"><svg><use href="#icon-x"/></svg></button></header>
       <div class="ai-cerca-chat"><input class="ui-input" type="search" name="q" placeholder="Cerca nelle chat…" aria-label="Cerca nelle chat" hx-get="{% url 'ai:cerca_chat' %}" hx-trigger="input changed delay:300ms, search" hx-target="#ai-elenco-storico"></div>

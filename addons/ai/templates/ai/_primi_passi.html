@@ -1,0 +1,21 @@
+{# «Primi passi» nel pannello di sinistra della chat (ai.primo_accesso.primi_passi): si spuntano facendoli. #}
+<section data-contenuto="primi-passi" hidden>
+  <header class="ai-pannello-testa"><h2>Primi passi</h2><button type="button" class="ai-chiudi" data-chiudi aria-label="Chiudi"><svg><use href="#icon-x"/></svg></button></header>
+  <div class="ai-passi">
+    <p class="ai-passi-conta">{{ passi_fatti }} di {{ passi|length }}</p>
+    <progress class="ai-passi-barra" max="{{ passi|length }}" value="{{ passi_fatti }}" aria-label="Fatti {{ passi_fatti }} su {{ passi|length }}"></progress>
+    {% if passi_finiti %}<p class="ai-passi-fine">Hai finito i primi passi: ora sai usare la chat come si deve. La guida resta nel «?» in alto.</p>{% endif %}
+    <ol class="ai-passi-elenco">
+      {% for p in passi %}<li class="{% if p.fatto %}is-fatto{% endif %}">
+        <span class="ai-passi-segno" aria-hidden="true">{% if p.fatto %}<svg><use href="#icon-check"/></svg>{% endif %}</span>
+        {% if p.url %}<a href="{{ p.url }}"{% if p.azione == "campo" %} data-focus-campo{% endif %}>{{ p.titolo }}</a>{% else %}<span>{{ p.titolo }}</span>{% endif %}
+        {% if p.fatto %}<span class="ui-sr-only">(fatto)</span>{% endif %}
+      </li>{% endfor %}
+    </ol>
+    {% if passi_nascosti %}
+    <form method="post" action="{% url 'ai:mostra_primi_passi' %}">{% csrf_token %}<button type="submit" class="ui-btn ui-btn-secondary ui-btn-sm">Rimetti nella barra</button></form>
+    {% else %}
+    <form method="post" action="{% url 'ai:nascondi_primi_passi' %}">{% csrf_token %}<button type="submit" class="ai-passi-nascondi">Nascondi</button></form>
+    {% endif %}
+  </div>
+</section>

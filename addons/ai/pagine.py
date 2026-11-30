@@ -219,8 +219,17 @@ def chat(request, pk=None, progetto=None):
     from . import benvenuto as esempi_benvenuto, primo_accesso
     stato_accesso = primo_accesso.stato(request.user)
     con_benvenuto = conversazione is None and progetto_aperto is None and primo_accesso.mostra_benvenuto(request.user, stato_accesso)
+    passi = primo_accesso.primi_passi(request, stato_accesso)
+    passi_chiesti = request.GET.get("primi_passi") == "1"                # «Mostra di nuovo i primi passi» dalla guida
+    con_passi = (passi_chiesti or primo_accesso.lista_visibile(stato_accesso, passi)) and not sola_lettura
+    passi_fatti = sum(p.fatto for p in passi)
+    pannelli = [p for p in PANNELLI_SINISTRA if con_aree or p[0] != "progetti"]
+    if con_passi:
+        pannelli = [("primi-passi", f"Primi passi: {passi_fatti} di {len(passi)}", "icon-check"), *pannelli]
     return render(request, "ai/chat.html", {
         "benvenuto": con_benvenuto, "esempi_benvenuto": esempi_benvenuto.esempi(request) if con_benvenuto else [],
+        "passi": passi if con_passi else [], "passi_fatti": passi_fatti, "passi_nascosti": stato_accesso.primi_passi_nascosti,
+        "passi_finiti": con_passi and all(p.fatto for p in passi), "apri_passi": con_passi and passi_fatti < len(passi),
         "chiedi": request.GET.get("chiedi", "").strip()[:300] if conversazione is None else "",   # da «Cerca ovunque»
         "sola_lettura": sola_lettura, "autore_chat": aree.nome(conversazione.utente) if sola_lettura else "",
         "puo_condividere": bool(con_aree and conversazione and not sola_lettura and conversazione.progetto_id),
@@ -229,7 +238,7 @@ def chat(request, pk=None, progetto=None):
         "messaggi": conversazione.messaggi.all() if conversazione else [],
         "storico": mie[:50], "preferite": mie.filter(preferita=True)[:50],
         "salvati": _salvati(request), "ricevuti": _ricevuti(request),
-        "pannelli_sinistra": [p for p in PANNELLI_SINISTRA if con_aree or p[0] != "progetti"],
+        "pannelli_sinistra": pannelli,
         "app": app, "suggerimenti": suggerimenti.per(), "suggerimenti_per_app": suggerimenti.tutti(),
         "progetti": progetti, "progetto_aperto": progetto_aperto, "area_corrente": area_corrente,
         # chiamata dal template solo per chi ha più aziende (il contesto del kernel lo sa già): nessuna query per gli altri
