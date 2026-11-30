@@ -114,3 +114,57 @@ def lista_visibile(s, passi):
         s.primi_passi_finiti = timezone.now()
         s.save(update_fields=["primi_passi_finiti"])
     return True
+
+
+# ---------- suggerimenti al momento giusto ----------
+
+TESTI_SUGGERIMENTI = {
+    "grafico": "Ti servirà ancora? Salvalo con la stella qui sopra: lo ritrovi nei Preferiti, con i dati del giorno.",
+    "dashboard": "Per vederlo appena entri, mettilo in dashboard con «Salva in Analisi».",
+    "fonti": "Premi «fonti lette» qui sotto per vedere da quali dati viene ogni numero.",
+    "area": "Lavori spesso sullo stesso argomento? Raccogli le chat in un'area di lavoro, con le sue istruzioni e i suoi file.",
+}
+CHAT_PER_L_AREA = 3
+
+
+def _ultima_risposta(request, conversazione_id):
+    from .models import MessaggioChat
+    gia = getattr(request, "_ai_ultime_risposte", None)
+    if gia is None:
+        gia = request._ai_ultime_risposte = {}
+    if conversazione_id not in gia:
+        gia[conversazione_id] = MessaggioChat.objects.filter(conversazione_id=conversazione_id, ruolo=MessaggioChat.ASSISTENTE) \
+            .order_by("-pk").values_list("pk", flat=True).first()
+    return gia[conversazione_id]
+
+
+def suggerimento(request, m):
+    """Il suggerimento da mostrare sotto la risposta `m`, o None: una volta sola per chiave, solo sull'ultima risposta
+    di una chat della persona, al massimo uno per volta (grafico, poi fonti, poi area)."""
+    utente = getattr(request, "user", None)
+    if utente is None or not utente.is_authenticated or getattr(m, "ruolo", "") != "assistente" or not m.turno_id:
+        return None
+    visti = set(stato(utente).suggerimenti_visti or [])
+    if visti >= set(SUGGERIMENTI) or m.conversazione.utente_id != utente.pk or _ultima_risposta(request, m.conversazione_id) != m.pk:
+        return None
+    from . import funzioni
+    from .models import Artifact, Conversazione
+    if "grafico" not in visti and funzioni.attiva("grafici") and Artifact.objects.filter(turno_id=m.turno_id).exists():
+        from django.apps import apps
+        extra = TESTI_SUGGERIMENTI["dashboard"] if apps.is_installed("grafici") and utente.has_perm("grafici.add_grafico") else ""
+        return {"chiave": "grafico", "testo": TESTI_SUGGERIMENTI["grafico"], "extra": extra, "link": ""}
+    if "fonti" not in visti and (m.turno.provenienza or {}).get("fonti"):
+        return {"chiave": "fonti", "testo": TESTI_SUGGERIMENTI["fonti"], "extra": "", "link": ""}
+    if "area" not in visti and funzioni.attiva("aree_di_lavoro") and utente.has_perm("ai.add_progettochat"):
+        from django.db.models import Q
+        fuori = Conversazione.objects.filter(Q(progetto__isnull=True) | Q(progetto__personale=True), utente=utente).count()
+        if fuori >= CHAT_PER_L_AREA:
+            return {"chiave": "area", "testo": TESTI_SUGGERIMENTI["area"], "extra": "", "link": _url("ai:progetti_nuovo")}
+    return None
+
+
+def segna_visto(utente, chiave):
+    s = stato(utente)
+    if chiave in SUGGERIMENTI and chiave not in (s.suggerimenti_visti or []):
+        s.suggerimenti_visti = [*(s.suggerimenti_visti or []), chiave]
+        s.save(update_fields=["suggerimenti_visti"])

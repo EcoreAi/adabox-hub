@@ -7,6 +7,7 @@
     {% for d in m|documenti %}{% include "ai/_documento.html" %}{% endfor %}
     {% for p in m|proposte %}{% include "ai/_proposta.html" %}{% endfor %}
     {% include "ai/_provenienza.html" with pv=m|provenienza %}
+    {% suggerimento_primo_accesso m %}
     {% else %}<div class="ai-msg-testo">{{ m.testo|urlize|linebreaksbr }}</div>
     {% with file=m|allegati %}{% if file %}<ul class="ai-allegati">{% for a in file %}<li><a class="ai-chip" href="{% url 'ai:allegato' a.pk %}" target="_blank" rel="noopener">{{ a.nome }}</a></li>{% endfor %}</ul>{% endif %}{% endwith %}
     <form class="ai-modifica" method="post" action="{% url 'ai:modifica_messaggio' m.pk %}" data-modifica hidden>{% csrf_token %}

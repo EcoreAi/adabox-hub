@@ -234,3 +234,47 @@ def test_la_pagina_riapre_con_le_risposte_date(client, con_due_aziende):
     assert risposta.status_code == 302
     html = client.get(reverse("ai:preferenze")).content.decode()
     assert 'value="lei" checked' in html and 'value="spiegate" checked' in html and 'value="vendite"' in html
+
+
+# ---------- suggerimenti al momento giusto ----------
+
+def _risposta_con_grafico(utente, conversazione=None):
+    from ai.models import Artifact, MessaggioChat
+    c = conversazione or Conversazione.objects.create(utente=utente, titolo="Prova", titolo_generato=True)
+    t = Turno.objects.create(conversazione=c, utente=utente, compito="chat", stato=Turno.COMPLETATO, testo="Ecco il grafico.")
+    MessaggioChat.objects.create(conversazione=c, ruolo=MessaggioChat.UTENTE, testo="Fammi un grafico")
+    m = MessaggioChat.objects.create(conversazione=c, ruolo=MessaggioChat.ASSISTENTE, testo="Ecco il grafico.", turno=t)
+    Artifact.objects.create(conversazione=c, turno=t, utente=utente, tipo="grafico", titolo="Vendite", spec={}, dati={})
+    return c, m
+
+
+def test_sotto_il_primo_grafico_il_suggerimento_della_stella(client, lettore):
+    primo_accesso.stato(lettore)                                     # entrato prima di avere risposte: è nuovo
+    c, _ = _risposta_con_grafico(lettore)
+    client.force_login(lettore)
+    html = client.get(reverse("ai:conversazione", args=[c.pk])).content.decode()
+    assert html.count('class="ai-suggerimento"') == 1 and "Salvalo con la stella" in html
+
+
+def test_ho_capito_non_lo_fa_tornare(client, lettore):
+    primo_accesso.stato(lettore)
+    c, _ = _risposta_con_grafico(lettore)
+    client.force_login(lettore)
+    client.post(reverse("ai:suggerimento_visto", args=["grafico"]))
+    assert 'class="ai-suggerimento"' not in client.get(reverse("ai:conversazione", args=[c.pk])).content.decode()
+
+
+def test_solo_sull_ultima_risposta(client, lettore):
+    primo_accesso.stato(lettore)
+    c, primo = _risposta_con_grafico(lettore)
+    _, ultimo = _risposta_con_grafico(lettore, c)
+    client.force_login(lettore)
+    html = client.get(reverse("ai:conversazione", args=[c.pk])).content.decode()
+    assert html.count('class="ai-suggerimento"') == 1
+    assert html.index('class="ai-suggerimento"') > html.index(f'data-messaggio="{ultimo.pk}"')
+
+
+def test_chi_c_era_gia_non_vede_suggerimenti(client, lettore):
+    c, _ = _risposta_con_grafico(lettore)                           # risposte prima del primo accesso: c'era già
+    client.force_login(lettore)
+    assert 'class="ai-suggerimento"' not in client.get(reverse("ai:conversazione", args=[c.pk])).content.decode()

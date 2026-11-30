@@ -763,3 +763,11 @@ body.ai-trascino, body.ai-trascino * { cursor: col-resize !important; user-selec
 .ai-passi-elenco li.is-fatto .ai-passi-segno { background: #8a5300; color: #ffffff; }
 .ai-passi-segno svg { width: 12px; height: 12px; }
 .ai-passi-nascondi { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ui-text-2); font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* Suggerimenti al momento giusto (ai/_suggerimento.html) */
+.ai-suggerimento { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 10px 0 4px; padding: 10px 14px; border: 1px solid #f0c98a; border-radius: 12px; background: #fff7e8; color: #3d2400; }
+.ai-suggerimento p { flex: 1 1 280px; margin: 0; }
+.ai-suggerimento-icona { width: 28px; height: 28px; border-radius: 50%; background: #8a5300; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ai-suggerimento-icona svg { width: 15px; height: 15px; }
+.ai-suggerimento-ok { min-height: 44px; padding: 0 16px; border-radius: var(--radius-pill); border: 1px solid #8a5300; background: #ffffff; color: #5c3600; font: inherit; font-weight: 600; cursor: pointer; }
+

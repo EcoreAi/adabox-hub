@@ -1,7 +1,9 @@
 """Le azioni del primo accesso guidato alla chat: chiudere il benvenuto, i primi passi, i suggerimenti, il giro."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils import timezone
 
 from core.decoratori import post_con_accesso
@@ -47,6 +49,15 @@ def mostra_primi_passi(request):
     s.primi_passi_finiti = None
     s.save(update_fields=["primi_passi_nascosti", "primi_passi_finiti"])
     return redirect("ai:chat")
+
+
+@post_con_accesso
+def suggerimento_visto(request, chiave):
+    primo_accesso.segna_visto(request.user, chiave)
+    if request.headers.get("HX-Request"):
+        return HttpResponse("")
+    da_dove = request.META.get("HTTP_REFERER", "")
+    return redirect(da_dove if url_has_allowed_host_and_scheme(da_dove, allowed_hosts={request.get_host()}) else "ai:chat")
 
 
 @post_con_accesso
