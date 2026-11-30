@@ -26,6 +26,7 @@ from . import prompt
 log = logging.getLogger("ai.motore")
 
 MAX_PASSI = 12
+DI_SERVIZIO = ("titoli", "riassunti", "classificazione", "esperto")       # turni senza una risposta da mostrare
 MAX_SECONDI = 300
 MAX_COSTO = Decimal("0.50")                     # dollari per turno
 MAX_TOKEN_DESCRIZIONE = 350                     # descrizione di un'immagine fatta in locale (su CPU circa 40 secondi)
@@ -60,9 +61,26 @@ def segna_interrotti(conversazione=None):
     if conversazione is not None:
         qs = qs.filter(conversazione=conversazione)
     for t in qs:
+        # una sola volta anche con più chiamanti insieme (la pagina, il flusso, un invio): vince chi lo chiude
+        if not Turno.objects.filter(pk=t.pk, stato=Turno.IN_CORSO).update(
+                stato=Turno.INTERROTTO, finito=timezone.now(), errore="nessun segno di vita"):
+            continue
         _chiudi_chiamate_aperte(t, "Il turno si è interrotto prima del risultato: verifica lo stato prima di riprovare.")
-        t.stato, t.finito, t.errore = Turno.INTERROTTO, timezone.now(), "nessun segno di vita"
-        t.save(update_fields=["stato", "finito", "errore"])
+        if t.compito in DI_SERVIZIO:                    # titolo o riassunto: la risposta c'era già, niente avviso
+            continue
+        avviso = ("_La risposta si è interrotta (il servizio si è riavviato): premi Rigenera per riprovare._"
+                  if t.compito == "chat" and not t.voce else "La risposta si è interrotta (il servizio si è riavviato): riprova.")
+        t.testo = f"{t.testo.strip()}\n\n{avviso}" if t.testo.strip() else avviso
+        Turno.objects.filter(pk=t.pk).update(testo=t.testo)
+        if t.conversazione_id:
+            # nella chat resta ciò che si era già visto e la spiegazione (prima: niente, e la domanda senza risposta);
+            # nella storia del modello una risposta, così l'alternanza utente/assistente resta in ordine
+            ultimo = t.conversazione.eventi.exclude(tipo=Evento.RIASSUNTO).order_by("-pk").first()
+            if ultimo is None or ultimo.tipo != Evento.ASSISTENTE or any(
+                    b.get("tipo") == "strumento" for b in ultimo.dati.get("blocchi", [])):
+                Evento.objects.create(conversazione=t.conversazione, turno=t, tipo=Evento.ASSISTENTE, dati={
+                    "ruolo": "assistente", "blocchi": [{"tipo": "testo", "testo": t.testo}]})
+            MessaggioChat.objects.create(conversazione=t.conversazione, ruolo=MessaggioChat.ASSISTENTE, testo=t.testo, turno=t)
 
 
 def _chiudi_chiamate_aperte(turno, motivo):

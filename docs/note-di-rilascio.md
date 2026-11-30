@@ -5,6 +5,23 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-11-30
 
+- **Assistente: l'interfaccia della chat** — AI 1.71.0, Kernel 1.17.7 (nessuna migrazione; `collectstatic`: cambiano
+  `theme/ui.js`, `ai/chat.js` e arrivano `theme/js.js` e `ai/apri_parla.js`).
+  - **Pronta per la Content-Security-Policy.** Nei template dell'assistente non restano gestori né script in linea:
+    conferme (elimina, rendi riservata, fai dimenticare un documento, area condivisa), tendine che inviano e filtri
+    delle tabelle passano da attributi dati letti da `theme/ui.js`. Con la politica applicata prima le conferme
+    sarebbero saltate e le tendine non avrebbero fatto nulla. Un test lo controlla.
+  - **Link nella stessa finestra.** I link interni delle risposte, dei grafici e delle tabelle si aprono nella stessa
+    finestra con «← Torna alla chat»; in una scheda nuova restano solo i siti esterni e i file allegati.
+  - **Invio.** Se un invio non riesce la chat lo dice (`rete.js`, come le altre pagine); ciò che si sta scrivendo resta
+    come bozza se la sessione è scaduta; Invio tenuto premuto o ripetuto non crea più due chat; sul telefono Invio va
+    a capo e si invia con il bottone.
+  - **Risposta appesa.** Se il processo che rispondeva viene riavviato (per esempio installando un modulo) la chat non
+    resta più su «Sto pensando»: la risposta si chiude come interrotta, con il testo già scritto e «premi Rigenera».
+  - **Rigenera** chiede conferma quando la risposta ha grafici, documenti o proposte.
+  - A fine risposta la pagina scende e il cursore torna nel campo solo se si era già in fondo e non si stava scrivendo
+    altrove.
+
 - **Assistente: più veloce** — AI 1.70.0 (migrazione `ai.0046`: tabella delle analisi dei dati personali).
   - **Protezione dei dati personali.** I risultati di sola struttura (elenco delle viste e delle app, pagine, data)
     non vanno più al servizio: erano metà del testo analizzato, circa mezzo secondo ogni 1.000 caratteri prima di ogni

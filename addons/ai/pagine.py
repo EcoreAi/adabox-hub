@@ -939,6 +939,12 @@ def trascrivi_voce(request):
         return JsonResponse({"errore": str(e)}, status=502)
 
 
+def _senza_ritorno(url):
+    """L'indirizzo senza «da_chat»: i link interni delle risposte lo portano per «Torna alla chat», le fonti no."""
+    import re
+    return re.sub(r"([?&])da_chat=\d+(&|$)", lambda m: m.group(1) if m.group(2) else "", url).rstrip("?&")
+
+
 @login_required
 @permission_required("ai.view_conversazione", raise_exception=True)
 def fonte_citata(request, pk):
@@ -951,7 +957,7 @@ def fonte_citata(request, pk):
         visibili |= Q(condivisa=True, progetto__in=aree.visibili(request.user, azienda))
     messaggio = get_object_or_404(MessaggioChat, pk=pk, ruolo=MessaggioChat.ASSISTENTE,
                                   conversazione__in=Conversazione.objects.filter(visibili, nascosta=False))
-    dati = fonti_citate.fonte(messaggio, request.GET.get("url", ""), request)
+    dati = fonti_citate.fonte(messaggio, _senza_ritorno(request.GET.get("url", "")), request)
     if dati is None:
         raise Http404("Il link non è una fonte di questa risposta.")
     return render(request, "ai/_fonte.html", {"f": dati})

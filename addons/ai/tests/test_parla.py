@@ -106,13 +106,13 @@ def test_fine_del_flusso_porta_il_testo_completo(client, s):
 
 def test_la_chat_sul_telefono_apre_parla_con_ada(client, s):
     html = client.get(reverse("ai:chat")).content.decode()
-    assert "pointer: coarse" in html and reverse("ai:parla") in html and 'class="ai-parla-testata"' in html
+    assert "ai/apri_parla.js" in html and reverse("ai:parla") in html and 'class="ai-parla-testata"' in html   # file, non in linea
     c = Conversazione.objects.create(utente=s["u"], titolo="x")
     html = client.get(reverse("ai:conversazione", args=[c.pk])).content.decode()
-    assert "pointer: coarse" not in html                                         # dentro una chat non si salta via
+    assert "ai/apri_parla.js" not in html                                        # dentro una chat non si salta via
     assert reverse("ai:parla_conversazione", args=[c.pk]) in html               # l'icona in testata tiene la conversazione
     s["valori"]["ai.voce_telefono"] = False
-    assert "pointer: coarse" not in client.get(reverse("ai:chat")).content.decode()
+    assert "ai/apri_parla.js" not in client.get(reverse("ai:chat")).content.decode()
 
 
 def test_la_voce_non_cambia_lingua_a_meta_risposta(client, s, monkeypatch):

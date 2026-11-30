@@ -42,7 +42,7 @@ def _leggi(turno_id):
     """Il turno, riaprendo la connessione se è rotta: gira in un thread del pool, e dopo un riavvio del database il
     flusso restava fermo fino al riavvio del servizio. Nessuna query in più finché va tutto bene."""
     def lettura():
-        return Turno.objects.filter(pk=turno_id).only("testo", "avanzamento", "stato", "conversazione_id", "provenienza").first()
+        return Turno.objects.filter(pk=turno_id).only("testo", "avanzamento", "stato", "conversazione_id", "provenienza", "battito").first()
     try:
         return lettura()
     except (OperationalError, InterfaceError):
@@ -51,8 +51,16 @@ def _leggi(turno_id):
 
 
 def _passo(turno_id, stato, request=None):
-    """(eventi, finito) dallo stato attuale del turno."""
+    """(eventi, finito) dallo stato attuale del turno. Un turno senza segno di vita da troppo (il processo che
+    rispondeva è stato riavviato) si chiude qui come interrotto: prima la pagina restava su «Sto pensando» per sempre."""
     turno = _leggi(turno_id)
+    if turno is not None and turno.stato == Turno.IN_CORSO and turno.conversazione_id:
+        from django.utils import timezone
+
+        from .motore import turni
+        if turno.battito and turno.battito < timezone.now() - turni.SENZA_BATTITO:
+            turni.segna_interrotti(turno.conversazione)
+            turno = _leggi(turno_id)
     if turno is None:
         return [_evento("fine", {"stato": "errore", "html": ""})], True
     eventi = []
@@ -66,7 +74,7 @@ def _passo(turno_id, stato, request=None):
     adesso, attesa = time.monotonic(), RESO_LUNGO if len(turno.testo) > TESTO_LUNGO else RESO
     if not turno.concluso and len(turno.testo) != stato.reso and adesso - stato.ultimo_reso >= attesa:
         stato.reso, stato.ultimo_reso = len(turno.testo), adesso
-        eventi.append(_evento("html", {"html": str(rendi(turno.testo))}))
+        eventi.append(_evento("html", {"html": str(rendi(turno.testo, ritorno=turno.conversazione_id))}))
     if turno.concluso:
         messaggio = MessaggioChat.objects.filter(turno_id=turno_id, ruolo=MessaggioChat.ASSISTENTE).order_by("-pk").first()
         # con la richiesta: i form delle schede (proposte, salva) hanno il token CSRF

@@ -17,8 +17,9 @@ def con_ritorno(url, conversazione_id):
 
 
 @register.filter
-def markdown_ai(testo):
-    return markdown.rendi(testo)
+def markdown_ai(testo, conversazione_id=None):
+    """Con la conversazione, i link interni della risposta si aprono nella stessa finestra con «← Torna alla chat»."""
+    return markdown.rendi(testo, ritorno=conversazione_id)
 
 
 @register.filter

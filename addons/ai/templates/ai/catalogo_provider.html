@@ -5,7 +5,7 @@
   <div class="ui-pagehead-actions"><a class="ui-btn ui-btn-secondary" href="{% url 'ai:provider_dettaglio' provider.pk %}">Torna al provider</a></div></div>
 <form method="post" class="ui-card is-revealed">{% csrf_token %}
   {% if voci %}
-  <div class="ui-filtri"><input class="ui-input" type="search" placeholder="Filtra, es. large, small, codestral" aria-label="Filtra" data-filtra></div>
+  <div class="ui-filtri"><input class="ui-input" type="search" placeholder="Filtra, es. large, small, codestral" aria-label="Filtra" data-filtra-righe></div>
   <div class="ui-table-wrap"><table class="ui-table is-revealed">
     <thead><tr><th></th><th>Modello</th><th>ID</th><th class="ui-num">Contesto</th><th>Capacità</th><th class="ui-num">$/M in · out</th></tr></thead>
     <tbody>{% for v in voci %}<tr data-testo="{{ v.nome|lower }} {{ v.id_api|lower }} {{ v.alias|join:' '|lower }}">
@@ -21,5 +21,5 @@
     <p class="sub">I modelli già in uso restano: spuntati si aggiornano contesto e capacità, i prezzi scritti non si toccano. Per usarli in chat mettili nella catena di un profilo (Profili → «Chat e agente») o rendili «sceglibili dagli utenti».</p></div>
   {% else %}<div class="ui-card-body"><div class="ui-empty"><svg><use href="#icon-inbox"/></svg><p>Il provider non ha restituito modelli di chat.</p></div></div>{% endif %}
 </form>
-<script>document.querySelector("[data-filtra]")?.addEventListener("input", e => { const q = e.target.value.toLowerCase().trim(); document.querySelectorAll("tr[data-testo]").forEach(r => r.hidden = q && !r.dataset.testo.includes(q)); });</script>
+
 {% endblock %}
