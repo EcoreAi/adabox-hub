@@ -35,6 +35,15 @@ def test_condizioni_elenca_quelle_dei_titoli():
     assert condizioni(testo) == [("funzione", "ai.memoria"), ("se", "ai.ricerca_web")]
 
 
+
+def test_piu_condizioni_sullo_stesso_titolo_valgono_tutte():
+    testo = "## Memoria {funzione: ai.memoria} {permesso: ai.view_memoriautente}\n\nI ricordi.\n\n## Altro\n\nx"
+    assert condizioni(testo) == [("funzione", "ai.memoria"), ("permesso", "ai.view_memoriautente")]
+    solo_licenza = filtra(testo, lambda t, v: t == "funzione")
+    assert "I ricordi" not in solo_licenza and solo_licenza.startswith("## Altro")
+    tutte = filtra(testo, lambda t, v: True)
+    assert tutte.startswith("## Memoria\n\nI ricordi.")
+
 @pytest.fixture
 def registro_pulito():
     yield

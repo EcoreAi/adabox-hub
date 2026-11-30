@@ -2,9 +2,11 @@
 import re
 
 TITOLO = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
-# la condizione in fondo a un titolo: qualsiasi {parola: valore}, così una scritta male nasconde la sezione (il tipo
-# sconosciuto non è soddisfatto) e il test di validità la segnala, invece di comparire tra le parole del titolo
-CONDIZIONE = re.compile(r"\s*\{(\w+):\s*([^{}]*?)\s*\}\s*$")
+# le condizioni in fondo a un titolo: una o più {parola: valore}, tutte da soddisfare. Qualsiasi parola, così una
+# scritta male nasconde la sezione (il tipo sconosciuto non è soddisfatto) e il test di validità la segnala, invece di
+# comparire tra le parole del titolo
+CONDIZIONE = re.compile(r"\{(\w+):\s*([^{}]*?)\s*\}")
+CONDIZIONI_IN_FONDO = re.compile(r"(?:\s*\{\w+:\s*[^{}]*?\s*\})+\s*$")
 RECINTO = re.compile(r"^\s*```")
 
 
@@ -24,21 +26,22 @@ def condizioni(testo):
     """[(tipo, valore)] delle condizioni dei titoli, in ordine."""
     trovate = []
     for _riga, _livello, titolo in _righe_con_titoli(testo):
-        if titolo is not None and (m := CONDIZIONE.search(titolo)):
-            trovate.append((m.group(1), m.group(2)))
+        if titolo is not None and (m := CONDIZIONI_IN_FONDO.search(titolo)):
+            trovate += CONDIZIONE.findall(m.group(0))
     return trovate
 
 
 def filtra(testo, verifica):
-    """Il testo senza le sezioni la cui condizione non è soddisfatta (`verifica(tipo, valore)` falso): la sezione va
-    dal suo titolo al titolo successivo dello stesso livello o superiore. Dai titoli rimasti toglie la condizione."""
+    """Il testo senza le sezioni con una condizione non soddisfatta (`verifica(tipo, valore)` falso; con più condizioni
+    sullo stesso titolo valgono tutte): la sezione va dal suo titolo al titolo successivo dello stesso livello o
+    superiore. Dai titoli rimasti toglie le condizioni."""
     tenute, salta_da = [], None
     for riga, livello, titolo in _righe_con_titoli(testo):
         if titolo is not None:
             if salta_da is not None and livello <= salta_da:
                 salta_da = None
-            if salta_da is None and (m := CONDIZIONE.search(titolo)):
-                if not verifica(m.group(1), m.group(2)):
+            if salta_da is None and (m := CONDIZIONI_IN_FONDO.search(titolo)):
+                if not all(verifica(tipo, valore) for tipo, valore in CONDIZIONE.findall(m.group(0))):
                     salta_da = livello
                     continue
                 riga = f"{'#' * livello} {titolo[:m.start()].rstrip()}"

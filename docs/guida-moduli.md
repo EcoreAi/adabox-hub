@@ -117,6 +117,7 @@ non la soddisfa, nella pagina e per Ada:
 - `## Cercare sul web {se: ai.ricerca_web}`: una condizione con nome registrata dal modulo nel suo `ready()` con
   `hooks.condizione_guida("ai.ricerca_web", "ai.condizioni_guida.ricerca_web")` (per ciò che dipende dalle impostazioni
   dell'azienda).
+- più condizioni sullo stesso titolo valgono tutte: `## Memoria {funzione: ai.memoria} {permesso: ai.view_memoriautente}`.
 
 `core/tests/test_guida_valide.py` controlla la guida di ogni modulo installato: link `url:` che si risolvono e sono voci di
 menu, icone e immagini che esistono, guide citate che esistono, condizioni scritte bene. Una condizione scritta male
