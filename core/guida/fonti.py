@@ -81,9 +81,10 @@ def per(slug, utente, azienda=_DALL_UTENTE):
     return next((g for g in visibili(utente, azienda) if g.slug == slug), None)
 
 
-def url_per(slug):
-    """L'indirizzo della guida di un'app, o della guida del kernel."""
-    return reverse("core:guida") if not slug or slug == KERNEL else reverse("core:guida_app", args=[slug])
+def url_per(slug, ancora=""):
+    """L'indirizzo della guida di un'app, o della guida del kernel; con l'ancora, della sezione."""
+    url = reverse("core:guida") if not slug or slug == KERNEL else reverse("core:guida_app", args=[slug])
+    return f"{url}#{ancora}" if ancora else url
 
 
 def contesto(utente, azienda=_DALL_UTENTE, apps=None):

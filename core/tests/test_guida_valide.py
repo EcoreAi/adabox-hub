@@ -6,7 +6,7 @@ from django.urls import NoReverseMatch, reverse
 
 from core import funzioni
 from core.guida import fonti
-from core.guida.formato import PAGINE_COMUNI, condizioni, riferimenti
+from core.guida.formato import PAGINE_COMUNI, TITOLO, ContestoGuida, condizioni, in_testo, rendi, riferimenti
 from core.guida.icone import simboli
 from core.registry import controlli, hooks, modules, nuovo
 
@@ -47,7 +47,26 @@ def test_ogni_guida_e_valida(db):
         problemi += [f"{slug}: immagine static:{p} mancante" for p in r["immagini"] if finders.find(p) is None]
         problemi += [f"{slug}: guida:{g} inesistente" for g in r["guide"] if g not in fonti.tutte()]
         problemi += [f"{slug}: condizione {{{t}: {v}}} sconosciuta" for t, v in condizioni(testo) if not _condizione_esiste(t, v)]
+        problemi += [f"{slug}: {p}" for p in _resa_pulita(testo)]
     assert problemi == []
+
+
+def _resa_pulita(testo):
+    """La guida resa per chi vede tutto: niente sintassi della guida rimasta a metà, niente graffe nei titoli."""
+    from django.urls import reverse as risolvi
+    voci = {}
+    for m in modules.manifests_attivi().values():
+        for v in m.menu:
+            try:
+                voci[v["url_name"]] = (v["label"], risolvi(v["url_name"]))
+            except (NoReverseMatch, KeyError):
+                pass
+    contesto = ContestoGuida(utente=None, azienda=None, voci=voci, guide={s: f"/guida/{s}/" for s in fonti.tutte()},
+                             verifica=lambda tipo, valore: True)
+    html, testo_ada = str(rendi(testo, contesto)), in_testo(testo, contesto)
+    resti = [r for r in ("[[icona", "[[voce", "](url:", "](guida:", "](static:") if r in html or r in testo_ada]
+    titoli = [riga for riga in testo_ada.split("\n") if TITOLO.match(riga) and ("{" in riga or "}" in riga)]
+    return [f"resta «{r}» nella guida resa" for r in resti] + [f"graffe nel titolo «{t}»" for t in titoli]
 
 
 def test_il_controllo_avvisa_se_manca_la_guida(addons_tmp, db):

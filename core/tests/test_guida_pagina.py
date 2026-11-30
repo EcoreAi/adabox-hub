@@ -73,6 +73,14 @@ def test_senza_guida_il_punto_di_domanda_porta_alla_guida_generale(guide_senza_v
     assert 'href="/guida/"' in aiuto
 
 
+def test_il_punto_di_domanda_segue_la_barra_e_la_guida_e_anche_nel_menu_del_profilo(guide_finte, capo):
+    html = capo.get(reverse("vendite:ordini_lista")).content.decode()
+    aiuto = re.search(r'<a [^>]*aria-label="Guida"[^>]*>', html).group(0)
+    assert 'title="Guida"' in aiuto and "data-tip" not in aiuto
+    menu = html[html.index('id="profile-menu"'):]
+    assert re.search(r'<a href="/guida/vendite/"><svg><use href="#icon-help"/></svg> Guida</a>', menu)
+
+
 def test_ricerca_nella_pagina(guide_finte, capo):
     assert "Scrivi almeno una parola di tre lettere." in capo.get("/guida/?q=a").content.decode()
     assert capo.get("/guida/?q=(*[").status_code == 200

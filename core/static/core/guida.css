@@ -1,6 +1,6 @@
 /* La pagina «Guida»: elenco delle guide a sinistra, la guida al centro. */
 .gd { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
-.gd-indice { flex: 1 1 240px; max-width: 300px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 16px; }
+.gd-indice { flex: 1 1 240px; max-width: 300px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow: auto; }
 .gd-indice-testa { font-size: 18px; font-weight: 700; color: var(--ui-text); text-decoration: none; padding: 0 10px 8px; }
 .gd-cerca { position: relative; margin-bottom: 10px; }
 .gd-cerca svg { position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--ui-text-2); pointer-events: none; }
@@ -14,6 +14,7 @@
 .gd-guida { flex: 999 1 520px; min-width: 0; max-width: 860px; display: flex; flex-direction: column; gap: 8px; line-height: 1.55; }
 .gd-percorso { color: var(--ui-text-2); font-size: 13px; }
 .gd-guida > h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.15; }
+.gd-testo h1, .gd-testo h2, .gd-testo h3, .gd-testo h4 { scroll-margin-top: 76px; }
 .gd-testo h2 { margin: 28px 0 8px; font-size: 22px; }
 .gd-testo h3 { margin: 20px 0 6px; font-size: 17px; }
 .gd-testo h4 { margin: 16px 0 4px; font-size: 15px; }
@@ -53,5 +54,5 @@
 .gd-chiedi .ui-btn { min-height: 44px; }
 
 @media (max-width: 820px) {
-  .gd-indice { position: static; max-width: none; }
+  .gd-indice { position: static; max-width: none; max-height: none; overflow: visible; }
 }

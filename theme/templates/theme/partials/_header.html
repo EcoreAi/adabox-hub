@@ -40,7 +40,7 @@
     {% url 'core:cerca' as url_cerca %}{% if user.is_authenticated and azienda and url_cerca %}<form class="ui-cerca-globale" method="get" action="{{ url_cerca }}" role="search"><input class="ui-input" type="search" name="q" placeholder="Cerca ovunque…" aria-label="Cerca in tutte le app" minlength="2" required></form>{% endif %}
     {% for voce in voci_testata %}{% include voce.template %}{% endfor %}
 
-    {% if guida_url %}<a class="ui-btn ui-btn-ghost ui-aiuto" href="{{ guida_url }}" aria-label="Guida" data-tip="Guida"><svg aria-hidden="true"><use href="#icon-help"/></svg></a>{% endif %}
+    {% if guida_url %}<a class="ui-aiuto" href="{{ guida_url }}" aria-label="Guida" title="Guida"><svg aria-hidden="true"><use href="#icon-help"/></svg></a>{% endif %}
     <div class="ui-profile">
       <div class="ui-dropdown">
         <button type="button" class="ui-profile-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="profile-menu">
@@ -51,6 +51,7 @@
         <div id="profile-menu" class="ui-dropdown-menu is-right" role="menu">
           {% url 'core:profilo' as url_profilo %}
           {% if url_profilo %}<a href="{{ url_profilo }}"><svg><use href="#icon-user"/></svg> Profilo</a>{% endif %}
+          {% if guida_url %}<a href="{{ guida_url }}"><svg><use href="#icon-help"/></svg> Guida</a>{% endif %}
           <a href="{% url 'password_change' %}"><svg><use href="#icon-lock"/></svg> Cambia password</a>
           {% url 'core:le_mie_app' as url_mie_app %}
           {% if url_mie_app %}<a href="{{ url_mie_app }}"><svg><use href="#icon-layout"/></svg> Le mie app nel menu</a>{% endif %}

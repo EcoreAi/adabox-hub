@@ -54,6 +54,13 @@ def test_la_guida_per_ada_non_ha_le_sezioni_nascoste(guide_finte, lettore, capo)
     assert "Creare un'area di lavoro" in guida(_contesto(capo), app="ai")["testo"]
 
 
+def test_la_guida_intera_da_ad_ada_gli_indirizzi_veri_delle_sezioni(guide_finte, lettore, capo):
+    sezioni = guida(_contesto(lettore), app="ai")["sezioni"]
+    assert {"titolo": "Salvare un grafico", "indirizzo": "/guida/ai/#salvare-un-grafico"} in sezioni
+    assert all("area" not in s["titolo"] for s in sezioni)
+    assert len(guida(_contesto(capo), app="ai")["sezioni"]) == len(sezioni) + 1
+
+
 def test_cerca_restituisce_sezioni_con_indirizzo(guide_finte, capo):
     trovati = guida(_contesto(capo), cerca="salvare grafico")["trovati"]
     assert trovati[0]["indirizzo"] == "/guida/ai/#salvare-un-grafico" and trovati[0]["app"] == "ai"

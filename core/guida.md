@@ -6,7 +6,7 @@ si cambiano le proprie impostazioni.
 1. Apri l'indirizzo di AdaBox e scrivi nome utente e password.
 2. Se la tua azienda la richiede, conferma con il codice della **verifica in due passaggi**: lo genera l'app di
    autenticazione del telefono.
-3. Si apre la tua prima pagina: di solito la Chat AI, oppure quella scelta da chi amministra per il tuo ruolo.
+3. Si apre la tua prima pagina: quella scelta da chi amministra per il tuo ruolo, oppure la prima app della barra.
 
 > **Esempio.** Hai dimenticato la password? Nella pagina di accesso premi «Password dimenticata?» e segui l'email che
 > ricevi.
@@ -66,8 +66,15 @@ Nel [Profilo](url:core:profilo) trovi:
 - le **notifiche sul telefono e sul computer**;
 - «Cambia password».
 
-## Per chi amministra {permesso: core.change_parametro}
+## Utenti e ruoli {permesso: auth.change_user}
 
-- **Utenti e ruoli**: dal menu con il tuo nome. Il ruolo decide che cosa una persona vede e che cosa può cambiare.
-- **Impostazioni**: le impostazioni generali e quelle di ogni app.
-- **Applicazioni**: le app installate, quelle da attivare e la licenza.
+Dal menu con il tuo nome, «Utenti e ruoli»: le persone che usano AdaBox e i loro ruoli. Il ruolo decide che cosa una
+persona vede e che cosa può cambiare.
+
+## Impostazioni {permesso: core.change_parametro}
+
+Dal menu con il tuo nome, «Impostazioni»: le impostazioni generali e quelle di ogni app.
+
+## Applicazioni {permesso: core.view_modulo}
+
+Dal menu con il tuo nome, «Applicazioni»: le app installate, quelle da attivare e la licenza.

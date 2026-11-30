@@ -41,6 +41,6 @@ def pagina(request, slug=None):
         "guida": guida, "guide_kernel": guide[:1] if guide[0].slug == fonti.KERNEL else [],
         "gruppi": gruppi, "html": "" if q else rendi(guida.testo, contesto),
         "q": q, "troppo_corta": bool(q) and not parole(q),
-        "trovati": [{"t": t, "url": f"{fonti.url_per(t.guida.slug)}#{t.ancora}"} for t in trovati],
+        "trovati": [{"t": t, "url": fonti.url_per(t.guida.slug, t.ancora)} for t in trovati],
         "chiedi": _chiedi_ad_ada(request, apps, q),
     })

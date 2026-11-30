@@ -207,3 +207,70 @@ def test_ricerche_strane_non_rompono(guide_finte, capo):
     guide = list(fonti.tutte().values())
     for q in ("", "a", "(*[", "   ", "il la"):
         assert cerca(guide, q, fonti.contesto(capo)) == []
+
+
+# ---------- dalla revisione del ramo ----------
+
+def test_icone_e_codice_dentro_le_tabelle(contesto_vuoto):
+    html = str(rendi("| Icona | A cosa serve |\n|---|---|\n| [[icona ai-stella|Salva]] | Mette `a|b` nei Preferiti. |",
+                     contesto_vuoto))
+    assert "[[icona" not in html and 'aria-label="Salva"' in html and "<code>a|b</code>" in html
+    riga = html[html.index("<tbody>"):]
+    assert riga.count("<td>") == 2
+
+
+def test_una_voce_che_comincia_con_una_pagina_comune_resta(contesto_vuoto):
+    from django.urls import reverse
+    testo = "- [Le mie attività](url:core:attivita): le attività assegnate a te.\n- Altro."
+    assert f'<a href="{reverse("core:attivita")}">Le mie attività</a>' in str(rendi(testo, contesto_vuoto))
+    assert "Le mie attività" in in_testo(testo, contesto_vuoto)
+
+
+def test_condizioni_scritte_male_nascondono_la_sezione_e_si_vedono():
+    from core.guida.condizioni import TIPI
+    for titolo in ("## A {permesso ai.x}", "## A { permesso: ai.x }", "## A {permesso: ai.x}.",
+                   "## A {permesso: ai.x} (nuova)", "## A {permesso: ai.x"):
+        testo = f"{titolo}\n\nsegreto\n\n## B\n\nper tutti"
+        assert "segreto" not in filtra(testo, lambda t, v: True), titolo
+        assert any(tipo not in TIPI for tipo, _ in condizioni(testo)), titolo
+
+
+def test_una_funzione_che_non_esiste_non_e_soddisfatta(db, monkeypatch):
+    from core.models import Azienda
+    capo = User.objects.create_superuser("capo2", "c2@example.com", "pass12345!")
+    monkeypatch.setattr("core.funzioni.comprese", lambda slug: None)
+    assert soddisfa("funzione", "ai.non_esiste", capo, Azienda.objects.get(pk=1)) is False
+
+
+def test_le_pagine_valgono_anche_per_ada_e_per_la_ricerca(contesto_con_voci, tmp_path):
+    testo = ("## Le pagine\n\n- [Ordini](url:vendite:ordini_lista): gli ordini\n  dei clienti.\n"
+             "- [Listini](url:vendite:listini_lista): i prezzi\n  riservati.\n\n"
+             "## Passi\n\n1. [Listini](url:vendite:listini_lista): numerato nascosto.\n2. Fine.")
+    per_ada = in_testo(testo, contesto_con_voci)
+    assert "riservati" not in per_ada and "Listini" not in per_ada and "numerato nascosto" not in per_ada
+    assert "[Ordini clienti](/vendite/ordini/)" in per_ada and "dei clienti." in per_ada
+    file = tmp_path / "guida.md"
+    file.write_text(testo)
+    guida = fonti.Guida("vendite", "Vendite", "Vendite", file)
+    assert cerca([guida], "prezzi riservati", contesto_con_voci) == []
+    estratto = cerca([guida], "ordini clienti", contesto_con_voci)[0].estratto
+    assert "Ordini clienti" in estratto and "Listini" not in estratto
+
+
+def test_un_nome_del_menu_con_parentesi_resta_intero(contesto_vuoto):
+    contesto = ContestoGuida(utente=None, azienda=None, voci={"vendite:ordini_lista": ("Ordini [B2B] *nuovi*", "/vendite/ordini/")},
+                             guide={}, verifica=lambda t, v: True)
+    html = str(rendi("- [Ordini](url:vendite:ordini_lista): gli ordini.", contesto))
+    assert '<a href="/vendite/ordini/">Ordini [B2B] *nuovi*</a>: gli ordini.' in html
+
+
+def test_cerca_anche_nei_titoli_di_quarto_livello_e_nell_introduzione(contesto_vuoto, tmp_path):
+    file = tmp_path / "guida.md"
+    file.write_text("Ada risponde con i dati dell'azienda.\n\n## Le icone\n\n### Nel campo\n\nTesto.\n\n"
+                    "#### Ricerca sul web\n\nSpenta di solito.\n\n```\n## Finto\n```\n\n## Finto\n\nVero.")
+    guida = fonti.Guida("ai", "Chat AI", "", file)
+    trovati = cerca([guida], "ricerca web", contesto_vuoto)
+    assert [(t.titolo, t.ancora) for t in trovati] == [("Ricerca sul web", "ricerca-sul-web")]
+    assert [(t.titolo, t.ancora) for t in cerca([guida], "risponde azienda", contesto_vuoto)] == [("Chat AI", "")]
+    finti = [(t.titolo, t.ancora) for t in cerca([guida], "finto vero", contesto_vuoto)]
+    assert finti[0] == ("Finto", "finto") and ("Finto", "finto-2") not in finti

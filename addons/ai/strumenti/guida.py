@@ -2,6 +2,7 @@
 che la persona vede, per rispondere a «come si fa…» dalla guida invece che a memoria."""
 from core.guida import fonti
 from core.guida.cerca import cerca as cerca_nelle_guide
+from core.guida.cerca import sezioni
 from core.guida.formato import in_testo
 
 from .registro import ErroreStrumento, Strumento, registra
@@ -14,11 +15,14 @@ def guida(contesto, app="", cerca=""):
         trovata = next((g for g in guide if g.slug == app.strip()), None)
         if trovata is None:
             raise ErroreStrumento(f"Nessuna guida per «{app}» tra le app che l'utente vede.")
+        per_lei = fonti.contesto(utente, azienda)
+        # gli indirizzi veri delle sezioni: il link a una sezione si copia da qui, non si inventa
         return {"app": trovata.slug, "titolo": trovata.titolo, "indirizzo": fonti.url_per(trovata.slug),
-                "testo": in_testo(trovata.testo, fonti.contesto(utente, azienda))}
+                "sezioni": [{"titolo": t, "indirizzo": fonti.url_per(trovata.slug, a)} for t, a, _ in sezioni(trovata, per_lei) if a],
+                "testo": in_testo(trovata.testo, per_lei)}
     if cerca:
         trovati = cerca_nelle_guide(guide, cerca, fonti.contesto(utente, azienda))
-        return {"trovati": [{"app": t.guida.slug, "titolo": t.titolo, "indirizzo": f"{fonti.url_per(t.guida.slug)}#{t.ancora}",
+        return {"trovati": [{"app": t.guida.slug, "titolo": t.titolo, "indirizzo": fonti.url_per(t.guida.slug, t.ancora),
                              "estratto": t.estratto} for t in trovati]}
     return {"guide": [{"app": g.slug, "titolo": g.titolo, "indirizzo": fonti.url_per(g.slug)} for g in guide]}
 

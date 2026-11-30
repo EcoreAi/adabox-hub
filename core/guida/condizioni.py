@@ -30,7 +30,8 @@ def soddisfa(tipo, valore, utente, azienda, visibili=None):
             return valore in visibili
         from core import funzioni
         slug, _, chiave = valore.partition(".")
-        return bool(chiave) and slug in visibili and funzioni.attiva(slug, chiave)
+        dichiarate = {f.get("chiave") for f in funzioni.catalogo(slug)}
+        return bool(chiave) and slug in visibili and chiave in dichiarate and funzioni.attiva(slug, chiave)
     if tipo == "se":
         from core.registry import hooks
         percorso = hooks.condizioni_guida().get(valore)

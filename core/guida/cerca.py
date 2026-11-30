@@ -3,7 +3,7 @@ import re
 from dataclasses import dataclass
 
 from .fonti import Guida
-from .formato import ICONA, IMMAGINE, LINK, TITOLO, ancora, filtra
+from .formato import _righe_con_titoli, ancora, prepara, semplice
 
 # le stesse di addons/helpdesk/guida.py (il kernel non importa i moduli)
 PAROLE_VUOTE = {"con", "che", "per", "non", "dal", "del", "dei", "della", "delle", "nel", "nella", "una", "uno", "gli",
@@ -15,7 +15,7 @@ ESTRATTO = 300
 class Trovato:
     guida: Guida
     titolo: str
-    ancora: str
+    ancora: str             # vuota per l'introduzione della guida, prima del primo titolo
     estratto: str
 
 
@@ -23,26 +23,21 @@ def parole(testo):
     return [p for p in re.findall(r"\w{3,}", (testo or "").lower()) if p not in PAROLE_VUOTE][:12]
 
 
-def _semplice(testo):
-    testo = ICONA.sub(lambda m: m.group(2), testo)
-    testo = IMMAGINE.sub("", testo)
-    testo = LINK.sub(lambda m: m.group(1), testo)
+def _pulito(testo, contesto):
     testo = re.sub(r"^\s*(?:[-*>]|\d+[.)])\s+", "", testo, flags=re.M)
-    return " ".join(re.sub(r"[*_`|]", "", testo).split())
+    return " ".join(semplice(testo, contesto).replace("|", " ").split())
 
 
-def _sezioni(testo):
-    """(titolo, ancora, contenuto) delle sezioni di livello 2 e 3; le ancore sono quelle della pagina resa."""
-    sezioni, usate, corrente = [], {}, None
-    for riga in testo.split("\n"):
-        if m := TITOLO.match(riga):
-            id_ = ancora(m.group(2), usate)
-            corrente = [m.group(2), id_, []] if len(m.group(1)) in (2, 3) else None
-            if corrente is not None:
-                sezioni.append(corrente)
-        elif corrente is not None:
-            corrente[2].append(riga)
-    return [(t, a, "\n".join(c)) for t, a, c in sezioni]
+def sezioni(guida, contesto):
+    """(titolo, ancora, contenuto) dell'introduzione e di ogni titolo, di qualsiasi livello, nel testo preparato per la
+    persona; le ancore sono quelle della pagina resa e i blocchi di codice non hanno titoli."""
+    trovate, usate = [[guida.titolo, "", []]], {}
+    for riga, _livello, titolo in _righe_con_titoli(prepara(guida.testo, contesto)):
+        if titolo is not None:
+            trovate.append([titolo, ancora(titolo, usate), []])
+        else:
+            trovate[-1][2].append(riga)
+    return [(t, a, "\n".join(c)) for t, a, c in trovate]
 
 
 def cerca(guide, testo, contesto, quanti=5):
@@ -52,9 +47,9 @@ def cerca(guide, testo, contesto, quanti=5):
         return []
     punteggi = []
     for guida in guide:
-        for titolo, id_, contenuto in _sezioni(filtra(guida.testo, contesto.verifica)):
-            t, c = _semplice(titolo).lower(), _semplice(contenuto).lower()
-            punti = sum(3 * (p in t) + (p in c) for p in termini)
+        for titolo, id_, contenuto in sezioni(guida, contesto):
+            t, c = _pulito(titolo, contesto), _pulito(contenuto, contesto)
+            punti = sum(3 * (p in t.lower()) + (p in c.lower()) for p in termini)
             if punti:
-                punteggi.append((-punti, guida.titolo, titolo, Trovato(guida, _semplice(titolo), id_, _semplice(contenuto)[:ESTRATTO])))
+                punteggi.append((-punti, guida.titolo, titolo, Trovato(guida, t, id_, c[:ESTRATTO])))
     return [voce[-1] for voce in sorted(punteggi, key=lambda v: v[:3])[:quanti]]
