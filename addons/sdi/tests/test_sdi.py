@@ -242,3 +242,20 @@ def test_carica_non_tocca_gli_invii_di_un_altra_azienda(client, superuser, scena
     t.refresh_from_db()
     assert t.stato == stato_prima
     assert str(f) not in r.content.decode()
+
+
+def test_gli_indirizzi_della_pec_sono_segreti_e_quelli_in_chiaro_si_cifrano(scena):
+    import importlib
+
+    from django.apps import apps as registro
+
+    from core.models import Parametro
+    azienda, _, _ = scena
+    definizioni = parametri.definizioni()
+    assert definizioni["sdi.pec_smtp"]["tipo"] == definizioni["sdi.pec_imap"]["tipo"] == "segreto"
+    vecchio = Parametro.objects.create(chiave="sdi.pec_imap", azienda=azienda,
+                                       valore="imaps://utente:password@imaps.pec.esempio.it:993/INBOX")
+    importlib.import_module("sdi.migrations.0006_pec_cifrata").cifra_in_chiaro(registro, None)
+    vecchio.refresh_from_db()
+    assert "password" not in vecchio.valore
+    assert parametri.leggi("sdi.pec_imap", azienda) == "imaps://utente:password@imaps.pec.esempio.it:993/INBOX"

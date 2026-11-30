@@ -1,4 +1,7 @@
-"""Parametri dei moduli: dichiarati nel manifest (`settings`), letti con precedenza azienda → globale → default."""
+"""Parametri dei moduli: dichiarati nel manifest (`settings`), letti con precedenza azienda → globale → default.
+
+Il tipo «segreto» (password, indirizzi con le credenziali) si salva cifrato con core.cifratura e nella pagina non si
+rilegge: lasciarlo vuoto tiene quello di prima."""
 import datetime
 from decimal import Decimal
 
@@ -17,6 +20,8 @@ def definizioni():
 def _da_json(tipo, valore):
     if valore is None:
         return None
+    if tipo == "segreto":
+        return _decifra(valore)
     if tipo == "decimale":
         return Decimal(str(valore))
     if tipo == "data":
@@ -31,11 +36,23 @@ def _da_json(tipo, valore):
 def _a_json(tipo, valore):
     if valore is None:
         return None
+    if tipo == "segreto":
+        from .cifratura import cifra
+        return cifra(valore)
     if tipo == "decimale":
         return str(valore)
     if tipo == "data":
         return valore.isoformat()
     return valore
+
+
+def _decifra(valore):
+    """Un segreto salvato prima che il tipo esistesse è ancora in chiaro: si legge com'è (la migrazione lo cifra)."""
+    from .cifratura import SegretoIlleggibile, decifra
+    try:
+        return decifra(valore)
+    except SegretoIlleggibile:
+        return "" if valore.startswith("gAAAA") else valore       # un token Fernet di un'altra chiave: illeggibile
 
 
 def leggi(chiave, azienda=None):
@@ -72,6 +89,9 @@ def _campo(voce):
         return forms.DateField(widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), **comuni)
     if tipo == "scelta":
         return forms.ChoiceField(choices=[tuple(c) for c in voce["scelte"]], **comuni)
+    if tipo == "segreto":
+        return forms.CharField(required=False, widget=forms.PasswordInput(render_value=False, attrs={"autocomplete": "off"}),
+                               **comuni)
     return forms.CharField(required=False, **comuni)
 
 
@@ -90,8 +110,16 @@ class ImpostazioniForm(forms.Form):
             nome = voce["chiave"]
             self.fields[nome] = _campo(voce)
             self.fields[nome].per_azienda = bool(voce.get("per_azienda"))
+            if voce["tipo"] == "segreto":                   # non si rilegge: si dice solo se c'è
+                if leggi(chiave, azienda):
+                    aiuto = self.fields[nome].help_text
+                    self.fields[nome].help_text = f"{aiuto + ' · ' if aiuto else ''}Già salvato: lascia vuoto per tenerlo."
+                continue
             self.initial[nome] = leggi(chiave, azienda)
 
     def salva(self):
         for chiave, voce in self.voci.items():
-            scrivi(chiave, self.cleaned_data[voce["chiave"]], self.azienda)
+            valore = self.cleaned_data[voce["chiave"]]
+            if voce["tipo"] == "segreto" and not valore:
+                continue                                     # vuoto: resta quello salvato
+            scrivi(chiave, valore, self.azienda)

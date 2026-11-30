@@ -75,7 +75,10 @@ Con il canale PEC le fatture dei fornitori arrivano da sole. Altrimenti:
 1. Scarica le fatture dal portale «Fatture e Corrispettivi», anche tutte insieme in un file zip.
 2. Apri [Carica file dello SDI](url:sdi:carica), scegli i file (.xml, .p7m o .zip) e premi «Carica».
 3. Sotto, «Esito» dice per ogni file che cosa è diventato: «Fattura ricevuta», con il link, «già presente» se l'avevi
-   già caricata, o «non riconosciuto». Le notifiche vengono abbinate al loro invio.
+   già caricata, «non caricato» con il motivo, o «non riconosciuto». Le notifiche vengono abbinate al loro invio.
+
+Entrano solo le fatture intestate alle aziende in cui lavori, e le notifiche dei loro invii. Una fattura emessa dalla
+tua azienda, caricata qui per sbaglio, non diventa una fattura ricevuta.
 
 AdaBox cerca il fornitore in Contatti per partita IVA o codice fiscale; se non c'è, lo crea con i dati della fattura.
 Le scadenze vengono dai dati di pagamento della fattura; se non ce ne sono, ne nasce una sola, alla data della fattura.
@@ -151,7 +154,8 @@ Dal menu con il tuo nome, «Impostazioni», scheda «SDI». Le impostazioni valg
 - **Indirizzo PEC dell'azienda**: la casella da cui partono le fatture.
 - **Server di invio della PEC** e **Casella della PEC da leggere**: gli indirizzi dei server del tuo gestore PEC, con
   utente e password, per esempio `smtps://utente:password@smtps.pec.provider.it:465` e
-  `imaps://utente:password@imaps.pec.provider.it:993/INBOX`.
+  `imaps://utente:password@imaps.pec.provider.it:993/INBOX`. Si salvano cifrati e non si rileggono: per cambiarne uno
+  riscrivilo intero; se lasci il campo vuoto resta quello di prima.
 - **Indirizzo PEC dello SDI**: di partenza `sdi01@pec.fatturapa.it`. Il primo invio va lì; lo SDI risponde con
   l'indirizzo da usare, che si aggiorna da solo.
 

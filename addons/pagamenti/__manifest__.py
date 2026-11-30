@@ -1,11 +1,11 @@
 {
     "name": "Pagamenti online",
     "summary": "«Paga ora» sulle fatture: il cliente paga con carta o PayPal dal portale o da un link, e l'incasso si registra da solo",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Amministrazione",
     "depends": ["fatturazione"],
-    "min_core": "1.0",
+    "min_core": "1.20",
     "application": True,
     "icon": "pagamenti/icon.svg",
     "menu": [
