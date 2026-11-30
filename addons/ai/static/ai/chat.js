@@ -230,6 +230,7 @@
     const imposta = (visibili) => {
       griglia.hidden = !visibili;
       interruttore.setAttribute('aria-expanded', String(visibili));
+      document.documentElement.toggleAttribute('data-ai-ambiti-nascosti', !visibili);   // vedi ai/chat_avvio.js
     };
     let nascoste = false;
     try { nascoste = localStorage.getItem('ai-ambiti-nascosti') === '1'; } catch (e) { /* archivio non disponibile */ }

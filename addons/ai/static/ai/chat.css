@@ -77,7 +77,7 @@ body.ai-pagina { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden;
 .ai-corpo { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 
 .ai-spazio { flex: 1; }
-.ai-chat { --ai-larghezza: 760px; }
+.ai-chat { --ai-larghezza: var(--ai-larghezza-salvata, 760px); }   /* la salvata: da ai/chat_avvio.js, prima del disegno */
 .ai-colonna { width: min(var(--ai-larghezza), calc(100% - 40px)); margin: 0 auto; }
 .ai-scorri { flex: 1; overflow-y: auto; }
 .ai-corpo:not(.is-vuota) .ai-scorri { padding-top: 20px; }
@@ -163,6 +163,7 @@ body.ai-pagina { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden;
 .ai-ambiti { margin-top: 30px; }
 .ai-ambiti h2 { margin: 0 0 12px; font-size: 13px; font-weight: 500; color: var(--ui-text-3); text-align: center; }
 .ai-ambiti-griglia { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+html[data-ai-ambiti-nascosti] .ai-ambiti-griglia { display: none; }   /* nascoste prima del disegno (ai/chat_avvio.js) */
 .ai-ambito {
   display: flex; flex-direction: column; align-items: center; gap: 7px; width: 92px; padding: 12px 6px 10px;
   border: 1px solid transparent; border-radius: 16px; background: transparent; cursor: pointer; color: var(--ui-text-2);

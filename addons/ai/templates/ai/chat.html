@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% if conversazione %}{{ conversazione.titolo }}{% else %}Nuova chat{% endif %} · {{ theme.brand }}</title>
   <script src="{% statico 'theme/js.js' %}"></script>
+  <script src="{% statico 'ai/chat_avvio.js' %}"></script>
   {% if parla_telefono and not conversazione and not progetto_aperto %}<script src="{% statico 'ai/apri_parla.js' %}" data-parla="{% url 'ai:parla' %}"></script>{% endif %}
   <link rel="stylesheet" href="{% statico 'theme/ui.css' %}">
   <link rel="stylesheet" href="{% statico 'ai/chat.css' %}">

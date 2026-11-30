@@ -119,3 +119,14 @@ def test_l_avviso_di_una_risposta_appesa_compare_una_volta_sola(scena):
     for x in qs_vecchio:                                                # rifà il giro con la copia letta prima
         assert not Turno.objects.filter(pk=x.pk, stato=Turno.IN_CORSO).update(stato=Turno.INTERROTTO)
     assert MessaggioChat.objects.filter(conversazione=scena["c"]).count() == 1
+
+
+def test_larghezza_e_app_ricordate_prima_che_la_pagina_si_disegni(scena):
+    """Ricaricando la chat, per un attimo si vedeva la colonna stretta e le icone delle app aperte: la larghezza scelta e
+    le icone nascoste le rimetteva chat.js, che parte dopo il disegno. Uno script sincrono nel <head> le rimette prima."""
+    html = scena["client"].get("/ai/chat/").content.decode()
+    testa = html[:html.index("</head>")]
+    tag = re.search(r'<script src="[^"]*ai/chat_avvio\.js[^"]*"[^>]*>', testa)
+    assert tag and "defer" not in tag.group(0) and "async" not in tag.group(0)
+    css = (RADICE / "addons" / "ai" / "static" / "ai" / "chat.css").read_text()
+    assert "html[data-ai-ambiti-nascosti] .ai-ambiti-griglia" in css and "var(--ai-larghezza-salvata" in css
