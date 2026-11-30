@@ -62,6 +62,12 @@ def test_chi_non_ha_la_chat_non_ci_arriva(client, db):
 
 # ---------- il benvenuto ----------
 
+def _benvenuto(html):
+    """Solo la sezione del benvenuto (la pagina contiene anche le frasi d'esempio del giro guidato)."""
+    inizio = html.index('<section class="ai-benvenuto"')
+    return html[inizio:html.index("</section>", inizio)]
+
+
 @pytest.fixture
 def capo(db, client):
     u = User.objects.create_superuser("capo", "capo@example.com", "pass12345!")
@@ -91,12 +97,12 @@ def test_gli_esempi_vengono_dalle_app_con_dati(client, capo):
     from contatti.models import Contatto
     from core.models import Azienda
     Contatto.objects.create(azienda=Azienda.objects.get(pk=1), nome="Rossi Srl", cliente=True)
-    html = client.get(reverse("ai:chat")).content.decode()
+    html = _benvenuto(client.get(reverse("ai:chat")).content.decode())
     assert "Quanti clienti abbiamo?" in html and "Che cosa sai fare con i dati di AdaBox?" not in html
 
 
 def test_senza_dati_gli_esempi_sono_domande_sulla_guida(client, capo):
-    html = client.get(reverse("ai:chat")).content.decode()
+    html = _benvenuto(client.get(reverse("ai:chat")).content.decode())
     assert "Che cosa sai fare con i dati di AdaBox?" in html and "Quanto abbiamo fatturato" not in html
 
 
@@ -278,3 +284,38 @@ def test_chi_c_era_gia_non_vede_suggerimenti(client, lettore):
     c, _ = _risposta_con_grafico(lettore)                           # risposte prima del primo accesso: c'era già
     client.force_login(lettore)
     assert 'class="ai-suggerimento"' not in client.get(reverse("ai:conversazione", args=[c.pk])).content.decode()
+
+
+# ---------- giro guidato ----------
+
+def test_le_tappe_seguono_la_persona(lettore):
+    from types import SimpleNamespace
+
+    from ai import giro
+    from core.models import Azienda
+    azienda = Azienda.objects.get(pk=1)
+    tappe = giro.passi(SimpleNamespace(user=lettore, azienda=azienda), con_aree=False)
+    assert [t["chiave"] for t in tappe] == ["campo", "pulsanti", "fonti", "grafici", "preferiti"]
+    assert "Salva in Analisi" not in [v["nome"] for t in tappe for v in t["voci"]]
+    capo = User.objects.create_superuser("capo4", "capo4@example.com", "pass12345!")
+    tappe = giro.passi(SimpleNamespace(user=capo, azienda=azienda), con_aree=True)
+    assert [t["chiave"] for t in tappe][-1] == "aree"
+    assert "Salva in Analisi" in [v["nome"] for t in tappe for v in t["voci"]]
+
+
+def test_con_giro_1_la_chat_parte_con_il_giro(client, lettore):
+    import re
+    client.force_login(lettore)
+    radice = re.compile(r'<div class="ai-chat[^>]*>')
+    html = client.get(reverse("ai:chat") + "?giro=1").content.decode()
+    assert re.search(r"\sdata-giro\b", radice.search(html).group(0))
+    assert 'id="ai-giro"' in html and 'id="ai-giro-esempio"' in html and "ai/giro.js" in html
+    senza = client.get(reverse("ai:chat")).content.decode()
+    assert not re.search(r"\sdata-giro\b", radice.search(senza).group(0))
+
+
+def test_il_giro_visto_si_registra(client, lettore):
+    client.force_login(lettore)
+    assert client.post(reverse("ai:giro_visto")).status_code == 204
+    lettore.refresh_from_db()
+    assert primo_accesso.stato(lettore).giro_visto is not None

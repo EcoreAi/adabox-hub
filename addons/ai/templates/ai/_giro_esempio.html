@@ -1,0 +1,29 @@
+{# La risposta d'esempio del giro guidato: giro.js la mette nella chat per le tappe che ne hanno bisogno e la toglie alla fine. Nomi generici: non sono dati veri. #}
+<template id="ai-giro-esempio">
+  <article class="ai-msg ai-msg-assistente ai-giro-esempio" data-giro-esempio aria-label="Risposta d'esempio del giro guidato">
+    <span class="ai-msg-avatar" aria-hidden="true"><svg><use href="#ai-scintilla"/></svg></span>
+    <div class="ai-msg-corpo">
+      <span class="ai-giro-etichetta">Esempio</span>
+      <div class="ai-msg-testo ai-md"><p>Ecco i primi cinque clienti per fatturato di quest'anno. Il primo è <strong>Cliente A</strong>.</p></div>
+      <figure class="ai-artifact">
+        <figcaption class="ai-artifact-testa">
+          <span class="ai-artifact-titolo">Primi cinque clienti per fatturato</span>
+          <span class="ai-spazio"></span>
+          <span class="ai-azione" aria-hidden="true"><svg><use href="#icon-refresh"/></svg></span>
+          <span class="ai-azione" aria-hidden="true"><svg><use href="#ai-stella"/></svg></span>
+          <span class="ai-azione" aria-hidden="true"><svg><use href="#icon-bar-chart"/></svg></span>
+          <span class="ai-azione" aria-hidden="true"><svg><use href="#icon-download"/></svg></span>
+          <span class="ai-azione" aria-hidden="true"><svg><use href="#icon-share"/></svg></span>
+        </figcaption>
+        <div class="ai-giro-barre" role="img" aria-label="Grafico a barre d'esempio">
+          <span class="ai-giro-barra ai-giro-b1">Cliente A</span>
+          <span class="ai-giro-barra ai-giro-b2">Cliente B</span>
+          <span class="ai-giro-barra ai-giro-b3">Cliente C</span>
+          <span class="ai-giro-barra ai-giro-b4">Cliente D</span>
+          <span class="ai-giro-barra ai-giro-b5">Cliente E</span>
+        </div>
+      </figure>
+      <details class="ai-pv"><summary class="ai-chip"><svg><use href="#icon-search"/></svg>2 fonti lette</summary></details>
+    </div>
+  </article>
+</template>

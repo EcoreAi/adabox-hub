@@ -8,6 +8,7 @@
   {% if parla_telefono and not conversazione and not progetto_aperto %}<script src="{% statico 'ai/apri_parla.js' %}" data-parla="{% url 'ai:parla' %}"></script>{% endif %}
   <link rel="stylesheet" href="{% statico 'theme/ui.css' %}">
   <link rel="stylesheet" href="{% statico 'ai/chat.css' %}">
+  {% if giro %}<link rel="stylesheet" href="{% statico 'ai/giro.css' %}">{% endif %}
   <link rel="icon" type="image/svg+xml" href="{% url 'theme:favicon' %}">
   {% include "theme/partials/_csrf.html" %}
   {% include "theme/partials/_tema.html" %}
@@ -18,7 +19,7 @@
 {% include "ai/_icone.html" %}
 {% include 'theme/partials/_tema_anteprima.html' %}
 {% include 'theme/partials/_header.html' %}
-<div class="ai-chat{% if documento %} con-documento{% endif %}" data-ai-chat{% if lettura %} data-lettura{% endif %}{% if sola_lettura %} data-sola-lettura{% endif %}{% if progetto_aperto or conversazione.progetto_id %} data-in-progetto{% endif %}{% if apri_passi %} data-apri-primi-passi{% endif %}>
+<div class="ai-chat{% if documento %} con-documento{% endif %}" data-ai-chat{% if lettura %} data-lettura{% endif %}{% if sola_lettura %} data-sola-lettura{% endif %}{% if progetto_aperto or conversazione.progetto_id %} data-in-progetto{% endif %}{% if apri_passi %} data-apri-primi-passi{% endif %}{% if avvia_giro %} data-giro{% endif %}>
 
   {# ---------- colonna sinistra: barra di icone ---------- #}
   <nav class="ai-rail" aria-label="Navigazione">
@@ -285,5 +286,6 @@
 <script src="{% statico 'theme/vendor/chart.umd.js' %}" defer></script>
 <script src="{% statico 'core/grafici.js' %}" defer></script>
 <script src="{% statico 'ai/chat.js' %}" defer></script>
+{% if giro %}{{ giro|json_script:"ai-giro" }}{% include "ai/_giro_esempio.html" %}<script src="{% statico 'ai/giro.js' %}" defer></script>{% endif %}
 </body>
 </html>

@@ -61,6 +61,14 @@ def suggerimento_visto(request, chiave):
 
 
 @post_con_accesso
+def giro_visto(request):
+    s = primo_accesso.stato(request.user)
+    s.giro_visto = timezone.now()
+    s.save(update_fields=["giro_visto"])
+    return HttpResponse(status=204)
+
+
+@post_con_accesso
 def salta_benvenuto(request):
     s = primo_accesso.stato(request.user)
     s.benvenuto_chiuso = timezone.now()
