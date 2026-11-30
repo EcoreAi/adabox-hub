@@ -20,7 +20,8 @@ from .gateway import ErroreModello
 log = logging.getLogger("ai.limiti")
 MASSIMO_IN_CORSO = 3                      # risposte in corso di una persona: oltre, aspetta
 # compiti che non sono consumo di una persona (titoli, riassunti, classificazioni, la chat del sito), né un posto
-DI_SERVIZIO = {"titoli", "riassunti", "classificazione", "servizio", "riassunto_documento", "valutazione", "verifica_citazioni"}
+DI_SERVIZIO = {"titoli", "riassunti", "classificazione", "servizio", "riassunto_documento", "valutazione", "verifica_citazioni",
+               "voce_lettura", "voce_trascrizione"}                   # la voce è un costo (righe di consumo), non un posto
 INTERATTIVI = {"chat", "ricerca", "aiuto"}       # le risposte che una persona aspetta: solo queste hanno il massimo in corso
 SERVIZIO = "servizio"                     # compito dei lavori chiesti dal sistema (la chat del sito): non sono consumo di una persona
 AVVISO_QUOTA = Decimal("0.8")             # da questa parte della quota in su la chat avvisa

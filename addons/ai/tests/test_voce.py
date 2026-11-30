@@ -159,7 +159,9 @@ def test_bottoni_solo_se_attivi(s, client):
 def test_form_del_servizio(s, client):
     r = client.post(reverse("ai:voce_nuovo"), {"nome": "Az", "tipo": "azure", "attivo": "on", "nuova_chiave": "k"})
     assert r.status_code == 200 and not ServizioVoce.objects.exists()           # manca la regione
-    client.post(reverse("ai:voce_nuovo"), {"nome": "Az", "tipo": "azure", "regione": "westeurope", "attivo": "on", "nuova_chiave": "segreta"})
+    # chi non è Global Admin lo crea per la sua azienda (dal 30/11: quelli di tutta l'istanza solo il Global Admin)
+    client.post(reverse("ai:voce_nuovo"), {"nome": "Az", "tipo": "azure", "regione": "westeurope", "attivo": "on", "nuova_chiave": "segreta",
+                                           "azienda": s["az"].pk})
     sv = ServizioVoce.objects.get()
     assert sv.chiave() == "segreta" and b"segreta" not in client.get(reverse("ai:voce_lista")).content
     r = client.post(reverse("ai:voce_nuovo"), {"nome": "Cart", "tipo": "cartesia", "attivo": "on", "nuova_chiave": "k"})
