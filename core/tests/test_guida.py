@@ -127,3 +127,74 @@ def test_riferimenti():
 def test_simboli_del_tema_e_dei_moduli():
     s = simboli()
     assert "icon-lock" in s and "icon-help" in s and "ai-stella" in s
+
+
+# ---------- quali guide vede una persona, e la ricerca ----------
+
+from core.guida import fonti  # noqa: E402
+from core.guida.cerca import cerca  # noqa: E402
+
+GUIDA_VENDITE = ("# Vendite\n\nGli ordini dei clienti.\n\n## Salvare un grafico\n\nPremi la stella.\n\n"
+                 "## Riservata {permesso: vendite.permesso_finto}\n\nSalvare un grafico segreto.")
+
+
+@pytest.fixture
+def guide_finte(tmp_path, monkeypatch):
+    kernel, vendite = tmp_path / "core", tmp_path / "vendite"
+    kernel.mkdir()
+    vendite.mkdir()
+    (kernel / "guida.md").write_text("Le basi.\n\n## Entrare\n\nCon la password.")
+    (vendite / "guida.md").write_text(GUIDA_VENDITE)
+    monkeypatch.setattr(fonti, "_cartelle", lambda: {fonti.KERNEL: kernel, "vendite": vendite})
+    fonti.tutte.cache_clear()
+    yield
+    fonti.tutte.cache_clear()
+
+
+@pytest.fixture
+def capo(db):
+    return User.objects.create_superuser("capo", "capo@example.com", "pass12345!")
+
+
+@pytest.fixture
+def semplice(db):
+    return User.objects.create_user("semplice", "semplice@example.com", "pass12345!")
+
+
+def test_la_guida_di_un_modulo_spento_o_non_ammesso_non_si_vede(guide_finte, capo, semplice, monkeypatch):
+    assert [g.slug for g in fonti.visibili(capo)] == [fonti.KERNEL, "vendite"]
+    assert fonti.per("vendite", semplice) is None
+    monkeypatch.setattr("core.registry.modules.disattivati", lambda: frozenset({"vendite"}))
+    assert [g.slug for g in fonti.visibili(capo)] == [fonti.KERNEL]
+    assert fonti.per("vendite", capo) is None
+
+
+def test_il_kernel_per_tutti_e_niente_per_gli_esterni(guide_finte, semplice):
+    from core.models import ProfiloUtente
+    assert fonti.visibili(semplice)[0].slug == fonti.KERNEL
+    assert fonti.visibili(semplice)[0].titolo == "AdaBox: le basi"
+    ProfiloUtente.objects.update_or_create(utente=semplice, defaults={"esterno": True})
+    semplice = User.objects.get(pk=semplice.pk)
+    assert fonti.visibili(semplice) == []
+
+
+def test_senza_azienda_corrente_funziona(guide_finte, capo):
+    assert fonti.visibili(capo, azienda=None)[0].slug == fonti.KERNEL
+    assert "vendite:ordini_lista" in fonti.contesto(capo, azienda=None).voci
+
+
+def test_il_titolo_in_testa_al_file_non_si_ripete(guide_finte, capo):
+    assert fonti.per("vendite", capo).testo.startswith("Gli ordini dei clienti.")
+
+
+def test_cerca_nelle_sezioni_visibili(guide_finte, semplice, capo):
+    guide = list(fonti.tutte().values())
+    trovati = cerca(guide, "salvare grafico", fonti.contesto(semplice))
+    assert [(t.guida.slug, t.titolo, t.ancora) for t in trovati] == [("vendite", "Salvare un grafico", "salvare-un-grafico")]
+    assert "Riservata" in [t.titolo for t in cerca(guide, "salvare grafico", fonti.contesto(capo))]
+
+
+def test_ricerche_strane_non_rompono(guide_finte, capo):
+    guide = list(fonti.tutte().values())
+    for q in ("", "a", "(*[", "   ", "il la"):
+        assert cerca(guide, q, fonti.contesto(capo)) == []
