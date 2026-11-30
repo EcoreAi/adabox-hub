@@ -18,6 +18,8 @@ class CoreConfig(AppConfig):
         registry.autodiscover(["core", *settings.ADDONS_ATTIVI])
         from . import registro
         registro.collega()
+        from . import primo_accesso
+        primo_accesso.collega()                            # il primo login in assoluto (hooks.pagina_primo_accesso)
         from .registry import hooks
         hooks.sezione_dettaglio("core.ModelloStampa", "core/_anteprima_stampa.html", order=5)
         hooks.sezione_dettaglio("core.Azienda", "core/_periodo_chiuso.html", order=5)

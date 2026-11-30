@@ -15,6 +15,7 @@ _fonti_ricerca = []            # [dict(funzione, modulo, permission)] altre cose
 _tasca = []                    # [dict(etichetta, url_name, icona, permission, ...)] voci dei moduli nella pagina «In tasca»
 _senza_rete = []               # [dict(url_name, statici, modulo)] pagine dei moduli che il service worker tiene in cache
 _condizioni_guida = {}         # nome -> percorso puntato di f(utente, azienda) -> bool: le sezioni {se: nome} delle guide
+_primo_accesso = []            # [(percorso puntato di f(request) -> url | None, modulo)]: dove va il primo login
 
 
 def _chiave(model):
@@ -247,6 +248,20 @@ def condizioni_guida():
     from .modules import disattivati
     spenti = disattivati()
     return {nome: f for nome, f in _condizioni_guida.items() if nome.split(".", 1)[0] not in spenti}
+
+
+def pagina_primo_accesso(funzione, modulo):
+    """Da chiamare nel ready() dell'app: al primo login in assoluto di una persona (senza `next`) la prima pagina è
+    quella che `funzione` (percorso puntato, riceve la richiesta) restituisce; None per lasciare la solita."""
+    voce = (funzione, modulo)
+    if voce not in _primo_accesso:
+        _primo_accesso.append(voce)
+
+
+def pagine_primo_accesso():
+    from .modules import disattivati
+    spenti = disattivati()
+    return [funzione for funzione, modulo in _primo_accesso if modulo not in spenti]
 
 
 def svuota():

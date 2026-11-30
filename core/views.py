@@ -93,7 +93,9 @@ def home(request):
     from .middleware import esterno
     if esterno(request.user):
         return redirect(settings.PORTALE_HOME)
-    from . import apertura
+    from . import apertura, primo_accesso
+    if (url := primo_accesso.destinazione(request)):          # il primo login in assoluto: dove dice un modulo
+        return redirect(url)
     if (scelta := apertura.prima_pagina(request.user)):       # la sceglie chi amministra, per ruolo o per persona
         return redirect(scelta)
     for nome in barra.prima_pagina(request.user, modules.app_visibili(request.user)):
