@@ -68,7 +68,10 @@ Con un modello di ripartizione fai tutto in un passo: spunta le righe, scegli il
 «Imputa le scelte». Le righe prendono le voci e le percentuali del modello, al posto di quelle che avevano su
 quell'asse. Quando scegli un modello, la voce e la percentuale non contano.
 
-### Correggere o togliere un'imputazione {permesso: analitica.add_imputazione}
+### Correggere o togliere un'imputazione {permesso: analitica.change_imputazione}
+
+Spostare righe già imputate su un'altra voce vuole il permesso di modificare le imputazioni; toglierle quello di
+eliminarle. Senza, AdaBox te lo dice e non cambia nulla.
 
 1. In [Imputa le righe](url:analitica:imputa) trova le righe e spuntale.
 2. Per spostarle su un'altra voce, sceglila e premi «Imputa le scelte» senza la spunta su «Aggiungi una parte»: la voce
