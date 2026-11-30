@@ -5,6 +5,8 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-11-30
 
+- **«Ricerche salvate»** — Kernel 1.19.2. Nelle liste il pulsante «Ricerche» si chiama «Ricerche salvate»: accanto al
+  campo «Cerca…» sembrava un secondo modo di cercare.
 - **La chat non «sobbalza» più ricaricando** — AI 1.73.1 (`collectstatic`: arriva `ai/chat_avvio.js`). La larghezza scelta
   e le icone delle app nascoste si rimettono prima che la pagina si disegni, non un attimo dopo.
 - **Menu a tendina sopra il contenuto** — Kernel 1.19.1 (`collectstatic`). Nelle liste il menu «Ricerche» (e «Dati»)

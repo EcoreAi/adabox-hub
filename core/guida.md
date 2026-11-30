@@ -32,8 +32,9 @@ La [Dashboard](url:core:dashboard) raccoglie in una pagina i numeri e i grafici 
 Ogni app ha le sue liste: clienti, ordini, fatture, attività…
 
 - **Cercare e filtrare**: scrivi nel campo di ricerca della lista e usa i filtri; «Azzera» li toglie.
-- **Ricerche salvate**: una ricerca che ti serve spesso si salva con «Salva»; con «Condividi con l'azienda» la vedono
-  anche i colleghi.
+- **Ricerche salvate**: dal pulsante «Ricerche salvate» dai un nome ai filtri che usi spesso e li salvi con
+  «Salva»; con «Condividi con l'azienda» li vedono anche i colleghi. La stella ☆ accanto a una ricerca la fa aprire
+  da sola quando entri nella lista.
 - **Raggruppare**: «Raggruppa per» divide la lista per stato, cliente, mese…
 - **Dati**: da qui esporti la lista in CSV o in Excel, importi righe da un file e fai arrivare la lista per email a
   scadenza regolare.
