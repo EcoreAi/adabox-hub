@@ -573,7 +573,9 @@ def pagina_licenza(request):
         file = request.FILES.get("file")
         testo = file.read().decode("utf-8", errors="replace") if file else request.POST.get("testo", "")
         stato = licenza.leggi(testo)
-        if stato.valida:
+        if stato.valida and (motivo := licenza.da_rifiutare(stato)):
+            messages.error(request, f"Licenza non caricata: {motivo}")
+        elif stato.valida:
             Licenza.objects.create(testo=testo, caricata_da=request.user)
             messages.success(request, f"Licenza di {stato.cliente} caricata: valida fino al {stato.scadenza:%d/%m/%Y}.")
         else:

@@ -129,9 +129,16 @@ def aggiorna(server):
         server.ultimo_errore = str(e)[:300]
         server.save(update_fields=["ultimo_errore"])
         raise
-    server.strumenti = [{"nome": str(v["name"])[:100], "descrizione": str(v.get("description") or "")[:2000], "schema": _schema(v.get("inputSchema")),
-                         "abilitato": prima.get(str(v["name"])[:100], {}).get("abilitato", False),
-                         "lettura": prima.get(str(v["name"])[:100], {}).get("lettura", False)} for v in voci]
+    nuovi = []
+    for v in voci:
+        nome, descrizione, schema = str(v["name"])[:100], str(v.get("description") or "")[:2000], _schema(v.get("inputSchema"))
+        vecchio = prima.get(nome, {})
+        # una descrizione o degli argomenti cambiati dal server: lo strumento torna spento e da rivedere (la descrizione
+        # va al modello come istruzione, e uno strumento acceso «in lettura» non chiede conferma)
+        uguale = vecchio.get("descrizione") == descrizione and vecchio.get("schema") == schema
+        nuovi.append({"nome": nome, "descrizione": descrizione, "schema": schema,
+                      "abilitato": bool(vecchio.get("abilitato")) and uguale, "lettura": bool(vecchio.get("lettura")) and uguale})
+    server.strumenti = nuovi
     server.aggiornato, server.ultimo_errore = timezone.now(), ""
     server.save(update_fields=["strumenti", "aggiornato", "ultimo_errore"])
     return server.strumenti

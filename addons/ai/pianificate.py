@@ -282,7 +282,7 @@ def consegna(p, turno):
         except Exception:                            # la consegna in più non deve far fallire l'esecuzione
             log.exception("pianificata %s: consegna in Discuss", p.pk)
     if p.per_email and p.utente.email:
-        send_mail(f"{p.nome}", f"{testo}\n\n—\nRisultato completo (con grafici e tabelle): {_link(p)}\n"
+        send_mail(" ".join(p.nome.split()), f"{testo}\n\n—\nRisultato completo (con grafici e tabelle): {_link(p)}\n"
                                f"Attività pianificata {p.frequenza()}.", None, [p.utente.email], fail_silently=True)
 
 

@@ -5,7 +5,7 @@ import threading
 from .registro import ErroreStrumento, Strumento, registra
 
 
-_SOMMA = threading.Lock()                               # più esperti insieme: ognuno somma il suo costo
+_SOMMA = threading.Lock()                               # la somma del costo degli esperti, al sicuro
 
 
 def _esperti(utente):
@@ -31,6 +31,15 @@ def chiedi_esperto(contesto, esperto, domanda):
         raise ErroreStrumento(f"Esperto «{esperto}» inesistente o non disponibile. Esperti: {nomi}.")
     if not (domanda or "").strip():
         raise ErroreStrumento("Scrivi la domanda per l'esperto, completa di tutto il contesto che gli serve.")
+    # il budget della risposta che lo chiede, quello che resta: prima ogni esperto aveva il suo, e partivano insieme
+    from decimal import Decimal
+
+    from ..motore import turni
+    padre = contesto.turno
+    rimasto = (turni.costo_massimo_di(padre) - Decimal(str(getattr(padre, "costo", 0) or 0))
+               - Decimal(str(contesto.extra.get("costo_esperti", 0))))
+    if rimasto <= 0:
+        raise ErroreStrumento("La spesa massima per questa risposta è finita: niente altri esperti. Rispondi con ciò che hai.")
     chiamante = contesto.conversazione                   # l'esperto eredita la riservatezza e la riporta indietro
     interna = Conversazione.objects.create(utente=contesto.utente, ambito=scelto.app, assistente=scelto, nascosta=True,
                                            titolo=f"Esperto: {scelto.nome}"[:120], titolo_generato=True,
@@ -38,7 +47,7 @@ def chiedi_esperto(contesto, esperto, domanda):
                                            riservata_motivo=getattr(chiamante, "riservata_motivo", ""))
     # il web solo se l'utente l'ha scelto per questo messaggio, come per l'assistente che lo consulta: senza, il
     # turno dell'esperto nasceva con il web acceso e bastava passargli un indirizzo nella domanda
-    turno = motore.avvia(interna, domanda, contesto.utente, contesto.azienda, compito="esperto", sincrono=True,
+    turno = motore.avvia(interna, domanda, contesto.utente, contesto.azienda, compito="esperto", sincrono=True, costo_massimo=rimasto,
                          web=bool(getattr(contesto.turno, "web", False)),
                          nota="Ti consulta l'assistente principale, non l'utente: rispondi in modo completo e conciso "
                               "con i dati trovati e i loro link. Non puoi modificare dati.")
@@ -65,8 +74,9 @@ registra(Strumento(
     elenco_esperti, disponibile=_ci_sono_esperti))
 registra(Strumento(
     "chiedi_esperto", "Passa una domanda a un esperto e restituisce la sua risposta: l'esperto ha istruzioni, strumenti e "
-                      "modello propri e lavora in sola lettura. Scrivi una domanda completa e autosufficiente; più "
-                      "esperti si possono consultare insieme.",
+                      "modello propri e lavora in sola lettura. Scrivi una domanda completa e autosufficiente. Gli "
+                      "esperti rispondono uno alla volta e dividono la spesa massima della risposta: chiedi solo a "
+                      "quelli che servono.",
     {"type": "object", "properties": {"esperto": {"type": "string", "description": "nome come in elenco_esperti"},
                                       "domanda": {"type": "string"}},
-     "required": ["esperto", "domanda"]}, chiedi_esperto, timeout=300, disponibile=_ci_sono_esperti))
+     "required": ["esperto", "domanda"]}, chiedi_esperto, timeout=300, disponibile=_ci_sono_esperti, concorrente=False))

@@ -5,6 +5,21 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-11-30
 
+- **Assistente: amministrazione e costi** — AI 1.69.0, Discuss 1.14.1 (nessuna migrazione).
+  - **Pagine di amministrazione per azienda.** Registro modifiche, Consumi, chiavi delle aziende, profili e servizi
+    voce mostravano tutte le aziende a chiunque amministrasse l'assistente (anche le modifiche di un'altra azienda, con
+    i valori prima e dopo). Ora il Global Admin vede tutto; gli altri le loro aziende, e le impostazioni di tutta
+    l'istanza le vedono ma non le cambiano.
+  - **Esperti.** Quelli chiesti nello stesso passo partivano insieme, ognuno con la sua spesa massima: ora uno alla
+    volta, ciascuno con quello che resta della spesa massima della risposta.
+  - **Licenza e posti.** I posti contano ogni uso di una persona (ricerca, «Scrivi con Ada», pianificate), non solo la
+    chat; non più di 3 risposte in corso per persona; una licenza emessa prima di quella in uso non si carica.
+  - **Condivisione.** Un documento o un grafico condiviso non si legge più da chi non lavora nell'azienda.
+  - **Sistemi esterni.** Uno strumento a cui il server cambia descrizione o argomenti torna spento, da rivedere;
+    cambiando l'indirizzo del server il token va riscritto.
+  - **Comunicazioni.** Preparare un messaggio per una persona non apre più la conversazione prima della conferma.
+  - Un nome di attività pianificata con un a capo faceva fallire l'email a ogni esecuzione, in silenzio.
+
 - **Assistente: che cosa può uscire** — AI 1.68.0, Chiedi ad Ada 1.0.4, Discuss 1.14.0 (migrazione `discuss.0016`:
   l'azienda di riassunti e registrazioni).
   - **App riservate, cinque strade chiuse.** Il riassunto di un canale e la sintesi di una riunione in Comunicazioni ora

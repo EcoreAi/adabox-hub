@@ -74,11 +74,30 @@ def _destinazione(contesto, dove, testo):
     return canale
 
 
+def _titolo_senza_aprire(contesto, dove, testo):
+    """Il titolo della conversazione per l'anteprima, senza aprirla: una proposta in attesa non deve far comparire una
+    conversazione vuota tra i messaggi diretti dell'altra persona (si apre solo all'invio)."""
+    if not (testo or "").strip():
+        raise ErroreStrumento("Il messaggio è vuoto.")
+    try:
+        canale = _conversazione(contesto, dove, crea=False)
+    except ErroreStrumento:
+        persona = _persona(str(dove or "").strip())
+        if persona is None or persona.pk == contesto.utente.pk:
+            raise
+        if not contesto.utente.has_perm("discuss.add_messaggio"):
+            raise ErroreStrumento(f"Non puoi scrivere a {persona.get_full_name() or persona.username}.")
+        return persona.get_full_name() or persona.username
+    if not servizi.puo_scrivere(contesto.utente, canale):
+        raise ErroreStrumento(f"Non puoi scrivere in {canale.titolo_per(contesto.utente)}.")
+    return canale.titolo_per(contesto.utente)
+
+
 def anteprima_invia(contesto, dove, testo):
     from ai.proposte import per_la_scheda
-    canale = _destinazione(contesto, dove, testo)
+    titolo = _titolo_senza_aprire(contesto, dove, testo)
     # tutto il messaggio che partirà (servizi.invia ne tiene 10.000 caratteri): prima se ne vedevano 1.000
-    return {"titolo": f"Scrivi a {canale.titolo_per(contesto.utente)}",
+    return {"titolo": f"Scrivi a {titolo}",
             "dettagli": [{"campo": "Messaggio", "dopo": per_la_scheda(testo.strip()[:10000], massimo=10000)}]}
 
 

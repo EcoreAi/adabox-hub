@@ -140,7 +140,7 @@ def riparti(conversazione, messaggio, testo, utente, azienda=None):
 
 
 def avvia(conversazione, testo, utente, azienda=None, compito="chat", sincrono=False, nota="", file=(), messaggio=None, web=True,
-          immagini_confermate=None, voce=False, esiti=None, materiale=""):
+          immagini_confermate=None, voce=False, esiti=None, materiale="", costo_massimo=None):
     """Registra la domanda e avvia il turno: in un thread, oppure nel processo stesso con `sincrono` (worker delle
     pianificate) o AI_TURNI_SINCRONI (test). `nota` va al modello nel <contesto>, non nella chat; `materiale` (testi
     scritti da altri: una pagina, un evento) nel blocco <materiale>, che il modello legge senza eseguire. `file`: gli allegati
@@ -175,16 +175,16 @@ def avvia(conversazione, testo, utente, azienda=None, compito="chat", sincrono=F
         if conferma:
             log.info("immagini verso il cloud confermate da %s (chat %s, allegati %s)", utente.username, conversazione.pk, immagini)
     if sincrono or getattr(settings, "AI_TURNI_SINCRONI", False):
-        esegui(turno.pk)
+        esegui(turno.pk, costo_massimo)
     else:
-        threading.Thread(target=_in_thread, args=(turno.pk,), daemon=True, name=f"ai-turno-{turno.pk}").start()
+        threading.Thread(target=_in_thread, args=(turno.pk, costo_massimo), daemon=True, name=f"ai-turno-{turno.pk}").start()
     return turno
 
 
-def _in_thread(turno_id):
+def _in_thread(turno_id, costo_massimo=None):
     close_old_connections()
     try:
-        esegui(turno_id)
+        esegui(turno_id, costo_massimo)
     finally:
         connection.close()
 
@@ -230,13 +230,21 @@ def _stima_fermata(sistema, richiesta, strumenti, testo):
 TETTO_MENSILE = "il tetto di spesa mensile dell'assistente"
 
 
+def costo_massimo_di(turno):
+    """La spesa massima di una risposta: più ampia per la ricerca approfondita."""
+    from .. import ricerca
+    return ricerca.COSTO if getattr(turno, "compito", "") == ricerca.COMPITO else MAX_COSTO
+
+
 class _Esecuzione:
-    def __init__(self, turno):
+    def __init__(self, turno, costo_massimo=None):
         from .. import ricerca
         self.turno = turno
         self.inizio = time.monotonic()
         lunga = turno.compito == ricerca.COMPITO          # la ricerca approfondita ha un budget più ampio
         self.passi, self.secondi, self.costo = (ricerca.PASSI, ricerca.SECONDI, ricerca.COSTO) if lunga else (MAX_PASSI, MAX_SECONDI, MAX_COSTO)
+        if costo_massimo is not None:                     # un esperto: quello che resta alla risposta che lo chiede
+            self.costo = min(self.costo, costo_massimo)
         self.ultimo_salvataggio = 0.0
         self.testo_turno = []                     # tutto il testo visibile del turno (tra un passo e l'altro)
         self.protezione = None
@@ -322,15 +330,15 @@ class _Battito:
         self._fine.set()
 
 
-def esegui(turno_id):
+def esegui(turno_id, costo_massimo=None):
     with _Battito(turno_id):
-        return _esegui(turno_id)
+        return _esegui(turno_id, costo_massimo)
 
 
-def _esegui(turno_id):
+def _esegui(turno_id, costo_massimo=None):
     turno = Turno.objects.select_related("conversazione", "utente", "azienda").get(pk=turno_id)
     conversazione, utente = turno.conversazione, turno.utente
-    e = _Esecuzione(turno)
+    e = _Esecuzione(turno, costo_massimo)
     try:
         from .. import limiti
         limiti.verifica(turno.azienda, utente, turno=turno)
