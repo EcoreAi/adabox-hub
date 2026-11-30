@@ -62,10 +62,12 @@ def caricata(request, pk):
 @permission_required("sdi.add_notificasdi", raise_exception=True)
 def carica(request):
     """Caricamento a mano di notifiche (e, con le fatture passive, di fatture dei fornitori), anche in zip."""
+    from core.azienda import consentite
     esiti = []
     if request.method == "POST":
+        sue = {a.pk for a in consentite(request.user)}       # fatture e notifiche solo delle aziende in cui lavora
         for file in request.FILES.getlist("file")[:200]:
-            esiti.extend(_appiattisci(ricezione.ricevi(file.name, file.read(), getattr(request, "azienda", None)),
+            esiti.extend(_appiattisci(ricezione.ricevi(file.name, file.read(), getattr(request, "azienda", None), sue),
                                       file.name))
         if not esiti:
             messages.warning(request, "Nessun file caricato.")
@@ -76,6 +78,8 @@ def _appiattisci(risultato, nome):
     esito, oggetto = risultato
     if esito == "zip":
         return [r for i, sotto in enumerate(oggetto) for r in _appiattisci(sotto, f"{nome} [{i + 1}]")]
+    if esito == "rifiutato":
+        return [{"esito": esito, "oggetto": None, "nome": nome, "motivo": oggetto}]
     return [{"esito": esito, "oggetto": oggetto, "nome": getattr(oggetto, "nome_file", None) or str(oggetto) or nome}]
 
 

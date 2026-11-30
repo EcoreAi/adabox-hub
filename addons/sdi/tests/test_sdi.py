@@ -226,3 +226,19 @@ def test_demo_e_dashboard(rf, superuser, scena):
     richiesta = rf.get("/")
     richiesta.user, richiesta.azienda = superuser, scena[0]
     assert kpi(richiesta)["kpi"][0]["valore"] == 0
+
+
+def test_carica_non_tocca_gli_invii_di_un_altra_azienda(client, superuser, scena):
+    """La ricevuta di un invio dell'azienda 1, caricata da chi lavora solo in un'altra, non cambia quell'invio."""
+    _, _, f = scena
+    servizi.invia(f, None)
+    t = Trasmissione.objects.get()
+    altra = Azienda.objects.create(nome="Altra Srl")
+    superuser.profilo.aziende.set([altra])
+    superuser.profilo.azienda_predefinita = altra
+    superuser.profilo.save(update_fields=["azienda_predefinita"])
+    stato_prima = t.stato
+    r = _carica(client, "IT01234567897_00001_RC_001.xml", _notifica("RicevutaConsegna", t.nome_file))
+    t.refresh_from_db()
+    assert t.stato == stato_prima
+    assert str(f) not in r.content.decode()

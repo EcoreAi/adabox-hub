@@ -147,3 +147,44 @@ def test_dashboard(rf, superuser, xml_fornitore):
     richiesta.user, richiesta.azienda = superuser, noi
     valori = {k["etichetta"]: k["valore"] for k in kpi(richiesta)["kpi"]}
     assert valori["fatture ricevute da verificare"] == 1 and valori["da pagare ai fornitori"].startswith("324")
+
+
+def test_un_bottone_non_disponibile_nello_stato_non_si_preme(client, superuser, xml_fornitore):
+    """Il pulsante che la pagina non mostra (qui «Contesta» su una fattura già registrata) non si preme neanche con un
+    POST costruito a mano: la fattura resta nel registro acquisti."""
+    _, nome, xml, _ = xml_fornitore
+    _, fattura = ricezione.ricevi(nome, xml)
+    passive.registra(fattura)
+    assert client.post(f"/sdi/passive/{fattura.pk}/bottone/contesta/").status_code == 403
+    fattura.refresh_from_db()
+    assert fattura.stato == FatturaPassiva.REGISTRATA
+
+
+def _lavora_solo_in(utente, azienda, client):
+    utente.profilo.aziende.set([azienda])
+    utente.profilo.azienda_predefinita = azienda
+    utente.profilo.save(update_fields=["azienda_predefinita"])
+    sessione = client.session
+    sessione["azienda_id"] = azienda.pk
+    sessione.save()
+
+
+def test_carica_non_porta_fatture_in_un_azienda_in_cui_non_si_lavora(client, superuser, xml_fornitore):
+    """La fattura è intestata a «Noi», ma chi carica lavora solo nel «Grossista»: non entra in nessuna delle due."""
+    _, nome, xml, _ = xml_fornitore
+    _lavora_solo_in(superuser, Azienda.objects.get(nome="Grossista Spa"), client)
+    r = client.post("/sdi/carica/", {"file": SimpleUploadedFile(nome, xml)})
+    assert FatturaPassiva.objects.count() == 0
+    assert "in cui non lavori" in r.content.decode()
+
+
+def test_carica_non_scambia_una_fattura_emessa_per_una_ricevuta(client, superuser, xml_fornitore):
+    """Il «Grossista» carica per sbaglio una sua fattura emessa a un cliente che non è un'azienda dell'installazione:
+    non diventa una fattura ricevuta da sé stesso."""
+    noi, nome, xml, _ = xml_fornitore
+    noi.partita_iva = "99999999999"
+    noi.save(update_fields=["partita_iva"])
+    _lavora_solo_in(superuser, Azienda.objects.get(nome="Grossista Spa"), client)
+    r = client.post("/sdi/carica/", {"file": SimpleUploadedFile(nome, xml)})
+    assert FatturaPassiva.objects.count() == 0
+    assert "emessa da questa azienda" in r.content.decode()

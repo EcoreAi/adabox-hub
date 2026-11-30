@@ -16,6 +16,7 @@
     {% if e.esito == "notifica" %}<span class="ui-pill ui-pill-ok">{{ e.oggetto.get_tipo_display }}</span>{% if e.oggetto.trasmissione %} per {{ e.oggetto.trasmissione.fattura }}{% else %} · nessuna trasmissione corrispondente{% endif %}
     {% elif e.esito == "passiva" %}<span class="ui-pill ui-pill-ok">Fattura ricevuta</span> <a class="ui-link" href="{% url 'sdi:passive_dettaglio' e.oggetto.pk %}">{{ e.oggetto }}</a>
     {% elif e.esito == "doppione" %}<span class="ui-pill ui-pill-neutral">già presente</span>
+    {% elif e.esito == "rifiutato" %}<span class="ui-pill ui-pill-warn">non caricato</span> {{ e.motivo }}
     {% else %}<span class="ui-pill ui-pill-warn">non riconosciuto</span>{% endif %}</td></tr>{% endfor %}
   </tbody></table></div></section>
 {% endif %}

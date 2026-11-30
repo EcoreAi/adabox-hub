@@ -21,6 +21,10 @@ class FatturaNonValida(ValueError):
     pass
 
 
+class FatturaRifiutata(FatturaNonValida):
+    """Una fattura leggibile che chi la carica non può portare dentro: il messaggio dice perché."""
+
+
 def estrai_p7m(contenuto):
     """L'XML dentro una busta CAdES (.p7m), DER o base64. La firma l'ha già verificata lo SDI."""
     for dati in (contenuto, _base64(contenuto)):
@@ -160,13 +164,16 @@ def leggi(contenuto):
     return {"cedente": soggetto(ced), "cessionario": soggetto(ces), "documenti": documenti}
 
 
-def azienda_di(cessionario, predefinita=None):
-    """L'azienda destinataria, dalla partita IVA (o dal codice fiscale) del cessionario."""
+def azienda_di(cessionario, predefinita=None, consentite=None):
+    """L'azienda destinataria, dalla partita IVA (o dal codice fiscale) del cessionario. Con `consentite` (i pk delle
+    aziende di chi carica a mano) una fattura intestata a un'altra azienda dell'installazione si rifiuta."""
     for campo in ("partita_iva", "codice_fiscale"):
         valore = cessionario.get(campo)
         if valore:
             trovata = Azienda.objects.filter(**{campo: valore}).first()
             if trovata:
+                if consentite is not None and trovata.pk not in consentite:
+                    raise FatturaRifiutata("È intestata a un'altra azienda dell'installazione, in cui non lavori.")
                 return trovata
     return predefinita
 
@@ -189,12 +196,20 @@ def fornitore_di(azienda, cedente):
 
 
 @transaction.atomic
-def importa(nome_file, contenuto, azienda=None):
-    """[(fattura, nuova)] da un file ricevuto (XML o .p7m). FatturaNonValida se non è leggibile o non è nostra."""
+def importa(nome_file, contenuto, azienda=None, consentite=None):
+    """[(fattura, nuova)] da un file ricevuto (XML o .p7m). FatturaNonValida se non è leggibile o non è nostra;
+    FatturaRifiutata se è di un'azienda fuori da `consentite` o se l'ha emessa la destinataria stessa."""
     originale = contenuto
     xml = estrai_p7m(contenuto) if nome_file.lower().endswith(".p7m") else contenuto
     dati = leggi(xml)
-    destinataria = azienda_di(dati["cessionario"], azienda)
+    destinataria = azienda_di(dati["cessionario"], None, consentite)
+    if destinataria is None and azienda is not None:
+        # il cessionario non è un'azienda dell'installazione: si ripiega su quella di chi riceve, ma non sulla fattura
+        # che lei stessa ha emesso a un cliente (un'autofattura TD27, con cedente e cessionario noi, passa sopra)
+        if _emessa_da(azienda, dati["cedente"]):
+            raise FatturaRifiutata("È una fattura emessa da questa azienda, non ricevuta: non entra tra le fatture "
+                                   "dei fornitori.")
+        destinataria = azienda
     if destinataria is None:
         raise FatturaNonValida("Il destinatario della fattura non è un'azienda di questa installazione.")
     fornitore = fornitore_di(destinataria, dati["cedente"])
@@ -218,6 +233,10 @@ def importa(nome_file, contenuto, azienda=None):
         fattura_ricevuta.send(sender=FatturaPassiva, fattura=f, riferimenti=doc["riferimenti"])
         risultati.append((f, True))
     return risultati
+
+
+def _emessa_da(azienda, cedente):
+    return any(cedente.get(campo) and cedente[campo] == getattr(azienda, campo) for campo in ("partita_iva", "codice_fiscale"))
 
 
 def collega_metadati(notifica):
