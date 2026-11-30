@@ -85,20 +85,32 @@ def _data(valore):
         return None
 
 
+def _manca_il_permesso(utente, distinta, azione, voce):
+    """Gli esiti registrano o annullano incassi (SDD, RiBa) e pagano o riaprono scadenze dei fornitori (bonifici)."""
+    if not distinta.attiva:
+        if not utente.has_perm("sdi.change_scadenzapassiva"):
+            return "Per pagare o riaprire le scadenze dei fornitori serve il permesso sulle scadenze dello SDI."
+    elif azione in ("tutte", "pagata") and not utente.has_perm("fatturazione.add_incasso"):
+        return "Per registrare gli incassi serve il permesso sugli incassi di Fatturazione."
+    elif azione == "insoluta" and voce.incasso_id and not utente.has_perm("fatturazione.delete_incasso"):
+        return "Per annullare l'incasso serve il permesso di eliminare gli incassi di Fatturazione."
+    return None
+
+
 @post_con_accesso
 @permission_required("distinte.change_distinta", raise_exception=True)
 def esiti(request, pk):
     distinta = _distinta(request, pk)
-    if distinta.attiva and not request.user.has_perm("fatturazione.add_incasso"):
-        messages.error(request, "Per registrare gli incassi serve il permesso sugli incassi di Fatturazione.")
-        return _dettaglio(distinta)
     azione, data = request.POST.get("azione"), _data(request.POST.get("data"))
+    voce = None if azione == "tutte" else get_object_or_404(VoceDistinta, pk=request.POST.get("voce"), distinta=distinta)
+    if motivo := _manca_il_permesso(request.user, distinta, azione, voce):
+        messages.error(request, motivo)
+        return _dettaglio(distinta)
     try:
         if azione == "tutte":
             n = servizi.tutte_pagate(distinta, data, request.user)
             messages.success(request, f"Voci segnate come pagate: {n}." + (" Gli incassi sono registrati sulle fatture." if distinta.attiva else ""))
         else:
-            voce = get_object_or_404(VoceDistinta, pk=request.POST.get("voce"), distinta=distinta)
             if azione == "pagata":
                 servizi.pagata(voce, data, request.user)
                 messages.success(request, f"{voce.nome}: pagata.")

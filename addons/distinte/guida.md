@@ -80,7 +80,9 @@ elimina più. Tipo, conto e data non si cambiano: «Modifica» cambia solo le «
 5. Quando ogni voce ha il suo esito, la distinta diventa «Chiusa».
 
 Gli esiti si segnano solo dopo «Segna come presentata». Per SDD e RiBa serve anche il permesso di registrare gli
-incassi della Fatturazione: senza, AdaBox te lo dice. Un esito sbagliato si corregge con l'altro pulsante della voce.
+incassi della Fatturazione, e per segnare insoluta una voce già incassata quello di annullarli; per i bonifici serve il
+permesso di pagare le scadenze dei fornitori. Senza, AdaBox te lo dice. Un esito sbagliato si corregge con l'altro
+pulsante della voce.
 
 > **Esempio.** Una RiBa segnata «Incassata» compare in [Incassi](url:fatturazione:incassi_lista) con metodo «RIBA» e
 > riferimento «Distinta 7»; un addebito SDD con metodo «Addebito SEPA». Nella fattura del cliente la scadenza risulta
