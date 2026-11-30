@@ -45,10 +45,15 @@ def _stripe(fornitore, metodo, percorso, dati=None, idempotenza=""):
     return corpo
 
 
+SALE_SIMULATO = "pagamenti.simulato"          # la pagina simulata è pubblica: senza firma chi indovina un numero paga
+
+
 def crea_sessione(fornitore, pagamento, ritorno, annulla):
     """(id del fornitore, url della pagina di pagamento)."""
     if fornitore.tipo == fornitore.FINTO:
-        return f"finto_{pagamento.pk}", reverse("pagamenti:finto", args=[pagamento.pk])
+        from django.core import signing
+        firma = signing.dumps(pagamento.pk, salt=SALE_SIMULATO)
+        return f"finto_{pagamento.pk}", reverse("pagamenti:finto", args=[pagamento.pk, firma])
     if fornitore.tipo == fornitore.PAYPAL:
         return _ordine_paypal(fornitore, pagamento, ritorno, annulla)
     fattura = pagamento.fattura

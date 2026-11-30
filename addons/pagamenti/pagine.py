@@ -52,8 +52,14 @@ def esito(request, pk, firma):
                                                      "link_fattura": servizi.link(pagamento.fattura)})
 
 
-def finto(request, pk):
-    """La pagina del fornitore simulato (prove e demo): un bottone paga, l'altro annulla."""
+def finto(request, pk, firma):
+    """La pagina del fornitore simulato (prove e demo): un bottone paga, l'altro annulla. L'indirizzo è firmato."""
+    from .fornitori import SALE_SIMULATO
+    try:
+        if signing.loads(firma, salt=SALE_SIMULATO) != pk:
+            raise signing.BadSignature
+    except signing.BadSignature:
+        raise Http404 from None
     pagamento = get_object_or_404(Pagamento.objects.select_related("fattura", "fornitore"), pk=pk,
                                   fornitore__tipo=FornitorePagamento.FINTO)
     theme.per_azienda(request, pagamento.fattura.azienda)
