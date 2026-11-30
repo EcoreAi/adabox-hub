@@ -142,6 +142,13 @@ def righe_con_link(dati):
 
 
 
+@register.inclusion_tag("ai/_suggerimento.html", takes_context=True)
+def suggerimento_primo_accesso(context, messaggio):
+    """Il suggerimento del primo accesso sotto una risposta (ai.primo_accesso.suggerimento), se ce n'è uno."""
+    from ai import primo_accesso
+    return {"s": primo_accesso.suggerimento(context.get("request"), messaggio), "csrf_token": context.get("csrf_token")}
+
+
 @register.filter
 def provenienza(messaggio):
     """La provenienza calcolata a fine turno di una risposta dell'assistente ({} se non c'è), con i dettagli da aprire:

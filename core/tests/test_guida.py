@@ -274,3 +274,10 @@ def test_cerca_anche_nei_titoli_di_quarto_livello_e_nell_introduzione(contesto_v
     assert [(t.titolo, t.ancora) for t in cerca([guida], "risponde azienda", contesto_vuoto)] == [("Chat AI", "")]
     finti = [(t.titolo, t.ancora) for t in cerca([guida], "finto vero", contesto_vuoto)]
     assert finti[0] == ("Finto", "finto") and ("Finto", "finto-2") not in finti
+
+
+def test_un_link_al_menu_puo_avere_una_query(contesto_con_voci):
+    testo = "Rifai il [giro](url:vendite:ordini_lista?giro=1)."
+    assert '<a href="/vendite/ordini/?giro=1">giro</a>' in str(rendi(testo, contesto_con_voci))
+    assert in_testo(testo, contesto_con_voci) == "Rifai il [giro](/vendite/ordini/?giro=1)."
+    assert riferimenti(testo)["url"] == ["vendite:ordini_lista"]

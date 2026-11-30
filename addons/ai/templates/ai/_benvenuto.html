@@ -1,0 +1,23 @@
+{# Il benvenuto nella chat vuota al primo accesso (ai.primo_accesso, ai.benvenuto): esempi da provare, il giro della pagina, «Salta». #}
+<section class="ai-benvenuto" aria-labelledby="ai-benvenuto-titolo">
+  <div class="ai-benvenuto-testa">
+    <span class="ai-benvenuto-etichetta">Primo accesso</span>
+    <form method="post" action="{% url 'ai:salta_benvenuto' %}" hx-post="{% url 'ai:salta_benvenuto' %}" hx-target="closest .ai-benvenuto" hx-swap="outerHTML">{% csrf_token %}
+      <button type="submit" class="ai-benvenuto-salta">Salta, faccio da solo</button>
+    </form>
+  </div>
+  <h1 id="ai-benvenuto-titolo">Ciao {{ user.first_name|default:user.username }}, sono Ada.</h1>
+  <p class="ai-benvenuto-intro">Rispondo alle tue domande con i dati della tua azienda: solo quelli che puoi vedere tu. Scegli un esempio e guarda che cosa succede.</p>
+  <div class="ai-benvenuto-esempi">
+    {% for e in esempi_benvenuto %}
+    <button type="button" class="ai-esempio" {% if e.allega %}data-sugg-allega{% else %}data-sugg-invia{% endif %} data-testo="{{ e.domanda }}">
+      <span class="ai-esempio-icona" aria-hidden="true"><svg><use href="#{{ e.icona }}"/></svg></span>
+      <span class="ai-esempio-testo"><strong>{{ e.domanda }}</strong><span>{{ e.sotto }}</span></span>
+    </button>
+    {% endfor %}
+  </div>
+  <div class="ai-benvenuto-giro">
+    <button type="button" class="ui-btn ui-btn-primary" data-giro-avvia>Fammi fare un giro della pagina</button>
+    <span>Un minuto, poche tappe. Lo ritrovi quando vuoi nella Guida.</span>
+  </div>
+</section>

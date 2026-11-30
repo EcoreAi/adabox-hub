@@ -1,0 +1,7 @@
+{% if s %}<aside class="ai-suggerimento" aria-label="Suggerimento">
+  <span class="ai-suggerimento-icona" aria-hidden="true"><svg><use href="#ai-stella"/></svg></span>
+  <p><strong>{{ s.testo }}</strong>{% if s.extra %} {{ s.extra }}{% endif %}{% if s.link %} <a class="ui-link" href="{{ s.link }}">Crea un'area di lavoro</a>{% endif %}</p>
+  <form method="post" action="{% url 'ai:suggerimento_visto' s.chiave %}" hx-post="{% url 'ai:suggerimento_visto' s.chiave %}" hx-target="closest .ai-suggerimento" hx-swap="delete">{% csrf_token %}
+    <button type="submit" class="ai-suggerimento-ok">Ho capito</button>
+  </form>
+</aside>{% endif %}

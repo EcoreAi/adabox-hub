@@ -216,7 +216,27 @@ def chat(request, pk=None, progetto=None):
     in_corso = motore.in_corso_di(conversazione) if conversazione and not sola_lettura else None
     aperto = _mio_documento(request, request.GET.get("documento"), conversazione) if conversazione and not sola_lettura else None
     progetto_nuova = (progetto_aperto or _mio_progetto(request, request.GET.get("progetto")) or area_corrente) if conversazione is None else None
+    from . import benvenuto as esempi_benvenuto, giro, primo_accesso
+    stato_accesso = primo_accesso.stato(request.user)
+    con_benvenuto = conversazione is None and progetto_aperto is None and primo_accesso.mostra_benvenuto(request.user, stato_accesso)
+    passi_chiesti = request.GET.get("primi_passi") == "1"                # «Mostra di nuovo i primi passi» dalla guida
+    # calcolati solo se si possono vedere: per chi li ha nascosti o finiti (tutti quelli che c'erano già) nessuna query
+    da_calcolare = not sola_lettura and (passi_chiesti or not (stato_accesso.primi_passi_nascosti or stato_accesso.primi_passi_finiti))
+    passi = primo_accesso.primi_passi(request, stato_accesso) if da_calcolare else []
+    con_passi = bool(passi) and (passi_chiesti or primo_accesso.lista_visibile(stato_accesso, passi))
+    passi_fatti = sum(p.fatto for p in passi)
+    pannelli = [p for p in PANNELLI_SINISTRA if con_aree or p[0] != "progetti"]
+    if con_passi:
+        pannelli = [("primi-passi", f"Primi passi: {passi_fatti} di {len(passi)}", "icon-check"), *pannelli]
     return render(request, "ai/chat.html", {
+        "benvenuto": con_benvenuto, "esempi_benvenuto": esempi_benvenuto.esempi(request) if con_benvenuto else [],
+        "passi": passi if con_passi else [], "passi_fatti": passi_fatti, "passi_nascosti": stato_accesso.primi_passi_nascosti,
+        "passi_finiti": con_passi and all(p.fatto for p in passi),
+        "apri_passi": "forza" if con_passi and passi_chiesti else con_passi and passi_fatti < len(passi),
+        # il giro guidato: dal benvenuto, da «Rifai il giro» della guida (?giro=1); non nelle chat altrui in sola lettura
+        "giro": giro.dati(request, con_aree, scelta_app=bool(app), modelli=bool(livelli_modello(azienda)))
+        if not sola_lettura and (con_benvenuto or request.GET.get("giro") == "1") else None,
+        "avvia_giro": request.GET.get("giro") == "1" and not sola_lettura,
         "chiedi": request.GET.get("chiedi", "").strip()[:300] if conversazione is None else "",   # da «Cerca ovunque»
         "sola_lettura": sola_lettura, "autore_chat": aree.nome(conversazione.utente) if sola_lettura else "",
         "puo_condividere": bool(con_aree and conversazione and not sola_lettura and conversazione.progetto_id),
@@ -225,7 +245,7 @@ def chat(request, pk=None, progetto=None):
         "messaggi": conversazione.messaggi.all() if conversazione else [],
         "storico": mie[:50], "preferite": mie.filter(preferita=True)[:50],
         "salvati": _salvati(request), "ricevuti": _ricevuti(request),
-        "pannelli_sinistra": [p for p in PANNELLI_SINISTRA if con_aree or p[0] != "progetti"],
+        "pannelli_sinistra": pannelli,
         "app": app, "suggerimenti": suggerimenti.per(), "suggerimenti_per_app": suggerimenti.tutti(),
         "progetti": progetti, "progetto_aperto": progetto_aperto, "area_corrente": area_corrente,
         # chiamata dal template solo per chi ha più aziende (il contesto del kernel lo sa già): nessuna query per gli altri

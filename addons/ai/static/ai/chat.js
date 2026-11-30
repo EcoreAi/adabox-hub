@@ -52,11 +52,13 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') chiudi('sinistra');
   });
-  if (LARGO.matches) {                            // su schermi stretti i pannelli coprono la chat: chiusi
+  if (chat.getAttribute('data-apri-primi-passi') === 'forza') apri('sinistra', 'primi-passi');   // chiesta dalla guida
+  else if (LARGO.matches) {                       // su schermi stretti i pannelli coprono la chat: chiusi
     const sinistra = ricordato('sinistra');
     // dentro un progetto (sua pagina o sua chat) si vede la sua cartella, se il pannello di sinistra è aperto
     if (chat.hasAttribute('data-in-progetto') && sinistra !== '') apri('sinistra', 'progetti', false);
-    else if (sinistra === null) apri('sinistra', 'storico'); else if (sinistra) apri('sinistra', sinistra);
+    else if (sinistra === null) apri('sinistra', chat.hasAttribute('data-apri-primi-passi') ? 'primi-passi' : 'storico');
+    else if (sinistra) apri('sinistra', sinistra);
   }
 
   // --- composer: cresce con il testo; Invio invia, Maiusc+Invio va a capo ---
@@ -122,6 +124,19 @@
     }));
   };
   collegaSuggerimenti();
+
+  chat.querySelectorAll('[data-focus-campo]').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    input.focus();
+  }));
+
+  // --- esempi del benvenuto (primo accesso): un clic manda la domanda; quello del documento la scrive e apre la scelta
+  //     del file, perché senza il file la domanda non ha senso ---
+  chat.querySelectorAll('[data-sugg-invia], [data-sugg-allega]').forEach((b) => b.addEventListener('click', () => {
+    input.value = b.dataset.testo || '';
+    aggiorna();
+    if ('suggAllega' in b.dataset) { if (campoFile) campoFile.click(); input.focus(); } else form.requestSubmit();
+  }));
 
   // --- app a cui limitare la chat: dalle icone sotto il campo (chat nuova) o dal bottone «App» nel campo (sempre).
   //     Una sola alla volta, mostrata dal chip; in una chat già avviata vale dal messaggio successivo ---

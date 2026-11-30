@@ -2,7 +2,7 @@
 from django.urls import path
 from django.views.generic import RedirectView
 
-from . import flusso, pagine, parla
+from . import flusso, pagine, pagine_primo_accesso, parla
 
 urlpatterns = [
     path("", RedirectView.as_view(pattern_name="ai:chat"), name="indice"),
@@ -12,6 +12,12 @@ urlpatterns = [
     path("chat/invia/", pagine.invia, name="invia"),
     path("chat/<int:pk>/invia/", pagine.invia, name="invia_conversazione"),
     path("chat/<int:pk>/preferita/", pagine.preferita, name="preferita"),
+    path("primo-accesso/salta/", pagine_primo_accesso.salta_benvenuto, name="salta_benvenuto"),
+    path("preferenze/", pagine_primo_accesso.preferenze, name="preferenze"),
+    path("primo-accesso/giro/", pagine_primo_accesso.giro_visto, name="giro_visto"),
+    path("primo-accesso/suggerimento/<slug:chiave>/", pagine_primo_accesso.suggerimento_visto, name="suggerimento_visto"),
+    path("primo-accesso/primi-passi/nascondi/", pagine_primo_accesso.nascondi_primi_passi, name="nascondi_primi_passi"),
+    path("primo-accesso/primi-passi/mostra/", pagine_primo_accesso.mostra_primi_passi, name="mostra_primi_passi"),
     path("chat/<int:pk>/riservata/", pagine.riservata, name="riservata"),
     path("chat/<int:pk>/rinomina/", pagine.rinomina, name="rinomina"),
     path("chat/<int:pk>/rigenera/", pagine.rigenera, name="rigenera"),

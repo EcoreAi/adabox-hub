@@ -631,6 +631,29 @@ class MemoriaUtente(models.Model):
         return self.testo[:60]
 
 
+
+class PrimoAccesso(models.Model):
+    """Il primo accesso guidato alla chat di una persona (uno per utente, non per azienda): che cosa ha già chiuso o
+    visto. Chi usava la chat prima che ci fosse lo trova tutto chiuso (ai.primo_accesso.stato)."""
+    utente = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="primo_accesso_ai",
+                                  verbose_name="utente")
+    creato = models.DateTimeField("creato il", auto_now_add=True)
+    benvenuto_chiuso = models.DateTimeField("benvenuto chiuso il", null=True, blank=True)
+    giro_visto = models.DateTimeField("giro guidato visto il", null=True, blank=True)
+    preferenze_fatte = models.DateTimeField("preferenze salvate il", null=True, blank=True)
+    primi_passi_finiti = models.DateTimeField("primi passi finiti il", null=True, blank=True)
+    primi_passi_nascosti = models.BooleanField("primi passi nascosti", default=False)
+    suggerimenti_visti = models.JSONField("suggerimenti già visti", default=list, blank=True)
+    preferenze = models.JSONField("preferenze", default=dict, blank=True,
+                                  help_text='{"occupazione", "risposte", "tu_lei", "ricordi": {"<azienda>": [id, …]}}')
+
+    class Meta:
+        verbose_name = "primo accesso alla chat"
+        verbose_name_plural = "primi accessi alla chat"
+
+    def __str__(self):
+        return f"primo accesso di {self.utente}"
+
 class ProgettoChat(models.Model):
     """Un gruppo di chat con istruzioni e file propri: personale, come le chat."""
     utente = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="progetti_ai", verbose_name="utente")

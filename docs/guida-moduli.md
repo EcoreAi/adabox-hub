@@ -106,7 +106,8 @@ Il markdown è quello di sempre, tutto escapato (niente HTML), più:
   Cerca, Profilo, Due fattori, Attività, Guida). Se la persona non vede quella voce resta testo. Una voce d'elenco che
   **comincia** con un link `url:` sparisce a chi non vede la voce e prende il nome che il menu mostra nell'istanza
   (chi amministra può rinominarla): è così che si scrivono «Le pagine»;
-- `[la guida delle Vendite](guida:vendite#ordini)`: un link a un'altra guida, se la persona la vede.
+- `[la guida delle Vendite](guida:vendite#ordini)`: un link a un'altra guida, se la persona la vede;
+- un link `url:` può portare una query: `[Rifai il giro guidato](url:ai:chat?giro=1)`.
 
 Le sezioni che non valgono per tutti hanno una condizione in fondo al titolo, e spariscono (con le sottosezioni) a chi
 non la soddisfa, nella pagina e per Ada:

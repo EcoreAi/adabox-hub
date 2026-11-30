@@ -25,7 +25,7 @@ ICONA = re.compile(r"\[\[icona ([\w-]+)\|([^\]\n]+)\]\]")
 VOCE_MENU = re.compile(r"\[\[voce ([\w.:-]+)\]\]")       # messa da `prepara`: la voce di menu con il nome della persona
 IMMAGINE = re.compile(r"!\[([^\]\n]*)\]\(static:([^\s)]+)\)")
 LINK = re.compile(r"\[([^\]\[\n]+)\]\(([^\s)]+)\)")
-LINK_URL = re.compile(r"\]\(url:([\w.:-]+)\)")
+LINK_URL = re.compile(r"\]\(url:([\w.:-]+)(?:\?[^\s)]*)?\)")   # con una query facoltativa: url:ai:chat?giro=1
 LINK_GUIDA = re.compile(r"\]\(guida:([\w-]+)")
 CODICE = re.compile(r"`([^`\n]+)`")
 GRASSETTO = re.compile(r"\*\*(.+?)\*\*")
@@ -154,10 +154,9 @@ def prepara(testo, contesto):
 def _destinazione(url, contesto):
     """L'indirizzo vero di un link della guida, o None se resta testo."""
     if url.startswith("url:"):
-        nome = url[4:]
-        if nome in contesto.voci:
-            return contesto.voci[nome][1]
-        return _pagina_comune(nome)
+        nome, _, query = url[4:].partition("?")
+        base = contesto.voci[nome][1] if nome in contesto.voci else _pagina_comune(nome)
+        return f"{base}?{query}" if base and query else base
     if url.startswith("guida:"):
         slug, _, ancora = url[6:].partition("#")
         if slug in contesto.guide:
@@ -171,7 +170,7 @@ def _destinazione(url, contesto):
 def _etichetta(etichetta, url, contesto):
     """Il testo di un link url: a una voce di menu: se è il nome originale della voce, il nome che la persona vede nel
     menu (chi amministra può averla rinominata); un testo scritto apposta («la lista degli ordini») resta."""
-    nome = url[4:] if url.startswith("url:") else ""
+    nome = url[4:].partition("?")[0] if url.startswith("url:") else ""
     if nome in contesto.voci and contesto.originali.get(nome, "").casefold() == etichetta.strip().casefold():
         return contesto.voci[nome][0]
     return etichetta
