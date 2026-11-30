@@ -39,9 +39,15 @@ def suggerimenti(request):
     return voci
 
 
-def _nota(url, titolo, contesto, pagina):
-    righe = [f"L'utente ha premuto «Chiedi ad Ada» sulla pagina «{titolo}» ({url}) e chiede di quella pagina: rispondi in base a "
-             "ciò che la pagina mostra, chiaro e breve; se la domanda riguarda altro, dillo."]
+def _nota(url):
+    return (f"L'utente ha premuto «Chiedi ad Ada» sulla pagina {url} e chiede di quella pagina: rispondi in base a ciò che "
+            "la pagina mostra (nel materiale), chiaro e breve; se la domanda riguarda altro, dillo.")
+
+
+def _materiale(titolo, contesto, pagina):
+    """Ciò che la pagina mostra lo scrivono altri (un ticket, una nota di un cliente), titolo compreso: va nel
+    materiale, non nel contesto del server."""
+    righe = [f"Titolo della pagina: {titolo}"] if titolo else []
     if contesto:
         righe.append("Dati strutturati della pagina (JSON):\n" + contesto)
     if pagina:
@@ -94,7 +100,7 @@ def chiedi(request):
     except KeyError:
         web = False
     turno = motore.avvia(conversazione, testo, request.user, getattr(request, "azienda", None),
-                         nota=_nota(url, titolo, contesto, pagina), web=web)
+                         nota=_nota(url), materiale=_materiale(titolo, contesto, pagina), web=web)
     conversazione.save(update_fields=["aggiornata"])
     Domanda.objects.create(utente=request.user, url=url, titolo=titolo, testo=testo, conversazione=conversazione)
     turno.refresh_from_db()

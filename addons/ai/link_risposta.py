@@ -22,6 +22,7 @@ log = logging.getLogger("ai.link")
 
 # come markdown.LINK per i link interni, con lo spazio dopo la parentesi che alcuni modelli scrivono: «[testo]( /url)»
 LINK_INTERNO = re.compile(r"\[([^\]\[\n]+)\]\( ?(/(?![/\\])[^\s)\x00]*)\)")
+LINK_ESTERNO = re.compile(r"\[([^\]\[\n]+)\]\( ?(https?://[^\s)\x00]+)\)")
 PARAMETRI_LISTA = {"q", "o", "p", "g"}                 # ricerca, ordine, pagina, raggruppamento (core/viste/lista.py)
 MASSIMI = 30                                            # link controllati in una risposta: oltre restano come sono
 
@@ -87,9 +88,54 @@ def _regge(url, request):
     return True
 
 
+def dominio(url):
+    """Il sito di un indirizzo, come lo apre il browser (senza «utente@» davanti, senza «www.»)."""
+    from urllib.parse import urlsplit
+    try:
+        return (urlsplit(url).hostname or "").removeprefix("www.")
+    except ValueError:
+        return ""
+
+
+NUDO = re.compile(r"(?<!\]\()(?<!\]\( )<?(https?://[^\s<>\x00]+[^\s<>\x00.,;:!?)\]'\"])>?")
+
+
+def esterni(turno, testo):
+    """I link esterni che non sono comparsi nei risultati del web (interi, non ripetuti dal modello) né nei messaggi
+    dell'utente non restano cliccabili: «[testo](url)» diventa «testo (sito)», un indirizzo scritto da solo diventa il
+    suo sito. Spinta da un testo ostile, Ada poteva chiudere la risposta con un link che porta via dei dati al primo
+    clic (revisione del 27/11/2026, sicurezza 5). «Già comparso» è la stessa regola che decide che cosa il web può
+    aprire: un risultato che ripete i propri argomenti non conta."""
+    if "http" not in (testo or ""):
+        return testo
+    from .strumenti.web import _gia_comparso
+
+    visti = {}
+
+    def visto(url):
+        if url not in visti:
+            visti[url] = _gia_comparso(turno.conversazione, url)
+        return visti[url]
+
+    def link(m):
+        etichetta, url = m.group(1), m.group(2)
+        if visto(url):
+            return m.group(0)
+        log.info("turno %s: link esterno mai letto ridotto a testo: %s", turno.pk, dominio(url))
+        return f"{etichetta} ({dominio(url)})"
+
+    def nudo(m):
+        url = m.group(1)
+        return m.group(0) if visto(url) else f"{dominio(url)} (indirizzo non verificato)"
+    return NUDO.sub(nudo, LINK_ESTERNO.sub(link, testo))
+
+
 def controlla(turno, testo):
-    """Il testo con i link interni che non reggono ridotti alla loro etichetta."""
-    if "](" not in (testo or "") or turno.conversazione_id is None:
+    """Il testo con i link interni che non reggono ridotti alla loro etichetta, e quelli esterni mai letti a testo."""
+    if turno.conversazione_id is None:
+        return testo
+    testo = esterni(turno, testo)
+    if "](" not in (testo or ""):
         return testo
     noti, richiesta, controllati = None, None, 0
 

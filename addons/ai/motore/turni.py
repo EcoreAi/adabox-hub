@@ -115,7 +115,9 @@ def riparti(conversazione, messaggio, testo, utente, azienda=None):
         esiti_prima = domanda.dati.get("esiti") or []
         # solo dalle chat: la nota di una pianificata («l'utente non è presente») o di «Scrivi con Ada» non vale per il
         # turno di chat che la rigenera
-        nota_prima = domanda.dati.get("nota_chiamante", "") if compito_di(originale) == "chat" and not getattr(originale, "voce", False) else ""
+        dalla_chat = compito_di(originale) == "chat" and not getattr(originale, "voce", False)
+        nota_prima = domanda.dati.get("nota_chiamante", "") if dalla_chat else ""
+        materiale_prima = domanda.dati.get("materiale_chiamante", "") if dalla_chat else ""
         compito, con_web = getattr(originale, "compito", "chat"), getattr(originale, "web", True)
         turni_tolti = set(da_togliere.exclude(turno=None).values_list("turno_id", flat=True))
         decise = Proposta.objects.filter(turno_id__in=turni_tolti)
@@ -134,13 +136,14 @@ def riparti(conversazione, messaggio, testo, utente, azienda=None):
         return avvia(conversazione, testo, utente, azienda, messaggio=messaggio, compito=compito, nota=ricerca.ISTRUZIONI,
                      immagini_confermate=conferma, esiti=esiti_prima)
     return avvia(conversazione, testo, utente, azienda, messaggio=messaggio, web=con_web, immagini_confermate=conferma,
-                 nota=nota_prima, esiti=esiti_prima)
+                 nota=nota_prima, esiti=esiti_prima, materiale=materiale_prima)
 
 
 def avvia(conversazione, testo, utente, azienda=None, compito="chat", sincrono=False, nota="", file=(), messaggio=None, web=True,
-          immagini_confermate=None, voce=False, esiti=None):
+          immagini_confermate=None, voce=False, esiti=None, materiale=""):
     """Registra la domanda e avvia il turno: in un thread, oppure nel processo stesso con `sincrono` (worker delle
-    pianificate) o AI_TURNI_SINCRONI (test). `nota` va al modello nel <contesto>, non nella chat. `file`: gli allegati
+    pianificate) o AI_TURNI_SINCRONI (test). `nota` va al modello nel <contesto>, non nella chat; `materiale` (testi
+    scritti da altri: una pagina, un evento) nel blocco <materiale>, che il modello legge senza eseguire. `file`: gli allegati
     del messaggio, già controllati. `messaggio`: quello esistente, quando si riparte da lì."""
     segna_interrotti(conversazione)
     in_corso = in_corso_di(conversazione)
@@ -149,7 +152,7 @@ def avvia(conversazione, testo, utente, azienda=None, compito="chat", sincrono=F
     with transaction.atomic():
         turno = Turno.objects.create(conversazione=conversazione, utente=utente, azienda=azienda, compito=compito, web=web, voce=voce)
         esiti = [*(esiti or []), *proposte.da_comunicare(conversazione)]
-        nota_chiamante = nota
+        nota_chiamante, materiale_chiamante = nota, materiale
         if messaggio is None:
             messaggio = MessaggioChat.objects.create(conversazione=conversazione, ruolo=MessaggioChat.UTENTE, testo=testo)
         for f in file:
@@ -165,9 +168,10 @@ def avvia(conversazione, testo, utente, azienda=None, compito="chat", sincrono=F
         if conferma is True:
             conferma = {"utente": utente.username, "quando": timezone.now().isoformat()}
         Evento.objects.create(conversazione=conversazione, turno=turno, tipo=Evento.UTENTE, dati={
-            "ruolo": "utente", "testo": prompt.con_contesto(testo, utente, azienda, conversazione.ambito, esiti, nota),
+            "ruolo": "utente", "testo": prompt.con_contesto(testo, utente, azienda, conversazione.ambito, esiti, nota, materiale),
             **({"immagini": immagini} if immagini else {}), **({"immagini_confermate": conferma} if conferma else {}),
-            **({"esiti": esiti} if esiti else {}), **({"nota_chiamante": nota_chiamante} if nota_chiamante else {})})
+            **({"esiti": esiti} if esiti else {}), **({"nota_chiamante": nota_chiamante} if nota_chiamante else {}),
+            **({"materiale_chiamante": materiale_chiamante} if materiale_chiamante else {})})
         if conferma:
             log.info("immagini verso il cloud confermate da %s (chat %s, allegati %s)", utente.username, conversazione.pk, immagini)
     if sincrono or getattr(settings, "AI_TURNI_SINCRONI", False):
@@ -496,7 +500,7 @@ def _esegui(turno_id):
             risultati = strumenti.esegui(chiamate, contesto, ammessi)
             for c, r in zip(chiamate, risultati):         # letture da fonti riservate: da qui solo modelli locali
                 if not r["errore"] and (motivo := riservatezza.fonte_riservata(
-                        c.nome, c.argomenti, r["contenuto"], turno.azienda, getattr(ammessi.get(c.nome), "app", ""))):
+                        c.nome, c.argomenti, r["contenuto"], turno.azienda, getattr(ammessi.get(c.nome), "app", ""), utente)):
                     riservatezza.segna(conversazione, motivo)
             catena = riservatezza.filtra(catena, conversazione, turno.azienda)
             ammessi = riservatezza.senza_uscite(ammessi, conversazione)
@@ -534,7 +538,7 @@ def _descrivi_in_locale(e, conversazione, messaggi, locali):
     """Fa descrivere le immagini dell'ultimo messaggio a un modello locale e mette la descrizione nella domanda, al posto
     dei file: il modello della chat (anche cloud) riceve solo il testo."""
     indice = max(i for i, m in enumerate(messaggi) if m.get("immagini_dati"))
-    domanda = messaggi[indice]["testo"].rsplit("</contesto>", 1)[-1].strip()[:1000]
+    domanda = prompt.domanda_di(messaggi[indice]["testo"]).strip()[:1000]
     e.avanzamento({"strumento": "leggi_immagine", "stato": "in corso", "passo": 0})
     pezzi, modello = [], None
     for pezzo in gateway(locali, protezione=None, sistema="Descrivi le immagini in modo fedele, senza inventare.",

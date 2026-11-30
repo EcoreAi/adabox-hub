@@ -26,6 +26,23 @@ TITOLO = re.compile(r"^(#{1,4})\s+(.*)$")
 SEGNAPOSTO_ARTIFACT = re.compile(r"(?<![ \t])[ \t]*!\[[^\]\[\n]*\]\(artifact:\d+\)")
 
 
+def _dominio_accanto(etichetta, url):
+    """Per un link esterno, il sito accanto al testo: il testo lo sceglie il modello, e un «scheda completa» può portare
+    altrove (anche con dei dati nell'indirizzo). Niente per i link interni o se il testo dice già il sito."""
+    if not url.startswith(("http://", "https://")):
+        return ""
+    from html import unescape
+    from urllib.parse import urlsplit
+    try:
+        dominio = (urlsplit(unescape(url)).hostname or "").removeprefix("www.")
+    except ValueError:
+        dominio = ""
+    # nascosto solo se il testo dice proprio quel sito, come parola intera («ecore.it» non dice «re.it»)
+    if not dominio or re.search(rf"(?<![\w.-]){re.escape(dominio)}(?![\w-])", unescape(etichetta), re.IGNORECASE):
+        return ""
+    return f' <span class="ai-link-dominio">({escape(dominio)})</span>'
+
+
 def _ancora(titolo, usate):
     """L'id di un titolo («Resi e rimborsi» → «resi-e-rimborsi», poi «-2» se si ripete): lo stesso per la pagina mostrata
     e per i frammenti della conoscenza, così una citazione apre la pagina alla sezione giusta."""
@@ -75,7 +92,7 @@ def _in_linea(testo):
 
     testo = CODICE.sub(lambda m: proteggi(f"<code>{m.group(1)}</code>"), testo)
     testo = LINK.sub(lambda m: proteggi(f'<a href="{m.group(2)}" target="_blank" rel="noopener noreferrer">'
-                                        f'{m.group(1)}</a>'), testo)
+                                        f'{m.group(1)}</a>{_dominio_accanto(m.group(1), m.group(2))}'), testo)
     testo = TRA_ANGOLARI.sub(lambda m: proteggi(f'<a href="{m.group(1)}" target="_blank" rel="noopener noreferrer">'
                                                 f'{m.group(1)}</a>'), testo)
     testo = URL.sub(lambda m: proteggi(f'<a href="{m.group(0)}" target="_blank" rel="noopener noreferrer">'

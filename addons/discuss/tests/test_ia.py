@@ -235,3 +235,45 @@ def test_strumenti_di_ada_rispettano_i_permessi_e_chiedono_conferma(persone):
     # modulo spento: gli strumenti spariscono
     _spegni("discuss")
     assert "comunicazioni_cerca" not in {s.nome for s in strumenti.disponibili(anna)}
+
+
+def test_il_riassunto_del_canale_sa_di_quale_azienda_e(client, persone, monkeypatch):
+    """Senza azienda le app riservate risultavano vuote (il riassunto andava al cloud anche con «discuss» riservata) e
+    il tetto di spesa non si controllava (revisione del 27/11/2026, sicurezza 3.1 e 7.1)."""
+    anna, bruno, _ = persone
+    azienda = Azienda.objects.first()
+    anna.profilo.aziende.set([azienda])
+    anna.profilo.azienda_predefinita = azienda
+    anna.profilo.save()
+    usate = []
+    monkeypatch.setattr(ia, "genera", lambda sistema, testo, utente, azienda=None: usate.append(azienda) or "Ok.")
+    canale = servizi.crea_canale("team", Canale.PUBBLICO, anna, [bruno])
+    servizi.invia(canale, bruno, "Partiamo lunedì?")
+    client.force_login(User.objects.get(pk=anna.pk))
+    client.post(reverse("discuss:riassunto", args=[canale.pk]), {"ambito": "oggi"})
+    assert Riassunto.objects.get().azienda == azienda and usate == [azienda]
+
+
+def test_la_sintesi_di_una_riunione_sa_di_quale_azienda_e(persone, monkeypatch, settings):
+    anna, bruno, _ = persone
+    azienda = Azienda.objects.first()
+    canale = servizi.crea_canale("segreto", Canale.PRIVATO, anna, [bruno])
+    c = chiamate.avvia(canale, anna)
+    reg = Registrazione.objects.create(chiamata=c, avviata_da=anna, azienda=azienda)
+    allegati.salva(reg, SimpleUploadedFile("riunione.webm", b"audio", content_type="audio/webm"), anna)
+    _trascrizione()
+    monkeypatch.setattr(ia, "trascrivi_file", lambda a: "Abbiamo deciso di partire lunedì")
+    usate = []
+    monkeypatch.setattr(ia, "genera", lambda sistema, testo, utente, azienda=None: usate.append(azienda) or "Sintesi.")
+    ia.lavora_registrazione(reg.pk)
+    assert usate == [azienda]
+
+
+def test_senza_azienda_nella_richiesta_vale_quella_dell_utente(persone, rf):
+    anna = persone[0]
+    azienda = Azienda.objects.first()
+    anna.profilo.aziende.set([azienda])
+    anna.profilo.azienda_predefinita = azienda
+    anna.profilo.save()
+    richiesta = rf.post("/")
+    assert ia.azienda_per(richiesta, User.objects.get(pk=anna.pk)) == azienda

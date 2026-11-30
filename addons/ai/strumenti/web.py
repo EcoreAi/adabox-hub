@@ -15,6 +15,7 @@ import httpx2 as httpx
 from core import parametri, rete
 
 from ..models import Evento
+from ..motore import prompt
 from .registro import ErroreStrumento, Strumento, registra
 
 MASSIMO_RISULTATI = 8
@@ -190,7 +191,7 @@ def _gia_comparso(conversazione, url, scritti_dall_utente=True):
                     scritto = json.dumps(b.get("argomenti"), ensure_ascii=False, default=str).replace("\\/", "/")
                     del_web[b.get("id")] = (b["nome"], unquote(scritto).lower())
         elif e.tipo == Evento.UTENTE:
-            if scritti_dall_utente and url in str(e.dati.get("testo", "")).rsplit("</contesto>", 1)[-1]:
+            if scritti_dall_utente and url in prompt.domanda_di(str(e.dati.get("testo", ""))):
                 return True
         else:
             for r in e.dati.get("risultati", []):

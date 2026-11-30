@@ -53,6 +53,17 @@ def trascrizione_attiva():
         return False
 
 
+def azienda_per(request, utente):
+    """L'azienda di un riassunto o di una sintesi: quella della richiesta o, se manca (il caricamento della
+    registrazione arriva con il token della chiamata), quella predefinita di chi la chiede."""
+    azienda = getattr(request, "azienda", None)
+    if azienda is not None or utente is None:
+        return azienda
+    profilo = getattr(utente, "profilo", None)
+    from core.azienda import consentite
+    return getattr(profilo, "azienda_predefinita", None) or next(iter(consentite(utente)), None)
+
+
 def genera(sistema, testo, utente, azienda=None, titolo="Comunicazioni", di_servizio=False):
     """Un testo dal modello, conteggiato come ogni altro lavoro dell'assistente e soggetto al tetto di spesa.
     `di_servizio`: lo chiede il sistema e non la persona (la chat sul sito), che fa solo da intestataria dei costi."""
@@ -120,7 +131,7 @@ def riassumi(riassunto):
         r.stato, r.testo = Riassunto.PRONTO, "Nessun messaggio in questo periodo."
     else:
         try:
-            r.testo = genera(SISTEMA_RIASSUNTO, "\n".join(_riga(m) for m in elenco), r.utente)
+            r.testo = genera(SISTEMA_RIASSUNTO, "\n".join(_riga(m) for m in elenco), r.utente, r.azienda)
             r.stato = Riassunto.PRONTO
         except Exception as e:                     # si racconta nel pannello, non si riprova a pagamento
             log.warning("riassunto %s non riuscito: %s", r.pk, e)
@@ -186,7 +197,7 @@ def lavora_registrazione(registrazione):
         return r.stato
     if r.trascrizione and autore is not None and disponibile(autore):
         try:
-            r.sintesi = genera(SISTEMA_RIUNIONE, r.trascrizione, autore)
+            r.sintesi = genera(SISTEMA_RIUNIONE, r.trascrizione, autore, r.azienda)
         except Exception as e:                     # senza sintesi la trascrizione resta buona
             log.warning("registrazione %s senza sintesi: %s", r.pk, e)
             r.errore = "La sintesi non è riuscita: la trascrizione è completa."

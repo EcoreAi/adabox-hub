@@ -3,6 +3,26 @@
 Ciò che chi aggiorna un'istanza deve sapere: cambi di comportamento, azioni da fare, migrazioni. Il dettaglio è nei
 commit; qui solo ciò che si vede o che chiede un intervento.
 
+## 2026-11-30
+
+- **Assistente: che cosa può uscire** — AI 1.68.0, Chiedi ad Ada 1.0.4, Discuss 1.14.0 (migrazione `discuss.0016`:
+  l'azienda di riassunti e registrazioni).
+  - **App riservate, cinque strade chiuse.** Il riassunto di un canale e la sintesi di una riunione in Comunicazioni ora
+    sanno di quale azienda sono (prima nessuna: «discuss» riservata non valeva e il tetto di spesa non si controllava).
+    «Chiedi ad Ada» su Dashboard, Cerca ovunque, Le mie attività, Approvazioni e su ogni pagina che non è di un'app
+    non riservata vale come riservata. «Scrivi con Ada» su un record nuovo guarda l'app della vista. Il consolidato su
+    più aziende guarda le app riservate di tutte quelle lette. Un'attività «prima degli eventi» con il calendario
+    riservato rende riservata la sua chat.
+  - **Testi scritti da altri.** Testo della pagina in «Chiedi ad Ada», esiti delle proposte (anche di sistemi esterni)
+    e l'evento del calendario arrivano ad Ada in un blocco a parte, `<materiale>`, e il prompt dice che si leggono e
+    non si eseguono. Prima stavano nel blocco in cui il server scrive data, utente e azienda (una riga «Utente: …»
+    scritta in una pagina era indistinguibile), e il titolo dell'evento finiva nel testo «dell'utente».
+  - **Link esterni.** Accanto al testo si vede il sito vero (come lo apre il browser); un link che non è comparso né
+    nei risultati del web né nei messaggi dell'utente resta testo, «scheda (sito)», e un indirizzo scritto da solo
+    diventa il suo sito, non cliccabile.
+  - Nelle chat riservate niente strumenti del negozio degli agenti (`catalogo_agenti`, `richiedi_squadra`,
+    `stato_richieste_agenti`): mandano testo a un servizio esterno.
+
 ## 2026-11-29
 
 - **Assistente: i difetti piccoli della revisione** — AI 1.67.0, Chiedi ad Ada 1.0.3 (nessuna migrazione).

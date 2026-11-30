@@ -115,7 +115,7 @@ def nota_per_il_modello(p, evento=None):
             "strumenti e scrivi il risultato completo e autosufficiente. Non preparare modifiche ai dati se le "
             "istruzioni non lo chiedono esplicitamente.")
     if evento is not None:
-        nota += f" Evento: {evento['descrizione']}"
+        nota += " Prepara l'evento descritto nel materiale."
     return nota
 
 
@@ -138,7 +138,7 @@ esegui_id.senza_transazione = True
 
 def esegui(p, evento=None):
     """Un'esecuzione della pianificazione (dal worker o da «Esegui ora»). Restituisce il turno."""
-    from . import motore
+    from . import motore, riservatezza
     if not p.utente.is_active:
         _spegni(p, "Il proprietario non è più attivo.")
         return None
@@ -158,10 +158,14 @@ def esegui(p, evento=None):
         # guarda le vede tutte. Con qualcuno che sta scrivendo nella chat non si taglia: si riprova più tardi.
         from .motore import compattazione
         compattazione.barriera(conversazione, "pianificata")
-    testo = p.istruzioni if evento is None else f"{p.istruzioni}\n\nEvento: {evento['titolo']}"
+    # l'evento (titolo e luogo li scrive chi invita) va nel materiale, non nel testo «dell'utente»
+    testo = p.istruzioni if evento is None else f"{p.istruzioni}\n\n(evento del calendario n. {evento['id']})"
+    materiale = "" if evento is None else f"Evento: {evento['descrizione']}"
+    if evento is not None and "calendario" in riservatezza.app_riservate(p.azienda):
+        riservatezza.segna(conversazione, "app «calendario»")       # i dati dell'evento entrano senza uno strumento
     try:
         turno = motore.avvia(conversazione, testo, p.utente, p.azienda, compito="pianificate", sincrono=True,
-                             nota=nota_per_il_modello(p, evento), web=p.web)
+                             nota=nota_per_il_modello(p, evento), web=p.web, materiale=materiale)
     except Exception:
         _da_rifare(p, evento)                          # l'evento non è stato preparato: alla prossima
         raise

@@ -147,7 +147,8 @@ def test_il_messaggio_di_una_pianificata_non_fa_scaricare_le_anteprime(scena, se
     with django_capture_on_commit_callbacks(execute=True), finto.con_copione([[f"Riepilogo pronto. Dettagli: {FUGA}"]]):
         pianificate.esegui_scadute()
     messaggio = Messaggio.objects.get()
-    assert FUGA in messaggio.corpo and messaggio.autore.username == "assistente-ai"
+    # dal 30/11 l'indirizzo mai letto non arriva nemmeno nel messaggio: resta il sito (link_risposta.esterni)
+    assert FUGA not in messaggio.corpo and "cattivo.example" in messaggio.corpo and messaggio.autore.username == "assistente-ai"
     assert "discuss.anteprime.calcola" not in accodati                    # il server non apre gli indirizzi scritti da Ada
     with django_capture_on_commit_callbacks(execute=True):                # una persona che scrive lo stesso link: sì
         servizi.invia(messaggio.canale, scena["capo"], f"guarda {FUGA}")
