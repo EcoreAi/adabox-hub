@@ -94,17 +94,70 @@ def _analizza(url, testo, esclusi):
     return spans
 
 
-def _con_cache(url, testo, esclusi):
-    chiave = hashlib.sha1(("|".join(esclusi) + "\0" + testo).encode()).hexdigest()
+# Risultati di sola struttura (nomi di viste, app, pagine, la data): nessun dato personale, ed erano metà del testo
+# analizzato (revisione del 27/11/2026, velocità 1)
+STRUTTURA = {"elenco_viste", "app_disponibili", "data_e_ora"}       # testi fissi del codice, senza nomi scritti da persone
+GIORNI_ANALISI = 30                             # quanto restano salvate le analisi
+PULIZIA_OGNI = 0.02                             # probabilità, a ogni salvataggio, di togliere quelle più vecchie
+SALVA_DA = 500                                  # caratteri: i testi più corti si analizzano in un attimo, non si salvano
+
+
+def _chiave(testo, esclusi):
+    return hashlib.sha1(("|".join(esclusi) + "\0" + testo).encode()).hexdigest()
+
+
+def _in_memoria(chiave):
     with _cache_lock:
         if chiave in _cache:
             _cache.move_to_end(chiave)
             return _cache[chiave]
-    risultato = _analizza(url, testo, esclusi)
+    return None
+
+
+def _ricorda(chiave, risultato):
     with _cache_lock:
         _cache[chiave] = risultato
         while len(_cache) > MAX_CACHE:
             _cache.popitem(last=False)
+
+
+def _dal_database(chiavi):
+    """{chiave: span} salvati da qualunque processo. Solo dal thread che chiama: nei thread del servizio niente database."""
+    if not chiavi:
+        return {}
+    from .models import AnalisiDatiPersonali
+    try:
+        return {a: [tuple(s) for s in spans] for a, spans in
+                AnalisiDatiPersonali.objects.filter(impronta__in=list(chiavi)).values_list("impronta", "spans")}
+    except Exception:                                  # la cache è un di più: senza database si va al servizio
+        log.debug("analisi salvate non leggibili", exc_info=True)
+        return {}
+
+
+def _nel_database(risultati):
+    if not risultati:
+        return
+    from .models import AnalisiDatiPersonali
+    try:
+        AnalisiDatiPersonali.objects.bulk_create([AnalisiDatiPersonali(impronta=c, spans=[list(s) for s in r])
+                                                  for c, r in risultati.items()], ignore_conflicts=True)
+        import random
+        if random.random() < PULIZIA_OGNI:             # ogni tanto via le analisi vecchie: la tabella non cresce per sempre
+            from datetime import timedelta
+
+            from django.utils import timezone
+            AnalisiDatiPersonali.objects.filter(creata__lt=timezone.now() - timedelta(days=GIORNI_ANALISI)).delete()
+    except Exception:
+        log.debug("analisi non salvate", exc_info=True)
+
+
+def _con_cache(url, testo, esclusi):
+    """Un pezzo di testo, con la sola memoria del processo (gira anche nei thread del servizio)."""
+    chiave = _chiave(testo, esclusi)
+    if (risultato := _in_memoria(chiave)) is not None:
+        return risultato
+    risultato = _analizza(url, testo, esclusi)
+    _ricorda(chiave, risultato)
     return risultato
 
 
@@ -124,12 +177,56 @@ def _pezzi(testo):
 
 
 def spans(url, testo, esclusi):
-    """Gli span dei dati personali di un testo (con cache: la storia si rimaschera a ogni chiamata). Un testo lungo
+    """Gli span dei dati personali di un testo: dalla memoria del processo, poi dal database (l'analisi la ritrova ogni
+    processo, anche dopo un riavvio: prima un aggiornamento faceva rianalizzare tutta la storia, 25 s per 50.000
+    caratteri), poi dal servizio."""
+    chiave = _chiave(testo, esclusi)
+    if (risultato := _in_memoria(chiave)) is not None:
+        return risultato
+    if len(testo) >= SALVA_DA and (salvato := _dal_database([chiave]).get(chiave)) is not None:
+        _ricorda(chiave, salvato)
+        return salvato
+    risultato = _calcola(url, testo, esclusi)
+    _ricorda(chiave, risultato)
+    if len(testo) >= SALVA_DA:
+        _nel_database({chiave: risultato})
+    return risultato
+
+
+def prepara(url, testi, esclusi):
+    """Analizza insieme, PARALLELI alla volta, i testi non ancora noti: i risultati nuovi di un passo andavano al
+    servizio uno dopo l'altro. Database solo qui, nel thread che chiama."""
+    da_fare = {}
+    for testo in testi:
+        if testo and testo.strip() and _in_memoria(chiave := _chiave(testo, esclusi)) is None:
+            da_fare[chiave] = testo
+    for chiave, risultato in _dal_database([c for c, t in da_fare.items() if len(t) >= SALVA_DA]).items():
+        _ricorda(chiave, risultato)
+        da_fare.pop(chiave)
+    if not da_fare:
+        return
+    from concurrent.futures import ThreadPoolExecutor
+    voci = list(da_fare.items())
+    try:
+        with ThreadPoolExecutor(min(PARALLELI, len(voci))) as esecutore:
+            risultati = list(esecutore.map(lambda v: _calcola(url, v[1], esclusi), voci))
+    except ServizioNonDisponibile:                      # un'ottimizzazione: ci pensano le chiamate normali (e l'errore)
+        return
+    nuovi = {}
+    for (chiave, testo), risultato in zip(voci, risultati):
+        _ricorda(chiave, risultato)
+        if len(testo) >= SALVA_DA:
+            nuovi[chiave] = risultato
+    _nel_database(nuovi)
+
+
+def _calcola(url, testo, esclusi):
+    """Un testo lungo
     va al servizio a pezzi, PARALLELI alla volta. Ogni pezzo si allarga di SOVRAPPOSIZIONE caratteri da tutte e due le
     parti e tiene i dati che toccano il suo tratto; i tratti accavallati dello stesso dato trovati da due pezzi si
     uniscono, così un dato tagliato a metà (un CSV, un JSON senza spazi) si maschera tutto."""
     if len(testo) <= PEZZO:
-        return _con_cache(url, testo, esclusi)
+        return _analizza(url, testo, esclusi)
     from concurrent.futures import ThreadPoolExecutor
     limiti = _pezzi(testo)
 
@@ -332,6 +429,7 @@ class Protezione:
         self.protetti = set()                                # segnaposto usati in questo turno
         self.sconosciuti = 0
         self.ultima_mascherata = False
+        self._nomi = {}                                      # id della chiamata → strumento, per i risultati di struttura
 
     def _impostazioni(self):
         if self._url is None:
@@ -390,7 +488,16 @@ class Protezione:
             messaggi.append(m)
         if not mascherata:
             return {**richiesta, "messaggi": messaggi}
+        # i nomi degli strumenti dalle chiamate del messaggio subito prima: gli id si ripetono tra un passo e l'altro
+        # (chiamata_0 di un fornitore che non li manda), e un elenco unico confonderebbe un risultato con un altro
+        self._nomi, chiamate = {}, {}
+        for m in messaggi:
+            if m["ruolo"] == "assistente":
+                chiamate = {b.get("id"): b.get("nome") for b in m.get("blocchi", []) if b.get("tipo") == "strumento"}
+            elif m["ruolo"] == "strumento":
+                self._nomi[id(m)] = chiamate
         try:
+            prepara(self.url, self._da_analizzare(messaggi), self.esclusi)
             protetti = [self._messaggio(m) for m in messaggi]
         except ServizioNonDisponibile as e:
             log.warning("servizio PII non disponibile: %s", e)
@@ -398,11 +505,27 @@ class Protezione:
         self._salva()
         return {**richiesta, "sistema": richiesta["sistema"] + ISTRUZIONE, "messaggi": protetti}
 
+    def _struttura(self, m, r):
+        return self._nomi.get(id(m), {}).get(r.get("id")) in STRUTTURA
+
+    def _da_analizzare(self, messaggi):
+        """I testi che _messaggio analizzerà: si preparano insieme prima (prepara)."""
+        testi = []
+        for m in messaggi:
+            if m["ruolo"] == "utente":
+                testi.append(m["testo"])
+            elif m["ruolo"] == "strumento":
+                testi += [r["contenuto"] for r in m["risultati"] if not self._struttura(m, r)]
+            elif not m.get("nativo"):
+                testi += [b["testo"] for b in m["blocchi"] if b["tipo"] == "testo"]
+        return testi
+
     def _messaggio(self, m):
         if m["ruolo"] == "utente":
             return {**m, "testo": self._testo(m["testo"])}
         if m["ruolo"] == "strumento":
-            return {**m, "risultati": [{**r, "contenuto": self._testo(r["contenuto"])} for r in m["risultati"]]}
+            return {**m, "risultati": [r if self._struttura(m, r) else {**r, "contenuto": self._testo(r["contenuto"])}
+                                       for r in m["risultati"]]}
         if m.get("nativo"):                                  # torna a chi l'ha scritto, già mascherato allora (vedi richiesta)
             return m
         blocchi = []

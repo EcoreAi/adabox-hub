@@ -93,8 +93,8 @@ def test_anthropic_rimanda_il_contenuto_nativo(modelli):
     list(anthropic_api.flusso(modelli["haiku"], "k", sistema="s", messaggi=storia, http_client=_http(gestore)))
     messaggi = ricevute[0]["messages"]
     assert messaggi[1] == {"role": "assistant", "content": nativo}                 # invariato, firma compresa
-    assert messaggi[2]["content"][0] == {"type": "tool_result", "tool_use_id": "toolu_0", "content": "ok",
-                                         "is_error": True}
+    assert {k: v for k, v in messaggi[2]["content"][0].items() if k != "cache_control"} == {      # + il punto di cache
+        "type": "tool_result", "tool_use_id": "toolu_0", "content": "ok", "is_error": True}
 
 
 def test_anthropic_ragionamento_non_piu_valido_si_scarta(modelli, caplog):

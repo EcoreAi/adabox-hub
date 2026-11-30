@@ -890,3 +890,16 @@ class StrumentoSpento(models.Model):
 
     def __str__(self):
         return f"{self.nome} · {self.azienda or 'tutta l’istanza'}"
+
+
+class AnalisiDatiPersonali(models.Model):
+    """L'esito dell'analisi dei dati personali di un testo, per impronta: solo posizioni ed etichette, mai i valori.
+    Lo ritrova ogni processo, anche dopo un riavvio (prima stava solo nella memoria del processo, e un aggiornamento
+    faceva rianalizzare tutta la storia delle chat)."""
+    impronta = models.CharField("impronta", max_length=40, unique=True)
+    spans = models.JSONField("dati trovati", default=list)
+    creata = models.DateTimeField("creata il", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "analisi dei dati personali"
+        verbose_name_plural = "analisi dei dati personali"

@@ -5,6 +5,24 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-11-30
 
+- **Assistente: più veloce** — AI 1.70.0 (migrazione `ai.0046`: tabella delle analisi dei dati personali).
+  - **Protezione dei dati personali.** I risultati di sola struttura (elenco delle viste e delle app, pagine, data)
+    non vanno più al servizio: erano metà del testo analizzato, circa mezzo secondo ogni 1.000 caratteri prima di ogni
+    passo. Gli altri testi nuovi di un passo si analizzano insieme, non uno dopo l'altro. L'esito dell'analisi (solo
+    posizioni ed etichette, mai i valori) si salva nel database per i testi da 500 caratteri in su: dopo un
+    aggiornamento o su un altro processo non si rianalizza tutta la storia (prima 25 secondi con 50.000 caratteri);
+    le analisi più vecchie di 30 giorni si tolgono da sole.
+  - **Modello che non risponde.** Dopo 90 secondi senza niente da un modello cloud si passa alla riserva, senza
+    riprovare lo stesso tre volte (prima si aspettava fino a 10 minuti); i modelli sui vostri server hanno ancora tutto
+    il tempo che serve. «Stop» premuto mentre il modello tace vale prima di provare il modello successivo (prima si
+    guardava solo all'arrivo del testo).
+  - **Claude:** la conversazione entra nella cache, così i passi successivi e il messaggio dopo la rileggono a un
+    decimo del prezzo invece di ripagarla tutta.
+  - **Strumenti sulle viste:** ritrovare una vista per nome non controlla più tutte le viste di tutte le app (circa
+    184 query a ogni chiamata).
+  - **Flusso in diretta:** una connessione al database rotta (dopo un riavvio del database) si riapre al primo errore,
+    invece di lasciare il flusso fermo fino al riavvio del servizio.
+
 - **Assistente: amministrazione e costi** — AI 1.69.0, Discuss 1.14.1 (nessuna migrazione).
   - **Pagine di amministrazione per azienda.** Registro modifiche, Consumi, chiavi delle aziende, profili e servizi
     voce mostravano tutte le aziende a chiunque amministrasse l'assistente (anche le modifiche di un'altra azienda, con

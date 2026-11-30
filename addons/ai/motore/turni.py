@@ -40,6 +40,7 @@ MESSAGGI_ERRORE = {
     "CONFIGURAZIONE": "L'assistente non è configurato: manca un modello o una chiave API.",
     "RICHIESTA": "Il provider ha rifiutato la richiesta: controlla URL, modello e chiave nelle impostazioni "
                  "dell'assistente.",
+    "SILENZIO": "Il modello non ha risposto in tempo: riprova tra poco.",
     "PII": "Il servizio che protegge i dati personali non risponde: per sicurezza non ho inviato nulla al modello. "
            "Riprova tra poco o avvisa l'amministratore.",
 }
@@ -263,6 +264,11 @@ class _Esecuzione:
             if Turno.objects.filter(pk=self.turno.pk, richiesta_stop=True).exists():
                 raise _Fermati
 
+    def fermato(self):
+        """Stop chiesto: il gateway lo guarda prima di provare un altro modello (dopo un silenzio, un errore), così lo
+        stop vale anche quando il modello non scrive niente."""
+        return Turno.objects.filter(pk=self.turno.pk, richiesta_stop=True).exists()
+
     def avanzamento(self, voce):
         self.turno.avanzamento = [*self.turno.avanzamento, voce]
         self.turno.battito = timezone.now()
@@ -401,7 +407,7 @@ def _esegui(turno_id, costo_massimo=None):
             richiesta = (messaggi_del_modello(conversazione, turno) if senza_immagini
                          else allegati_chat.con_immagini(messaggi_del_modello(conversazione, turno))[0])
             try:
-                for pezzo in gateway(catena, protezione=e.protezione, sistema=sistema,
+                for pezzo in gateway(catena, protezione=e.protezione, sistema=sistema, fermato=e.fermato,
                                      messaggi=richiesta,
                                      strumenti=[s.definizione() for s in ammessi.values()],
                                      max_token=profilo.max_token, effort=profilo.effort):
@@ -522,6 +528,10 @@ def _esegui(turno_id, costo_massimo=None):
         _chiudi(e, Turno.FERMATO, "\n\n_Risposta interrotta._")
     except (ErroreModello, catalogo.NessunModello) as errore:
         codice = getattr(errore, "codice", "CONFIGURAZIONE")
+        if codice == "FERMATO":                        # stop chiesto mentre il modello taceva (gateway, tra due modelli)
+            _chiudi_chiamate_aperte(turno, "risposta fermata dall'utente")
+            _chiudi(e, Turno.FERMATO, "\n\n_Risposta interrotta._")
+            return turno
         log.warning("turno %s: %s", turno.pk, errore)
         _chiudi_chiamate_aperte(turno, "il turno si è fermato per un errore")
         messaggio = MESSAGGI_ERRORE.get(codice, "Il modello non ha risposto: riprova tra poco.")

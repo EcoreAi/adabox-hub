@@ -9,6 +9,7 @@ import time
 
 from asgiref.sync import sync_to_async
 from django.contrib.auth.decorators import login_required
+from django.db import InterfaceError, OperationalError, connection
 from django.core.handlers.asgi import ASGIRequest
 from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404
@@ -37,9 +38,21 @@ class _Stato:
         self.reso, self.ultimo_reso = -1, 0.0
 
 
+def _leggi(turno_id):
+    """Il turno, riaprendo la connessione se è rotta: gira in un thread del pool, e dopo un riavvio del database il
+    flusso restava fermo fino al riavvio del servizio. Nessuna query in più finché va tutto bene."""
+    def lettura():
+        return Turno.objects.filter(pk=turno_id).only("testo", "avanzamento", "stato", "conversazione_id", "provenienza").first()
+    try:
+        return lettura()
+    except (OperationalError, InterfaceError):
+        connection.close()
+        return lettura()
+
+
 def _passo(turno_id, stato, request=None):
     """(eventi, finito) dallo stato attuale del turno."""
-    turno = Turno.objects.filter(pk=turno_id).only("testo", "avanzamento", "stato", "conversazione_id", "provenienza").first()
+    turno = _leggi(turno_id)
     if turno is None:
         return [_evento("fine", {"stato": "errore", "html": ""})], True
     eventi = []
