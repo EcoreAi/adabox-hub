@@ -36,3 +36,13 @@ def test_ui_css_ha_le_classi_del_catalogo():
 def test_admin_css_senza_residui_siee():
     testo = (CSS / "admin.css").read_text().lower()
     assert "siee" not in testo
+
+
+def test_i_menu_a_tendina_stanno_sopra_al_contenuto_della_pagina():
+    """Il menu «Ricerche» (e «Dati») nella testata delle liste finiva sotto il campo «Cerca…» della card: il campo è
+    posizionato e viene dopo, e senza z-index il menu gli stava sotto. Sopra il contenuto, sotto la barra in alto (100)."""
+    import re
+    testo = (CSS / "ui.css").read_text()
+    regola = re.search(r"^\.ui-dropdown-menu \{(.*?)\}", testo, re.S | re.M).group(1)     # la regola di base, non le varianti
+    livello = re.search(r"z-index:\s*(\d+)", regola)
+    assert livello and 0 < int(livello.group(1)) < 100

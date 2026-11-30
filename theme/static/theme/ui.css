@@ -106,6 +106,7 @@ h1, h2, h3, h4, h5, h6 { font-weight: 600; letter-spacing: -0.02em; color: var(-
 .ui-dropdown { position: relative; }
 .ui-dropdown-menu {
   position: absolute; top: calc(100% + 6px); left: 0;
+  z-index: 50;   /* sopra il contenuto che viene dopo (il campo «Cerca…» delle liste), sotto la barra in alto (100) */
   min-width: 220px;
   background: var(--ui-surface);
   border: 1px solid var(--ui-border);

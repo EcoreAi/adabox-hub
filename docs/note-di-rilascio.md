@@ -5,6 +5,8 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-11-30
 
+- **Menu a tendina sopra il contenuto** — Kernel 1.19.1 (`collectstatic`). Nelle liste il menu «Ricerche» (e «Dati»)
+  finiva sotto il campo «Cerca…»: ora i menu a tendina stanno sopra il contenuto della pagina e sotto la barra in alto.
 - **Primo accesso alla Chat AI** — AI 1.73.0 (migrazione `ai.0047_primo_accesso`; richiede Kernel 1.19.0), Kernel
   1.19.0 (`collectstatic`: arrivano `ai/giro.js`, `ai/giro.css`, `ai/preferenze.css`, cambiano `ai/chat.js` e
   `ai/chat.css`).
