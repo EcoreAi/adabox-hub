@@ -59,3 +59,10 @@ def test_last_login_si_aggiorna_ancora(client, nuovo):
     _entra(client, "nuovo")
     nuovo.refresh_from_db()
     assert nuovo.last_login is not None
+
+
+def test_un_login_fatto_da_programma_non_conta(client, nuovo, hook_prova):
+    """Conta solo il modulo di accesso: un login da programma (force_login nei test, un collegamento automatico) non
+    devia la prima pagina."""
+    client.force_login(nuovo)
+    assert client.get("/").url != PAGINA

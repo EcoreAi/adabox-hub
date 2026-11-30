@@ -15,7 +15,8 @@ CHIAVE = "primo_accesso"
 
 
 def segna(sender, request, user, **kwargs):
-    if request is None or user.last_login is not None:
+    # solo un accesso dal modulo (POST del login o del codice a due passaggi): un login da programma non devia nulla
+    if request is None or request.method != "POST" or user.last_login is not None:
         return
     if request.POST.get("next") or request.GET.get("next"):
         return
