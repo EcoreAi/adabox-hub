@@ -167,3 +167,70 @@ def test_la_lista_si_puo_riavere_dalla_guida(client, lettore):
     assert 'data-contenuto="primi-passi"' in html and "Rimetti nella barra" in html
     client.post(reverse("ai:mostra_primi_passi"))
     assert 'data-contenuto="primi-passi"' in client.get(reverse("ai:chat")).content.decode()
+
+
+# ---------- le tue preferenze ----------
+
+PERMESSI_MEMORIA = (*PERMESSI_CHAT, "view_memoriautente", "add_memoriautente")
+
+
+@pytest.fixture
+def con_due_aziende(db):
+    from core.models import Azienda
+    u = _utente("marta", *PERMESSI_MEMORIA)
+    seconda = Azienda.objects.create(nome="Seconda Srl", partita_iva="09999999999", attiva=True)
+    u.profilo.aziende.set([Azienda.objects.get(pk=1), seconda])
+    return u, [Azienda.objects.get(pk=1), seconda]
+
+
+def _testi(utente, azienda):
+    from ai.models import MemoriaUtente
+    return set(MemoriaUtente.objects.filter(utente=utente, azienda=azienda).values_list("testo", flat=True))
+
+
+def test_le_preferenze_diventano_ricordi_in_ogni_azienda(con_due_aziende):
+    from ai import preferenze
+    u, aziende = con_due_aziende
+    preferenze.salva(u, primo_accesso.stato(u), "acquisti", "brevi", "tu")
+    for a in aziende:
+        assert _testi(u, a) == {"Mi occupo di: acquisti.", "Voglio risposte brevi e dirette.", "Dammi del tu."}
+
+
+def test_salvare_di_nuovo_sostituisce_i_ricordi_del_pannello(con_due_aziende):
+    from ai import preferenze
+    u, aziende = con_due_aziende
+    s = primo_accesso.stato(u)
+    preferenze.salva(u, s, "acquisti", "brevi", "tu")
+    preferenze.salva(u, s, "", "dettagliate", "lei")
+    assert _testi(u, aziende[1]) == {"Voglio risposte dettagliate.", "Dammi del lei."}
+
+
+def test_i_ricordi_scritti_a_mano_restano(con_due_aziende):
+    from ai import preferenze
+    from ai.models import MemoriaUtente
+    u, aziende = con_due_aziende
+    MemoriaUtente.objects.create(utente=u, azienda=aziende[0], testo="Lavoro a Cagliari.")
+    MemoriaUtente.objects.create(utente=u, azienda=aziende[0], testo="Dammi del tu.")
+    s = primo_accesso.stato(u)
+    preferenze.salva(u, s, "", "brevi", "tu")
+    preferenze.salva(u, s, "", "brevi", "tu")
+    testi = list(MemoriaUtente.objects.filter(utente=u, azienda=aziende[0]).values_list("testo", flat=True))
+    assert "Lavoro a Cagliari." in testi and testi.count("Dammi del tu.") == 1
+
+
+def test_senza_memoria_solo_i_collegamenti(client, lettore):
+    client.force_login(lettore)
+    html = client.get(reverse("ai:preferenze")).content.decode()
+    assert "Ti do del tu o del lei?" not in html and "Verifica in due passaggi" in html
+    client.post(reverse("ai:preferenze"))
+    lettore.refresh_from_db()
+    assert primo_accesso.stato(lettore).preferenze_fatte is not None
+
+
+def test_la_pagina_riapre_con_le_risposte_date(client, con_due_aziende):
+    u, _ = con_due_aziende
+    client.force_login(u)
+    risposta = client.post(reverse("ai:preferenze"), {"occupazione": "vendite", "risposte": "spiegate", "tu_lei": "lei"})
+    assert risposta.status_code == 302
+    html = client.get(reverse("ai:preferenze")).content.decode()
+    assert 'value="lei" checked' in html and 'value="spiegate" checked' in html and 'value="vendite"' in html

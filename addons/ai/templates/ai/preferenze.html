@@ -1,0 +1,35 @@
+{% extends 'core/base_app.html' %}{% load tema %}
+{% block head_extra %}<link rel="stylesheet" href="{% statico 'ai/preferenze.css' %}">{% endblock %}
+{% block title %}Le tue preferenze · {{ theme.brand }}{% endblock %}
+{% block app_content %}
+<div class="ui-pagehead"><div><h1>{% if con_memoria %}Le tue preferenze{% else %}Le tue impostazioni{% endif %}</h1>
+  <div class="sub">{% if con_memoria %}Ada se le ricorda in tutte le tue aziende. Le ritrovi, e le correggi, in «Memoria».{% else %}Le impostazioni personali che servono per lavorare bene.{% endif %}</div></div>
+  <a class="ui-btn ui-btn-ghost" href="{% url 'ai:chat' %}"><svg><use href="#icon-arrow-left"/></svg> Torna alla chat</a>
+</div>
+<form method="post" class="ui-card is-revealed">{% csrf_token %}
+  <div class="ui-card-body">
+    {% if con_memoria %}
+    <label class="ui-label" for="pref-occupazione">Di cosa ti occupi? <small class="ui-help">(facoltativo)</small></label>
+    <input class="ui-input" id="pref-occupazione" name="occupazione" maxlength="150" value="{{ attuali.occupazione|default:'' }}" placeholder="Per esempio: gli acquisti e i rapporti con i fornitori">
+
+    <fieldset class="ai-pref-gruppo">
+      <legend>Come vuoi le risposte?</legend>
+      {% for valore, etichetta in scelte_risposte %}<label class="ai-pref-scelta"><input type="radio" name="risposte" value="{{ valore }}"{% if attuali.risposte == valore %} checked{% endif %}> {{ etichetta }}</label>{% endfor %}
+    </fieldset>
+
+    <fieldset class="ai-pref-gruppo">
+      <legend>Ti do del tu o del lei?</legend>
+      {% for valore, etichetta in scelte_tu_lei %}<label class="ai-pref-scelta"><input type="radio" name="tu_lei" value="{{ valore }}"{% if attuali.tu_lei == valore %} checked{% endif %}> {{ etichetta }}</label>{% endfor %}
+    </fieldset>
+    {% endif %}
+
+    <h2 class="ai-pref-titolo">Nel tuo profilo</h2>
+    <ul class="ai-pref-link">
+      {% if piu_aziende %}<li><a class="ui-link" href="{% url 'core:profilo' %}">Azienda predefinita</a>: l'azienda con cui entri.</li>{% endif %}
+      <li><a class="ui-link" href="{% url 'core:profilo' %}">Quando apri l'app</a>: la pagina con cui si apre l'app sul telefono.</li>
+      <li><a class="ui-link" href="{% url 'core:due_fattori' %}">Verifica in due passaggi</a>: protegge il tuo accesso con un codice del telefono.</li>
+    </ul>
+  </div>
+  <div class="ui-card-body ui-form-actions"><button type="submit" class="ui-btn ui-btn-primary">{% if con_memoria %}Salva{% else %}Fatto{% endif %}</button></div>
+</form>
+{% endblock %}

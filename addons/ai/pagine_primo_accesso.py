@@ -1,10 +1,35 @@
 """Le azioni del primo accesso guidato alla chat: chiudere il benvenuto, i primi passi, i suggerimenti, il giro."""
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from core.decoratori import post_con_accesso
 
+from . import preferenze as pref
 from . import primo_accesso
+
+
+@login_required
+def preferenze(request):
+    """«Le tue preferenze»: con la memoria diventano ricordi in tutte le aziende; senza, solo i collegamenti al profilo."""
+    from core.azienda import consentite
+    s = primo_accesso.stato(request.user)
+    con_memoria = primo_accesso.con_memoria(request.user)
+    if request.method == "POST":
+        if con_memoria:
+            risposte = request.POST.get("risposte", "") if request.POST.get("risposte") in dict(pref.RISPOSTE) else ""
+            tu_lei = request.POST.get("tu_lei", "") if request.POST.get("tu_lei") in dict(pref.TU_LEI) else ""
+            pref.salva(request.user, s, request.POST.get("occupazione", ""), risposte, tu_lei)
+            messages.success(request, "Fatto: Ada se lo ricorderà. Lo ritrovi in «Memoria».")
+        else:
+            s.preferenze_fatte = timezone.now()
+            s.save(update_fields=["preferenze_fatte"])
+        return redirect("ai:chat")
+    return render(request, "ai/preferenze.html", {
+        "con_memoria": con_memoria, "attuali": s.preferenze or {}, "scelte_risposte": pref.RISPOSTE,
+        "scelte_tu_lei": pref.TU_LEI, "piu_aziende": len(consentite(request.user)) > 1,
+    })
 
 
 @post_con_accesso

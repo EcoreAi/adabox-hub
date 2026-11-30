@@ -13,6 +13,7 @@ urlpatterns = [
     path("chat/<int:pk>/invia/", pagine.invia, name="invia_conversazione"),
     path("chat/<int:pk>/preferita/", pagine.preferita, name="preferita"),
     path("primo-accesso/salta/", pagine_primo_accesso.salta_benvenuto, name="salta_benvenuto"),
+    path("preferenze/", pagine_primo_accesso.preferenze, name="preferenze"),
     path("primo-accesso/primi-passi/nascondi/", pagine_primo_accesso.nascondi_primi_passi, name="nascondi_primi_passi"),
     path("primo-accesso/primi-passi/mostra/", pagine_primo_accesso.mostra_primi_passi, name="mostra_primi_passi"),
     path("chat/<int:pk>/riservata/", pagine.riservata, name="riservata"),
