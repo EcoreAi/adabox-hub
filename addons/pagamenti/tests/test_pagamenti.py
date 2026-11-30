@@ -254,3 +254,14 @@ def test_link_nelle_email_della_fattura(s):
     assert operazioni.frase_pagamento(f).startswith("\nPuò pagarla online da questo link: https://hub.esempio.it/")
     from automazioni import catalogo
     assert catalogo.domini()["fattura"].valori(f)["link_pagamento"].startswith("https://hub.esempio.it/pagamenti/fattura/")
+
+
+def test_il_livello_lavoro_non_gestisce_fornitori_e_chiavi(db):
+    """«Pagamenti / Gestore» ha pagamenti.* (fornitori e chiavi di Stripe e PayPal): è del Responsabile, non di chi
+    ha il livello «Lavoro», che di partenza è il livello di tutti."""
+    from core import ruoli
+    from core.registry import modules
+    m = modules.manifests_attivi()["pagamenti"]
+    assert ruoli.gruppi_per_livello(m, ruoli.LAVORO) == {"Pagamenti / Amministrazione"}
+    assert ruoli.gruppi_per_livello(m, ruoli.RESPONSABILE) == {"Pagamenti / Amministrazione", "Pagamenti / Gestore"}
+    assert ruoli.livello_dai_gruppi({"Pagamenti / Gestore"}, m) == ruoli.RESPONSABILE
