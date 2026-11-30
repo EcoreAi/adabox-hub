@@ -5,6 +5,9 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-11-30
 
+- **Le guide di Contatti, Prodotti, CRM, Vendite, Fatturazione e Acquisti** — Contatti 1.4.1, Prodotti 1.7.1, CRM 1.5.1, Vendite 1.11.2, Fatturazione 1.7.1, Acquisti 1.6.1 (nessuna migrazione).
+  Nella pagina «Guida» e nel «?» delle loro pagine; Ada le usa per rispondere a «come si fa». Da rileggere con chi
+  conosce il prodotto.
 - **«Ricerche salvate»** — Kernel 1.19.2. Nelle liste il pulsante «Ricerche» si chiama «Ricerche salvate»: accanto al
   campo «Cerca…» sembrava un secondo modo di cercare.
 - **La chat non «sobbalza» più ricaricando** — AI 1.73.1 (`collectstatic`: arriva `ai/chat_avvio.js`). La larghezza scelta
