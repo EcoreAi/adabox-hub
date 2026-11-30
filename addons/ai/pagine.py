@@ -216,7 +216,11 @@ def chat(request, pk=None, progetto=None):
     in_corso = motore.in_corso_di(conversazione) if conversazione and not sola_lettura else None
     aperto = _mio_documento(request, request.GET.get("documento"), conversazione) if conversazione and not sola_lettura else None
     progetto_nuova = (progetto_aperto or _mio_progetto(request, request.GET.get("progetto")) or area_corrente) if conversazione is None else None
+    from . import benvenuto as esempi_benvenuto, primo_accesso
+    stato_accesso = primo_accesso.stato(request.user)
+    con_benvenuto = conversazione is None and progetto_aperto is None and primo_accesso.mostra_benvenuto(request.user, stato_accesso)
     return render(request, "ai/chat.html", {
+        "benvenuto": con_benvenuto, "esempi_benvenuto": esempi_benvenuto.esempi(request) if con_benvenuto else [],
         "chiedi": request.GET.get("chiedi", "").strip()[:300] if conversazione is None else "",   # da «Cerca ovunque»
         "sola_lettura": sola_lettura, "autore_chat": aree.nome(conversazione.utente) if sola_lettura else "",
         "puo_condividere": bool(con_aree and conversazione and not sola_lettura and conversazione.progetto_id),

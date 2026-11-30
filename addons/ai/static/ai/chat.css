@@ -728,3 +728,23 @@ body.ai-trascino, body.ai-trascino * { cursor: col-resize !important; user-selec
 /* più larga: testo, tabelle, grafici e codice seguono la colonna; in «Piena» il testo si ferma a una riga ancora leggibile */
 .ai-chat.is-piena .ai-md > :is(p, ul, ol, blockquote, h1, h2, h3, h4) { max-width: 120ch; }
 @media (max-width: 900px) { .ai-larghezza, .ai-maniglia { display: none; } .ai-chat { --ai-larghezza: 760px !important; } }
+
+/* Il benvenuto del primo accesso (ai/_benvenuto.html) */
+.ai-benvenuto { display: flex; flex-direction: column; gap: 18px; max-width: 760px; margin: 0 auto 24px; text-align: left; }
+.ai-benvenuto-testa { display: flex; align-items: center; gap: 12px; }
+.ai-benvenuto-testa form { margin-left: auto; }
+.ai-benvenuto-etichetta { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #5c3600; background: #fff7e8; border: 1px solid #f0c98a; border-radius: var(--radius-pill); padding: 4px 10px; }
+.ai-benvenuto-salta { min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--ui-primary); font: inherit; text-decoration: underline; cursor: pointer; }
+.ai-benvenuto h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; color: var(--ui-text); }
+.ai-benvenuto-intro { margin: 0; font-size: 17px; color: var(--ui-text-2); max-width: 620px; }
+.ai-benvenuto-esempi { display: flex; flex-wrap: wrap; gap: 12px; }
+.ai-esempio { flex: 1 1 300px; min-height: 92px; display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 14px 16px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-text); font: inherit; cursor: pointer; box-sizing: border-box; }
+.ai-esempio:hover, .ai-esempio:focus-visible { border-color: var(--ui-primary); box-shadow: var(--shadow-card); }
+.ai-esempio-icona { width: 36px; height: 36px; border-radius: 10px; background: var(--ui-primary-tint); color: var(--ui-primary); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ai-esempio-icona svg { width: 18px; height: 18px; }
+.ai-esempio-testo { display: flex; flex-direction: column; gap: 4px; }
+.ai-esempio-testo strong { font-weight: 600; }
+.ai-esempio-testo span { color: var(--ui-text-2); font-size: 13px; }
+.ai-benvenuto-giro { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; color: var(--ui-text-2); }
+.ai-benvenuto-giro .ui-btn { min-height: 44px; }
+

@@ -131,10 +131,7 @@
         {% if progetto_aperto %}
         {% include "ai/_testa_progetto.html" %}
         {% elif not messaggi %}
-        <div class="ai-saluto">
-          <span class="ai-saluto-logo" aria-hidden="true">{% include "theme/partials/_logo.html" %}</span>
-          <h1>Ciao, {{ user.first_name|default:user.username }}</h1>
-        </div>
+        {% if benvenuto %}{% include "ai/_benvenuto.html" %}{% else %}{% include "ai/_saluto.html" %}{% endif %}
         {% endif %}
         <div class="ai-messaggi" id="ai-messaggi" aria-live="polite">{% if messaggi %}{% include "ai/_messaggi.html" %}{% endif %}</div>
       </div>

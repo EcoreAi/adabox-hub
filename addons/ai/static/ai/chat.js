@@ -123,6 +123,14 @@
   };
   collegaSuggerimenti();
 
+  // --- esempi del benvenuto (primo accesso): un clic manda la domanda; quello del documento la scrive e apre la scelta
+  //     del file, perché senza il file la domanda non ha senso ---
+  chat.querySelectorAll('[data-sugg-invia], [data-sugg-allega]').forEach((b) => b.addEventListener('click', () => {
+    input.value = b.dataset.testo || '';
+    aggiorna();
+    if ('suggAllega' in b.dataset) { if (campoFile) campoFile.click(); input.focus(); } else form.requestSubmit();
+  }));
+
   // --- app a cui limitare la chat: dalle icone sotto il campo (chat nuova) o dal bottone «App» nel campo (sempre).
   //     Una sola alla volta, mostrata dal chip; in una chat già avviata vale dal messaggio successivo ---
   const datiApp = document.getElementById('ai-suggerimenti-app');
