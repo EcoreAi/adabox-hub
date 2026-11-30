@@ -121,7 +121,7 @@ def lista_visibile(s, passi):
 TESTI_SUGGERIMENTI = {
     "grafico": "Ti servirà ancora? Salvalo con la stella qui sopra: lo ritrovi nei Preferiti, con i dati del giorno.",
     "dashboard": "Per vederlo appena entri, mettilo in dashboard con «Salva in Analisi».",
-    "fonti": "Premi «fonti lette» qui sotto per vedere da quali dati viene ogni numero.",
+    "fonti": "Premi «fonti lette» per vedere da quali dati viene ogni numero.",
     "area": "Lavori spesso sullo stesso argomento? Raccogli le chat in un'area di lavoro, con le sue istruzioni e i suoi file.",
 }
 CHAT_PER_L_AREA = 3
@@ -138,6 +138,21 @@ def _ultima_risposta(request, conversazione_id):
     return gia[conversazione_id]
 
 
+def _nella_chat(request):
+    """La pagina della chat, o il flusso di una risposta chiesto dalla chat (lo stesso flusso serve «Chiedi ad Ada» nelle
+    pagine delle app, dove «Ho capito» ricaricherebbe la pagina con ciò che si stava scrivendo)."""
+    from urllib.parse import urlsplit
+    match = getattr(request, "resolver_match", None)
+    if match is None:
+        return False
+    if match.view_name in ("ai:chat", "ai:conversazione", "ai:progetto"):
+        return True
+    if match.view_name == "ai:flusso":
+        da = urlsplit(request.META.get("HTTP_REFERER", "")).path
+        return da.startswith((reverse("ai:chat"), reverse("ai:progetto", args=[0])[:-2]))
+    return False
+
+
 def suggerimento(request, m):
     """Il suggerimento da mostrare sotto la risposta `m`, o None: una volta sola per chiave, solo sull'ultima risposta
     di una chat della persona, al massimo uno per volta (grafico, poi fonti, poi area)."""
@@ -145,13 +160,15 @@ def suggerimento(request, m):
     if utente is None or not utente.is_authenticated or getattr(m, "ruolo", "") != "assistente" or not m.turno_id:
         return None
     visti = set(stato(utente).suggerimenti_visti or [])
-    if visti >= set(SUGGERIMENTI) or m.conversazione.utente_id != utente.pk or _ultima_risposta(request, m.conversazione_id) != m.pk:
+    if visti >= set(SUGGERIMENTI) or not _nella_chat(request) or m.conversazione.utente_id != utente.pk:
+        return None
+    if _ultima_risposta(request, m.conversazione_id) != m.pk:
         return None
     from . import funzioni
     from .models import Artifact, Conversazione
     if "grafico" not in visti and funzioni.attiva("grafici") and Artifact.objects.filter(turno_id=m.turno_id).exists():
-        from django.apps import apps
-        extra = TESTI_SUGGERIMENTI["dashboard"] if apps.is_installed("grafici") and utente.has_perm("grafici.add_grafico") else ""
+        from .giro import con_analisi
+        extra = TESTI_SUGGERIMENTI["dashboard"] if con_analisi(utente) else ""
         return {"chiave": "grafico", "testo": TESTI_SUGGERIMENTI["grafico"], "extra": extra, "link": ""}
     if "fonti" not in visti and (m.turno.provenienza or {}).get("fonti"):
         return {"chiave": "fonti", "testo": TESTI_SUGGERIMENTI["fonti"], "extra": "", "link": ""}

@@ -14,6 +14,8 @@
   let primaDelGiro = null;
   let esempio = null;
   let pannelloAperto = null;
+  let pannelloPrima = null;                       // il pannello di sinistra aperto prima del giro
+  let ricordoPrima = null;                        // e quello che la chat ricordava (localStorage)
   const velo = document.createElement('div');
   velo.className = 'ai-giro-velo';
   const luce = document.createElement('div');
@@ -152,6 +154,7 @@
 
   function fine() {
     chiudiPannello();
+    rimettiPannello();
     togliEsempio();
     posiziona(null);
     riquadro.replaceChildren();
@@ -184,6 +187,7 @@
     if (!aperto) return;
     aperto = false;
     chiudiPannello();
+    rimettiPannello();
     togliEsempio();
     velo.remove();
     luce.remove();
@@ -194,8 +198,21 @@
     if (primaDelGiro && primaDelGiro.focus && document.contains(primaDelGiro)) primaDelGiro.focus();
   }
 
+  const CHIAVE_PANNELLO = 'ai-pannello-sinistra';
+  function ricordaPannello() {
+    pannelloPrima = chat.querySelector('[data-lato="sinistra"][aria-expanded="true"]');
+    try { ricordoPrima = localStorage.getItem(CHIAVE_PANNELLO); } catch (e) { ricordoPrima = null; }
+  }
+  function rimettiPannello() {
+    if (pannelloPrima && pannelloPrima.getAttribute('aria-expanded') !== 'true') pannelloPrima.click();
+    try {
+      if (ricordoPrima === null) localStorage.removeItem(CHIAVE_PANNELLO); else localStorage.setItem(CHIAVE_PANNELLO, ricordoPrima);
+    } catch (e) { /* archivio non disponibile */ }
+  }
+
   function tasti(e) {
-    if (e.key === 'Escape') { e.preventDefault(); chiudi(true); return; }
+    // Esc chiude solo il giro: fermato qui non arriva alla chat, che chiuderebbe anche il pannello di sinistra
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); chiudi(true); return; }
     if (e.key !== 'Tab') return;
     const fuochi = [...riquadro.querySelectorAll('button, a[href]')];
     if (!fuochi.length) return;
@@ -218,6 +235,7 @@
     // dove torna il fuoco: l'elemento attivo, o il pulsante che ha avviato il giro (un clic non sempre gli dà il fuoco)
     const attivo = document.activeElement;
     primaDelGiro = attivo && attivo !== document.body ? attivo : (da || null);
+    ricordaPannello();
     document.body.append(velo, luce, riquadro);
     document.addEventListener('keydown', tasti, true);
     window.addEventListener('resize', riposiziona);

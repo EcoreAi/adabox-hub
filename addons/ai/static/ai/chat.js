@@ -52,7 +52,8 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') chiudi('sinistra');
   });
-  if (LARGO.matches) {                            // su schermi stretti i pannelli coprono la chat: chiusi
+  if (chat.getAttribute('data-apri-primi-passi') === 'forza') apri('sinistra', 'primi-passi');   // chiesta dalla guida
+  else if (LARGO.matches) {                       // su schermi stretti i pannelli coprono la chat: chiusi
     const sinistra = ricordato('sinistra');
     // dentro un progetto (sua pagina o sua chat) si vede la sua cartella, se il pannello di sinistra è aperto
     if (chat.hasAttribute('data-in-progetto') && sinistra !== '') apri('sinistra', 'progetti', false);

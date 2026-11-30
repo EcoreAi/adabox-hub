@@ -8,16 +8,27 @@ def _voce(icona, nome, testo):
     return {"icona": icona, "nome": nome, "testo": testo}
 
 
-def passi(request, con_aree):
+def con_analisi(utente):
+    """«Salva in Analisi» sotto i grafici: le stesse condizioni del pulsante e del passo dei primi passi."""
     from django.apps import apps
 
+    from core.registry import modules
+    return (apps.is_installed("grafici") and utente.has_perm("grafici.add_grafico")
+            and "grafici" in {a["slug"] for a in modules.app_visibili(utente)})
+
+
+def passi(request, con_aree, scelta_app=True, modelli=True):
+    """Le tappe per la persona. `con_aree`, `scelta_app` e `modelli`: le stesse condizioni con cui la chat mostra il
+    pannello delle aree, il pulsante «Una sola app» e la scelta del modello."""
     from . import funzioni, ricerca, voce
     utente, azienda = request.user, getattr(request, "azienda", None)
+    con_aree = con_aree and utente.has_perm("ai.add_progettochat")
     pulsanti = [_voce("ai-piu", "Allega", "PDF, immagini, fogli Excel: Ada li legge.")]
     if ricerca.disponibile(azienda):
         pulsanti.append(_voce("ai-globo", "Web", "Spento di solito. Accendilo per cercare fuori dall'azienda."))
-    pulsanti.append(_voce("ai-app", "Una sola app", "Per esempio solo Vendite: risposte più mirate."))
-    if funzioni.attiva("piu_modelli"):
+    if scelta_app:
+        pulsanti.append(_voce("ai-app", "Una sola app", "Per esempio solo Vendite: risposte più mirate."))
+    if modelli and funzioni.attiva("piu_modelli"):
         pulsanti.append(_voce("ai-auto", "Modello", "«Automatico» va bene quasi sempre; «Avanzato» per i ragionamenti lunghi."))
     if voce.dettatura_disponibile(azienda):
         pulsanti.append(_voce("ai-microfono", "Voce", "Detta la domanda invece di scriverla."))
@@ -35,7 +46,7 @@ def passi(request, con_aree):
     ]
     if funzioni.attiva("grafici"):
         azioni = [_voce("ai-stella", "Salva", "Lo ritrovi nei Preferiti, sempre aggiornato.")]
-        if apps.is_installed("grafici") and utente.has_perm("grafici.add_grafico"):
+        if con_analisi(utente):
             azioni.append(_voce("icon-bar-chart", "Salva in Analisi", "Lo metti in dashboard e lo vedi appena entri."))
         azioni += [_voce("icon-refresh", "Aggiorna", "Lo ricalcola con i dati di oggi."),
                    _voce("icon-download", "Scarica", "I dati in un file da aprire con Excel."),
@@ -55,8 +66,9 @@ def passi(request, con_aree):
     return tappe
 
 
-def dati(request, con_aree):
-    """Ciò che serve a giro.js: le tappe, il link per creare un'area (se la persona può) e dove segnare il giro visto."""
+def dati(request, con_aree, scelta_app=True, modelli=True):
+    """Ciò che serve a giro.js: le tappe, il link per creare un'area (se la persona può), dove segnare il giro visto e
+    se la risposta d'esempio mostra «Salva in Analisi»."""
     from . import funzioni
     area = ""
     if con_aree and funzioni.attiva("aree_di_lavoro") and request.user.has_perm("ai.add_progettochat"):
@@ -64,4 +76,5 @@ def dati(request, con_aree):
             area = reverse("ai:progetti_nuovo")
         except NoReverseMatch:
             area = ""
-    return {"passi": passi(request, con_aree), "area": area, "visto": reverse("ai:giro_visto")}
+    return {"passi": passi(request, con_aree, scelta_app, modelli), "area": area, "visto": reverse("ai:giro_visto"),
+            "analisi": con_analisi(request.user)}

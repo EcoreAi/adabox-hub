@@ -219,9 +219,11 @@ def chat(request, pk=None, progetto=None):
     from . import benvenuto as esempi_benvenuto, giro, primo_accesso
     stato_accesso = primo_accesso.stato(request.user)
     con_benvenuto = conversazione is None and progetto_aperto is None and primo_accesso.mostra_benvenuto(request.user, stato_accesso)
-    passi = primo_accesso.primi_passi(request, stato_accesso)
     passi_chiesti = request.GET.get("primi_passi") == "1"                # «Mostra di nuovo i primi passi» dalla guida
-    con_passi = (passi_chiesti or primo_accesso.lista_visibile(stato_accesso, passi)) and not sola_lettura
+    # calcolati solo se si possono vedere: per chi li ha nascosti o finiti (tutti quelli che c'erano già) nessuna query
+    da_calcolare = not sola_lettura and (passi_chiesti or not (stato_accesso.primi_passi_nascosti or stato_accesso.primi_passi_finiti))
+    passi = primo_accesso.primi_passi(request, stato_accesso) if da_calcolare else []
+    con_passi = bool(passi) and (passi_chiesti or primo_accesso.lista_visibile(stato_accesso, passi))
     passi_fatti = sum(p.fatto for p in passi)
     pannelli = [p for p in PANNELLI_SINISTRA if con_aree or p[0] != "progetti"]
     if con_passi:
@@ -229,9 +231,11 @@ def chat(request, pk=None, progetto=None):
     return render(request, "ai/chat.html", {
         "benvenuto": con_benvenuto, "esempi_benvenuto": esempi_benvenuto.esempi(request) if con_benvenuto else [],
         "passi": passi if con_passi else [], "passi_fatti": passi_fatti, "passi_nascosti": stato_accesso.primi_passi_nascosti,
-        "passi_finiti": con_passi and all(p.fatto for p in passi), "apri_passi": con_passi and passi_fatti < len(passi),
+        "passi_finiti": con_passi and all(p.fatto for p in passi),
+        "apri_passi": "forza" if con_passi and passi_chiesti else con_passi and passi_fatti < len(passi),
         # il giro guidato: dal benvenuto, da «Rifai il giro» della guida (?giro=1); non nelle chat altrui in sola lettura
-        "giro": giro.dati(request, con_aree) if not sola_lettura and (con_benvenuto or request.GET.get("giro") == "1") else None,
+        "giro": giro.dati(request, con_aree, scelta_app=bool(app), modelli=bool(livelli_modello(azienda)))
+        if not sola_lettura and (con_benvenuto or request.GET.get("giro") == "1") else None,
         "avvia_giro": request.GET.get("giro") == "1" and not sola_lettura,
         "chiedi": request.GET.get("chiedi", "").strip()[:300] if conversazione is None else "",   # da «Cerca ovunque»
         "sola_lettura": sola_lettura, "autore_chat": aree.nome(conversazione.utente) if sola_lettura else "",

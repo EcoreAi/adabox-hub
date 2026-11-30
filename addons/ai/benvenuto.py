@@ -32,7 +32,9 @@ ESEMPI = [
      "Ogni lunedì alle 8 mandami i clienti che non sento da un mese"),
 ]
 PIANIFICATA_GENERALE = "Ogni lunedì alle 8 mandami il riepilogo della settimana"
-SENZA_DATI = ("Che cosa sai fare con i dati di AdaBox?", "Come inserisco il primo cliente?")
+SENZA_DATI = "Che cosa sai fare con i dati di AdaBox?"
+PRIMO_CLIENTE = "Come inserisco il primo cliente?"            # solo a chi può inserire clienti
+ICONE_DELLA_CHAT = "A cosa servono le icone della chat?"
 DOCUMENTO = "Riassumi il documento che ti allego"
 
 
@@ -56,12 +58,16 @@ def esempi(request):
     trovata = _app_con_dati(request)
     if trovata is not None:
         _app, _modello, grafico, numero, pianificata = trovata
-        lista = [Esempio("grafico", grafico, "Ottieni un grafico da salvare e riaprire con i dati del giorno.", "ai-grafico"),
-                 Esempio("numero", numero, "Ottieni la risposta e le fonti da cui viene.", "icon-search")]
+        lista = []
+        if funzioni.attiva("grafici"):
+            lista.append(Esempio("grafico", grafico, "Ottieni un grafico da salvare e riaprire con i dati del giorno.", "ai-grafico"))
+        lista.append(Esempio("numero", numero, "Ottieni la risposta e le fonti da cui viene.", "icon-search"))
     else:
+        from core.registry import modules
         pianificata = PIANIFICATA_GENERALE
-        lista = [Esempio("guida", SENZA_DATI[0], "Ada ti spiega che cosa può fare per te.", "ai-scintilla"),
-                 Esempio("guida", SENZA_DATI[1], "Ada risponde dalla guida, passo per passo.", "icon-help")]
+        puo_inserire = request.user.has_perm("contatti.add_contatto") and "contatti" in {a["slug"] for a in modules.app_visibili(request.user)}
+        lista = [Esempio("guida", SENZA_DATI, "Ada ti spiega che cosa può fare per te.", "ai-scintilla"),
+                 Esempio("guida", PRIMO_CLIENTE if puo_inserire else ICONE_DELLA_CHAT, "Ada risponde dalla guida, passo per passo.", "icon-help")]
     if request.user.has_perm("ai.add_pianificata") and funzioni.attiva("pianificate"):
         lista.append(Esempio("pianificata", pianificata, "Ada lo fa da sola, alla scadenza che scegli.", "ai-sveglia"))
     lista.append(Esempio("documento", DOCUMENTO, "Allega un PDF o un foglio: Ada lo legge e risponde citandolo.",

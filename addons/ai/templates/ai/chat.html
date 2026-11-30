@@ -19,7 +19,7 @@
 {% include "ai/_icone.html" %}
 {% include 'theme/partials/_tema_anteprima.html' %}
 {% include 'theme/partials/_header.html' %}
-<div class="ai-chat{% if documento %} con-documento{% endif %}" data-ai-chat{% if lettura %} data-lettura{% endif %}{% if sola_lettura %} data-sola-lettura{% endif %}{% if progetto_aperto or conversazione.progetto_id %} data-in-progetto{% endif %}{% if apri_passi %} data-apri-primi-passi{% endif %}{% if avvia_giro %} data-giro{% endif %}>
+<div class="ai-chat{% if documento %} con-documento{% endif %}" data-ai-chat{% if lettura %} data-lettura{% endif %}{% if sola_lettura %} data-sola-lettura{% endif %}{% if progetto_aperto or conversazione.progetto_id %} data-in-progetto{% endif %}{% if apri_passi == "forza" %} data-apri-primi-passi="forza"{% elif apri_passi %} data-apri-primi-passi{% endif %}{% if avvia_giro %} data-giro{% endif %}>
 
   {# ---------- colonna sinistra: barra di icone ---------- #}
   <nav class="ai-rail" aria-label="Navigazione">

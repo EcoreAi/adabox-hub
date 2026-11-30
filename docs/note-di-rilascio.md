@@ -5,6 +5,25 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-11-30
 
+- **Primo accesso alla Chat AI** — AI 1.73.0 (migrazione `ai.0047_primo_accesso`; richiede Kernel 1.19.0), Kernel
+  1.19.0 (`collectstatic`: arrivano `ai/giro.js`, `ai/giro.css`, `ai/preferenze.css`, cambiano `ai/chat.js` e
+  `ai/chat.css`).
+  - **Al primo login in assoluto** (dal modulo di accesso, senza un link preciso) si arriva nella chat, anche se per il
+    ruolo è stata scelta un'altra prima pagina; dal login dopo vale di nuovo la prima pagina scelta. I moduli possono
+    indicare la pagina del primo accesso con `hooks.pagina_primo_accesso`.
+  - Nella chat vuota il **benvenuto con gli esempi** (sulle app della persona in cui ci sono dati; senza dati, domande
+    sulle guide), il **giro guidato** della pagina, i **«Primi passi»** nel pannello di sinistra, **«Le tue
+    preferenze»** (diventano ricordi di Ada in tutte le aziende della persona) e un **suggerimento al momento giusto**
+    sotto la risposta (per esempio «salvalo con la stella» sotto il primo grafico). Tutto si salta o si chiude.
+  - **Chi usava già la chat** non vede niente di tutto questo; il giro e i primi passi restano dalla guida della Chat AI.
+- **La guida per chi usa l'applicazione** — Kernel 1.18.0, AI 1.72.0 (nessuna migrazione; `collectstatic`).
+  - Pagina **«Guida»** (`/guida/`) e **«?»** nella barra in alto (sul telefono nel menu del profilo): le guide delle app
+    che la persona vede, con le sole sezioni che il suo ruolo e la licenza consentono. Prime guide: «AdaBox: le basi» e
+    «Chat AI»; le altre arrivano con i loro moduli.
+  - **Ada legge le guide**: alle domande su come si usa un'app risponde dalla guida, con il link alla sezione.
+  - Per chi sviluppa un modulo: `guida.md` nella cartella del modulo (formato in `docs/guida-moduli.md`); `modulo
+    controlla` avvisa se manca.
+
 - **Assistente: l'interfaccia della chat** — AI 1.71.0, Kernel 1.17.7 (nessuna migrazione; `collectstatic`: cambiano
   `theme/ui.js`, `ai/chat.js` e arrivano `theme/js.js` e `ai/apri_parla.js`).
   - **Pronta per la Content-Security-Policy.** Nei template dell'assistente non restano gestori né script in linea:

@@ -1,6 +1,7 @@
 """«Le tue preferenze»: di cosa ti occupi, come vuoi le risposte, del tu o del lei. Diventano ricordi di Ada
 (MemoriaUtente) in tutte le aziende della persona: riguardano lei, non l'azienda. Salvare di nuovo sostituisce i
-ricordi che il pannello aveva creato (i loro id restano in PrimoAccesso.preferenze), mai quelli scritti a mano."""
+ricordi che il pannello aveva creato e che la persona non ha cambiato (id e testo restano in PrimoAccesso.preferenze),
+mai quelli scritti o corretti a mano."""
 from django.db import transaction
 from django.utils import timezone
 
@@ -28,12 +29,15 @@ def salva(utente, s, occupazione, risposte, tu_lei):
     from core.azienda import consentite
     nuovi = testi(occupazione, risposte, tu_lei)
     creati_prima = (s.preferenze or {}).get("ricordi", {})
-    ricordi = {}
+    ricordi = {chiave: voci for chiave, voci in creati_prima.items() if isinstance(voci, dict)}   # anche le aziende tolte
     for azienda in consentite(utente):
-        MemoriaUtente.objects.filter(utente=utente, azienda=azienda, pk__in=creati_prima.get(str(azienda.pk), [])).delete()
+        prima = ricordi.get(str(azienda.pk), {})
+        for ricordo in MemoriaUtente.objects.filter(utente=utente, azienda=azienda, pk__in=[int(pk) for pk in prima]):
+            if ricordo.testo == prima[str(ricordo.pk)]:            # com'era: si sostituisce; corretto a mano resta
+                ricordo.delete()
         presenti = {_uguale(t) for t in MemoriaUtente.objects.filter(utente=utente, azienda=azienda).values_list("testo", flat=True)}
-        ricordi[str(azienda.pk)] = [MemoriaUtente.objects.create(utente=utente, azienda=azienda, testo=t).pk
-                                    for t in nuovi if _uguale(t) not in presenti]
+        creati = [MemoriaUtente.objects.create(utente=utente, azienda=azienda, testo=t) for t in nuovi if _uguale(t) not in presenti]
+        ricordi[str(azienda.pk)] = {str(r.pk): r.testo for r in creati}
     s.preferenze = {"occupazione": " ".join((occupazione or "").split())[:OCCUPAZIONE_MASSIMA], "risposte": risposte,
                     "tu_lei": tu_lei, "ricordi": ricordi}
     s.preferenze_fatte = timezone.now()

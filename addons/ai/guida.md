@@ -135,8 +135,12 @@ procede solo se premi «Conferma».
 Vuoi rivedere la pagina un pezzo alla volta? [Rifai il giro guidato](url:ai:chat?giro=1).
 
 Nella barra a sinistra, [[icona icon-check|Primi passi]] è la lista delle prime cose da fare: si spuntano da sole
-quando le fai. Da lì trovi anche «Le tue preferenze»: di cosa ti occupi, come vuoi le risposte, del tu o del lei. Hai
-nascosto la lista? [Mostra di nuovo i primi passi](url:ai:chat?primi_passi=1).
+quando le fai. Hai nascosto la lista? [Mostra di nuovo i primi passi](url:ai:chat?primi_passi=1).
+
+### Le tue preferenze {funzione: ai.memoria} {permesso: ai.add_memoriautente}
+
+Dai primi passi trovi «Le tue preferenze»: di cosa ti occupi, come vuoi le risposte, del tu o del lei. Ada se le
+ricorda in tutte le tue aziende; le ritrovi, e le correggi, in [[icona ai-scintilla|Memoria]].
 
 ## Chiedilo ad Ada
 

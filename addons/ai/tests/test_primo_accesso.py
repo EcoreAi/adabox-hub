@@ -319,3 +319,90 @@ def test_il_giro_visto_si_registra(client, lettore):
     assert client.post(reverse("ai:giro_visto")).status_code == 204
     lettore.refresh_from_db()
     assert primo_accesso.stato(lettore).giro_visto is not None
+
+
+# ---------- dalla revisione del ramo ----------
+
+def test_dal_sito_al_login_e_poi_in_chat(client, lettore):
+    """Chi apre l'indirizzo dell'hub va al login con next=/: è la prima pagina, non un link preciso. Anche se chi
+    amministra ha scelto per lei un'altra prima pagina, la prima volta arriva nella chat."""
+    lettore.profilo.prima_pagina = "core:dashboard"
+    lettore.profilo.save()
+    risposta = client.get("/")
+    assert risposta.status_code == 302 and "next=/" in risposta.url
+    client.post(reverse("login") + "?next=/", {"username": "lettore", "password": "pass12345!", "next": "/"})
+    assert client.get("/").url == reverse("ai:chat")
+
+
+def _tappe_della_pagina(html):
+    import json
+    import re
+    return json.loads(re.search(r'<script id="ai-giro" type="application/json">(.*?)</script>', html, re.S).group(1))["passi"]
+
+
+def test_il_giro_del_lettore_non_ha_le_aree_nella_pagina_vera(client, lettore):
+    client.force_login(lettore)
+    tappe = _tappe_della_pagina(client.get(reverse("ai:chat") + "?giro=1").content.decode())
+    assert "aree" not in [t["chiave"] for t in tappe]
+    assert "Salva in Analisi" not in {v["nome"] for t in tappe for v in t["voci"]}
+
+
+def test_senza_grafici_in_licenza_niente_esempio_del_grafico(client, capo, monkeypatch):
+    from contatti.models import Contatto
+    from core.models import Azienda
+    Contatto.objects.create(azienda=Azienda.objects.get(pk=1), nome="Rossi Srl", cliente=True)
+    monkeypatch.setattr("core.funzioni.comprese", lambda slug: frozenset({"memoria", "pianificate", "aree_di_lavoro"}) if slug == "ai" else None)
+    html = _benvenuto(client.get(reverse("ai:chat")).content.decode())
+    assert "Fammi un grafico" not in html and "Quanti clienti abbiamo?" in html
+
+
+def test_il_lettore_senza_dati_non_ha_la_domanda_sul_primo_cliente(client, lettore):
+    client.force_login(lettore)
+    html = _benvenuto(client.get(reverse("ai:chat")).content.decode())
+    assert "Come inserisco il primo cliente?" not in html and "Che cosa sai fare con i dati di AdaBox?" in html
+
+
+def test_nessun_suggerimento_fuori_dalla_chat(client, lettore):
+    """«Chiedi ad Ada» mostra le risposte nella pagina di un'app con lo stesso flusso: lì «Ho capito» ricaricherebbe la
+    pagina e farebbe perdere ciò che si stava scrivendo."""
+    from django.test import RequestFactory
+
+    from ai.models import MessaggioChat
+    primo_accesso.stato(lettore)
+    c, m = _risposta_con_grafico(lettore)
+    richiesta = RequestFactory().get(reverse("ai:flusso", args=[m.turno_id]), HTTP_REFERER="http://testserver/vendite/ordini/3/modifica/")
+    richiesta.user = lettore
+    from django.urls import resolve
+    richiesta.resolver_match = resolve(richiesta.path)
+    assert primo_accesso.suggerimento(richiesta, MessaggioChat.objects.get(pk=m.pk)) is None
+    richiesta = RequestFactory().get(reverse("ai:flusso", args=[m.turno_id]), HTTP_REFERER=f"http://testserver/ai/chat/{c.pk}/")
+    richiesta.user = lettore
+    richiesta.resolver_match = resolve(richiesta.path)
+    assert primo_accesso.suggerimento(richiesta, MessaggioChat.objects.get(pk=m.pk)) is not None
+
+
+def test_un_ricordo_corretto_a_mano_non_si_cancella(con_due_aziende):
+    from ai import preferenze
+    from ai.models import MemoriaUtente
+    u, aziende = con_due_aziende
+    s = primo_accesso.stato(u)
+    preferenze.salva(u, s, "acquisti", "brevi", "tu")
+    MemoriaUtente.objects.filter(utente=u, azienda=aziende[0], testo="Mi occupo di: acquisti.").update(
+        testo="Mi occupo degli acquisti di materie prime e dei rapporti con i fornitori esteri.")
+    preferenze.salva(u, primo_accesso.stato(u), "acquisti", "brevi", "lei")
+    testi = _testi(u, aziende[0])
+    assert "Mi occupo degli acquisti di materie prime e dei rapporti con i fornitori esteri." in testi
+    assert "Dammi del lei." in testi and "Dammi del tu." not in testi
+
+
+def test_mostra_di_nuovo_apre_la_lista(client, lettore):
+    client.force_login(lettore)
+    client.post(reverse("ai:nascondi_primi_passi"))
+    assert 'data-apri-primi-passi="forza"' in client.get(reverse("ai:chat") + "?primi_passi=1").content.decode()
+
+
+def test_i_primi_passi_non_si_calcolano_per_chi_li_ha_chiusi(client, lettore, monkeypatch):
+    _risposta(lettore)                                               # c'era già: lista chiusa per sempre
+    client.force_login(lettore)
+    monkeypatch.setattr(primo_accesso, "primi_passi", lambda *a: (_ for _ in ()).throw(AssertionError("calcolati")))
+    assert client.get(reverse("ai:chat")).status_code == 200

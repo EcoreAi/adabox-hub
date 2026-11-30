@@ -18,9 +18,17 @@ def segna(sender, request, user, **kwargs):
     # solo un accesso dal modulo (POST del login o del codice a due passaggi): un login da programma non devia nulla
     if request is None or request.method != "POST" or user.last_login is not None:
         return
-    if request.POST.get("next") or request.GET.get("next"):
+    da_andare = request.POST.get("next") or request.GET.get("next")
+    if da_andare and da_andare not in _prime_pagine():          # un link preciso (un'email): si va lì
         return
     request.session[CHIAVE] = True
+
+
+def _prime_pagine():
+    """I `next` che vogliono dire «la prima pagina»: chi apre l'indirizzo dell'hub arriva al login con next=/."""
+    from django.conf import settings
+    from django.shortcuts import resolve_url
+    return {"/", resolve_url(settings.LOGIN_REDIRECT_URL)}
 
 
 def collega():

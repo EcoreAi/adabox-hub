@@ -23,7 +23,10 @@ def preferenze(request):
             risposte = request.POST.get("risposte", "") if request.POST.get("risposte") in dict(pref.RISPOSTE) else ""
             tu_lei = request.POST.get("tu_lei", "") if request.POST.get("tu_lei") in dict(pref.TU_LEI) else ""
             pref.salva(request.user, s, request.POST.get("occupazione", ""), risposte, tu_lei)
-            messages.success(request, "Fatto: Ada se lo ricorderà. Lo ritrovi in «Memoria».")
+            if consentite(request.user):
+                messages.success(request, "Fatto: Ada se lo ricorderà. Lo ritrovi in «Memoria».")
+            else:
+                messages.warning(request, "Non lavori ancora per nessuna azienda: i ricordi di Ada sono per azienda, per ora non si salvano.")
         else:
             s.preferenze_fatte = timezone.now()
             s.save(update_fields=["preferenze_fatte"])
