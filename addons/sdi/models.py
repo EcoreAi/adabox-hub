@@ -103,6 +103,7 @@ class FatturaPassiva(AziendaMixin, ProprietaMixin):
         ordering = ["-data", "-pk"]
         constraints = [models.UniqueConstraint(fields=["azienda", "fornitore", "numero", "data"],
                                                name="sdi_passiva_unica")]
+        permissions = [("registra_comunque", "Può registrare una fattura ricevuta che il confronto con l'ordine ferma")]
 
     def __str__(self):
         return f"{self.numero} del {self.data:%d/%m/%Y} · {self.fornitore}"

@@ -100,8 +100,8 @@ Più fatture insieme: selezionale nella lista e premi «Registra». Si registran
 
 AdaBox prova a collegare da sola la fattura al suo ordine: lo vedi in «Ordini al fornitore», nella scheda della
 fattura. Se il blocco delle fatture fuori tolleranza è acceso, «Registra» ferma la fattura che non torna con l'ordine;
-«Registra comunque» la registra lo stesso e lascia una nota, e lo vede solo chi può anche eliminare le fatture
-ricevute. I dettagli sono nella [guida degli Acquisti](guida:acquisti#collegare-la-fattura-del-fornitore).
+«Registra comunque» la registra lo stesso e lascia una nota, e lo vede solo il livello «Responsabile». I dettagli
+sono nella [guida degli Acquisti](guida:acquisti#collegare-la-fattura-del-fornitore).
 
 #### L'IVA detraibile {app: iva}
 
@@ -171,4 +171,5 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per SDI decid
   scarica i file XML.
 - **Lavoro**: in più invia le fatture allo SDI, carica i file, registra e contesta le fatture ricevute e segna i
   pagamenti ai fornitori.
-- **Responsabile**: può tutto; in più usa «Registra comunque» ed elimina le fatture ricevute.
+- **Responsabile**: può tutto; in più usa «Registra comunque» ed elimina le fatture ricevute non ancora registrate
+  (una registrata è nel registro acquisti e non si elimina).

@@ -188,3 +188,23 @@ def test_carica_non_scambia_una_fattura_emessa_per_una_ricevuta(client, superuse
     r = client.post("/sdi/carica/", {"file": SimpleUploadedFile(nome, xml)})
     assert FatturaPassiva.objects.count() == 0
     assert "emessa da questa azienda" in r.content.decode()
+
+
+def test_registra_comunque_ha_il_suo_permesso_e_la_registrata_non_si_elimina(client, xml_fornitore):
+    """«Registra comunque» non dipende dal permesso di eliminare, e una fattura registrata non si elimina: sparirebbe
+    dal registro acquisti con scadenze e pagamenti."""
+    from django.contrib.auth.models import Permission, User
+    noi, nome, xml, _ = xml_fornitore
+    _, fattura = ricezione.ricevi(nome, xml)
+    u = User.objects.create_user("acquisti", "a@x.it", "x")
+    u.user_permissions.add(*Permission.objects.filter(content_type__app_label="sdi", codename__in=[
+        "view_fatturapassiva", "change_fatturapassiva", "delete_fatturapassiva"]))
+    u.profilo.aziende.set([noi])
+    client.force_login(User.objects.get(pk=u.pk))
+    assert "Registra comunque" not in client.get(f"/sdi/passive/{fattura.pk}/").content.decode()
+    u.user_permissions.add(Permission.objects.get(content_type__app_label="sdi", codename="registra_comunque"))
+    client.force_login(User.objects.get(pk=u.pk))
+    assert "Registra comunque" in client.get(f"/sdi/passive/{fattura.pk}/").content.decode()
+    passive.registra(fattura)
+    client.post(f"/sdi/passive/{fattura.pk}/elimina/")
+    assert FatturaPassiva.objects.filter(pk=fattura.pk).exists()
