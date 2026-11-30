@@ -20,7 +20,7 @@ def _attesa(errore, tentativo):
     return min(2.0 ** tentativo, ATTESA_MASSIMA)
 
 
-def esegui(catena, protezione=None, **richiesta):
+def esegui(catena, protezione=None, fermato=None, **richiesta):
     """Generatore di pezzi (Inizio, Testo, ChiamataStrumento, Uso, Fine). `catena`: [(modello, chiave)].
 
     `formato={"nome": "voci", "schema": {...}}` (JSON Schema, ogni oggetto con "additionalProperties": False) chiede
@@ -37,6 +37,8 @@ def esegui(catena, protezione=None, **richiesta):
         protezione = Protezione()
     ultimo, preparate = None, {}
     for modello, chiave in catena:
+        if fermato is not None and ultimo is not None and fermato():
+            raise ErroreModello("FERMATO", "risposta fermata dall'utente")       # non si prova un altro modello
         adattatore = ADATTATORI.get(modello.provider.tipo)
         if adattatore is None:
             ultimo = ErroreModello("CONFIGURAZIONE", f"tipo di provider sconosciuto: {modello.provider.tipo}")
@@ -71,5 +73,7 @@ def esegui(catena, protezione=None, **richiesta):
                 log.warning("modello %s: %s (tentativo %d)", modello.id_api, e, tentativo + 1)
                 if not e.riprovabile or tentativo == TENTATIVI - 1:
                     break
+                if fermato is not None and fermato():
+                    raise ErroreModello("FERMATO", "risposta fermata dall'utente")
                 _dormi(_attesa(e, tentativo))
     raise ultimo or ErroreModello("CONFIGURAZIONE", "nessun modello nella catena")

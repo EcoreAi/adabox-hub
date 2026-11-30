@@ -6,7 +6,7 @@ import logging
 
 import anthropic
 
-from .tipi import ChiamataStrumento, ErroreModello, Fine, Testo, Uso
+from .tipi import SILENZIO_MASSIMO, ChiamataStrumento, ErroreModello, Fine, Testo, Uso
 
 log = logging.getLogger("ai.gateway")
 # La firma di un blocco di ragionamento lega il blocco al prefisso che l'ha prodotto (sistema, strumenti, messaggi):
@@ -43,6 +43,14 @@ def _messaggi(messaggi):
             risultato.append({"role": "user", "content": [
                 {"type": "tool_result", "tool_use_id": r["id"], "content": r["contenuto"],
                  **({"is_error": True} if r.get("errore") else {})} for r in m["risultati"]]})
+    # un punto di cache in coda alla conversazione (oltre a prompt e strumenti): i passi dopo il primo e il messaggio
+    # successivo rileggono la storia dalla cache, a un decimo del prezzo, invece di ripagarla tutta
+    if risultato:
+        ultimo = risultato[-1]
+        if isinstance(ultimo["content"], str):
+            ultimo["content"] = [{"type": "text", "text": ultimo["content"]}]
+        if ultimo["content"]:
+            ultimo["content"] = [*ultimo["content"][:-1], {**ultimo["content"][-1], "cache_control": {"type": "ephemeral"}}]
     return risultato
 
 
@@ -64,7 +72,9 @@ def _errore(e):
         testo = str(e)
         return ErroreModello("CONTESTO" if "too long" in testo or "context" in testo.lower() else "RICHIESTA", testo)
     if isinstance(e, anthropic.APITimeoutError):
-        return ErroreModello("TIMEOUT", str(e))
+        # il silenzio (lettura) va alla riserva; la connessione lenta si riprova come prima
+        connessione = "Connect" in type(e.__cause__).__name__ if e.__cause__ is not None else False
+        return ErroreModello("TIMEOUT" if connessione else "SILENZIO", str(e))
     if isinstance(e, anthropic.APIConnectionError):
         return ErroreModello("RETE", str(e))
     if isinstance(e, anthropic.APIStatusError):
@@ -73,7 +83,7 @@ def _errore(e):
 
 
 def client(chiave, base_url="", http_client=None):
-    argomenti = {"api_key": chiave, "max_retries": 0, "timeout": 600.0}
+    argomenti = {"api_key": chiave, "max_retries": 0, "timeout": anthropic.Timeout(600.0, connect=10.0, read=SILENZIO_MASSIMO)}
     if base_url:
         argomenti["base_url"] = base_url
     if http_client is not None:

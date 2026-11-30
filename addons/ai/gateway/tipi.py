@@ -47,8 +47,14 @@ class Fine:
     nativo: dict | None = None
 
 
+SILENZIO_MASSIMO = 90.0                         # secondi senza un byte da un modello cloud (il caso vero: 95 s)
+SILENZIO_LOCALE = 600.0                         # un modello sui nostri server può metterci molto prima della prima parola
+
+
 class ErroreModello(Exception):
-    """codice: RATE_LIMIT, SERVER, RETE, TIMEOUT, AUTENTICAZIONE, RICHIESTA, CONTESTO, VUOTA, CONFIGURAZIONE."""
+    """codice: RATE_LIMIT, SERVER, RETE, TIMEOUT, SILENZIO, AUTENTICAZIONE, RICHIESTA, CONTESTO, VUOTA, CONFIGURAZIONE.
+    SILENZIO (il modello non manda niente per SILENZIO_MASSIMO secondi) non si riprova sullo stesso modello: si passa
+    alla riserva. Prima si aspettava fino a 10 minuti, con tre tentativi."""
     RIPROVABILI = {"RATE_LIMIT", "SERVER", "RETE", "TIMEOUT", "VUOTA"}
 
     def __init__(self, codice, messaggio="", attesa=None):

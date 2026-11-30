@@ -36,10 +36,29 @@ def viste(contesto):
 
 
 def vista_per(contesto, nome):
-    for v in viste(contesto):
-        if id_vista(v) == nome:
-            return v
-    raise ErroreStrumento(f"Vista «{nome}» inesistente o non accessibile: usa elenco_viste per i nomi validi.")
+    """La vista per nome («modulo.slug»), se l'utente la vede. Si guardano le viste della sua app, non tutte: prima
+    si personalizzavano e controllavano tutte le viste di tutte le app, circa 184 query a ogni strumento. Una vista che
+    un'altra sostituisce per l'assistente (`ai_al_posto_di`) resta nascosta come prima."""
+    from django.conf import settings
+
+    from core.viste import registry
+    modulo, ambito = str(nome or "").partition(".")[0], _ambito(contesto)
+    if not modulo or (ambito and modulo != ambito):
+        raise ErroreStrumento(f"Vista «{nome}» inesistente o non accessibile: usa elenco_viste per i nomi validi.")
+    request = richiesta.per(contesto)
+    vista = next((v for v in viste_accessibili(request, modulo=modulo) if id_vista(v) == nome), None)
+    if vista is not None:
+        # chi la sostituisce: si guarda il registro (senza query) e si controlla solo l'app di chi la dichiara
+        for altro in {m for m in ["core", *settings.ADDONS_ATTIVI] for v in registry.viste_di(m)
+                      if nome in (getattr(v, "ai_al_posto_di", None) or ())}:
+            if ambito and altro != ambito:
+                continue
+            if any(nome in (getattr(v, "ai_al_posto_di", None) or ()) for v in viste_accessibili(request, modulo=altro)):
+                vista = None
+                break
+    if vista is None:
+        raise ErroreStrumento(f"Vista «{nome}» inesistente o non accessibile: usa elenco_viste per i nomi validi.")
+    return vista
 
 
 def _ammesso(metodo):

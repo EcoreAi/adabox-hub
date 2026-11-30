@@ -12,7 +12,7 @@ import logging
 
 import httpx2
 
-from .tipi import ChiamataStrumento, ErroreModello, Fine, Testo, Uso
+from .tipi import SILENZIO_LOCALE, SILENZIO_MASSIMO, ChiamataStrumento, ErroreModello, Fine, Testo, Uso
 
 log = logging.getLogger(__name__)
 URL_PREDEFINITO = "https://api.openai.com/v1"
@@ -102,7 +102,8 @@ def flusso(modello, chiave, *, sistema, messaggi, strumenti=(), max_token=16000,
     if chiave:
         intestazioni["Authorization"] = f"Bearer {chiave}"
     url = url_base(modello.provider) + "/chat/completions"
-    http = http_client or httpx2.Client(timeout=httpx2.Timeout(600.0, connect=10.0))
+    silenzio = SILENZIO_LOCALE if getattr(modello.provider, "locale", False) else SILENZIO_MASSIMO
+    http = http_client or httpx2.Client(timeout=httpx2.Timeout(600.0, connect=10.0, read=silenzio))
     testo, chiamate, uso, motivo = [], {}, Uso(), "altro"
     try:
         for tentativo in range(2):
@@ -144,6 +145,8 @@ def flusso(modello, chiave, *, sistema, messaggi, strumenti=(), max_token=16000,
                         if scelta.get("finish_reason"):
                             motivo = MOTIVI.get(scelta["finish_reason"], "altro")
             break
+    except httpx2.ReadTimeout as e:                   # nessun byte per SILENZIO_MASSIMO: alla riserva
+        raise ErroreModello("SILENZIO", str(e)) from e
     except httpx2.TimeoutException as e:
         raise ErroreModello("TIMEOUT", str(e)) from e
     except httpx2.TransportError as e:
