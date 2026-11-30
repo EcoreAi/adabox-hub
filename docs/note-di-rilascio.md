@@ -5,6 +5,21 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-11-30
 
+- **Permessi della contabilità, secondo gruppo** — Banca 1.4.2, Finanziamenti 1.0.2, Note spese 1.1.1, Distinte di
+  pagamento 1.0.3, Contratti ricorrenti 1.0.3, Analitica 1.0.2, SDI 1.5.0 (migrazione `sdi.0007_registra_comunque`).
+  - **Banca**: le proposte di «Da abbinare» e «Cerca a mano» mostrano le fatture emesse solo a chi vede le scadenze di
+    Fatturazione e quelle ricevute solo a chi vede le scadenze dello SDI.
+  - **Finanziamenti e Note spese**: per scegliere il movimento della banca serve il permesso di abbinare in Banca, non
+    solo di vedere i movimenti; una rata abbinata non si riapre senza.
+  - **Distinte**: «Insoluta» su una voce incassata vuole il permesso di eliminare gli incassi, gli esiti dei bonifici
+    quello sulle scadenze dei fornitori. Corretto anche un errore per cui, dopo una distinta di RiBa o SDD, non si
+    preparavano più distinte di bonifici (e viceversa).
+  - **Contratti ricorrenti**: «Fattura ora il prossimo periodo» vuole il permesso di creare fatture; «Emetti le fatture
+    da solo» e «Inviale al cliente per email» si cambiano solo con il permesso di emettere le fatture.
+  - **Analitica**: togliere imputazioni vuole il permesso di eliminarle, sostituire una voce già messa quello di
+    modificarle.
+  - **SDI**: «Registra comunque» ha il suo permesso (`sdi.registra_comunque`, al Responsabile) e non dipende più da
+    quello di eliminare; una fattura ricevuta registrata non si elimina.
 - **Sicurezza della contabilità, primo gruppo** — Kernel 1.20.0, SDI 1.4.3 (migrazione `sdi.0006_pec_cifrata`), Pagamenti
   online 1.1.2 (entrambi `min_core` 1.20). Ricaricare gunicorn dopo l'aggiornamento.
   - **Pulsanti delle schede**: si premono solo quando la scheda li mostra. Un POST a un pulsante non disponibile in quello
