@@ -1,6 +1,7 @@
 """ModelView: viste di un modello dichiarate in Python, sullo stile di ModelAdmin."""
 from django.contrib.auth import get_user_model
 from django.db import models, transaction
+from django.db.models import Case, F, Sum, When
 from django.forms import modelform_factory
 from django.shortcuts import get_object_or_404
 from django.urls import NoReverseMatch, path, reverse
@@ -50,6 +51,8 @@ class ModelView:
     per_page = 50
     list_group_by = ()            # raggruppamenti ammessi: "campo", "data:mese", "data:anno"
     list_sum = ()                 # campi numerici con i totali (per gruppo e in fondo)
+    campi_con_segno = ()          # importi che nelle somme contano col segno meno sulle righe di `segno_meno`…
+    segno_meno = None             # …un Q, es. le note di credito: totali, grafici, pivot e Ada le sottraggono
     kanban_group = None           # vista kanban: campo con scelte o FK
     kanban_fields = ()            # campi mostrati nella card (oltre al titolo)
     kanban_limite = 30            # card caricate alla volta per colonna, le altre scorrendo
@@ -199,6 +202,16 @@ class ModelView:
                 chatter.segui(obj, request.user)
             elif vecchi is not None:
                 chatter.traccia(obj, vecchi, request.user)
+
+    def somma(self, campo, funzione=Sum):
+        """Sum (o Avg) di un campo del modello: con il segno meno sulle righe di `segno_meno` se il campo è tra
+        `campi_con_segno`, come la colonna che la lista mostra con il segno."""
+        if self.segno_meno is None or campo not in self.campi_con_segno:
+            return funzione(campo)
+        f = self.opts.get_field(campo)
+        uscita = (models.DecimalField(max_digits=f.max_digits, decimal_places=f.decimal_places)
+                  if isinstance(f, models.DecimalField) else f.__class__())
+        return funzione(Case(When(self.segno_meno, then=-F(campo)), default=F(campo), output_field=uscita))
 
     def _perm(self, request, azione):
         if self.funzione:

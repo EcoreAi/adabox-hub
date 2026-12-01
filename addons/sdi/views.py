@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.shortcuts import redirect
 from django.urls import reverse
 
@@ -92,6 +93,8 @@ class FatturaPassivaView(ModelView):
                                                 "natura"], titolo="Righe")]
     list_group_by = ["stato", "fornitore", "data:mese"]
     list_sum = ["imponibile", "imposta", "totale"]
+    campi_con_segno = ("imponibile", "imposta", "totale", "ritenuta", "base_ritenuta", "contributo_cassa")
+    segno_meno = Q(tipo_documento="TD04")                # le note di credito, come la colonna «Totale»
     graph = {"tipi": ["barre", "torta"], "misure": ["sum:imponibile", "sum:totale", "count"],
              "per": ["data:mese", "fornitore"]}
     chatter = True

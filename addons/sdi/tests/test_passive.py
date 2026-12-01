@@ -310,3 +310,23 @@ def test_un_pagamento_si_annulla_anche_a_scadenza_pagata_e_il_periodo_chiuso_non
     client.post(f"/sdi/pagamenti/{s.pk}/registra/", {"annulla": pagamento.pk})
     s.refresh_from_db()
     assert not s.pagata
+
+
+def test_totali_e_grafico_delle_ricevute_sottraggono_le_note_di_credito(db):
+    """La colonna «Totale» mostrava la nota di credito in negativo, ma i totali della lista e il grafico la sommavano:
+    100 di fattura e 30 di nota di credito facevano 130 invece di 70."""
+    from django.contrib.auth.models import User
+
+    from core.viste import gruppi, interroga
+    from core.viste.grafico import dati
+    noi = Azienda.objects.get(pk=1)
+    fornitore = Contatto.objects.create(azienda=noi, nome="Bianchi", fornitore=True)
+    for tipo, numero, totale in (("TD01", "F1", "100"), ("TD04", "NC1", "30")):
+        FatturaPassiva.objects.create(azienda=noi, fornitore=fornitore, tipo_documento=tipo, numero=numero,
+                                      data=datetime.date(2026, 11, 2), totale=Decimal(totale),
+                                      imponibile=Decimal(totale), nome_file=f"{numero}.xml")
+    req = interroga.richiesta_di(User.objects.create_superuser("root", "r@x.it", "x"))
+    vista = interroga.vista_per_nome("sdi.passive", req)
+    qs = vista.get_queryset(req)
+    assert gruppi.totali(vista, qs)["totale"] == gruppi.numero(Decimal("70.00"))
+    assert dati(vista, qs, "sum:totale", "fornitore") == [("Bianchi", Decimal("70.00"))]

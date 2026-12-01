@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import redirect
 
@@ -41,6 +41,8 @@ class FatturaView(ModelView):
                Inline(RiferimentoDDT, "fattura", ["numero", "data"], titolo="DDT (fatture differite)", extra=0)]
     list_group_by = ["stato", "tipo", "cliente", "data:mese"]
     list_sum = ["totale"]
+    campi_con_segno = ("imponibile", "imposta", "totale", "ritenute", "bollo")    # come la colonna «Totale»
+    segno_meno = Q(tipo=Fattura.NOTA_CREDITO)
     kanban_group = "stato"
     kanban_fields = ["cliente", "totale", "data"]
     kanban_ricco = True

@@ -1,7 +1,7 @@
 """Vista grafico: conteggio o somma per categoria, aggregati nel DB, disegnati in SVG dal server."""
 from django.core.exceptions import PermissionDenied
 from django.db import models
-from django.db.models import Count, Sum
+from django.db.models import Count
 from django.shortcuts import render
 from django.utils.safestring import mark_safe
 
@@ -27,7 +27,7 @@ def etichetta_misura(vista, misura):
 def dati(vista, qs, misura, per):
     """[(etichetta, valore)] aggregati; oltre MAX_CATEGORIE: le prime per valore + 'Altro'
     (per le date: le ultime MAX_CATEGORIE in ordine di tempo)."""
-    aggregato = Count("pk") if misura == "count" else Sum(misura.split(":", 1)[1])
+    aggregato = Count("pk") if misura == "count" else vista.somma(misura.split(":", 1)[1])
     righe = list(qs.annotate(_g=gruppi.espressione(vista, per)).order_by().values("_g")
                  .annotate(_v=aggregato).order_by("_g"))
     nomi = gruppi.etichette(vista, per, [r["_g"] for r in righe])

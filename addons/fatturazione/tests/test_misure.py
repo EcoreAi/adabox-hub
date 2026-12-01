@@ -111,3 +111,21 @@ def test_link_della_misura_mostra_i_record_sommati(scena, capo):
     qs = filtri.applica(vista, req, vista.get_queryset(req), parametri=dict(parse_qsl(urlsplit(r["url"]).query)))
     assert qs.count() == 2
     assert misure.calcola("fatturazione.scaduto", req)["url"] == ""                 # le scadenze non hanno filtri in lista
+
+
+def test_totali_grafici_e_ada_sottraggono_le_note_di_credito(scena, capo):
+    """La lista mostra la nota di credito in negativo, ma totali, grafici, pivot e risposte di Ada la sommavano in
+    positivo: 1.000 di fatture e 200 di nota di credito facevano 1.200 invece di 800. Il fatturato resta 800."""
+    from core.viste import gruppi, interroga
+    from core.viste.grafico import dati
+    azienda, cliente, monitor, _ = scena
+    _fattura(azienda, cliente, [(monitor, "5")], stato="emessa")                 # 1.000
+    _fattura(azienda, cliente, [(monitor, "1")], stato="emessa", tipo="TD04")    # nota di credito: −200
+    req = _req(capo)
+    vista = interroga.vista_per_nome("fatturazione.fatture", req)
+    qs = vista.get_queryset(req)
+    assert gruppi.totali(vista, qs)["totale"] == gruppi.numero(Decimal("976.00"))       # 1.220 − 244
+    assert dati(vista, qs, "sum:imponibile", "cliente") == [("Rossi Srl", Decimal("800.00"))]
+    assert interroga.aggrega(vista, req, misura="sum:imponibile")["totale"] == 800
+    assert interroga.aggrega(vista, req, misura="sum:imponibile", per="tipo")["totale"] == 800
+    assert misure.calcola("fatturazione.fatturato", req, periodo="anno")["valore"] == 800

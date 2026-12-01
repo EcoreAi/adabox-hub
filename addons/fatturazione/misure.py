@@ -22,7 +22,7 @@ registra(Misura(
     periodo_su="data", filtri_lista=LISTA_EMESSE,
     nota_lista="La lista comprende anche le note di credito (che il fatturato sottrae) ed eventuali autofatture.",
     componenti=(Componente("fatturazione.fatture", "sum:imponibile", EMESSE_DI_VENDITA),
-                Componente("fatturazione.fatture", "sum:imponibile", NOTE_DI_CREDITO, segno=-1))))
+                Componente("fatturazione.fatture", "sum:imponibile", NOTE_DI_CREDITO))))   # la somma è già negativa
 
 registra(Misura(
     nome="fatturazione.fatture_emesse", etichetta="Fatture emesse", unita="",
