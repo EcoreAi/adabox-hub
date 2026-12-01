@@ -5,6 +5,17 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-01
 
+- **Integrità dei dati della contabilità** — Finanziamenti 1.0.3, Impostazioni fiscali 1.1.3, Cassa 1.0.2, Banca 1.4.4
+  (nessuna migrazione).
+  - **Finanziamenti**: le rate si pagano in ordine e si riaprono dall'ultima (saltarne una rompeva ricalcolo ed
+    estinzione); l'estinzione non cade prima dell'ultima rata pagata.
+  - **Impostazioni fiscali**: un'aliquota già usata non cambia percentuale, natura ed esigibilità; un termine di
+    pagamento usato non si elimina; ogni rata di un termine vuole una percentuale sopra lo zero.
+  - **Cassa**: dopo la prima chiusura saldo iniziale e data d'inizio non si cambiano; una chiusura si toglie solo con
+    «Annulla la chiusura»; il rimborso di una nota spese non si modifica dalla cassa.
+  - **Banca**: un movimento abbinato e un conto con movimenti non si eliminano; «Conferma i N sicuri» abbina i
+    movimenti della pagina; «Togli» su un rimborso o una rata dice che il documento resta pagato.
+
 - **Calcoli della contabilità, primo gruppo** — Kernel 1.21.0 (`core/calendario.py`), Banca 1.4.3, SDI 1.5.1, Distinte
   di pagamento 1.0.4, Analitica 1.0.3, IVA 1.0.3 e Personale 1.5.1 (entrambi `min_core` 1.21). Nessuna migrazione;
   ricaricare gunicorn.
