@@ -50,6 +50,10 @@ class Condizioni(AziendaMixin):
     def clean(self):
         if self.tariffa is not None and self.tariffa < 0:
             raise ValidationError({"tariffa": "La tariffa non può essere negativa."})
+        if self.importo_corpo is not None and self.importo_corpo < 0:
+            raise ValidationError({"importo_corpo": "L'importo a corpo non può essere negativo."})
+        if self.tipo == self.CORPO and not self.importo_corpo:
+            raise ValidationError({"importo_corpo": "A corpo serve il valore del progetto."})
 
 
 class TariffaPersona(models.Model):
@@ -132,3 +136,5 @@ class Tappa(models.Model):
             raise ValidationError("Indica la percentuale oppure l'importo della tappa.")
         if self.percentuale is not None and not 0 < self.percentuale <= 100:
             raise ValidationError({"percentuale": "Fra 0 e 100."})
+        if self.importo is not None and self.importo <= 0:
+            raise ValidationError({"importo": "L'importo della tappa deve essere maggiore di zero."})

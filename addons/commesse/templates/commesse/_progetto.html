@@ -14,7 +14,7 @@
     {% if r.ricavi %}<div class="cm-barra" role="img" aria-label="{{ r.quota_fatturato }}% fatturato, {{ r.quota_attesa }}% da fatturare">
       <span class="is-fatturato" style="--cm-l:{{ r.quota_fatturato }}%"></span><span class="is-attesa" style="--cm-l:{{ r.quota_attesa }}%"></span></div>
     <div class="cm-legenda"><span><i class="is-fatturato" style="background:var(--ui-primary-lift)"></i>Fatturato {{ r.fatturato|floatformat:2 }} €</span>
-      <span><i style="background:#fbbf24"></i>Da fatturare {{ r.in_attesa|floatformat:2 }} € ({{ r.ore_da_fatturare|floatformat:"-2" }} h)</span></div>{% endif %}
+      <span><i style="background:#fbbf24"></i>Da fatturare {{ r.in_attesa|floatformat:2 }} €{% if r.ore_da_fatturare %} ({{ r.ore_da_fatturare|floatformat:"-2" }} h){% endif %}</span></div>{% endif %}
     {% if r.persone %}<div class="ui-table-wrap"><table class="ui-table"><thead><tr><th>Persona</th><th class="num">Ore</th><th class="num">Costo</th></tr></thead><tbody>
       {% for p in r.persone %}<tr><td>{{ p.utente|default:"—" }}</td><td class="num">{{ p.ore|floatformat:"-2" }}</td><td class="num">{{ p.costo|floatformat:2 }} €</td></tr>{% endfor %}</tbody></table></div>{% endif %}
     {% if r.tappe %}<div class="ui-table-wrap"><table class="ui-table"><thead><tr><th>Tappa</th><th>Prevista</th><th class="num">Valore</th><th>Fattura</th></tr></thead><tbody>

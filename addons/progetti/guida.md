@@ -81,17 +81,21 @@ priorità, sprint, milestone e rilascio restano nei messaggi della scheda.
 ### Lavorare a sprint {permesso: progetti.add_sprint} {permesso: progetti.change_sprint}
 
 1. Apri [Sprint](url:progetti:sprint_lista) e premi «Nuovo». Scegli «Nome», «Progetto», «Inizio» e «Fine» e scrivi
-   l'«Obiettivo». Lascia lo «Stato» su «Pianificato» e premi «Salva».
+   l'«Obiettivo». Premi «Salva»: lo sprint è «Pianificato».
 2. Nei compiti da fare in questo periodo scegli lo sprint in «Sprint» e la stima in «Punti (stima)».
-3. Il primo giorno, nella scheda dello sprint, premi «Avvia lo sprint»: lo stato diventa «In corso».
+3. Il primo giorno, nella scheda dello sprint, premi «Avvia lo sprint»: lo stato diventa «In corso». In un progetto
+   c'è uno sprint in corso alla volta: chiudi il precedente prima di avviarne un altro.
 4. La sezione «Avanzamento» mostra i punti completati e il burndown: la linea tratteggiata è l'andamento ideale, la
    linea blu i punti ancora da completare. I compiti senza stima contano 1 punto.
 5. Alla fine premi «Chiudi lo sprint»: i compiti non completati passano al prossimo sprint «Pianificato» dello stesso
    progetto o, se non c'è, restano senza sprint. Una nota nei messaggi dello sprint dice quanti ne sono stati spostati.
 
+Lo stato cambia solo con «Avvia lo sprint» e «Chiudi lo sprint»: non con «Modifica» né trascinando la scheda nel
+kanban degli sprint.
+
 > **Esempio.** «Sprint 3» finisce venerdì con due compiti ancora in corso: premi «Chiudi lo sprint» e i due compiti
-> passano a «Sprint 4». Se invece cambi lo «Stato» con «Modifica» o trascinando la scheda nel kanban degli sprint, i
-> compiti aperti restano nello sprint chiuso.
+> passano a «Sprint 4». La nota dice quanti punti dello sprint sono stati completati, per esempio «5 punti completati
+> su 9».
 
 ### Pubblicare un rilascio {permesso: progetti.add_rilascio} {permesso: progetti.change_rilascio}
 

@@ -106,6 +106,28 @@ def test_sprint_burndown_e_chiusura(client, scena):
     b.refresh_from_db()
     assert s1.stato == Sprint.CHIUSO and b.sprint == s2                                  # aperti allo sprint dopo
     assert Compito.objects.get(pk=a.pk).sprint == s1
+    # la nota conta i punti prima di spostare i compiti: 5 su 9, non 5 su 5
+    from core.models import Messaggio
+    assert Messaggio.objects.filter(object_id=s1.pk, corpo__contains="5 punti completati su 9").exists()
+
+
+def test_lo_stato_dello_sprint_cambia_solo_con_i_pulsanti(client, scena):
+    """Cambiando lo stato con «Modifica» o trascinando la scheda nel kanban si saltava «Chiudi lo sprint» (i compiti
+    aperti restavano nello sprint chiuso, nessuna nota) e uno sprint chiuso si riapriva. Due sprint potevano essere in
+    corso insieme, e la scheda del progetto ne mostrava uno solo."""
+    p = scena["progetto"]
+    s1 = Sprint.objects.create(azienda=scena["azienda"], progetto=p, nome="Sprint 1",
+                               inizio=datetime.date(2026, 11, 2), fine=datetime.date(2026, 11, 6))
+    s2 = Sprint.objects.create(azienda=scena["azienda"], progetto=p, nome="Sprint 2",
+                               inizio=datetime.date(2026, 11, 9), fine=datetime.date(2026, 11, 13))
+    client.force_login(scena["capo"])
+    assert "stato" not in client.get(f"/progetti/sprint/{s1.pk}/modifica/").context["form"].fields
+    from core.viste import registry
+    assert not registry.per_modello(Sprint).kanban_spostabile()
+    client.post(f"/progetti/sprint/{s1.pk}/bottone/avvia/")
+    client.post(f"/progetti/sprint/{s2.pk}/bottone/avvia/")
+    s2.refresh_from_db()
+    assert s2.stato == Sprint.PIANIFICATO                                                # uno in corso alla volta
 
 
 def test_rilascio_con_note_generate_e_segnale(client, scena):

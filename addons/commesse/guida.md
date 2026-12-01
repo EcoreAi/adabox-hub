@@ -78,8 +78,9 @@ una consegna (milestone) o uno stato di avanzamento lavori (SAL).
 3. Premi «Completata: fattura» sulla riga della tappa. Nasce la fattura in bozza e nei messaggi del progetto resta una
    nota. Controllala ed emettila.
 
-Ogni tappa si fattura una volta sola: se la sua fattura si annulla, il pulsante ricompare. Se le tappe insieme valgono
-più dell'«Importo a corpo (€)», AdaBox non fattura e te lo dice: correggi le tappe nelle condizioni.
+Ogni tappa si fattura una volta sola: se la sua fattura si annulla, il pulsante ricompare. Le tappe insieme non possono
+valere più dell'«Importo a corpo (€)», e quelle in percentuale lo vogliono: se no le condizioni non si salvano e il
+messaggio dice che cosa correggere. Una tappa da 0 € non si fattura.
 
 > **Esempio.** Progetto da 20.000 €: «Analisi consegnata» al 30% e «Rilascio» al 70%. Consegnata l'analisi, premi
 > «Completata: fattura» e nasce la fattura da 6.000 €.
@@ -103,8 +104,8 @@ accanto «in parte nel monte ore».
 Apri la scheda del progetto e guarda la sezione «Redditività»:
 
 - **Ricavi**: il fatturato (l'imponibile delle fatture emesse del progetto, meno le loro note di credito) più ciò che
-  resta da fatturare: le ore nei progetti a ore, le tappe non ancora fatturate in quelli a tappe. A corpo i ricavi
-  sono solo il fatturato. Una fattura in bozza non conta finché non la emetti.
+  resta da fatturare: le ore nei progetti a ore, le tappe non ancora fatturate in quelli a tappe, la parte del valore
+  non ancora fatturata in quelli a corpo. Una fattura in bozza conta tra «Da fatturare» finché non la emetti.
 - **Costo delle ore**: tutte le ore lavorate sul progetto, fatturabili o no, ognuna al costo orario che la persona
   aveva quel giorno.
 - **Costi esterni e spese**: con l'app Analitica, le fatture ricevute e le note spese imputate alla voce collegata al
