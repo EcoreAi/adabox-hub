@@ -185,7 +185,8 @@ def pagata(voce, data=None, utente=None):
         return voce
     if voce.distinta.stato == Distinta.BOZZA:
         raise ValidationError("Presenta prima la distinta alla banca.")
-    data = data or voce.data
+    # bonifici e SDD partono alla data della distinta (quella scritta nel file per la banca); ogni RiBa alla sua scadenza
+    data = data or (voce.data if voce.distinta.tipo == Distinta.RIBA else voce.distinta.data)
     if voce.scadenza_id:
         scadenza = voce.scadenza
         importo = min(voce.importo, scadenza.residuo)
