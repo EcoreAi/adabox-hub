@@ -9,8 +9,12 @@
       <div class="cm-tessera"><small>Saldo atteso al {{ data|date:"d/m/Y" }}</small><strong>{{ atteso|floatformat:2 }} €</strong></div>
       <div class="cm-tessera"><small>Movimenti da chiudere</small><strong>{{ aperti|length }}</strong></div>
     </div>
+    <form method="get" style="display:flex;gap:12px;align-items:end;margin-bottom:12px">
+      <div class="ui-form-group"><label class="ui-label" for="cs-data">Chiusura al</label><input class="ui-input" type="date" id="cs-data" name="data" value="{{ data|date:'Y-m-d' }}" min="{{ dal|date:'Y-m-d' }}" max="{{ oggi|date:'Y-m-d' }}"></div>
+      <div><button type="submit" class="ui-btn ui-btn-secondary">Mostra</button></div>
+    </form>
     <form method="post" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end">{% csrf_token %}
-      <div class="ui-form-group"><label class="ui-label" for="cs-data">Chiusura al</label><input class="ui-input" type="date" id="cs-data" name="data" value="{{ data|date:'Y-m-d' }}"{% if precedente %} min="{{ precedente.data|date:'Y-m-d' }}"{% endif %}></div>
+      <input type="hidden" name="data" value="{{ data|date:'Y-m-d' }}">
       <div class="ui-form-group"><label class="ui-label" for="cs-contato">Contanti contati (€)</label><input class="ui-input" id="cs-contato" name="contato" inputmode="decimal" value="{{ contato }}" required autofocus></div>
       <div class="ui-form-group"><label class="ui-label" for="cs-nota">Nota</label><input class="ui-input" id="cs-nota" name="nota" value="{{ nota }}" maxlength="300" placeholder="es. il motivo di una differenza"></div>
       <div><button type="submit" class="ui-btn ui-btn-primary">Chiudi</button></div>

@@ -1,4 +1,6 @@
 """La chiusura della cassa: saldo atteso, contanti contati, differenza."""
+import datetime
+
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
@@ -19,6 +21,11 @@ def chiudi(request, pk):
     cassa = get_object_or_404(queryset(request, Cassa), pk=pk)
     oggi = timezone.localdate()
     data, contato, nota = oggi, "", ""
+    if request.method == "GET" and request.GET.get("data"):       # i riquadri alla data scelta, non sempre a oggi
+        try:
+            data = min(timezone.datetime.fromisoformat(request.GET["data"]).date(), oggi)
+        except ValueError:
+            data = oggi
     if request.method == "POST":
         nota = request.POST.get("nota", "").strip()
         try:
@@ -41,6 +48,7 @@ def chiudi(request, pk):
             return redirect("cassa:casse_dettaglio", pk=cassa.pk)
     precedente = cassa.ultima_chiusura()
     return render(request, "cassa/chiudi.html", {
-        "cassa": cassa, "data": data, "contato": contato, "nota": nota, "precedente": precedente,
+        "cassa": cassa, "data": data, "contato": contato, "nota": nota, "precedente": precedente, "oggi": oggi,
+        "dal": precedente.data + datetime.timedelta(days=1) if precedente else cassa.dal,
         "atteso": cassa.saldo_al(data), "apertura": precedente.contato if precedente else cassa.saldo_iniziale,
         "aperti": cassa.movimenti.filter(chiusura__isnull=True, data__lte=data).order_by("data", "pk")})

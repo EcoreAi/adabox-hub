@@ -40,14 +40,14 @@ sceglie: la registra AdaBox alla chiusura. Finché la cassa non è chiusa a quel
 1. Apri la cassa da [Casse](url:cassa:casse_lista) e premi «Chiudi la cassa».
 2. Guarda l'«Apertura» (i contanti contati alla chiusura precedente, o il saldo iniziale), il saldo atteso e i
    «Movimenti che entrano nella chiusura».
-3. In «Chiusura al» scegli il giorno: dopo l'ultima chiusura e non dopo oggi. Conta i soldi e scrivi il totale in
-   «Contanti contati (€)»; in «Nota» puoi spiegare una differenza.
+3. In «Chiusura al» scegli il giorno (dopo l'ultima chiusura e non dopo oggi) e premi «Mostra»: saldo atteso e
+   movimenti si aggiornano a quel giorno. Conta i soldi e scrivi il totale in «Contanti contati (€)»; in «Nota» puoi
+   spiegare una differenza.
 4. Premi «Chiudi». Se i conti tornano, AdaBox lo conferma. Altrimenti registra la differenza come movimento
    «Differenza di cassa»: «Eccedenza» se in cassa c'è più dell'atteso, «Ammanco» se c'è meno.
 
-Il saldo atteso in cima alla pagina è quello del giorno indicato accanto: se chiudi a un'altra data, AdaBox rifà il
-conto a quella data quando premi «Chiudi». Dopo la chiusura i movimenti fino a quel giorno non si modificano e non si
-cancellano, e non se ne aggiungono con una data precedente.
+Dopo la chiusura i movimenti fino a quel giorno non si modificano e non si cancellano, e non se ne aggiungono con
+una data precedente.
 
 > **Esempio.** Saldo atteso 187,50 €, contati 190 €: la chiusura registra un'eccedenza di 2,50 € e la prossima
 > chiusura parte da 190 €.

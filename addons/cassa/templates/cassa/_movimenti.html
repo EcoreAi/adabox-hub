@@ -2,7 +2,7 @@
 <section class="ui-card is-revealed ui-section">
   <div class="ui-card-head"><div><div class="ui-card-title">Contanti</div><div class="ui-card-sub">{% if r.chiusura %}Ultima chiusura il {{ r.chiusura.data|date:"d/m/Y" }} con {{ r.chiusura.contato|floatformat:2 }} € contati{% else %}Mai chiusa: si parte dal saldo iniziale{% endif %}</div></div>
     <div>{% if perms.cassa.add_movimentocassa %}<a class="ui-btn ui-btn-secondary ui-btn-sm" href="{% url 'cassa:movimenti_nuovo' %}?cassa={{ obj.pk }}">Nuovo movimento</a>{% endif %}
-    {% if perms.cassa.add_chiusuracassa %}<a class="ui-btn ui-btn-primary ui-btn-sm" href="{% url 'cassa:chiudi' obj.pk %}">Chiudi la cassa</a>{% endif %}</div></div>
+</div></div>
   <div class="ui-card-body">
     <div class="cm-tessere">
       <div class="cm-tessera"><small>Saldo atteso</small><strong>{{ r.saldo|floatformat:2 }} €</strong></div>
