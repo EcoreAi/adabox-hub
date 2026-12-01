@@ -28,7 +28,7 @@ def _azienda(request):
 @permission_required("finanziamenti.change_ratafinanziamento", raise_exception=True)
 def paga(request, pk):
     rata = get_object_or_404(RataFinanziamento.objects.select_related("finanziamento"), pk=pk, azienda_id=_azienda(request))
-    banca = apps.is_installed("banca") and request.user.has_perm("banca.view_movimentobanca")
+    banca = apps.is_installed("banca") and request.user.has_perms(piano.PERMESSI_BANCA)
     movimenti = []
     if banca and not rata.pagata:
         from banca import abbina

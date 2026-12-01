@@ -93,6 +93,9 @@ class RataView(ModelView):
     paga.ai = False
 
     def annulla_pagamento(self, request, obj):
+        if piano.abbinata_alla_banca(obj) and not request.user.has_perms(piano.PERMESSI_BANCA):
+            return ("La rata è abbinata a un movimento della banca: per annullare il pagamento serve il permesso di "
+                    "abbinare i movimenti in Banca.")
         piano.annulla_pagamento(obj, request.user)
         return "Pagamento annullato."
     annulla_pagamento.short_description = "Annulla il pagamento"

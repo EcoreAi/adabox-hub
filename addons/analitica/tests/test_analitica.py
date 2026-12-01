@@ -80,3 +80,18 @@ def test_pagine(client, s):
     assert not Imputazione.objects.exists()
     b = Budget.objects.create(azienda=s["azienda"], voce=s["web"], dal=OGGI, al=OGGI)
     assert "Previsto e consuntivo" in client.get(f"/analitica/budget/{b.pk}/").content.decode()
+
+
+def test_togliere_e_sostituire_vogliono_i_permessi_di_eliminare_e_modificare(client, s):
+    """Chi può solo aggiungere imputazioni mette su una voce le righe libere, ma non toglie né sostituisce quelle fatte."""
+    from django.contrib.auth.models import Permission
+    u = User.objects.create_user("imputa", "i@x.it", "x")
+    u.user_permissions.add(*Permission.objects.filter(content_type__app_label="analitica", codename__startswith="view_"),
+                           Permission.objects.get(codename="add_imputazione"),
+                           *Permission.objects.filter(content_type__app_label="fatturazione", codename__startswith="view_"))
+    client.force_login(User.objects.get(pk=u.pk))
+    client.post("/analitica/imputa/", {"fonte": "fatture", "riga": [s["r1"].pk], "voce": s["web"].pk, "percentuale": "100"})
+    assert Imputazione.objects.get().voce == s["web"]                     # riga libera: si imputa
+    client.post("/analitica/imputa/", {"fonte": "fatture", "riga": [s["r1"].pk], "azione": "togli", "asse": s["asse"].pk})
+    client.post("/analitica/imputa/", {"fonte": "fatture", "riga": [s["r1"].pk], "voce": s["infra"].pk, "percentuale": "100"})
+    assert list(Imputazione.objects.values_list("voce", flat=True)) == [s["web"].pk]

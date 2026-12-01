@@ -284,3 +284,25 @@ def test_pagine_e_permessi(scena, client):
 
 def test_piu_mesi():
     assert piu_mesi(G(2026, 12, 31), 2) == G(2027, 2, 28)
+
+
+def test_le_fatture_dei_contratti_vogliono_i_permessi_della_fatturazione(scena, client):
+    """Chi gestisce i contratti ma non crea fatture non le crea con «Fattura ora», e chi non emette fatture non accende
+    l'emissione e l'invio automatici."""
+    from django.contrib.auth.models import Permission
+    c = _contratto(scena, attiva_il=G(2026, 1, 1))
+    u = User.objects.create_user("contratti", "c@example.com", "x")
+    u.user_permissions.add(*Permission.objects.filter(content_type__app_label="ricorrenti"))
+    u.profilo.aziende.set([scena["azienda"]])
+    client.force_login(User.objects.get(pk=u.pk))
+    assert "Fattura ora il prossimo periodo" not in client.get(f"/ricorrenti/canoni/{c.pk}/").content.decode()
+    assert client.post(f"/ricorrenti/canoni/{c.pk}/bottone/fattura_ora/").status_code == 403
+    assert not Fattura.objects.exists()
+    client.post(f"/ricorrenti/canoni/{c.pk}/modifica/", {
+        "nome": c.nome, "cliente": c.cliente_id, "inizio": "2026-01-01", "periodicita": "1", "anticipata": "on",
+        "prossimo_periodo": c.prossimo_periodo.isoformat(), "durata_mesi": "0", "preavviso_giorni": "0",
+        "emissione_automatica": "on", "invio_automatico": "on", "note": "salvato",
+        "righe0-TOTAL_FORMS": "0", "righe0-INITIAL_FORMS": "0"})
+    c.refresh_from_db()
+    assert c.note == "salvato"                                         # il resto del form si salva
+    assert not c.emissione_automatica and not c.invio_automatico

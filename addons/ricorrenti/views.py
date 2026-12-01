@@ -41,6 +41,23 @@ class CanoneView(ModelView):
         return euro(obj.imponibile)
     col_imponibile.short_description = "Importo per periodo"
 
+    CAMPI_FATTURE = ("emissione_automatica", "invio_automatico")      # emettono e mandano fatture al posto di qualcuno
+
+    def get_form_class(self, request=None):
+        base = super().get_form_class(request)
+        if request is None or request.user.has_perm("fatturazione.change_fattura"):
+            return base
+        campi = self.CAMPI_FATTURE
+
+        class SenzaFatture(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                for nome in campi:
+                    if nome in self.fields:
+                        self.fields[nome].disabled = True
+                        self.fields[nome].help_text = "Le cambia chi può emettere le fatture."
+        return SenzaFatture
+
     def has_delete_permission(self, request, obj=None):
         return super().has_delete_permission(request, obj) and (obj is None or obj.stato == Canone.BOZZA)
 
@@ -56,6 +73,8 @@ class CanoneView(ModelView):
     def get_buttons(self, request, obj):
         ammessi = {Canone.BOZZA: {"attiva"}, Canone.ATTIVO: {"fattura_ora", "sospendi", "disdici"}, Canone.SOSPESO: {"riprendi"},
                    Canone.DISDETTO: {"fattura_ora", "revoca_disdetta"}, Canone.CONCLUSO: set()}[obj.stato]
+        if not request.user.has_perm("fatturazione.add_fattura"):    # «Fattura ora» crea una fattura
+            ammessi = ammessi - {"fattura_ora"}
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in ammessi]
 
     def _esegui(self, request, obj, funzione, *altri):

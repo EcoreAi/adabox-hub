@@ -23,6 +23,15 @@ def _data(testo, ripiego=None):
         return ripiego
 
 
+SOSTITUIRE = "Alcune righe hanno già una voce su questo asse: per cambiarla serve il permesso di modificare le imputazioni."
+
+
+def _serve(request, permesso, motivo):
+    """Togliere e sostituire cancellano imputazioni: oltre ad aggiungere servono i permessi di eliminarle o cambiarle."""
+    if not request.user.has_perm(permesso):
+        raise ValidationError(motivo)
+
+
 @login_required
 @permission_required("analitica.add_imputazione", raise_exception=True)
 def imputa(request):
@@ -39,16 +48,23 @@ def imputa(request):
         try:
             if request.POST.get("azione") == "togli":
                 asse = queryset(request, Asse).get(pk=request.POST.get("asse"))
+                _serve(request, "analitica.delete_imputazione", "Per togliere le imputazioni serve il permesso di eliminarle.")
                 n = operazioni.togli(request.azienda, fonte, ids, asse)
                 messages.success(request, f"Imputazioni tolte: {n}.")
             elif request.POST.get("modello"):
                 modello = queryset(request, ModelloRipartizione).get(pk=request.POST["modello"])
+                asse = next((r.voce.asse for r in modello.righe.select_related("voce__asse")), None)
+                if asse is not None and operazioni.gia_imputate(request.azienda, fonte, ids, asse=asse):
+                    _serve(request, "analitica.change_imputazione", SOSTITUIRE)
                 n = operazioni.applica_modello(request.azienda, fonte, ids, modello)
                 messages.success(request, f"«{modello}» applicato a {n} righe.")
             else:
                 voce = queryset(request, Voce).get(pk=request.POST.get("voce"))
                 perc = Decimal((request.POST.get("percentuale") or "100").replace(",", "."))
-                n = operazioni.imputa(request.azienda, fonte, ids, voce, perc, request.POST.get("aggiungi") != "1")
+                sostituisci = request.POST.get("aggiungi") != "1"
+                if operazioni.gia_imputate(request.azienda, fonte, ids, **({"asse": voce.asse} if sostituisci else {"voce": voce})):
+                    _serve(request, "analitica.change_imputazione", SOSTITUIRE)
+                n = operazioni.imputa(request.azienda, fonte, ids, voce, perc, sostituisci)
                 messages.success(request, f"Righe imputate a {voce}: {n}.")
         except (Voce.DoesNotExist, Asse.DoesNotExist, ModelloRipartizione.DoesNotExist):
             messages.error(request, "Scegli la voce, il modello o l'asse.")

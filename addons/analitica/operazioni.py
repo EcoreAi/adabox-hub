@@ -24,6 +24,12 @@ def _gia(fonte, ids, asse, escludi_voce=None):
     return somme
 
 
+def gia_imputate(azienda, fonte, ids, asse=None, voce=None):
+    """Vero se qualcuna delle righe ha già un'imputazione sull'asse (o sulla voce): imputarle di nuovo la sostituisce."""
+    qs = Imputazione.objects.filter(azienda=azienda, tipo_riga=fonte.tipo(), id_riga__in=ids)
+    return qs.filter(voce=voce).exists() if voce is not None else qs.filter(voce__asse=asse).exists()
+
+
 @transaction.atomic
 def imputa(azienda, fonte, ids, voce, percentuale=Decimal(100), sostituisci=True):
     """Le righe sulla voce. Con sostituisci, le imputazioni della riga sullo stesso asse si rifanno; altrimenti si

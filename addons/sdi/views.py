@@ -106,6 +106,10 @@ class FatturaPassivaView(ModelView):
     def has_add_permission(self, request):
         return False                                   # arrivano dallo SDI o da «Carica file dello SDI»
 
+    def has_delete_permission(self, request, obj=None):
+        # una registrata è nel registro acquisti, con scadenze e pagamenti: si elimina solo prima, o se contestata
+        return super().has_delete_permission(request, obj) and (obj is None or obj.stato != FatturaPassiva.REGISTRATA)
+
     def totali(self, obj):
         voci = [(f"Imponibile {r.aliquota:.0f}%{' ' + r.natura if r.natura else ''}", euro(r.imponibile))
                 for r in obj.riepilogo.all()]
@@ -131,7 +135,7 @@ class FatturaPassivaView(ModelView):
         return f"Fattura {obj.numero} registrata comunque."
     forza.short_description = "Registra comunque"
     forza.rischio = "irreversibile"
-    forza.permission = "sdi.delete_fatturapassiva"
+    forza.permission = "sdi.registra_comunque"
 
     def contesta(self, request, obj):
         obj.stato = FatturaPassiva.CONTESTATA

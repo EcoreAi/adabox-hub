@@ -38,7 +38,7 @@ disdetti che cessano entro 30 giorni.
 4. In «Durata» scrivi «Durata (mesi)» (0 vuol dire senza scadenza; dev'essere un multiplo del periodo) e «Preavviso di
    disdetta (giorni)», poi spunta, se valgono, «Rinnovo tacito» e «Adeguamento ISTAT».
 5. In «Fatture» decidi se «Emetti le fatture da solo» e, solo con questa, «Inviale al cliente per email». Senza, le
-   fatture restano in bozza da controllare.
+   fatture restano in bozza da controllare. Queste due spunte le cambia solo chi può emettere le fatture.
 6. In «Righe» scegli un prodotto o scrivi una descrizione, poi quantità, «Prezzo per periodo (€)», sconto e IVA. Prezzo
    e IVA vuoti li prende dal prodotto; senza prodotto l'IVA vuota diventa il 22%. «Aggiungi riga» ne aggiunge
    un'altra.
@@ -67,7 +67,8 @@ disdetti che cessano entro 30 giorni.
    emettila. Con l'emissione automatica AdaBox la emette da solo; se non si può, resta in bozza e il motivo finisce tra
    i messaggi del contratto. Con «Inviale al cliente per email» parte anche l'email, se il cliente ha l'indirizzo.
 4. Per fatturare subito, anche in anticipo, premi «Fattura ora il prossimo periodo» nella scheda del contratto: nasce
-   la fattura in bozza e si apre. Al giro successivo quel periodo non si fattura di nuovo.
+   la fattura in bozza e si apre. Al giro successivo quel periodo non si fattura di nuovo. Il pulsante c'è per chi può
+   creare fatture.
 
 Come si emette una bozza lo trovi nella
 [guida della Fatturazione](guida:fatturazione#emettere-la-fattura-e-mandarla-al-cliente).

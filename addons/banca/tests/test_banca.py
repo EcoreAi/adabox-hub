@@ -460,3 +460,21 @@ def test_mt940_di_un_altro_conto_rifiutato(s):
     with pytest.raises(estratti.EstrattoNonValido):
         abbina.importa(altro, MT940.encode(), "e.sta")
     assert abbina.importa(s["conto"], MT940.encode(), "e.sta").nuovi == 3
+
+
+def test_chi_legge_solo_la_banca_non_vede_le_fatture_proposte(s, client):
+    """Le proposte mostrano numero, cliente e residuo delle fatture: solo a chi può vedere quelle scadenze."""
+    from django.contrib.auth.models import Group
+    f = _fattura(s)
+    _mov(s, f.totale, descrizione=f"Saldo fattura {f.numero}", controparte="Rossi Srl")
+    p = _passiva(s, 50)
+    _mov(s, -50, descrizione=f"Pagamento {p.fattura.numero}", controparte="Verdi Forniture")
+    lettore = User.objects.create_user("lettore", "l@example.com", "x")
+    lettore.groups.add(Group.objects.get_or_create(name="Banca / Utente")[0])
+    from django.contrib.auth.models import Permission
+    lettore.user_permissions.add(*Permission.objects.filter(content_type__app_label="banca", codename__startswith="view_"))
+    client.force_login(lettore)
+    html = client.get("/banca/riconcilia/").content.decode()
+    assert "Saldo fattura" in html                                       # i movimenti sì
+    assert "Stesso importo" not in html and f"Numero {f.numero}" not in html
+    assert f"Numero {p.fattura.numero}" not in html

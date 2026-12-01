@@ -177,3 +177,46 @@ def test_altra_azienda_non_vede_le_distinte(client, superuser, s):
     distinta = Distinta.objects.create(azienda=altra, tipo=Distinta.BONIFICI, conto=conto, data=DOPODOMANI)
     assert client.get(reverse("distinte:file", args=[distinta.pk])).status_code == 404
     assert VoceDistinta.objects.count() == 0
+
+
+def _con_permessi(nome, azienda, *codici):
+    from django.contrib.auth.models import Permission, User
+    u = User.objects.create_user(nome, f"{nome}@x.it", "x")
+    for codice in codici:
+        app, codename = codice.split(".")
+        u.user_permissions.add(Permission.objects.get(content_type__app_label=app, codename=codename))
+    u.profilo.aziende.set([azienda])
+    return User.objects.get(pk=u.pk)
+
+
+def test_gli_esiti_vogliono_i_permessi_di_incassi_e_pagamenti(client, s):
+    """Segnare «Insoluta» annulla un incasso; gli esiti dei bonifici pagano o riaprono le scadenze dei fornitori:
+    servono i permessi di Fatturazione e SDI, non solo quello di cambiare la distinta."""
+    CoordinateBancarie.objects.create(contatto=s["cliente"], iban=_iban("03069", "09606", "4242"), banca="Intesa Milano")
+    attiva = servizi.crea(s["azienda"], Distinta.RIBA, s["conto"], DOPODOMANI, [f"a{_attiva(s, 'MP12').pk}"])
+    servizi.presenta(attiva)
+    voce = attiva.voci.get()
+    servizi.pagata(voce, None, None)                                     # incassata da chi può
+    bonifici = servizi.crea(s["azienda"], Distinta.BONIFICI, s["conto"], DOPODOMANI,
+                            [f"p{_passiva(s, iban=_iban('03069', '09606', '1'), numero='B9').pk}"])
+    servizi.presenta(bonifici)
+    u = _con_permessi("tesoreria", s["azienda"], "distinte.view_distinta", "distinte.change_distinta",
+                      "fatturazione.add_incasso")
+    client.force_login(u)
+    client.post(reverse("distinte:esiti", args=[attiva.pk]), {"azione": "insoluta", "voce": voce.pk})
+    voce.refresh_from_db()
+    assert voce.esito == VoceDistinta.PAGATA and voce.incasso_id and Incasso.objects.exists()
+    client.post(reverse("distinte:esiti", args=[bonifici.pk]), {"azione": "pagata", "voce": bonifici.voci.get().pk})
+    assert not ScadenzaPassiva.objects.get(fattura__numero="B9").pagata
+
+
+def test_una_distinta_di_riba_non_blocca_i_bonifici_e_viceversa(s):
+    """Le voci di una distinta di incassi non hanno scadenza passiva (e viceversa): non devono svuotare i candidati
+    dell'altro tipo."""
+    CoordinateBancarie.objects.create(contatto=s["cliente"], iban=_iban("03069", "09606", "4242"), banca="Intesa Milano")
+    servizi.crea(s["azienda"], Distinta.RIBA, s["conto"], DOPODOMANI, [f"a{_attiva(s, 'MP12').pk}"])
+    passiva = _passiva(s, iban=_iban("03069", "09606", "1"))
+    assert [c.chiave for c in servizi.candidati(s["azienda"], Distinta.BONIFICI)] == [f"p{passiva.pk}"]
+    servizi.crea(s["azienda"], Distinta.BONIFICI, s["conto"], DOPODOMANI, [f"p{passiva.pk}"])
+    seconda = _attiva(s, "MP12", numero="FT/2")
+    assert [c.chiave for c in servizi.candidati(s["azienda"], Distinta.RIBA)] == [f"a{seconda.pk}"]
