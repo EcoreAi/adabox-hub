@@ -144,7 +144,7 @@ def consuntivo(voce, dal, al):
     valori = {RigaBudget.RICAVI: Decimal(0), RigaBudget.ACQUISTI: Decimal(0), RigaBudget.SPESE: Decimal(0)}
     for m in movimenti(voce.azienda, [voce], dal, al):
         valori[m["fonte"].categoria] += m["importo"]
-    valori = {k: abs(v) if k != RigaBudget.RICAVI else v for k, v in valori.items()}
+    valori = {k: -v if k != RigaBudget.RICAVI else v for k, v in valori.items()}   # costi in positivo; un saldo a credito resta tale
     valori[RigaBudget.ORE] = costo_ore(voce, dal, al)
     return valori
 

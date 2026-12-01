@@ -84,15 +84,21 @@ class ModelloRipartizione(AziendaMixin):
 
     def controlla(self):
         righe = list(self.righe.select_related("voce"))
-        assi = {r.voce.asse_id for r in righe}
-        totale = sum((r.percentuale for r in righe), Decimal(0))
-        if not righe:
-            raise ValidationError("Il modello non ha righe.")
-        if len(assi) > 1:
-            raise ValidationError("Le voci di un modello sono dello stesso asse.")
-        if totale > 100:
-            raise ValidationError(f"Le percentuali fanno {totale}%: al massimo 100.")
+        controlla_righe([(r.voce, r.percentuale) for r in righe])
         return righe
+
+
+def controlla_righe(righe):
+    """[(voce, percentuale)] di un modello: almeno una, tutte dello stesso asse, ognuna sopra lo zero, insieme fino a 100."""
+    if not righe:
+        raise ValidationError("Il modello non ha righe.")
+    if len({voce.asse_id for voce, _ in righe}) > 1:
+        raise ValidationError("Le voci di un modello sono dello stesso asse.")
+    if any(perc is None or perc <= 0 for _, perc in righe):
+        raise ValidationError("Ogni riga vuole una percentuale sopra lo zero.")
+    totale = sum((perc for _, perc in righe), Decimal(0))
+    if totale > 100:
+        raise ValidationError(f"Le percentuali fanno {totale}%: al massimo 100.")
 
 
 class RigaModello(models.Model):

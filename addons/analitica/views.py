@@ -1,3 +1,5 @@
+from django.core.exceptions import ValidationError
+
 from core.viste import Inline, ModelView, register
 
 from .models import Asse, Budget, ModelloRipartizione, RigaBudget, RigaModello, Voce
@@ -43,6 +45,23 @@ class VoceView(ModelView):
         return Form
 
 
+def _controlla_ripartizione(formset):
+    pulisci = formset.clean
+
+    def clean():
+        pulisci()
+        from django.forms import ValidationError as ErroreForm
+
+        from .models import controlla_righe
+        righe = [(f.cleaned_data["voce"], f.cleaned_data.get("percentuale")) for f in formset.forms
+                 if getattr(f, "cleaned_data", None) and f.cleaned_data.get("voce") and not f.cleaned_data.get("DELETE")]
+        try:
+            controlla_righe(righe)
+        except ValidationError as e:
+            raise ErroreForm(e.messages) from None
+    return clean
+
+
 @register
 class ModelloView(ModelView):
     model = ModelloRipartizione
@@ -52,6 +71,13 @@ class ModelloView(ModelView):
     form_layout = [("Modello", ["nome"])]
     inlines = [Inline(RigaModello, "modello", ["voce", "percentuale"], titolo="Ripartizione")]
     ai_descrizione = "I modelli di ripartizione: una riga divisa fra più voci in percentuale."
+
+    def formsets(self, request, obj, data=None, files=None):
+        # il modello si controlla quando si salva (stesso asse, percentuali sopra zero e fino a 100), non solo all'uso
+        coppie = super().formsets(request, obj, data, files)
+        for _, fs in coppie:
+            fs.clean = _controlla_ripartizione(fs)
+        return coppie
 
 
 @register
