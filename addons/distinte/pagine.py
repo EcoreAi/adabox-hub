@@ -73,6 +73,9 @@ def scarica(request, pk):
 @permission_required("distinte.change_distinta", raise_exception=True)
 def presenta(request, pk):
     distinta = _distinta(request, pk)
+    if distinta.stato == Distinta.BOZZA and (errori := servizi.controlli(distinta)):   # il file per la banca deve generarsi
+        messages.error(request, "Il file per la banca non si genera: " + " ".join(errori))
+        return _dettaglio(distinta)
     servizi.presenta(distinta)
     messages.success(request, "Distinta segnata come presentata: quando la banca dà gli esiti, segnali qui.")
     return _dettaglio(distinta)

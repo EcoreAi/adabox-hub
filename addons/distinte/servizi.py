@@ -8,6 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from banca.models import iban_valido
+from core.calendario import primo_lavorativo
 from fatturazione import operazioni
 from fatturazione.models import Fattura, Scadenza
 from sdi import passive
@@ -45,6 +46,15 @@ def _coordinate(contatto):
     return CoordinateBancarie.objects.filter(contatto=contatto).first()
 
 
+def _iban_acquisti(fornitore):
+    """L'IBAN scritto nelle condizioni del fornitore degli Acquisti, se c'è l'app."""
+    from django.apps import apps
+    if not apps.is_installed("acquisti"):
+        return ""
+    from acquisti.models import CondizioniFornitore
+    return CondizioniFornitore.objects.filter(fornitore=fornitore).values_list("iban", flat=True).first() or ""
+
+
 def candidati(azienda, tipo):
     if tipo == Distinta.BONIFICI:
         return _da_pagare(azienda)
@@ -58,7 +68,7 @@ def _da_pagare(azienda):
     risultato = []
     for s in scadenze:
         coordinate = _coordinate(s.fattura.fornitore)
-        iban = s.iban or (coordinate.iban if coordinate else "")
+        iban = s.iban or (coordinate.iban if coordinate else "") or _iban_acquisti(s.fattura.fornitore)
         c = Candidato(f"p{s.pk}", s, s.fattura, s.fattura.fornitore.nome, s.residuo, s.data or s.fattura.data, iban=iban,
                       modalita_giusta=s.modalita in ("", "MP05"))
         if not iban:
@@ -138,7 +148,7 @@ def controlli(distinta):
             errori.append("Manca il codice SIA sul conto (Banca → Conti).")
         if not distinta.conto.iban.startswith("IT"):
             errori.append("Le RiBa si presentano da un conto italiano.")
-    if distinta.tipo == Distinta.SDD and distinta.data < timezone.localdate() + datetime.timedelta(days=1):
+    if distinta.tipo == Distinta.SDD and distinta.data < primo_lavorativo(timezone.localdate() + datetime.timedelta(days=1)):
         errori.append("La data di addebito deve essere almeno il giorno lavorativo dopo la presentazione.")
     return errori
 

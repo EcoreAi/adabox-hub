@@ -10,6 +10,7 @@ from lxml import etree
 
 from banca.models import Conto, iban_valido
 from contatti.models import Contatto
+from core.calendario import primo_lavorativo
 from core.models import Azienda
 from distinte import sepa, servizi
 from distinte.models import ConfigConto, CoordinateBancarie, Distinta, Mandato, VoceDistinta
@@ -19,7 +20,7 @@ from fatturazione.models import Fattura, Incasso, Scadenza
 from sdi.models import FatturaPassiva, ScadenzaPassiva
 
 D = Decimal
-DOPODOMANI = datetime.date.today() + datetime.timedelta(days=2)
+DOPODOMANI = primo_lavorativo(datetime.date.today() + datetime.timedelta(days=2))     # SDD: giorno lavorativo
 
 
 def _iban(abi, cab, conto, cin="X"):
@@ -252,3 +253,22 @@ def test_una_scadenza_insoluta_rimessa_in_un_altra_distinta_non_si_incassa_dalla
     assert not Incasso.objects.exists()
     servizi.pagata(seconda.voci.get())                                    # si incassa da quella nuova
     assert Incasso.objects.count() == 1
+
+
+def test_segna_come_presentata_solo_se_il_file_si_genera(client, superuser, s):
+    """Si poteva segnare presentata una distinta il cui file per la banca non si genera (qui: manca il codice SIA)."""
+    CoordinateBancarie.objects.create(contatto=s["cliente"], iban=_iban("03069", "09606", "4242"), banca="Intesa Milano")
+    distinta = servizi.crea(s["azienda"], Distinta.RIBA, s["conto"], DOPODOMANI, [f"a{_attiva(s, 'MP12').pk}"])
+    ConfigConto.objects.filter(conto=s["conto"]).update(codice_sia="")
+    r = client.post(reverse("distinte:presenta", args=[distinta.pk]), follow=True)
+    distinta.refresh_from_db()
+    assert distinta.stato == Distinta.BOZZA and "SIA" in r.content.decode()
+
+
+def test_i_bonifici_usano_anche_l_iban_delle_condizioni_del_fornitore(s):
+    from acquisti.models import CondizioniFornitore
+    passiva = _passiva(s)                                               # fattura senza IBAN, nessuna coordinata
+    iban = _iban("02008", "01600", "77")
+    CondizioniFornitore.objects.create(azienda=s["azienda"], fornitore=s["fornitore"], iban=iban)
+    c = {c.chiave: c for c in servizi.candidati(s["azienda"], Distinta.BONIFICI)}[f"p{passiva.pk}"]
+    assert not c.problema and c.iban == iban

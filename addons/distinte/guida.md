@@ -41,7 +41,7 @@ Banca, il riquadro «Distinte di pagamento» tiene i codici che servono per i fi
 
 - **Bonifici**: le scadenze da pagare delle fatture ricevute in stato «Registrata», senza le note di credito. Sono
   spuntate quelle che il fornitore chiede di pagare con bonifico o senza modalità. L'IBAN è quello scritto nella
-  fattura del fornitore o, se manca, quello delle sue coordinate bancarie.
+  fattura del fornitore o, se manca, quello delle sue coordinate bancarie o delle sue condizioni negli Acquisti.
 - **Addebiti SDD**: le scadenze aperte delle fatture emesse con la modalità SEPA Direct Debit, RID o domiciliazione
   bancaria, più quelle dei clienti che hanno un mandato SDD attivo. L'IBAN è quello del mandato.
 - **RiBa**: le scadenze aperte delle fatture emesse con la modalità RIBA. Il cliente deve avere le coordinate bancarie,
@@ -60,13 +60,14 @@ nell'elenco se in quella distinta è stata segnata insoluta o respinta, o se que
    ufficiale ISO 20022. Se qualcosa non va, te lo dice in cima alla pagina.
 3. Carica il file nell'home banking o nel corporate banking.
 4. Torna nella distinta e premi «Segna come presentata»: diventa «Presentata alla banca», con la data in «Presentata
-   il».
+   il». Se il file per la banca non si genererebbe, AdaBox te lo dice e la distinta resta «Da presentare».
 
 Finché è «Da presentare», una distinta sbagliata si toglie con «Elimina» e le sue scadenze tornano libere; dopo non si
 elimina più. Tipo, conto e data non si cambiano: «Modifica» cambia solo le «Note».
 
-> **Esempio.** Per gli SDD la data di addebito deve essere almeno domani nel momento in cui scarichi il file,
-> altrimenti AdaBox non lo prepara. Se la data è passata, elimina la distinta finché è «Da presentare» e rifalla.
+> **Esempio.** Per gli SDD la data di addebito deve essere almeno il giorno lavorativo dopo quello in cui scarichi il
+> file, altrimenti AdaBox non lo prepara. Se la data è troppo vicina, elimina la distinta finché è «Da presentare» e
+> rifalla.
 
 ### Segnare gli esiti della banca {permesso: distinte.change_distinta}
 
