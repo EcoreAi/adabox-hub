@@ -11,7 +11,8 @@ def analitica_documento(documento):
     if fonte is None or not righe:
         return None
     mappa = operazioni.imputazioni_di(fonte, righe)
-    return {"fonte": fonte, "data": fonte.data(righe[0]),            # «Imputa» apre la pagina sul giorno del documento
+    conta = fonte.righe(documento.azienda, ids=[righe[0].pk]).exists()     # una bozza o una da verificare non si imputa ancora
+    return {"fonte": fonte, "data": fonte.data(righe[0]), "conta": conta,  # «Imputa» apre la pagina sul giorno del documento
             "righe": [{"r": r, "descrizione": fonte.descrizione(r), "imputazioni": mappa.get(r.pk, [])} for r in righe]}
 
 
