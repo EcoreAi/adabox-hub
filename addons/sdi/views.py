@@ -193,7 +193,8 @@ class ScadenzaPassivaView(ModelView):
     col_fornitore.short_description = "Fornitore"
 
     def get_queryset(self, request):
-        qs = super().get_queryset(request).select_related("fattura__fornitore")
+        # le note di credito arrivano con una scadenza, ma non sono da pagare: in «Da pagare» non si vedono
+        qs = super().get_queryset(request).select_related("fattura__fornitore").exclude(fattura__tipo_documento="TD04")
         azienda_id = getattr(getattr(request, "azienda", None), "pk", None)
         return qs.filter(fattura__azienda_id=azienda_id) if azienda_id is not None else qs.none()
 

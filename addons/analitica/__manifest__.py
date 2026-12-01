@@ -1,7 +1,7 @@
 {
     "name": "Analitica",
     "summary": "Centri di costo, commesse e altri assi su righe di fatture, fatture ricevute e note spese, con ripartizioni, budget e report per asse",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Contabilità",
     "depends": ["fatturazione"],

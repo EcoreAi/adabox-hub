@@ -12,12 +12,14 @@ from .models import FatturaPassiva, ScadenzaPassiva
 
 
 def _somma(qs):
-    return numero(qs.aggregate(t=Sum("importo"))["t"] or 0)
+    from . import passive as fatture_passive
+    return numero(fatture_passive.residuo_totale(qs))
 
 
 def voci(request, dal, oggi):
     passive = queryset(request, FatturaPassiva).select_related("fornitore")
-    pagamenti = queryset(request, ScadenzaPassiva).filter(pagata=False).select_related("fattura__fornitore").order_by("data")
+    from . import passive as fatture_passive
+    pagamenti = fatture_passive.debiti(queryset(request, ScadenzaPassiva)).select_related("fattura__fornitore").order_by("data")
     ricevute, da_verificare = passive.filter(ricevuta_il__gte=dal), passive.filter(stato=FatturaPassiva.DA_VERIFICARE)
     scadute = pagamenti.filter(data__lt=oggi)
     vicine = pagamenti.filter(data__gte=oggi, data__lte=oggi + datetime.timedelta(days=7))

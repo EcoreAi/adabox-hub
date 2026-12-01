@@ -61,12 +61,17 @@ def debito_rinviabile(periodicita, periodo):
 
 
 def scadenza_versamento(anno, periodicita, periodo):
-    """(data, codice tributo) del modello F24. Se la data cade di sabato o festivo si va al primo giorno lavorativo."""
+    """(data, codice tributo) del modello F24. I versamenti dal 1° al 20 agosto vanno al 20 (proroga di Ferragosto); se
+    la data cade di sabato, di domenica o in un festivo si va al primo giorno lavorativo."""
+    from core.calendario import primo_lavorativo
     if periodicita == Liquidazione.MENSILE:
-        data = datetime.date(anno + (periodo == 12), periodo % 12 + 1, 16)
-        return data, f"60{periodo:02d}"
-    return {1: (datetime.date(anno, 5, 16), "6031"), 2: (datetime.date(anno, 8, 20), "6032"),
-            3: (datetime.date(anno, 11, 16), "6033"), 4: (datetime.date(anno + 1, 3, 16), "6099")}[periodo]
+        data, codice = datetime.date(anno + (periodo == 12), periodo % 12 + 1, 16), f"60{periodo:02d}"
+    else:
+        data, codice = {1: (datetime.date(anno, 5, 16), "6031"), 2: (datetime.date(anno, 8, 16), "6032"),
+                        3: (datetime.date(anno, 11, 16), "6033"), 4: (datetime.date(anno + 1, 3, 16), "6099")}[periodo]
+    if data.month == 8 and data.day <= 20:
+        data = data.replace(day=20)
+    return primo_lavorativo(data), codice
 
 
 def _un_anno_dopo(data):
@@ -132,12 +137,14 @@ def _iva_differita(fattura):
 
 
 def _differita_esigibile(azienda, anno, mesi_periodo):
-    """IVA differita che diventa esigibile nel periodo: la quota degli incassi, o il resto quando è passato un anno."""
+    """IVA differita che diventa esigibile nel periodo: la quota degli incassi, o il resto quando è passato un anno.
+    La compensazione con una nota di credito non è un pagamento: storna la fattura, e l'IVA non si versa (nemmeno dopo
+    un anno, perché il resto da versare la conta come chiusa)."""
     totale = ZERO
     incassi = (Incasso.objects.filter(scadenza__fattura__azienda=azienda, scadenza__fattura__stato=Fattura.EMESSA,
                                       data__year=anno, data__month__in=mesi_periodo,
                                       scadenza__fattura__righe__aliquota__esigibilita="D")
-               .distinct().select_related("scadenza__fattura"))
+               .exclude(tipo=Incasso.COMPENSAZIONE).distinct().select_related("scadenza__fattura"))
     for i in incassi:
         f = i.scadenza.fattura
         if f.totale and i.data <= _un_anno_dopo(f.data):

@@ -1,11 +1,11 @@
 {
     "name": "IVA",
     "summary": "Liquidazione IVA mensile o trimestrale dai registri, con credito riportato e detraibilità, e file LIPE",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Contabilità",
     "depends": ["sdi"],
-    "min_core": "1.0",
+    "min_core": "1.21",
     "application": True,
     "icon": "iva/icon.svg",
     "menu": [

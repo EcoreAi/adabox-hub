@@ -28,9 +28,9 @@ parte.
 - [Modelli di ripartizione](url:analitica:modelli_lista): divisioni che si ripetono, per esempio l'affitto 60%
   Produzione e 40% Uffici, da applicare a molte righe in un colpo.
 
-Contano solo i documenti validi: le fatture «Emessa», senza la riga del bollo e con le note di credito in negativo; le
-fatture ricevute tranne quelle «Contestata»; le note spese «Approvata, da rimborsare» o «Rimborsata». Le righe delle
-fatture contano per il loro importo senza IVA.
+Contano solo i documenti validi: le fatture «Emessa», senza la riga del bollo e senza le autofatture (sono acquisti),
+con le note di credito in negativo; le fatture ricevute tranne quelle «Contestata»; le note spese «Approvata, da
+rimborsare» o «Rimborsata». Le righe delle fatture contano per il loro importo senza IVA.
 
 Nella scheda di una fattura, e con le app SDI e Note spese anche in quella di una fattura ricevuta o di una nota spese,
 la sezione «Analitica» mostra su quali voci va ogni riga. «Imputa» apre «Imputa le righe» su quel tipo di documento:

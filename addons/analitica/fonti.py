@@ -26,7 +26,9 @@ class Fonte:
         M = self.modello_cls()
         if self.chiave == "fatture":
             from fatturazione.models import Fattura
-            qs = M.objects.filter(fattura__azienda=azienda, fattura__stato=Fattura.EMESSA, is_bollo=False).select_related("fattura__cliente")
+            qs = (M.objects.filter(fattura__azienda=azienda, fattura__stato=Fattura.EMESSA, is_bollo=False)
+                  .exclude(fattura__tipo__in=Fattura.AUTOFATTURE)     # sono acquisti, non vendite (come nel fatturato)
+                  .select_related("fattura__cliente"))
             campo = "fattura__data"
         elif self.chiave == "passive":
             qs = M.objects.filter(fattura__azienda=azienda).exclude(fattura__stato="contestata").select_related("fattura__fornitore")

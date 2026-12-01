@@ -95,3 +95,12 @@ def test_togliere_e_sostituire_vogliono_i_permessi_di_eliminare_e_modificare(cli
     client.post("/analitica/imputa/", {"fonte": "fatture", "riga": [s["r1"].pk], "azione": "togli", "asse": s["asse"].pk})
     client.post("/analitica/imputa/", {"fonte": "fatture", "riga": [s["r1"].pk], "voce": s["infra"].pk, "percentuale": "100"})
     assert list(Imputazione.objects.values_list("voce", flat=True)) == [s["web"].pk]
+
+
+def test_le_autofatture_non_sono_ricavi(s):
+    """Un'autofattura (TD16–TD21, TD27, TD28) è un acquisto, non una vendita: fuori dai ricavi dell'analitica, come dal
+    fatturato della Fatturazione."""
+    auto = Fattura.objects.create(azienda=s["azienda"], cliente=s["f"].cliente, numero="AF1", data=OGGI, tipo="TD17")
+    riga = RigaFattura.objects.create(fattura=auto, descrizione="Servizio estero", quantita=1, prezzo=Decimal("500"))
+    Fattura.objects.filter(pk=auto.pk).update(stato=Fattura.EMESSA)
+    assert not s["fonte"].righe(s["azienda"]).filter(pk=riga.pk).exists()

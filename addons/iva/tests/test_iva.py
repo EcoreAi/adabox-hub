@@ -212,3 +212,31 @@ def test_bollo_del_trimestre(s):
     Fattura.objects.filter(pk=f.pk).update(bollo=D("2.00"))
     b = calcolo.bollo_trimestre(s["azienda"], ANNO, 1)
     assert b["numero"] == 1 and b["importo"] == D("2.00") and b["codice"] == "2521"
+
+
+def test_la_differita_stornata_con_nota_di_credito_non_diventa_esigibile(s):
+    """La compensazione con una nota di credito non è un pagamento: l'IVA differita della fattura stornata non si versa.
+    Un incasso vero sì."""
+    differita = _aliquota(esigibilita="D")
+    stornata = _vendita(s, 3, "1000", aliquota=differita)
+    nota = _vendita(s, 3, "1000", aliquota=differita, tipo="TD04")
+    scadenza = Scadenza.objects.create(fattura=stornata, data=datetime.date(ANNO, 4, 30), importo=stornata.totale)
+    Incasso.objects.create(scadenza=scadenza, data=datetime.date(ANNO, 4, 20), importo=stornata.totale,
+                           tipo=Incasso.COMPENSAZIONE, nota_credito=nota)
+    pagata = _vendita(s, 3, "500", aliquota=differita)
+    Incasso.objects.create(scadenza=Scadenza.objects.create(fattura=pagata, data=datetime.date(ANNO, 4, 30), importo=pagata.totale),
+                           data=datetime.date(ANNO, 4, 21), importo=pagata.totale)
+    aprile = calcolo.liquida(s["azienda"], ANNO, "M", 4)
+    assert aprile.calcolo.differita_incassata == D("110.00")            # solo i 110 della fattura pagata davvero
+
+
+@pytest.mark.parametrize("anno, periodicita, periodo, attesa", [
+    (2026, "M", 1, datetime.date(2026, 2, 16)),          # lunedì: resta
+    (2026, "M", 4, datetime.date(2026, 5, 18)),          # sabato 16/05: lunedì 18
+    (2026, "M", 7, datetime.date(2026, 8, 20)),          # 16/08: proroga di Ferragosto al 20
+    (2026, "T", 2, datetime.date(2026, 8, 20)),
+    (2028, "M", 3, datetime.date(2028, 4, 18)),          # 16/04/2028 è Pasqua e il 17 Pasquetta
+    (2026, "M", 12, datetime.date(2027, 1, 18)),         # sabato 16/01/2027
+])
+def test_scadenza_del_versamento_al_primo_giorno_lavorativo(anno, periodicita, periodo, attesa):
+    assert calcolo.scadenza_versamento(anno, periodicita, periodo)[0] == attesa

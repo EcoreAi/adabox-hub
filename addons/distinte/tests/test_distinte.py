@@ -220,3 +220,35 @@ def test_una_distinta_di_riba_non_blocca_i_bonifici_e_viceversa(s):
     servizi.crea(s["azienda"], Distinta.BONIFICI, s["conto"], DOPODOMANI, [f"p{passiva.pk}"])
     seconda = _attiva(s, "MP12", numero="FT/2")
     assert [c.chiave for c in servizi.candidati(s["azienda"], Distinta.RIBA)] == [f"a{seconda.pk}"]
+
+
+def test_la_data_dell_esito_e_quella_della_distinta_per_bonifici_e_quella_della_scadenza_per_le_riba(s):
+    """Bonifici e SDD partono alla data della distinta (è quella del file per la banca); ogni RiBa scade alla sua data."""
+    passiva = _passiva(s, iban=_iban("03069", "09606", "1"))
+    bonifici = servizi.crea(s["azienda"], Distinta.BONIFICI, s["conto"], DOPODOMANI, [f"p{passiva.pk}"])
+    servizi.presenta(bonifici)
+    servizi.pagata(bonifici.voci.get())
+    passiva.refresh_from_db()
+    assert passiva.pagata_il == DOPODOMANI                                # non il 30/11 della scadenza
+    CoordinateBancarie.objects.create(contatto=s["cliente"], iban=_iban("03069", "09606", "4242"), banca="Intesa Milano")
+    attiva = _attiva(s, "MP12")
+    riba = servizi.crea(s["azienda"], Distinta.RIBA, s["conto"], DOPODOMANI, [f"a{attiva.pk}"])
+    servizi.presenta(riba)
+    servizi.pagata(riba.voci.get())
+    assert Incasso.objects.get().data == attiva.data
+
+
+def test_una_scadenza_insoluta_rimessa_in_un_altra_distinta_non_si_incassa_dalla_vecchia(s):
+    CoordinateBancarie.objects.create(contatto=s["cliente"], iban=_iban("03069", "09606", "4242"), banca="Intesa Milano")
+    attiva = _attiva(s, "MP12")
+    prima = servizi.crea(s["azienda"], Distinta.RIBA, s["conto"], DOPODOMANI, [f"a{attiva.pk}"])
+    servizi.presenta(prima)
+    vecchia = prima.voci.get()
+    servizi.insoluta(vecchia)
+    seconda = servizi.crea(s["azienda"], Distinta.RIBA, s["conto"], DOPODOMANI, [f"a{attiva.pk}"])
+    servizi.presenta(seconda)
+    with pytest.raises(ValidationError):
+        servizi.pagata(vecchia)
+    assert not Incasso.objects.exists()
+    servizi.pagata(seconda.voci.get())                                    # si incassa da quella nuova
+    assert Incasso.objects.count() == 1
