@@ -1,11 +1,11 @@
 {
     "name": "SDI",
     "summary": "Fatture elettroniche allo SDI e dai fornitori: validazione, invio, notifiche, fatture passive",
-    "version": "1.5.5",
+    "version": "1.5.6",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Contabilità",
     "depends": ["fatturazione"],
-    "min_core": "1.20",
+    "min_core": "1.22",
     "riepilogo": "sdi.riepilogo.voci",
     "application": True,
     "icon": "sdi/icon.svg",

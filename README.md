@@ -62,7 +62,9 @@ Un'app minima non scrive né viste né template: bastano modello, `ModelView` e 
    sconosciute sono un errore. `python manage.py modulo verifica addons/<slug>` lo valida.
    Le parti che un piano può comprendere o no si dichiarano in `"funzioni"` (vedi «Funzioni attivabili dei moduli»).
 2. **Pacchetto Django** — `__init__.py`, `apps.py`, `models.py`, `migrations/`. I modelli
-   per azienda ereditano `core.mixins.AziendaMixin`; quelli condivisi (tag, tipi) no.
+   per azienda ereditano `core.mixins.AziendaMixin`; quelli condivisi (tag, tipi) no. Un modello che si può
+   disattivare dichiara `SCELTA_SOLO_ATTIVI = "attivo"` (il nome del suo campo booleano): nei form delle
+   `ModelView`, righe comprese, si sceglie solo se attivo, e il valore che un record ha già resta tra le scelte.
    Le migrazioni si generano con `ADDONS_FORCE=<slug> python manage.py makemigrations <slug>`
    (la variabile carica il modulo anche se non è ancora installato).
 3. **Viste** — in `views.py`:
@@ -156,6 +158,8 @@ Si dichiarano sulla `ModelView`; un selettore nella testata passa dall'una all'a
 ```python
 list_group_by = ["stato", "assegnatario", "scadenza:mese"]   # "Raggruppa per" nella lista, con conteggi
 list_sum = ["ore"]                                          # totali per gruppo e in fondo (campi numerici)
+campi_con_segno = ("imponibile", "totale")                  # importi che si sottraggono sulle righe di segno_meno…
+segno_meno = Q(tipo="TD04")                                 # …in totali, grafici, pivot e risposte di Ada
 kanban_group = "stato"                                      # colonne: scelte o FK; card trascinabili
 kanban_fields = ["numero", "scadenza", "assegnatario"]
 calendar_date = "scadenza"                                  # mese e settimana; clic su un giorno = nuovo
