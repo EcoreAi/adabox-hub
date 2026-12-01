@@ -213,6 +213,9 @@ class ScadenzaPassivaView(ModelView):
     def has_add_permission(self, request):
         return False
 
+    def has_change_permission(self, request, obj=None):
+        return False if obj is not None else super().has_change_permission(request, obj)   # tutto in sola lettura
+
     def has_delete_permission(self, request, obj=None):
         return False
 

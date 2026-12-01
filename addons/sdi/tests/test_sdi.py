@@ -272,3 +272,34 @@ def test_un_invio_pronta_da_caricare_si_rifa_se_non_e_stato_caricato(client, sup
     assert t.stato == Trasmissione.ERRORE and servizi.puo_inviare(f)
     client.post(f"/sdi/invia/{f.pk}/")
     assert Trasmissione.objects.count() == 2 and Trasmissione.objects.latest("pk").nome_file != t.nome_file
+
+
+def test_i_numeri_della_dashboard_filtrano_cio_che_contano(rf, superuser, scena):
+    """«In attesa dello SDI» contava anche le «Pronta da caricare» e «scartate da correggere» anche gli errori di invio,
+    ma i loro link filtravano un solo stato."""
+    from urllib.parse import parse_qs, urlparse
+
+    from sdi.dashboard import kpi
+    azienda, _, f = scena
+    for i, stato in enumerate(["pronta", "inviata", "scartata", "errore"]):
+        Trasmissione.objects.create(azienda=azienda, fattura=f, nome_file=f"IT01234567897_0000{i}.xml", stato=stato)
+    richiesta = rf.get("/")
+    richiesta.user, richiesta.azienda = superuser, azienda
+    for voce in kpi(richiesta)["kpi"]:
+        if "/sdi/trasmissioni/" in voce.get("url", ""):
+            stato = parse_qs(urlparse(voce["url"]).query)["f_stato"][0]
+            assert voce["valore"] == Trasmissione.objects.filter(stato=stato).count() == 1, voce
+
+
+def test_le_scadenze_dei_fornitori_non_hanno_un_modifica_vuoto(client, superuser, scena):
+    from sdi.models import FatturaPassiva, ScadenzaPassiva
+    azienda, cliente, _ = scena
+    fp = FatturaPassiva.objects.create(azienda=azienda, fornitore=cliente, numero="A1", data=f_data(), totale=Decimal("10"),
+                                       nome_file="a.xml")
+    s = ScadenzaPassiva.objects.create(fattura=fp, data=f_data(), importo=Decimal("10"))
+    assert client.get(f"/sdi/pagamenti/{s.pk}/modifica/").status_code == 403
+
+
+def f_data():
+    import datetime
+    return datetime.date(2026, 11, 30)
