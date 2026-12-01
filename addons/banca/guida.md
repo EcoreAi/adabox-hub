@@ -79,6 +79,9 @@ Commissioni, F24, stipendi e utenze non hanno una fattura da abbinare: si classi
    attesa.
 4. Premi «Classifica»: il movimento diventa «Classificato senza documento» e non chiede più di essere abbinato.
 
+Classificato per errore? Apri la sua scheda da [Movimenti](url:banca:movimenti_lista): dice la categoria, il conto per
+lo studio e la regola che l'ha classificato. «Ripristina» lo riporta da abbinare.
+
 Un movimento che non va né abbinato né classificato si toglie dalla pagina con «Ignora»: resta nei movimenti come
 «Ignorato». Per riportarlo da abbinare, apri la sua scheda e premi «Ripristina».
 
