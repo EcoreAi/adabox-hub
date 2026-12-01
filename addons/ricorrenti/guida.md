@@ -109,11 +109,11 @@ Un contratto senza rinnovo tacito si conclude da solo alla scadenza.
 2. Apri [Adeguamento ISTAT](url:ricorrenti:adeguamento): per ogni contratto vedi l'importo «A periodo» e l'«Ultimo
    adeguamento». Quelli adeguati da meno di un anno hanno «Meno di un anno fa» e partono senza spunta.
 3. Scrivi la «Percentuale», per esempio 1,5, e lascia la spunta in «Applica» sui contratti da adeguare.
-4. Premi «Applica ai contratti scelti»: i prezzi delle righe crescono di quella percentuale e valgono dalle prossime
+4. Premi «Applica ai contratti scelti»: i prezzi delle righe cambiano di quella percentuale e valgono dalle prossime
    fatture. Nella scheda del contratto restano una nota e la riga «Adeguamenti».
 
-AdaBox non scarica l'indice ISTAT: la percentuale la scrivi tu, come dice il contratto, da più di 0 fino a 100. Lo
-stesso contratto si adegua al massimo una volta al giorno.
+AdaBox non scarica l'indice ISTAT: la percentuale la scrivi tu, come dice il contratto, da -100 a 100 (negativa se
+l'indice è sceso, mai zero). Lo stesso contratto si adegua al massimo una volta al giorno.
 
 > **Esempio.** Un canone da 100 € a periodo, con l'1,5%, diventa 101,50 € dalla fattura successiva.
 

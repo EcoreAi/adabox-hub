@@ -306,3 +306,49 @@ def test_le_fatture_dei_contratti_vogliono_i_permessi_della_fatturazione(scena, 
     c.refresh_from_db()
     assert c.note == "salvato"                                         # il resto del form si salva
     assert not c.emissione_automatica and not c.invio_automatico
+
+
+def test_adeguamento_istat_negativo_e_prezzi_a_quattro_decimali(scena):
+    c = _contratto(scena, prezzo=D("33.3333"))
+    with _oggi(G(2026, 6, 1)):
+        operazioni.adegua(c, D("1.5"))
+    assert c.righe.get().prezzo == D("33.8333")                        # non 33.83: il prezzo ha quattro decimali
+    with _oggi(G(2026, 6, 2)):
+        operazioni.adegua(c, D("-2"))                                  # un indice in calo abbassa il prezzo
+    assert c.righe.get().prezzo == D("33.1566")
+    with pytest.raises(ValidationError):
+        operazioni.adegua(c, D("0"), giorno=G(2026, 6, 3))
+
+
+def test_adeguamento_con_percentuale_sbagliata_da_un_errore_solo(scena, client):
+    a, b = _contratto(scena, adeguamento_istat=True), _contratto(scena, adeguamento_istat=True)
+    Canone.objects.filter(pk=b.pk).update(numero="CT/2")
+    client.force_login(User.objects.create_superuser("root", "root@example.com", "x"))
+    r = client.post("/ricorrenti/adeguamento/", {"percentuale": "150", "canone": [a.pk, b.pk]}, follow=True)
+    errori = [str(m) for m in r.context["messages"] if m.level_tag == "error"]
+    assert len(errori) == 1
+
+
+def test_niente_avviso_se_il_giorno_per_disdire_e_gia_passato(scena):
+    """Un contratto attivato dopo l'ultimo giorno utile per la disdetta non riceve «c'è tempo fino al <data passata>»."""
+    _contratto(scena, durata_mesi=12, preavviso_giorni=60, attiva_il=G(2026, 11, 15))   # limite 01/11/2026
+    _giro(G(2026, 11, 15))
+    assert len(mail.outbox) == 0
+
+
+def test_in_scadenza_entro_90_giorni_uguale_in_dashboard_e_pagina(scena, rf):
+    """Il numero della Dashboard conta come la pagina: la fine vera («Cessa il», se c'è), non solo la scadenza."""
+    from ricorrenti.dashboard import kpi
+    richiesta = rf.get("/")
+    richiesta.user, richiesta.azienda = User.objects.create_superuser("root", "root@example.com", "x"), scena["azienda"]
+
+    def conta():
+        with _oggi(G(2026, 11, 20)):
+            return {k["etichetta"]: k["valore"] for k in kpi(richiesta)["kpi"]}["in scadenza entro 90 giorni"]
+    disdetto = _contratto(scena, attiva_il=G(2026, 1, 1))                    # senza scadenza, cessa a breve: conta
+    Canone.objects.filter(pk=disdetto.pk).update(stato=Canone.DISDETTO, scadenza=None, cessa_il=G(2026, 12, 31))
+    assert conta() == 1
+    ritardo = _contratto(scena, attiva_il=G(2026, 1, 1))                     # disdetto tardi: cessa fra un anno, no
+    Canone.objects.filter(pk=ritardo.pk).update(numero="CT/2", stato=Canone.DISDETTO, scadenza=G(2026, 12, 31),
+                                                cessa_il=G(2027, 12, 31))
+    assert conta() == 1

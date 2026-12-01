@@ -18,7 +18,7 @@ def kpi(request):
     return {
         "kpi": [{"valore": f"{numero(operazioni.ricavi_mensili(tutti))} €", "etichetta": "ricavi ricorrenti al mese"},
                 {"valore": attivi.count(), "etichetta": "contratti in corso"},
-                {"valore": attivi.filter(scadenza__lte=entro).count(), "etichetta": "in scadenza entro 90 giorni"}],
+                {"valore": operazioni.in_scadenza(attivi, entro).count(), "etichetta": "in scadenza entro 90 giorni"}],
         "grafici": [{"titolo": "Fatture previste dai contratti (imponibile, €)", "tipo": "barre", "url": reverse("ricorrenti:cruscotto"),
                      "dati": [(f"{MESI[m.month - 1]} {m.year % 100}", float(v)) for m, v in operazioni.previsione(attivi, 6)]}],
     }
