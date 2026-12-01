@@ -70,8 +70,9 @@ per cambiarle riaprilo.
    l'ha chiusa. Se dopo la chiusura i registri cambiano, un avviso in cima mostra le cifre di prima e quelle di ora.
 3. Quando hai pagato l'F24, scrivi la data in «Versata il» e premi «Salva»: in [Liquidazione](url:iva:liquidazione) lo
    stato diventa «versata il …». Per toglierla, svuota la data e premi «Salva».
-4. Per correggere un periodo chiuso premi «Riapri»: torna a ricalcolarsi dai registri. Si riapre a partire
-   dall'ultimo: se il periodo dopo è chiuso, riapri prima quello.
+4. Per correggere un periodo chiuso premi «Riapri»: torna a ricalcolarsi dai registri e la data del versamento si
+   toglie (la riscrivi quando lo richiudi). Si riapre a partire dall'ultimo: se il periodo dopo è chiuso, riapri prima
+   quello.
 
 ### Detrarre solo una parte dell'IVA di una fattura ricevuta {permesso: iva.change_detraibilita}
 
