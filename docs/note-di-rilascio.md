@@ -5,6 +5,20 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-01
 
+- **Permessi e visibilità di Magazzino, Commesse, Progetti e Timesheet** — Magazzino 1.15.3, Commesse 1.1.3, Progetti
+  1.2.3, Timesheet 1.1.4. Nessuna migrazione; `modulo aggiorna --tutti` riallinea il gruppo «Commesse / Lettura»
+  (ora dichiarato dal modulo, senza i costi orari) e «Commesse / Utente»; poi ricaricare gunicorn (cambiano template).
+  - **Magazzino**: le soglie per magazzino valgono anche per il livello «Lavoro» (prima vedeva meno prodotti sotto
+    scorta, anche in Dashboard e per Ada); l'import del contato chiede il permesso di modificare gli inventari;
+    «Rettifica» solo a chi può rettificare.
+  - **Commesse**: aprire le pagine non crea più le condizioni a chi ha solo la lettura; il costo di ogni persona nella
+    redditività lo vede solo chi vede i costi orari, e «Sola lettura» non vede più i costi orari; «Collega al
+    progetto» e «Completata: fattura» si controllano sul server; «Fattura» in Da fatturare solo a chi fattura.
+  - **Progetti e Timesheet**: chi è assegnato a un compito di un progetto di cui non è membro lo salva e ci registra
+    le ore (Settimana, cronometro, form); «Nuovo compito/sprint/rilascio» e «Registra ore» solo a chi può, il
+    cronometro solo nei progetti attivi, «Pianificazione» anche nei progetti nuovi; Ada legge se una riga di ore è
+    approvata o fatturata.
+
 - **Calcoli e dati di Commesse e Progetti** — Commesse 1.1.2, Progetti 1.2.2. Nessuna migrazione;
   `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano template).
   - **Commesse**: ricavi e margine non calano più mentre una fattura del progetto è in bozza; a corpo i ricavi contano
