@@ -77,7 +77,7 @@ def carica(request):
     esiti = []
     if request.method == "POST":
         sue = {a.pk for a in consentite(request.user)}       # fatture e notifiche solo delle aziende in cui lavora
-        fatture = request.user.has_perm("sdi.add_fatturapassiva")   # come «Nuova» nella lista delle fatture ricevute
+        fatture = request.user.has_perm("sdi.add_fatturapassiva")   # le fatture ricevute entrano solo da qui o dalla PEC
         for file in request.FILES.getlist("file")[:200]:
             esiti.extend(_appiattisci(ricezione.ricevi(file.name, file.read(), getattr(request, "azienda", None), sue,
                                                        fatture), file.name))

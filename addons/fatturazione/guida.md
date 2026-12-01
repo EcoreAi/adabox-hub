@@ -165,3 +165,8 @@ Cambiano solo le aliquote con IVA: un'esenzione già scelta resta.
 Le fatture prendono il numero dalla numerazione «fatturazione.fattura» (per esempio 12/2026, da capo ogni anno), le
 autofatture da «fatturazione.autofattura» (per esempio AF12/2026). Le cambi dal menu con il tuo nome: «Impostazioni»,
 poi «Numerazioni». Abbassare il numero può creare doppioni: fallo solo se sai che quei numeri non esistono.
+
+### Chi può fare che cosa {permesso: auth.change_user}
+
+Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Fatturazione decide chi fa le fatture e registra
+gli incassi. Installare l'app non dà questi permessi a nessuno: chi non ha un ruolo li riceve solo se glieli assegni.

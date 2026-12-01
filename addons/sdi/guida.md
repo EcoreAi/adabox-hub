@@ -175,3 +175,5 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per SDI decid
   pagamenti ai fornitori.
 - **Responsabile**: può tutto; in più usa «Registra comunque» ed elimina le fatture ricevute non ancora registrate
   (una registrata è nel registro acquisti e non si elimina).
+
+Installare l'app non dà questi permessi a nessuno: chi non ha un ruolo li riceve solo se glieli assegni.

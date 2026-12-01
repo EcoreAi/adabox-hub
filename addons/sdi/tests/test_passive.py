@@ -192,8 +192,11 @@ def test_carica_non_scambia_una_fattura_emessa_per_una_ricevuta(client, superuse
 
 
 def test_carica_crea_fatture_ricevute_solo_a_chi_puo_aggiungerle(client, xml_fornitore):
-    """Il permesso di caricare le notifiche bastava a creare fatture ricevute, che dalla lista non si possono aggiungere
-    senza sdi.add_fatturapassiva. Ora la fattura non entra e l'esito lo dice; con il permesso entra."""
+    """Il permesso di caricare le notifiche bastava a creare fatture ricevute, senza sdi.add_fatturapassiva. Ora la
+    fattura non entra e l'esito lo dice; con il permesso entra. «SDI / Utente» ha il permesso: il livello «Lavoro»
+    continua a caricarle."""
+    from core.registry import modules
+    assert "sdi.add_fatturapassiva" in modules.manifests_attivi()["sdi"].groups["SDI / Utente"]
     from django.contrib.auth.models import Permission, User
     noi, nome, xml, _ = xml_fornitore
     u = User.objects.create_user("notifiche", "n@x.it", "x")

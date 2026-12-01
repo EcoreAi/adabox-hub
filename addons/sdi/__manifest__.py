@@ -22,7 +22,8 @@
     ],
     "groups": {
         "SDI / Utente": ["sdi.view_trasmissione", "sdi.add_trasmissione", "sdi.view_notificasdi",
-                         "sdi.add_notificasdi", "sdi.view_fatturapassiva", "sdi.change_fatturapassiva",
+                         "sdi.add_notificasdi", "sdi.view_fatturapassiva", "sdi.add_fatturapassiva",
+                         "sdi.change_fatturapassiva",
                          "sdi.view_rigapassiva", "sdi.view_scadenzapassiva", "sdi.change_scadenzapassiva"],
         "SDI / Responsabile": ["sdi.*"],
     },
