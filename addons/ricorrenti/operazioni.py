@@ -1,7 +1,7 @@
 """La vita di un contratto ricorrente: attivazione, fatture dei periodi, rinnovi, disdette, ISTAT e previsione dei ricavi."""
 import datetime
 import logging
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -13,7 +13,6 @@ from core import chatter, lavori, modelli_email, parametri
 from core.models import Messaggio
 from fatturazione import operazioni as fatture
 from fatturazione.models import Fattura, RigaFattura
-from fiscale import calcoli
 
 from .models import Adeguamento, Canone, FatturaCanone, piu_mesi
 
@@ -223,7 +222,8 @@ def _in_avviso(canone, oggi):
     if not canone.scadenza or canone.stato != Canone.ATTIVO or canone.avviso_per == canone.scadenza:
         return False
     giorni = parametri.leggi("ricorrenti.giorni_avviso", canone.azienda)
-    return oggi >= canone.limite_disdetta() - datetime.timedelta(days=giorni)
+    limite = canone.limite_disdetta()
+    return limite - datetime.timedelta(days=giorni) <= oggi <= limite      # passato il limite non c'è più tempo da dire
 
 
 def _avvisa_scadenza(canone):
@@ -268,22 +268,36 @@ def fattura_eliminata(sender, instance, **kwargs):
 
 # ---------- ISTAT
 
+QUATTRO_DECIMALI = Decimal("0.0001")
+
+
+def controlla_percentuale(percentuale):
+    """Un indice può anche scendere: da -100 a 100, ma non zero."""
+    if not Decimal(-100) < percentuale <= Decimal(100) or percentuale == 0:
+        raise ValidationError("La percentuale va da -100 a 100 (negativa se l'indice è sceso), diversa da zero.")
+
+
 @transaction.atomic
 def adegua(canone, percentuale, giorno=None, utente=None):
     """Applica la percentuale ai prezzi. Il dato lo indica chi adegua: una volta al giorno, così un doppio clic non conta due volte."""
     giorno = giorno or timezone.localdate()
-    if not Decimal(0) < percentuale <= Decimal(100):
-        raise ValidationError("La percentuale va da 0 a 100.")
+    controlla_percentuale(percentuale)
     if Adeguamento.objects.filter(canone=canone, data=giorno).exists():
         raise ValidationError(f"{canone} è già stato adeguato oggi.")
     prima = canone.imponibile
     for r in canone.righe.all():
-        r.prezzo = calcoli.arrotonda(r.prezzo * (100 + percentuale) / 100)
+        r.prezzo = (r.prezzo * (100 + percentuale) / 100).quantize(QUATTRO_DECIMALI, rounding=ROUND_HALF_UP)   # come il campo
         r.save()
     canone.ricalcola()
     voce = Adeguamento.objects.create(canone=canone, data=giorno, percentuale=percentuale, prima=prima, dopo=canone.imponibile)
     _nota(canone, f"Adeguamento del {percentuale}%: da {prima} € a {canone.imponibile} € a periodo.", utente)
     return voce
+
+
+def in_scadenza(canoni, entro):
+    """I contratti che finiscono entro `entro`: la fine vera è «Cessa il», se c'è, altrimenti la scadenza."""
+    from django.db.models.functions import Coalesce
+    return canoni.annotate(fine=Coalesce("cessa_il", "scadenza")).filter(fine__lte=entro).order_by("fine")
 
 
 def ultimo_adeguamento(canone):

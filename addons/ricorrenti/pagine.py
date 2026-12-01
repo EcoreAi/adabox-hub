@@ -35,8 +35,7 @@ def cruscotto(request):
         "totale_previsto": sum((v for _, v in colonne), Decimal(0)),
         "clienti": [{"cliente": k, "mensile": v, "quota": int(v * 100 / mensile) if mensile else 0} for k, v in
                     sorted(clienti.items(), key=lambda x: -x[1])[:10]],
-        "in_scadenza": sorted((c for c in attivi if (c.cessa_il or c.scadenza) and (c.cessa_il or c.scadenza) <= entro),
-                              key=lambda c: c.cessa_il or c.scadenza),
+        "in_scadenza": list(operazioni.in_scadenza(operazioni.attivi(tutti), entro)),
     })
 
 
@@ -50,8 +49,12 @@ def adeguamento(request):
             percentuale = Decimal(request.POST.get("percentuale", "").replace(",", "."))
             if not percentuale.is_finite():
                 raise InvalidOperation
+            operazioni.controlla_percentuale(percentuale)                 # un errore solo, non uno per contratto
         except InvalidOperation:
             messages.error(request, "Indica la percentuale, per esempio 1,5.")
+            return redirect("ricorrenti:adeguamento")
+        except ValidationError as e:
+            messages.error(request, " ".join(e.messages))
             return redirect("ricorrenti:adeguamento")
         scelti = {p for p in request.POST.getlist("canone")}
         fatti, errori = 0, []

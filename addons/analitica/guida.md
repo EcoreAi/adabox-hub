@@ -133,8 +133,8 @@ Eliminare un asse elimina anche le sue voci, ed eliminare una voce elimina i suo
 2. In «Ripartizione» metti una riga per voce, con la sua «Percentuale». «Aggiungi riga» ne aggiunge un'altra.
 3. Premi «Salva».
 
-Le voci di un modello sono dello stesso asse e le percentuali fanno al massimo 100. AdaBox lo controlla quando applichi
-il modello in «Imputa le righe», non quando lo salvi: provalo subito su una riga.
+Le voci di un modello sono dello stesso asse, ogni percentuale è sopra lo zero e insieme fanno al massimo 100: se no
+AdaBox non salva il modello e ti dice che cosa sistemare.
 
 ### Collegare una voce a un progetto {app: commesse}
 

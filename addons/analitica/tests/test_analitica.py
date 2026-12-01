@@ -104,3 +104,37 @@ def test_le_autofatture_non_sono_ricavi(s):
     riga = RigaFattura.objects.create(fattura=auto, descrizione="Servizio estero", quantita=1, prezzo=Decimal("500"))
     Fattura.objects.filter(pk=auto.pk).update(stato=Fattura.EMESSA)
     assert not s["fonte"].righe(s["azienda"]).filter(pk=riga.pk).exists()
+
+
+def test_il_modello_di_ripartizione_si_controlla_quando_si_salva(client, s):
+    """Voci di assi diversi, percentuali oltre il 100% o negative: il modello non si salva (prima si scopriva solo
+    applicandolo, e un 120% + -20% passava e creava imputazioni negative)."""
+    altro = Asse.objects.create(azienda=s["azienda"], nome="Commessa")
+    rossi = Voce.objects.create(azienda=s["azienda"], asse=altro, codice="C12", nome="Rossi")
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+
+    def salva(nome, *righe):
+        dati = {"nome": nome, "righe0-TOTAL_FORMS": str(len(righe)), "righe0-INITIAL_FORMS": "0"}
+        for i, (voce, perc) in enumerate(righe):
+            dati |= {f"righe0-{i}-voce": voce.pk, f"righe0-{i}-percentuale": perc}
+        client.post("/analitica/modelli/nuovo/", dati)
+        return ModelloRipartizione.objects.filter(nome=nome).exists()
+    assert not salva("Due assi", (s["web"], "50"), (rossi, "50"))
+    assert not salva("Oltre", (s["web"], "120"), (s["infra"], "-20"))
+    assert salva("Giusto", (s["web"], "60"), (s["infra"], "40"))
+    m = ModelloRipartizione.objects.create(azienda=s["azienda"], nome="Scritto a mano")
+    RigaModello.objects.create(modello=m, voce=s["web"], percentuale=120)
+    RigaModello.objects.create(modello=m, voce=s["infra"], percentuale=-20)
+    with pytest.raises(ValidationError):
+        operazioni.applica_modello(s["azienda"], s["fonte"], [s["r1"].pk], m)
+
+
+def test_le_note_di_credito_dei_fornitori_oltre_i_costi_non_diventano_un_costo(s):
+    from sdi.models import FatturaPassiva, RigaPassiva
+    fornitore = Contatto.objects.create(azienda=s["azienda"], nome="Bianchi", fornitore=True)
+    nota = FatturaPassiva.objects.create(azienda=s["azienda"], fornitore=fornitore, tipo_documento="TD04", numero="NC1",
+                                         data=OGGI, totale=Decimal("100"), nome_file="nc.xml", stato="registrata")
+    riga = RigaPassiva.objects.create(fattura=nota, descrizione="Reso", quantita=1, prezzo=Decimal("100"),
+                                      importo=Decimal("100"))
+    operazioni.imputa(s["azienda"], fonti.per_chiave("passive"), [riga.pk], s["web"])
+    assert operazioni.consuntivo(s["web"], OGGI.replace(day=1), OGGI)[RigaBudget.ACQUISTI] == Decimal("-100.00")

@@ -237,3 +237,21 @@ def test_le_note_di_credito_ricevute_non_sono_debiti_e_conta_il_residuo(rf, supe
     from sdi.models import ScadenzaPassiva
     vista = registry.per_modello(ScadenzaPassiva)
     assert not vista.get_queryset(richiesta).filter(fattura=nota).exists()
+
+
+def test_le_righe_di_una_fattura_ricevuta_non_si_modificano(client, superuser, xml_fornitore):
+    """Le righe vengono dall'XML del fornitore: «Modifica» cambia le note, non le righe (che non ricalcolano i totali e
+    servono al confronto con gli ordini e all'analitica)."""
+    from sdi.models import RigaPassiva
+    _, nome, xml, _ = xml_fornitore
+    _, fattura = ricezione.ricevi(nome, xml)
+    riga = fattura.righe.order_by("pk").first()
+    dati = {"note": "controllata", "righe0-TOTAL_FORMS": "1", "righe0-INITIAL_FORMS": "1", "righe0-0-id": riga.pk,
+            "righe0-0-fattura": fattura.pk, "righe0-0-descrizione": "Cambiata a mano", "righe0-0-quantita": "1",
+            "righe0-0-prezzo": "1", "righe0-0-importo": "1", "righe0-0-aliquota": "22"}
+    client.post(f"/sdi/passive/{fattura.pk}/modifica/", dati)
+    fattura.refresh_from_db()
+    assert fattura.note == "controllata"
+    assert RigaPassiva.objects.get(pk=riga.pk).descrizione == "Toner"
+    assert "Cambiata a mano" not in client.get(f"/sdi/passive/{fattura.pk}/modifica/").content.decode()
+    assert 'name="righe0-TOTAL_FORMS"' not in client.get(f"/sdi/passive/{fattura.pk}/modifica/").content.decode()
