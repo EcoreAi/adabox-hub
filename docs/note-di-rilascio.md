@@ -5,6 +5,15 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-01
 
+- **Calcoli e dati di Commesse e Progetti** — Commesse 1.1.2, Progetti 1.2.2. Nessuna migrazione;
+  `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano template).
+  - **Commesse**: ricavi e margine non calano più mentre una fattura del progetto è in bozza; a corpo i ricavi contano
+    anche la parte del valore non ancora fatturata, come a tappe; niente fatture da 0 € o negative; la somma delle
+    tappe si controlla quando si salvano le condizioni, non solo fatturando; la legenda non mostra più «(0 h)».
+  - **Progetti**: la nota di chiusura dello sprint conta i punti prima di spostare i compiti aperti; lo stato dello
+    sprint cambia solo con «Avvia lo sprint» e «Chiudi lo sprint» (non più con «Modifica» o nel kanban); uno sprint in
+    corso alla volta per progetto.
+
 - **Calcoli e dati di Magazzino, Timesheet e Capacità** — Kernel 1.22.1, Magazzino 1.15.2, Timesheet 1.1.3, Capacità
   e consegne 1.0.3. Nessuna migrazione; `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano kernel e
   template).
