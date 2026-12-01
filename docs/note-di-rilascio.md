@@ -3,6 +3,23 @@
 Ciò che chi aggiorna un'istanza deve sapere: cambi di comportamento, azioni da fare, migrazioni. Il dettaglio è nei
 commit; qui solo ciò che si vede o che chiede un intervento.
 
+## 2026-12-01
+
+- **Calcoli della contabilità, primo gruppo** — Kernel 1.21.0 (`core/calendario.py`), Banca 1.4.3, SDI 1.5.1, Distinte
+  di pagamento 1.0.4, Analitica 1.0.3, IVA 1.0.3 e Personale 1.5.1 (entrambi `min_core` 1.21). Nessuna migrazione;
+  ricaricare gunicorn.
+  - **Banca e Cassa**: un movimento della banca abbinato a una scadenza «contanti» (MP01) registra un bonifico e non
+    entra più anche nella cassa predefinita (gli stessi soldi contavano due volte).
+  - **IVA**: l'IVA differita di una fattura stornata con una nota di credito compensata non diventa più esigibile. La
+    scadenza dell'F24 slitta al primo giorno lavorativo e i versamenti dal 1° al 20 agosto vanno al 20 (proroga di
+    Ferragosto). Il calendario delle festività passa dal Personale al kernel.
+  - **SDI**: le note di credito ricevute non sono più debiti in «Da pagare», nel numero della Dashboard, nel
+    riepilogo e nelle proposte della Banca; quel numero e il riepilogo contano ciò che resta da pagare, non l'importo
+    pieno.
+  - **Analitica**: le autofatture non contano più come ricavi.
+  - **Distinte**: gli esiti di bonifici e SDD prendono la data della distinta (prima la scadenza della fattura); una
+    scadenza insoluta e rimessa in un'altra distinta non si incassa più dalla vecchia.
+
 ## 2026-11-30
 
 - **Permessi della contabilità, secondo gruppo** — Banca 1.4.2, Finanziamenti 1.0.2, Note spese 1.1.1, Distinte di
