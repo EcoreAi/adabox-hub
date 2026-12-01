@@ -103,8 +103,8 @@ accanto «in parte nel monte ore».
 Apri la scheda del progetto e guarda la sezione «Redditività»:
 
 - **Ricavi**: il fatturato (l'imponibile delle fatture emesse del progetto, meno le loro note di credito) più ciò che
-  resta da fatturare: le ore nei progetti a ore, le tappe non ancora fatturate in quelli a tappe. A corpo i ricavi
-  sono solo il fatturato. Una fattura in bozza non conta finché non la emetti.
+  resta da fatturare: le ore nei progetti a ore, le tappe non ancora fatturate in quelli a tappe, la parte del valore
+  non ancora fatturata in quelli a corpo. Una fattura in bozza conta tra «Da fatturare» finché non la emetti.
 - **Costo delle ore**: tutte le ore lavorate sul progetto, fatturabili o no, ognuna al costo orario che la persona
   aveva quel giorno.
 - **Costi esterni e spese**: con l'app Analitica, le fatture ricevute e le note spese imputate alla voce collegata al

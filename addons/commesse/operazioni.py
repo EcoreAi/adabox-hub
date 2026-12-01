@@ -293,20 +293,24 @@ def redditivita(progetto):
     fatture = Fattura.objects.filter(su_progetto__progetto=progetto, stato=Fattura.EMESSA)
     fatturato = sum((f.imponibile for f in fatture), Decimal(0))
     fatturato -= sum((n.imponibile for f in fatture for n in f.note_credito.filter(stato=Fattura.EMESSA)), Decimal(0))
+    # le bozze del progetto sono ricavi da fatturare: senza, tra «crea la bozza» ed «emetti» i ricavi calavano
+    in_bozza = sum((f.imponibile for f in Fattura.objects.filter(su_progetto__progetto=progetto, stato=Fattura.BOZZA)
+                    .exclude(tipo=Fattura.NOTA_CREDITO)), Decimal(0))
     aperte = da_fatturare(progetto)
-    in_attesa = sum((v["importo"] for v in aperte), Decimal(0))
+    condizioni = condizioni_di(progetto)
+    if condizioni.tipo == Condizioni.TAPPE:              # le tappe senza fattura valida (quelle in bozza sono in in_bozza)
+        tappe = list(condizioni.tappe.select_related("fattura"))
+        resta = sum((t.valore for t in tappe if not t.fattura_id or t.fattura.stato == Fattura.ANNULLATA), Decimal(0))
+    elif condizioni.tipo == Condizioni.CORPO:            # ciò che resta del valore, come a tappe
+        resta = max(residuo_corpo(progetto), Decimal(0))
+    else:
+        resta = sum((v["importo"] for v in aperte), Decimal(0))
+    in_attesa = resta + in_bozza
     ricavi = fatturato + in_attesa
     esterni = costi_analitica(progetto)
     budget = budget_progetto(progetto)
     margine = ricavi - costo_ore - esterni["acquisti"] - esterni["spese"]
     base = ricavi or Decimal(1)
-    condizioni = condizioni_di(progetto)
-    if condizioni.tipo == Condizioni.TAPPE:
-        tappe = list(condizioni.tappe.select_related("fattura"))
-        in_attesa = sum((t.valore for t in tappe if not t.fattura_id or t.fattura.stato == Fattura.ANNULLATA), Decimal(0))
-        ricavi = fatturato + in_attesa
-        margine = ricavi - costo_ore - esterni["acquisti"] - esterni["spese"]
-        base = ricavi or Decimal(1)
     return {"ore": ore_totali, "costo": calcoli.arrotonda(costo_ore), "fatturato": fatturato, "in_attesa": in_attesa,
             "esterni": esterni["acquisti"], "spese": esterni["spese"], "budget": budget,
             "residuo_corpo": residuo_corpo(progetto) if condizioni.tipo == Condizioni.CORPO else None,

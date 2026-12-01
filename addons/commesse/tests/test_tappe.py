@@ -74,3 +74,42 @@ def test_costi_esterni_budget_e_portafoglio(client, scena):  # noqa: F811
     client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
     html = client.get("/commesse/portafoglio/").content.decode()
     assert "Portale" in html and "Portafoglio progetti" in html
+
+
+def test_una_fattura_in_bozza_non_fa_calare_i_ricavi(scena):  # noqa: F811
+    """Le ore messe in una bozza uscivano da «da fatturare» ma non entravano nel fatturato, che conta le emesse: tra
+    «Crea la fattura in bozza» ed «Emetti» ricavi e margine calavano, anche sotto zero. Lo stesso per una tappa."""
+    from commesse.tests.test_commesse import _ore
+    from fatturazione import operazioni as fatture
+    _ore(scena, scena["anna"], 10)                                           # 10 h a 80 €/h
+    assert operazioni.redditivita(scena["progetto"])["ricavi"] == D(800)
+    bozza = operazioni.fattura_ore(scena["progetto"])
+    r = operazioni.redditivita(scena["progetto"])
+    assert r["ricavi"] == D(800) and r["fatturato"] == 0 and r["in_attesa"] == D(800)
+    fatture.emetti(bozza)
+    r = operazioni.redditivita(scena["progetto"])
+    assert r["ricavi"] == D(800) and r["fatturato"] == D(800) and r["in_attesa"] == 0
+    c = scena["condizioni"]
+    c.tipo, c.importo_corpo = Condizioni.TAPPE, D(10000)
+    c.save()
+    analisi = Tappa.objects.create(condizioni=c, nome="Analisi", percentuale=D(30))
+    Tappa.objects.create(condizioni=c, nome="Rilascio", percentuale=D(70))
+    prima = operazioni.redditivita(scena["progetto"])["ricavi"]
+    operazioni.completa_tappa(analisi)                                       # fattura in bozza
+    assert operazioni.redditivita(scena["progetto"])["ricavi"] == prima
+
+
+def test_a_corpo_i_ricavi_contano_anche_cio_che_resta_da_fatturare(client, scena):  # noqa: F811
+    """A corpo i ricavi erano solo il fatturato, a tappe anche le tappe da fatturare: due progetti dello stesso valore
+    appena partiti avevano uno il margine negativo e l'altro il valore intero. Ora a corpo conta anche il residuo."""
+    c = scena["condizioni"]
+    c.tipo, c.importo_corpo = Condizioni.CORPO, D(10000)
+    c.save()
+    r = operazioni.redditivita(scena["progetto"])
+    assert r["ricavi"] == D(10000) and r["in_attesa"] == D(10000)
+    operazioni.fattura_corpo(scena["progetto"], D(3000))                     # acconto, in bozza
+    r = operazioni.redditivita(scena["progetto"])
+    assert r["ricavi"] == D(10000) and r["in_attesa"] == D(10000)
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    html = client.get(f"/progetti/progetti/{scena['progetto'].pk}/").content.decode()
+    assert "Da fatturare 10000,00 €" in html and "(0 h)" not in html     # a corpo niente ore da fatturare
