@@ -235,3 +235,40 @@ def test_settimana_non_tocca_le_ore_approvate(client, superuser):
     client.post("/timesheet/settimana/", {"data": oggi.isoformat(), f"ore_{compito.pk}_{oggi.isoformat()}": "8"})
     riga.refresh_from_db()
     assert riga.ore == 3
+
+
+def test_le_ore_si_registrano_anche_sui_compiti_assegnati_fuori_dai_propri_progetti(client, scena):
+    """Assegnata a un compito di un progetto di cui non è membro, la persona lo vedeva ma non poteva registrarci ore:
+    il cronometro dava 404, il compito non era in Settimana né nel form, e le sue righe sparivano dalla lista."""
+    utenti, sito, home, altro = scena
+    lavoro = Compito.objects.create(azienda=altro.azienda, progetto=altro, titolo="Traduzione")
+    lavoro.assegnatari.add(utenti["bea"])
+    client.force_login(utenti["bea"])
+    righe = client.get("/timesheet/settimana/", {"data": LUNEDI.isoformat()}).context["righe"]
+    assert "Traduzione" in [r["compito"].titolo for r in righe]
+    assert altro in client.get("/timesheet/ore/nuovo/").context["form"].fields["progetto"].queryset
+    r = client.post("/timesheet/cronometro/avvia/", {"progetto": altro.pk, "compito": lavoro.pk})
+    assert r.status_code == 302
+    from timesheet.models import Cronometro
+    assert Cronometro.objects.get(utente=utenti["bea"]).compito == lavoro
+    _riga(utenti["bea"], altro, "1", compito=lavoro)
+    assert any(o.compito == lavoro for o, _ in client.get("/timesheet/ore/").context["righe"])
+    segreto = Compito.objects.create(azienda=altro.azienda, progetto=altro, titolo="Non mio")      # gli altri compiti no
+    assert client.post("/timesheet/cronometro/avvia/", {"progetto": altro.pk, "compito": segreto.pk}).status_code == 404
+
+
+def test_registra_ore_e_cronometro_solo_dove_si_puo_e_ada_legge_lo_stato(client, scena):
+    """«Registra ore» compariva anche a chi non registra (403) e il cronometro anche nei progetti sospesi o chiusi
+    (404). Ada non leggeva se una riga è approvata o fatturata."""
+    utenti, sito, home, _ = scena
+    lettore = User.objects.create_user("lettore", "l@example.com", "x")
+    lettore.user_permissions.add(*Permission.objects.filter(codename__in=["view_rigaore", "view_compito", "view_progetto"]))
+    sito.membri.add(lettore)
+    client.force_login(User.objects.get(pk=lettore.pk))
+    assert "Registra ore" not in client.get(f"/progetti/compiti/{home.pk}/").content.decode()
+    Progetto.objects.filter(pk=sito.pk).update(stato="sospeso")
+    client.force_login(utenti["ada"])
+    assert "Avvia il cronometro" not in client.get(f"/progetti/compiti/{home.pk}/").content.decode()
+    from core.viste import interroga
+    vista = interroga.vista_per_nome("timesheet.ore", interroga.richiesta_di(utenti["ada"]))
+    assert {"approvata", "bloccata"} <= {f.name for f in interroga.campi_leggibili(vista)}

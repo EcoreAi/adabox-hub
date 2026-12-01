@@ -1,8 +1,9 @@
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.safestring import mark_safe
 
 from core.viste import ModelView, register
-from progetti.models import Compito, progetti_visibili
+from progetti.models import Compito, progetti_di_lavoro, progetti_visibili
 
 from .models import RigaOre
 
@@ -26,6 +27,7 @@ class RigaOreView(ModelView):
     graph = {"tipi": ["barre", "torta", "linee"], "misure": ["sum:ore", "count"],
              "per": ["progetto", "utente", "data:mese"]}
     export_fields = ["data", "utente", "progetto", "compito", "descrizione", "ore", "fatturabile"]
+    readonly_fields = ["approvata", "bloccata"]   # non nel form: così Ada legge se una riga è approvata o fatturata
     actions = ["approva", "riapri"]
     api = True
 
@@ -61,7 +63,7 @@ class RigaOreView(ModelView):
         user = request.user
         if vede_tutte(user):
             return qs
-        return qs.filter(utente=user, progetto__in=progetti_visibili(user).values("pk"))
+        return qs.filter(utente=user, progetto__in=progetti_di_lavoro(user).values("pk"))
 
     def get_form_class(self, request=None):
         base = super().get_form_class(request)
@@ -69,15 +71,19 @@ class RigaOreView(ModelView):
             return base
         user = request.user
         progetti = progetti_visibili(user).filter(stato="attivo").values("pk")
+        # i compiti assegnati fuori dai propri progetti: lì si registrano le ore, solo su quei compiti
+        assegnati = Compito.objects.filter(assegnatari=user, progetto__stato="attivo")
 
         def __init__(form, *args, **kwargs):
             base.__init__(form, *args, **kwargs)
             if form.instance.utente_id is None:              # prima dei controlli: il limite di 24 ore guarda l'utente
                 form.instance.utente = user
             if "progetto" in form.fields:
-                form.fields["progetto"].queryset = form.fields["progetto"].queryset.filter(pk__in=progetti)
+                form.fields["progetto"].queryset = form.fields["progetto"].queryset.filter(
+                    Q(pk__in=progetti) | Q(pk__in=assegnati.values("progetto")))
             if "compito" in form.fields:
-                form.fields["compito"].queryset = Compito.objects.filter(progetto__in=progetti, azienda=request.azienda)
+                form.fields["compito"].queryset = Compito.objects.filter(
+                    Q(progetto__in=progetti) | Q(pk__in=assegnati.values("pk")), azienda=request.azienda)
             if not vede_tutte(user):
                 form.fields.pop("utente", None)            # si registra solo per sé
 
