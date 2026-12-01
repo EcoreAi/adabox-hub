@@ -32,7 +32,8 @@ i pagamenti e le ritenute d'acconto.
 - [Notifiche](url:sdi:notifiche_lista): i file arrivati dallo SDI, come «Ricevuta di consegna», «Notifica di scarto»
   o «Decorrenza termini», ognuno con la trasmissione a cui si riferisce.
 - [Carica file dello SDI](url:sdi:carica): qui carichi a mano le notifiche e le fatture dei fornitori scaricate dal
-  portale, anche in un archivio zip.
+  portale, anche in un archivio zip. Le fatture entrano solo se puoi aggiungere fatture ricevute; altrimenti l'esito
+  dice «non caricato».
 
 Nella scheda di una fattura emessa, il riquadro «Fattura elettronica · SDI» mostra i suoi invii, con stato ed errori.
 Nella [Dashboard](url:core:dashboard) il riquadro dello SDI conta, tra l'altro, le fatture «scartate da correggere».
@@ -69,7 +70,7 @@ Nella [Dashboard](url:core:dashboard) il riquadro dello SDI conta, tra l'altro, 
 «Reinvia allo SDI» compare anche dopo un «Errore di invio», per esempio quando la PEC non ha funzionato. Una fattura
 «Rifiutata dalla PA» invece non si reinvia: si storna con una nota di credito.
 
-### Ricevere le fatture dei fornitori {permesso: sdi.add_notificasdi}
+### Ricevere le fatture dei fornitori {permesso: sdi.add_notificasdi} {permesso: sdi.add_fatturapassiva}
 
 Con il canale PEC le fatture dei fornitori arrivano da sole. Altrimenti:
 
