@@ -96,7 +96,10 @@ class RataView(ModelView):
         if piano.abbinata_alla_banca(obj) and not request.user.has_perms(piano.PERMESSI_BANCA):
             return ("La rata è abbinata a un movimento della banca: per annullare il pagamento serve il permesso di "
                     "abbinare i movimenti in Banca.")
-        piano.annulla_pagamento(obj, request.user)
+        try:
+            piano.annulla_pagamento(obj, request.user)
+        except ValidationError as e:
+            return " ".join(e.messages)
         return "Pagamento annullato."
     annulla_pagamento.short_description = "Annulla il pagamento"
     annulla_pagamento.rischio = "irreversibile"

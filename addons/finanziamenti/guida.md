@@ -56,6 +56,8 @@ centesimo.
    tra i messaggi del finanziamento resta una nota.
 4. Quando è pagata l'ultima rata, il finanziamento diventa «Estinto».
 
+Le rate si pagano in ordine: se una rata prima è ancora da pagare, AdaBox te lo dice.
+
 Se la banca sposta una scadenza, apri la rata, premi «Modifica» e cambia la «Scadenza»: è l'unico dato della rata che
 si cambia a mano.
 
@@ -72,7 +74,7 @@ si cambia a mano.
 
 1. Apri la rata da [Rate](url:finanziamenti:rate_lista).
 2. Premi «Annulla il pagamento»: la rata torna da pagare. Se era abbinata a un movimento della banca, l'abbinamento si
-   toglie; se il finanziamento era «Estinto», torna «In corso».
+   toglie; se il finanziamento era «Estinto», torna «In corso». Si riapre dall'ultima rata pagata.
 
 Se la rata è abbinata a un movimento della banca, per annullare il pagamento serve anche il permesso di abbinare i
 movimenti in Banca. Se invece togli l'abbinamento dalla Banca, la rata resta pagata: per riaprirla usa «Annulla il
@@ -93,7 +95,8 @@ con «Modifica» e toglie la rata di estinzione, se non è ancora pagata.
 ### Estinguere un finanziamento in anticipo {permesso: finanziamenti.change_finanziamento}
 
 1. Apri il finanziamento e premi «Estinzione anticipata»: la pagina mostra il debito residuo e il tasso.
-2. Scegli la «Data dell'estinzione» (di partenza oggi) e scrivi la «Penale (€)» chiesta dalla banca, anche zero.
+2. Scegli la «Data dell'estinzione» (di partenza oggi, non prima dell'ultima rata pagata) e scrivi la «Penale (€)»
+   chiesta dalla banca, anche zero.
 3. Premi «Crea la rata di estinzione». Le rate non pagate si tolgono e ne resta una sola, alla data scelta: il debito
    residuo come capitale, gli interessi maturati dalla scadenza dell'ultima rata pagata (o dall'erogazione) e la
    penale tra le spese.

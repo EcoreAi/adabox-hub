@@ -8,6 +8,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 
 from core import chatter
 
@@ -91,6 +92,9 @@ def paga(rata, data, utente=None, movimento=None):
     rata = RataFinanziamento.objects.select_for_update().select_related("finanziamento").get(pk=rata.pk)
     if rata.pagata:
         raise ValidationError("La rata è già pagata.")
+    # in ordine: ricalcolo ed estinzione danno per scontato che le pagate siano le prime
+    if (prima := rata.finanziamento.rate.filter(numero__lt=rata.numero, pagata=False).order_by("numero").first()):
+        raise ValidationError(f"Paga prima la rata {prima.numero} del {prima.data:%d/%m/%Y}.")
     if movimento is not None:
         from banca import abbina
         abbina.abbina_documento(movimento, rata, rata.importo, utente)
@@ -108,6 +112,8 @@ def annulla_pagamento(rata, utente=None):
     rata = RataFinanziamento.objects.select_for_update().select_related("finanziamento").get(pk=rata.pk)
     if not rata.pagata:
         return rata
+    if (dopo := rata.finanziamento.rate.filter(numero__gt=rata.numero, pagata=True).order_by("-numero").first()):
+        raise ValidationError(f"Annulla prima il pagamento della rata {dopo.numero}: le rate si riaprono dall'ultima.")
     if apps.is_installed("banca"):
         from banca import abbina
         for a in abbina.abbinamenti_di(rata):
@@ -131,7 +137,10 @@ def estingui(f, data, penale=Decimal(0), utente=None):
     pagate = list(f.rate.filter(pagata=True).order_by("numero"))
     residuo = f.capitale - sum((p.quota_capitale for p in pagate), Decimal(0))
     dall = pagate[-1].data if pagate else f.erogato_il
-    giorni = max((data - dall).days, 0)
+    if data < dall:
+        raise ValidationError(f"L'estinzione non può cadere prima del {dall:%d/%m/%Y} "
+                              + ("(l'ultima rata pagata)." if pagate else "(l'erogazione)."))
+    giorni = (data - dall).days
     interessi = _c(residuo * Decimal(f.tasso) / 100 * giorni / 365)
     penale = _c(penale or 0)
     f.rate.filter(pagata=False).delete()
@@ -146,7 +155,7 @@ def estingui(f, data, penale=Decimal(0), utente=None):
 
 def riepilogo(f, oggi=None):
     rate = list(f.rate.all())
-    oggi = oggi or datetime.date.today()
+    oggi = oggi or timezone.localdate()
     da_pagare = [r for r in rate if not r.pagata]
     return {"rate": rate, "pagate": len(rate) - len(da_pagare), "da_pagare": len(da_pagare),
             "residuo": f.debito_residuo(), "interessi_totali": sum((r.quota_interessi for r in rate), Decimal(0)),
