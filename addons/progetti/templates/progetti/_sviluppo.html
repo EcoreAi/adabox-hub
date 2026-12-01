@@ -1,10 +1,11 @@
 {% load progetti %}{% sprint_in_corso obj as sprint %}{% prossimi_rilasci obj as rilasci %}{% with b=obj.budget ms=obj.milestone.all %}
-{% if b or sprint or rilasci or ms %}
+{% if b or sprint or rilasci or ms or perms.progetti.add_sprint or perms.progetti.add_rilascio %}
 <section class="ui-card is-revealed ui-section">
   <div class="ui-card-head"><div class="ui-card-title">Pianificazione</div><div class="spacer"></div>
-    <a class="ui-btn ui-btn-ghost ui-btn-sm" href="{% url 'progetti:sprint_nuovo' %}?progetto={{ obj.pk }}">Nuovo sprint</a>
-    <a class="ui-btn ui-btn-ghost ui-btn-sm" href="{% url 'progetti:rilasci_nuovo' %}?progetto={{ obj.pk }}">Nuovo rilascio</a></div>
+    {% if perms.progetti.add_sprint %}<a class="ui-btn ui-btn-ghost ui-btn-sm" href="{% url 'progetti:sprint_nuovo' %}?progetto={{ obj.pk }}">Nuovo sprint</a>{% endif %}
+    {% if perms.progetti.add_rilascio %}<a class="ui-btn ui-btn-ghost ui-btn-sm" href="{% url 'progetti:rilasci_nuovo' %}?progetto={{ obj.pk }}">Nuovo rilascio</a>{% endif %}</div>
   <div class="ui-card-body">
+    {% if not b and not sprint and not rilasci and not ms %}<p class="ui-help" style="margin:0">Niente budget di ore, sprint, milestone o rilasci per ora.</p>{% endif %}
     {% if b %}
     <p><strong>Budget:</strong> {{ b.1|floatformat:"-2" }} ore su {{ b.0|floatformat:"-2" }} ({{ b.2 }}%){% if b.2 >= 100 %} <span class="ui-pill ui-pill-danger">superato</span>{% elif b.2 >= 80 %} <span class="ui-pill ui-pill-warn">quasi esaurito</span>{% endif %}
       · ore previste nei compiti {{ obj.ore_previste|floatformat:"-2" }}</p>
