@@ -177,6 +177,12 @@ def _chiudi_se_finita(distinta):
         distinta.save(update_fields=["stato"])
 
 
+def _in_altra_distinta(voce):
+    campo = "scadenza" if voce.scadenza_id else "scadenza_passiva"
+    return (VoceDistinta.objects.filter(**{campo: getattr(voce, f"{campo}_id")},
+                                        esito__in=(VoceDistinta.ATTESA, VoceDistinta.PAGATA)).exclude(pk=voce.pk).exists())
+
+
 @transaction.atomic
 def pagata(voce, data=None, utente=None):
     """Esito positivo: l'incasso sulla scadenza del cliente, o la scadenza del fornitore pagata."""
@@ -185,6 +191,8 @@ def pagata(voce, data=None, utente=None):
         return voce
     if voce.distinta.stato == Distinta.BOZZA:
         raise ValidationError("Presenta prima la distinta alla banca.")
+    if voce.esito == VoceDistinta.INSOLUTA and _in_altra_distinta(voce):
+        raise ValidationError("Dopo l'esito negativo la scadenza è entrata in un'altra distinta: segna l'esito lì.")
     # bonifici e SDD partono alla data della distinta (quella scritta nel file per la banca); ogni RiBa alla sua scadenza
     data = data or (voce.data if voce.distinta.tipo == Distinta.RIBA else voce.distinta.data)
     if voce.scadenza_id:

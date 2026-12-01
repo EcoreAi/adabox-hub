@@ -236,3 +236,19 @@ def test_la_data_dell_esito_e_quella_della_distinta_per_bonifici_e_quella_della_
     servizi.presenta(riba)
     servizi.pagata(riba.voci.get())
     assert Incasso.objects.get().data == attiva.data
+
+
+def test_una_scadenza_insoluta_rimessa_in_un_altra_distinta_non_si_incassa_dalla_vecchia(s):
+    CoordinateBancarie.objects.create(contatto=s["cliente"], iban=_iban("03069", "09606", "4242"), banca="Intesa Milano")
+    attiva = _attiva(s, "MP12")
+    prima = servizi.crea(s["azienda"], Distinta.RIBA, s["conto"], DOPODOMANI, [f"a{attiva.pk}"])
+    servizi.presenta(prima)
+    vecchia = prima.voci.get()
+    servizi.insoluta(vecchia)
+    seconda = servizi.crea(s["azienda"], Distinta.RIBA, s["conto"], DOPODOMANI, [f"a{attiva.pk}"])
+    servizi.presenta(seconda)
+    with pytest.raises(ValidationError):
+        servizi.pagata(vecchia)
+    assert not Incasso.objects.exists()
+    servizi.pagata(seconda.voci.get())                                    # si incassa da quella nuova
+    assert Incasso.objects.count() == 1
