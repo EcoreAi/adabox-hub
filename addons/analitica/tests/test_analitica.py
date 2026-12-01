@@ -138,3 +138,33 @@ def test_le_note_di_credito_dei_fornitori_oltre_i_costi_non_diventano_un_costo(s
                                       importo=Decimal("100"))
     operazioni.imputa(s["azienda"], fonti.per_chiave("passive"), [riga.pk], s["web"])
     assert operazioni.consuntivo(s["web"], OGGI.replace(day=1), OGGI)[RigaBudget.ACQUISTI] == Decimal("-100.00")
+
+
+def test_testi_e_link_dell_analitica(client, s):
+    """«Progetto» mostrava un numero; «Solo da imputare» nascondeva le righe imputate su un altro asse e il link del
+    report non diceva quale asse e periodo; «Imputa» delle schede non portava al documento; «crea il primo» compariva
+    a chi non può creare assi."""
+    from django.apps import apps
+    from django.contrib.auth.models import Permission
+    root = User.objects.create_superuser("root", "r@x.it", "x")
+    client.force_login(root)
+    if apps.is_installed("progetti"):
+        from progetti.models import Progetto
+        p = Progetto.objects.create(azienda=s["azienda"], nome="Sito Rossi")
+        Voce.objects.filter(pk=s["web"].pk).update(progetto_id=p.pk)
+        assert "Sito Rossi" in client.get(f"/analitica/voci/{s['web'].pk}/").content.decode()
+    altro = Asse.objects.create(azienda=s["azienda"], nome="Commessa")
+    operazioni.imputa(s["azienda"], s["fonte"], [s["r1"].pk], s["web"])        # r1 sul centro di costo, non sulla commessa
+    dal = OGGI.replace(day=1).isoformat()
+    html = client.get(f"/analitica/imputa/?fonte=fatture&senza=1&asse={altro.pk}&dal={dal}").content.decode()
+    assert "Sviluppo" in html and "Hosting" in html
+    report = client.get(f"/analitica/report/?asse={altro.pk}").content.decode()
+    assert f"asse={altro.pk}" in report and "fonte=fatture" in report
+    scheda = client.get(f"/fatturazione/fatture/{s['f'].pk}/").content.decode()
+    assert f"dal={s['f'].data.isoformat()}" in scheda
+    Imputazione.objects.all().delete()
+    Asse.objects.all().delete()
+    lettore = User.objects.create_user("lettore", "l@x.it", "x")
+    lettore.user_permissions.add(*Permission.objects.filter(content_type__app_label="analitica", codename__startswith="view_"))
+    client.force_login(User.objects.get(pk=lettore.pk))
+    assert "crea il primo" not in client.get("/analitica/report/").content.decode()

@@ -26,6 +26,15 @@ class VoceView(ModelView):
     form_layout = [("Voce", [("asse", "codice"), "nome", ("progetto_id", "attiva")])]
     ai_descrizione = "Le voci degli assi analitici: i centri di costo, le commesse e simili."
 
+    def col_progetto_id(self, obj):
+        """Il nome del progetto, non il suo numero."""
+        from django.apps import apps
+        if not obj.progetto_id or not apps.is_installed("progetti"):
+            return ""
+        from progetti.models import Progetto
+        return str(Progetto.objects.filter(pk=obj.progetto_id).first() or "")
+    col_progetto_id.short_description = "Progetto"
+
     def get_form_class(self, request=None):
         classe = super().get_form_class(request)
         azienda = getattr(request, "azienda", None)
