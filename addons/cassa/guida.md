@@ -78,12 +78,12 @@ descrizione e il dipendente in «Da o per chi». Questo movimento non si modific
 
 ## Chiedilo ad Ada {app: ai}
 
-Ada legge le casse, i movimenti di cassa e le chiusure che puoi vedere. Non chiude la cassa e non annulla le chiusure:
-quelle si fanno dalle loro pagine.
+Ada legge le casse, i movimenti di cassa e le chiusure che puoi vedere, e il saldo di oggi di ogni cassa attiva, lo
+stesso della scheda. Non chiude la cassa e non annulla le chiusure: quelle si fanno dalle loro pagine.
 
-> **Esempio.** «Quanto abbiamo speso in contanti questo mese?» · «Quali chiusure di cassa hanno avuto una
-> differenza?» · «Quali movimenti della piccola cassa non sono ancora chiusi?» · «Quanti rimborsi spese abbiamo
-> pagato in contanti quest'anno?»
+> **Esempio.** «Quanto c'è in cassa?» · «Quanto abbiamo speso in contanti questo mese?» · «Quali chiusure di cassa
+> hanno avuto una differenza?» · «Quali movimenti della piccola cassa non sono ancora chiusi?» · «Quanti rimborsi
+> spese abbiamo pagato in contanti quest'anno?»
 
 ### Farle registrare un movimento {funzione: ai.scritture} {permesso: cassa.add_movimentocassa}
 

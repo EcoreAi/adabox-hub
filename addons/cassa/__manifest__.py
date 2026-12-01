@@ -7,6 +7,7 @@
     "depends": ["fatturazione"],
     "min_core": "1.0",
     "application": True,
+    "misure": "cassa.misure",
     "icon": "cassa/icon.svg",
     "menu": [
         {"label": "Casse", "url_name": "cassa:casse_lista", "permission": "cassa.view_cassa"},
