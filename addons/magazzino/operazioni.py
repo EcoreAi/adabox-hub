@@ -69,7 +69,7 @@ def spedisci(consegna, utente=None):
     from . import qualita_merce
     mancano = qualita_merce.mancanti_per_spedire(consegna)
     if mancano:
-        raise ValidationError("Prima della spedizione mancano i controlli qualità: " + ", ".join(f"{c.punto} su {c.prodotto}" for c in mancano))
+        raise ValidationError(qualita_merce.errore_per_spedire(mancano))
     if not _negativa_ammessa(consegna.azienda):
         bisogno = {}
         for p in parti:

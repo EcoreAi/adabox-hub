@@ -138,6 +138,9 @@ def documento(request, tipo, pk):
         return redirect(dettaglio)
     if request.method == "POST":
         nuovo = None
+        if tipo == "consegna" and request.POST.get("chiudi") == "1":
+            from . import qualita_merce
+            qualita_merce.mancanti_per_spedire(doc)          # fuori dalla transazione: i controlli restano se si ferma
         try:
             with transaction.atomic():
                 if request.POST.get("residuo") == "1":

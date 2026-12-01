@@ -165,7 +165,8 @@ la trova, la nota di credito va fatta a mano dalla fattura.
    quarantena e nasce una [non conformità](url:magazzino:non-conformita_lista) verso il fornitore.
 
 I controlli «Prima della spedizione» nascono quando la consegna diventa «Pronta» o la spedisci: finché non sono
-superati, la consegna non parte.
+superati, la consegna non parte. Se ne respingi uno, sistema la merce e nella scheda del controllo premi «Rifai il
+controllo»: ne nasce uno nuovo da fare, e quello respinto resta nell'elenco.
 
 ## Chiedilo ad Ada {app: ai}
 
