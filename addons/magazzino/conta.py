@@ -24,6 +24,8 @@ def conta(request, pk):
                 inventari.approva(inv, request.user, request.POST.get("zero") == "1")
                 messages.success(request, "Inventario approvato: le differenze sono diventate rettifiche.")
             elif azione == "importa":
+                if not request.user.has_perm("magazzino.change_inventario"):
+                    raise ValidationError("Per importare il contato serve il permesso di modificare gli inventari.")
                 file = request.FILES.get("file")
                 if file is None:
                     raise ValidationError("Scegli il file da importare.")

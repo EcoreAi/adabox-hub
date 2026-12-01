@@ -3,7 +3,7 @@
 {% block app_content %}
 <div class="ui-pagehead">
   <div><h1>Giacenze{% if passato %} al {{ giorno|date:"d/m/Y" }}{% endif %}</h1><div class="sub">{{ righe|length }} prodotti{% if request.GET.sotto_scorta %} sotto scorta{% endif %}{% if not passato %} · previsto = giacenza + in arrivo − impegnato nelle consegne aperte{% endif %}</div></div>
-  <div class="ui-pagehead-actions">{% if csv %}<a class="ui-btn ui-btn-secondary" href="?{{ request.GET.urlencode }}&formato=csv">Esporta CSV</a> {% endif %}<a class="ui-btn ui-btn-primary" href="{% url 'magazzino:movimenti_nuovo' %}"><svg><use href="#icon-plus"/></svg> Rettifica</a></div>
+  <div class="ui-pagehead-actions">{% if csv %}<a class="ui-btn ui-btn-secondary" href="?{{ request.GET.urlencode }}&formato=csv">Esporta CSV</a> {% endif %}{% if perms.magazzino.add_movimento %}<a class="ui-btn ui-btn-primary" href="{% url 'magazzino:movimenti_nuovo' %}"><svg><use href="#icon-plus"/></svg> Rettifica</a>{% endif %}</div>
 </div>
 <div class="ui-card is-revealed">
   <form class="ui-filtri" method="get">

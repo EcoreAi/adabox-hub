@@ -121,3 +121,17 @@ def test_pagine_e_pacchetto(client, s):
     richiesta = type("R", (), {"user": root, "azienda": s["azienda"]})()
     file = dict(differenze_inventario(richiesta, 2026, 11, []))
     assert "-100,00" in file["magazzino/differenze-inventario.csv"].decode("utf-8-sig")
+
+
+def test_l_import_del_contato_vuole_il_permesso_di_scrivere(client, s):
+    """Chi ha solo la lettura degli inventari poteva importare il contato con una richiesta diretta: il modulo sulla
+    pagina compariva solo a chi può scrivere, ma il controllo sul server mancava."""
+    from django.contrib.auth.models import Permission
+    inv = Inventario.objects.create(azienda=s["azienda"], magazzino=s["magazzino"])
+    lettore = User.objects.create_user("lettore", "l@x.it", "x")
+    lettore.user_permissions.add(Permission.objects.get(codename="view_inventario"))
+    lettore.profilo.aziende.set([s["azienda"]])
+    client.force_login(User.objects.get(pk=lettore.pk))
+    csv = SimpleUploadedFile("conta.csv", b"8000000000024;7\n")
+    client.post(f"/magazzino/inventari/{inv.pk}/conta/", {"azione": "importa", "file": csv})
+    assert not inv.righe.filter(contato__isnull=False).exists()
