@@ -72,13 +72,20 @@ class RigaOreView(ModelView):
 
         def __init__(form, *args, **kwargs):
             base.__init__(form, *args, **kwargs)
+            if form.instance.utente_id is None:              # prima dei controlli: il limite di 24 ore guarda l'utente
+                form.instance.utente = user
             if "progetto" in form.fields:
                 form.fields["progetto"].queryset = form.fields["progetto"].queryset.filter(pk__in=progetti)
             if "compito" in form.fields:
                 form.fields["compito"].queryset = Compito.objects.filter(progetto__in=progetti, azienda=request.azienda)
             if not vede_tutte(user):
                 form.fields.pop("utente", None)            # si registra solo per sé
-        return type(base)(base.__name__, (base,), {"__init__": __init__, "__module__": base.__module__})
+
+        def clean_utente(form):
+            return form.cleaned_data.get("utente") or user   # vuoto vuol dire sé: anche per il limite di 24 ore
+
+        return type(base)(base.__name__, (base,), {"__init__": __init__, "clean_utente": clean_utente,
+                                                   "__module__": base.__module__})
 
     def save_model(self, request, obj, form, change):
         if obj.utente_id is None:
