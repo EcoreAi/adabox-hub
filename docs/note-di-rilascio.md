@@ -5,6 +5,18 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-01
 
+- **Operazioni della contabilità che mancavano** — SDI 1.5.3, IVA 1.0.4, Banca 1.4.5, Pagamenti online 1.1.4, Distinte
+  di pagamento 1.0.5 (`min_core` 1.21). Nessuna migrazione; ricaricare gunicorn (cambiano template).
+  - **SDI**: una fattura ricevuta «Contestata» si rimette da verificare; a scadenza pagata del tutto «Vedi o annulla i
+    pagamenti» apre la pagina con «Annulla»; annullare nel periodo chiuso dà un messaggio, non un errore; un invio
+    «Pronta da caricare» non ancora caricato si annulla con «Non l'ho caricata: annulla» e la fattura si reinvia.
+  - **IVA**: «Riapri» toglie anche la data del versamento.
+  - **Banca**: la scheda di un movimento classificato dice come è stato classificato e «Ripristina» lo riporta da
+    abbinare.
+  - **Pagamenti online**: «Chiedi al fornitore com'è andato» ricontrolla un pagamento «In corso».
+  - **Distinte**: «Segna come presentata» solo se il file per la banca si genera; i bonifici usano anche l'IBAN delle
+    condizioni del fornitore negli Acquisti; la data di addebito degli SDD vuole il primo giorno lavorativo dopo oggi.
+
 - **Calcoli della contabilità, secondo gruppo** — Pagamenti online 1.1.3, Contratti ricorrenti 1.0.4, SDI 1.5.2,
   Analitica 1.0.4 (nessuna migrazione).
   - **Pagamenti online**: un pagamento «Pagato» non si elimina (l'incasso resterebbe sulla fattura); i pagamenti non
