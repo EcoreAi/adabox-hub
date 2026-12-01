@@ -62,3 +62,41 @@ def test_scadenze(dati):
 def test_viste(client, superuser, dati):
     assert "IVA 22%" in client.get("/fiscale/aliquote/").content.decode()
     assert "30-60 giorni" in client.get("/fiscale/termini/").content.decode()
+
+
+@pytest.mark.parametrize("rate", [
+    [{"giorni": 30}, {"giorni": 60, "percentuale": 100}],          # senza percentuale: si fermava all'emissione
+    [{"giorni": 30, "percentuale": "metà"}, {"giorni": 60, "percentuale": 50}],
+    [{"giorni": 30, "percentuale": -10}, {"giorni": 60, "percentuale": 110}],
+])
+def test_rate_scritte_male(db, rate):
+    with pytest.raises(ValidationError):
+        TerminePagamento(nome="Strano", rate=rate).full_clean()
+
+
+def test_aliquota_e_termine_gia_usati(dati, client, superuser):
+    """Un'aliquota già usata non cambia percentuale, natura o esigibilità (il registro IVA rilegge le fatture emesse);
+    un termine già usato non si elimina (le fatture perderebbero il loro pagamento)."""
+    from contatti.models import Contatto
+    from core.models import Azienda
+    from fatturazione.models import Fattura
+    import prodotti
+    from prodotti.models import Prodotto
+    call_command("loaddata", str(Path(prodotti.__file__).parent / "data" / "iniziali.json"), verbosity=0)
+    azienda = Azienda.objects.get(pk=1)
+    usata = AliquotaIva.objects.get(codice="10")
+    Prodotto.objects.create(azienda=azienda, nome="Libro", aliquota_iva=usata)
+    usata.percentuale = Decimal("12")
+    with pytest.raises(ValidationError):
+        usata.full_clean()
+    usata.refresh_from_db()
+    usata.descrizione = "IVA 10% (testo nuovo)"
+    usata.full_clean()                                                  # la descrizione sì
+    libera = AliquotaIva.objects.get(codice="4")
+    libera.percentuale = Decimal("5")
+    libera.full_clean()                                                 # non usata: si cambia
+    termine = TerminePagamento.objects.get(nome__icontains="30-60")
+    Fattura.objects.create(azienda=azienda, cliente=Contatto.objects.create(azienda=azienda, nome="Rossi", cliente=True),
+                           termine_pagamento=termine)
+    client.post(f"/fiscale/termini/{termine.pk}/elimina/")
+    assert TerminePagamento.objects.filter(pk=termine.pk).exists()

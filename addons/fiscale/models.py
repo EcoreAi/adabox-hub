@@ -29,6 +29,15 @@ NATURE = [
 ]
 
 
+def in_uso(obj):
+    """Vero se un altro record (di qualsiasi modulo installato) punta a `obj`: un prodotto, una riga, una fattura…"""
+    for rel in obj._meta.related_objects:
+        if rel.one_to_many or rel.one_to_one:
+            if rel.related_model._default_manager.filter(**{rel.field.name: obj}).exists():
+                return True
+    return False
+
+
 class AliquotaIva(models.Model):
     IMMEDIATA, DIFFERITA, SCISSIONE = "I", "D", "S"
     codice = models.CharField("codice", max_length=10, unique=True, help_text="es. 22, 10, N4")
@@ -50,7 +59,15 @@ class AliquotaIva(models.Model):
     def __str__(self):
         return self.descrizione
 
+    BLOCCATI = ("percentuale", "natura", "esigibilita")       # i documenti già fatti li rileggono (registro IVA, XML)
+
     def clean(self):
+        if self.pk and in_uso(self):
+            prima = AliquotaIva.objects.filter(pk=self.pk).values(*self.BLOCCATI).first() or {}
+            cambiati = [c for c in self.BLOCCATI if c in prima and prima[c] != getattr(self, c)]
+            if cambiati:
+                raise ValidationError({c: "L'aliquota è già usata da prodotti o documenti: non si cambia. Crea un'aliquota "
+                                          "nuova, con un codice nuovo." for c in cambiati})
         if self.percentuale is not None and self.percentuale < 0:
             raise ValidationError({"percentuale": "La percentuale non può essere negativa."})
         if self.percentuale == 0 and not self.natura:
@@ -88,6 +105,12 @@ class TerminePagamento(models.Model):
         for r in self.rate:
             if not isinstance(r, dict) or not isinstance(r.get("giorni"), int) or r["giorni"] < 0:
                 raise ValidationError({"rate": f"Rata non valida: {r!r} (servono giorni ≥ 0 e percentuale)."})
-            totale += Decimal(str(r.get("percentuale", 0)))
+            try:
+                percentuale = Decimal(str(r["percentuale"]))
+            except (KeyError, ArithmeticError, ValueError):
+                percentuale = None
+            if percentuale is None or not percentuale.is_finite() or percentuale <= 0:
+                raise ValidationError({"rate": f"Rata non valida: {r!r} (la percentuale è un numero sopra lo zero)."})
+            totale += percentuale
         if totale != 100:
             raise ValidationError({"rate": f"Le percentuali delle rate sommano a {totale}, non a 100."})

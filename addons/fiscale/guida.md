@@ -50,14 +50,14 @@ senza IVA. Non cambiargli codice.
 
 ### Quando un'aliquota cambia {permesso: fiscale.add_aliquotaiva}
 
-Non cambiare la percentuale di un'aliquota già usata: le fatture già fatte la leggono ancora, e il registro IVA le
-ricalcolerebbe con la percentuale nuova. Crea un'aliquota nuova, con un codice nuovo, e sceglila sui prodotti e sui
-documenti da quel momento in poi. Un'aliquota già usata da un prodotto o da un documento non si elimina.
+Un'aliquota già usata da un prodotto o da un documento non cambia percentuale, natura ed esigibilità, e non si
+elimina: le fatture già fatte la leggono ancora, e il registro IVA le ricalcolerebbe. Crea un'aliquota nuova, con un
+codice nuovo, e sceglila sui prodotti e sui documenti da quel momento in poi. Descrizione, riferimento normativo e
+«Attiva» invece si cambiano.
 
 Per i termini è diverso: le scadenze nascono quando la fattura viene emessa, quindi cambiare le rate di un termine
-vale per le fatture emesse dopo; quelle già emesse tengono le loro scadenze. Un termine invece si può eliminare anche
-se è usato, e allora sparisce dal «Pagamento» di tutti i documenti che lo avevano: prima di eliminarlo, controlla dove
-si usa.
+vale per le fatture emesse dopo; quelle già emesse tengono le loro scadenze. Un termine già usato da documenti o
+contratti non si elimina.
 
 #### Con la Fatturazione {app: fatturazione}
 
