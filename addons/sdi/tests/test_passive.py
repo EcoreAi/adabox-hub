@@ -255,3 +255,33 @@ def test_le_righe_di_una_fattura_ricevuta_non_si_modificano(client, superuser, x
     assert RigaPassiva.objects.get(pk=riga.pk).descrizione == "Toner"
     assert "Cambiata a mano" not in client.get(f"/sdi/passive/{fattura.pk}/modifica/").content.decode()
     assert 'name="righe0-TOTAL_FORMS"' not in client.get(f"/sdi/passive/{fattura.pk}/modifica/").content.decode()
+
+
+def test_contestata_si_rimette_da_verificare(client, superuser, xml_fornitore):
+    _, nome, xml, _ = xml_fornitore
+    _, fattura = ricezione.ricevi(nome, xml)
+    client.post(f"/sdi/passive/{fattura.pk}/bottone/contesta/")
+    client.post(f"/sdi/passive/{fattura.pk}/bottone/riapri/")
+    fattura.refresh_from_db()
+    assert fattura.stato == FatturaPassiva.DA_VERIFICARE
+
+
+def test_un_pagamento_si_annulla_anche_a_scadenza_pagata_e_il_periodo_chiuso_non_da_errore(client, superuser,
+                                                                                          xml_fornitore):
+    """Una scadenza pagata del tutto non aveva più pulsanti, e la pagina con «Annulla» era raggiungibile solo da lì;
+    annullare un pagamento nel periodo chiuso dava errore 500."""
+    noi, nome, xml, _ = xml_fornitore
+    _, fattura = ricezione.ricevi(nome, xml)
+    s = fattura.scadenze.order_by("data").first()
+    client.post(f"/sdi/pagamenti/{s.pk}/bottone/paga/")
+    s.refresh_from_db()
+    assert s.pagata and "Vedi o annulla i pagamenti" in client.get(f"/sdi/pagamenti/{s.pk}/").content.decode()
+    assert client.post(f"/sdi/pagamenti/{s.pk}/bottone/pagamenti/").url == f"/sdi/pagamenti/{s.pk}/registra/"
+    pagamento = s.pagamenti.get()
+    Azienda.objects.filter(pk=noi.pk).update(chiuso_fino_al=pagamento.data)
+    r = client.post(f"/sdi/pagamenti/{s.pk}/registra/", {"annulla": pagamento.pk}, follow=True)
+    assert r.status_code == 200 and "periodo è chiuso" in r.content.decode()
+    Azienda.objects.filter(pk=noi.pk).update(chiuso_fino_al=None)
+    client.post(f"/sdi/pagamenti/{s.pk}/registra/", {"annulla": pagamento.pk})
+    s.refresh_from_db()
+    assert not s.pagata

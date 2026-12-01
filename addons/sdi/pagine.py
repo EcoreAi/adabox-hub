@@ -50,6 +50,17 @@ def xml(request, pk):
 
 @post_con_accesso
 @permission_required("sdi.add_trasmissione", raise_exception=True)
+def annulla_pronta(request, pk):
+    """Un invio «Pronta da caricare» non ancora caricato sul portale: si annulla e si può rifare."""
+    t = _trasmissione(request, pk)
+    if t.stato == Trasmissione.PRONTA:
+        servizi.annulla_pronta(t, request.user)
+        messages.success(request, f"{t.nome_file} annullato: correggi la fattura e premi «Reinvia allo SDI».")
+    return _alla_fattura(t.fattura)
+
+
+@post_con_accesso
+@permission_required("sdi.add_trasmissione", raise_exception=True)
 def caricata(request, pk):
     t = _trasmissione(request, pk)
     if t.stato == Trasmissione.PRONTA:
@@ -199,8 +210,12 @@ def pagamento_passivo(request, pk):
             if hasattr(p, "da_banca"):
                 messages.error(request, "Questo pagamento viene da un movimento della banca: annullalo da lì.")
             else:
-                passive.annulla_pagamento(p)
-                messages.success(request, "Pagamento annullato.")
+                try:
+                    passive.annulla_pagamento(p)
+                except ValidationError as e:                   # il periodo chiuso, per esempio
+                    messages.error(request, " ".join(e.messages))
+                else:
+                    messages.success(request, "Pagamento annullato.")
             return redirect("sdi:pagamento_passivo", pk=s.pk)
         try:
             importo = Decimal(request.POST.get("importo", "").replace(",", "."))

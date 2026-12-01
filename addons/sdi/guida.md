@@ -47,7 +47,8 @@ Nella [Dashboard](url:core:dashboard) il riquadro dello SDI conta, tra l'altro, 
    in cima alla pagina e la fattura non parte.
 3. Con il canale PEC la fattura parte dalla casella PEC dell'azienda ed è «Inviata, in attesa».
 4. Con il canale manuale è «Pronta da caricare»: premi «XML» per scaricare il file, caricalo sul portale «Fatture e
-   Corrispettivi» e poi premi «Segna come caricata sul portale». Diventa «Inviata, in attesa».
+   Corrispettivi» e poi premi «Segna come caricata sul portale». Diventa «Inviata, in attesa». Ti accorgi di un errore
+   prima di caricarla? Premi «Non l'ho caricata: annulla», correggi la fattura e premi «Reinvia allo SDI».
 5. Ogni notifica dello SDI aggiorna lo stato, per esempio a «Consegnata», e lascia una nota tra i messaggi della
    fattura.
 
@@ -91,7 +92,7 @@ Le scadenze vengono dai dati di pagamento della fattura; se non ce ne sono, ne n
 3. Premi «Registra»: la fattura diventa «Registrata», con la data di oggi in «Registrata il», ed entra nel registro
    acquisti di quel mese.
 4. Se la fattura non va, premi «Contesta»: diventa «Contestata» e resta fuori dal registro. Chiedi al fornitore una
-   nota di credito.
+   nota di credito. Contestata per sbaglio? «Rimetti da verificare» la riporta indietro.
 
 Più fatture insieme: selezionale nella lista e premi «Registra». Si registrano solo quelle «Da verificare».
 «Modifica» serve a scrivere le «Note» della fattura.
@@ -120,7 +121,7 @@ cui la fattura è registrata.
 
 Più scadenze insieme: selezionale nella lista e premi «Segna pagate»: ognuna si chiude per tutto il residuo, con la
 data di oggi. Non si paga più del residuo. Un pagamento sbagliato si toglie con «Annulla», nella pagina di «Pagamento
-parziale o abbuono»; quando la scadenza è pagata del tutto, però, nella sua scheda i pulsanti non ci sono più.
+parziale o abbuono»; quando la scadenza è pagata del tutto, la stessa pagina si apre con «Vedi o annulla i pagamenti».
 
 #### Dall'estratto conto {app: banca}
 

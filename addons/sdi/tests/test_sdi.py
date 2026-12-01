@@ -259,3 +259,16 @@ def test_gli_indirizzi_della_pec_sono_segreti_e_quelli_in_chiaro_si_cifrano(scen
     vecchio.refresh_from_db()
     assert "password" not in vecchio.valore
     assert parametri.leggi("sdi.pec_imap", azienda) == "imaps://utente:password@imaps.pec.esempio.it:993/INBOX"
+
+
+def test_un_invio_pronta_da_caricare_si_rifa_se_non_e_stato_caricato(client, superuser, scena):
+    """Ci si accorge di un errore prima di caricare l'XML sul portale: si annulla e si rifà, con un progressivo nuovo."""
+    _, cliente, f = scena
+    client.post(f"/sdi/invia/{f.pk}/")
+    t = Trasmissione.objects.get()
+    assert t.stato == "pronta"
+    client.post(f"/sdi/trasmissione/{t.pk}/annulla/")
+    t.refresh_from_db()
+    assert t.stato == Trasmissione.ERRORE and servizi.puo_inviare(f)
+    client.post(f"/sdi/invia/{f.pk}/")
+    assert Trasmissione.objects.count() == 2 and Trasmissione.objects.latest("pk").nome_file != t.nome_file

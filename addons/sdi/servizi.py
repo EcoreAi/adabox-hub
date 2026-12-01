@@ -52,6 +52,16 @@ def invia(fattura, utente=None, canale=None):
     return t, messaggio
 
 
+def annulla_pronta(trasmissione, utente=None):
+    """Canale manuale, prima di caricare l'XML sul portale: l'invio si chiude come errore (resta nello storico, con il
+    motivo) e la fattura si può reinviare con un file nuovo."""
+    trasmissione.stato = Trasmissione.ERRORE
+    trasmissione.errori = [{"codice": "", "descrizione": "Annullato prima di caricarlo sul portale."}]
+    trasmissione.save(update_fields=["stato", "errori"])
+    chatter.scrivi(trasmissione.fattura, utente, f"{trasmissione.nome_file} annullato prima di caricarlo sul portale.",
+                   tipo="nota")
+
+
 def segna_caricata(trasmissione, utente=None):
     """Canale manuale: l'XML è stato caricato sul portale; da qui si attende la notifica."""
     from django.utils import timezone

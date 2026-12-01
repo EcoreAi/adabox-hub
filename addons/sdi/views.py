@@ -96,7 +96,7 @@ class FatturaPassivaView(ModelView):
              "per": ["data:mese", "fornitore"]}
     chatter = True
     tracked_fields = ["stato", "note"]
-    buttons = ["registra", "forza", "contesta", "scarica"]
+    buttons = ["registra", "forza", "contesta", "riapri", "scarica"]
     actions = ["registra_selezionate"]
 
     def col_totale(self, obj):
@@ -120,7 +120,8 @@ class FatturaPassivaView(ModelView):
         return voci + [("IVA", euro(obj.imposta)), ("Totale", euro(obj.totale))]
 
     def get_buttons(self, request, obj):
-        ammessi = {"scarica"} | ({"registra", "forza", "contesta"} if obj.stato == FatturaPassiva.DA_VERIFICARE else set())
+        ammessi = {"scarica"} | ({"registra", "forza", "contesta"} if obj.stato == FatturaPassiva.DA_VERIFICARE else
+                                 {"riapri"} if obj.stato == FatturaPassiva.CONTESTATA else set())
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in ammessi]
 
     def registra(self, request, obj):
@@ -146,7 +147,14 @@ class FatturaPassivaView(ModelView):
         obj.save(update_fields=["stato"])
         return "Fattura segnata come contestata: chiedi al fornitore una nota di credito."
     contesta.short_description = "Contesta"
-    contesta.rischio = "irreversibile"
+
+    def riapri(self, request, obj):
+        obj.stato = FatturaPassiva.DA_VERIFICARE
+        obj.save(update_fields=["stato"])
+        from core import chatter
+        chatter.scrivi(obj, request.user, "Contestazione tolta: la fattura è di nuovo da verificare.", tipo="nota")
+        return "La fattura è di nuovo da verificare: registrala o contestala."
+    riapri.short_description = "Rimetti da verificare"
 
     def scarica(self, request, obj):
         return redirect(reverse("sdi:originale", args=[obj.pk]))
@@ -181,7 +189,7 @@ class ScadenzaPassivaView(ModelView):
     list_sum = ["importo"]
     list_group_by = ["pagata", "data:mese"]
     actions = ["paga_selezionate"]
-    buttons = ["paga", "registra"]
+    buttons = ["paga", "registra", "pagamenti"]
     chatter = True
     tracked_fields = ["pagata"]
 
@@ -209,7 +217,14 @@ class ScadenzaPassivaView(ModelView):
         return False
 
     def get_buttons(self, request, obj):
-        return [] if obj.pagata else super().get_buttons(request, obj)
+        # pagata del tutto: resta la pagina dei pagamenti, con «Annulla» per quello sbagliato
+        ammessi = ({"pagamenti"} if obj.pagamenti.exists() else set()) if obj.pagata else {"paga", "registra"}
+        return [(n, e) for n, e in super().get_buttons(request, obj) if n in ammessi]
+
+    def pagamenti(self, request, obj):
+        return redirect("sdi:pagamento_passivo", pk=obj.pk)
+    pagamenti.short_description = "Vedi o annulla i pagamenti"
+    pagamenti.ai = False
 
     def paga(self, request, obj):
         residuo = obj.residuo

@@ -8,7 +8,8 @@
       <span class="ui-pill {% if t.stato == 'consegnata' or t.stato == 'accettata' or t.stato == 'decorsa' %}ui-pill-ok{% elif t.stato == 'scartata' or t.stato == 'rifiutata' or t.stato == 'errore' %}ui-pill-danger{% elif t.stato == 'mancata' %}ui-pill-warn{% else %}ui-pill-info{% endif %}">{{ t.get_stato_display }}</span>
       <span class="ui-allegato-info">{{ t.canale }}{% if t.identificativo_sdi %} · SDI {{ t.identificativo_sdi }}{% endif %}{% if t.inviata_il %} · {{ t.inviata_il|date:"d/m/Y H:i" }}{% endif %}</span>
       <a class="ui-btn ui-btn-ghost ui-btn-sm" href="{% url 'sdi:xml' t.pk %}">XML</a>
-      {% if t.stato == "pronta" and perms.sdi.add_trasmissione %}<form method="post" action="{% url 'sdi:caricata' t.pk %}" style="display:inline">{% csrf_token %}<button class="ui-btn ui-btn-secondary ui-btn-sm" type="submit">Segna come caricata sul portale</button></form>{% endif %}
+      {% if t.stato == "pronta" and perms.sdi.add_trasmissione %}<form method="post" action="{% url 'sdi:caricata' t.pk %}" style="display:inline">{% csrf_token %}<button class="ui-btn ui-btn-secondary ui-btn-sm" type="submit">Segna come caricata sul portale</button></form>
+        <form method="post" action="{% url 'sdi:annulla_pronta' t.pk %}" style="display:inline">{% csrf_token %}<button class="ui-btn ui-btn-ghost ui-btn-sm" type="submit">Non l'ho caricata: annulla</button></form>{% endif %}
     </div>
     {% for e in t.errori %}<p class="ui-form-error">{{ e.codice }}: {{ e.descrizione }}{% if e.suggerimento %} — {{ e.suggerimento }}{% endif %}</p>{% endfor %}
     {% for n in t.notifiche.all %}<p class="ui-help">{{ n.get_tipo_display }} · {{ n.ricevuta_il|date:"d/m/Y H:i" }}</p>{% endfor %}
