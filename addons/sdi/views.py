@@ -106,6 +106,10 @@ class FatturaPassivaView(ModelView):
     def has_add_permission(self, request):
         return False                                   # arrivano dallo SDI o da «Carica file dello SDI»
 
+    def formsets(self, request, obj, data=None, files=None):
+        # le righe vengono dall'XML del fornitore: nel dettaglio si leggono, nel form non si cambiano
+        return []
+
     def has_delete_permission(self, request, obj=None):
         # una registrata è nel registro acquisti, con scadenze e pagamenti: si elimina solo prima, o se contestata
         return super().has_delete_permission(request, obj) and (obj is None or obj.stato != FatturaPassiva.REGISTRATA)
