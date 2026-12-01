@@ -10,7 +10,7 @@
     "icon": "pagamenti/icon.svg",
     "menu": [
         {"label": "Pagamenti", "url_name": "pagamenti:pagamenti_lista", "permission": "pagamenti.view_pagamento"},
-        {"label": "Fornitori", "url_name": "pagamenti:fornitori_lista", "permission": "pagamenti.change_fornitorepagamento"},
+        {"label": "Fornitori", "url_name": "pagamenti:fornitori_lista", "permission": "pagamenti.view_fornitorepagamento"},
     ],
     "groups": {
         "Pagamenti / Amministrazione": ["pagamenti.view_pagamento", "pagamenti.view_fornitorepagamento"],

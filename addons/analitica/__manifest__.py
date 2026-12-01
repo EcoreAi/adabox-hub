@@ -13,7 +13,7 @@
         {"label": "Imputa le righe", "url_name": "analitica:imputa", "permission": "analitica.add_imputazione"},
         {"label": "Budget", "url_name": "analitica:budget_lista", "permission": "analitica.view_budget"},
         {"label": "Voci", "url_name": "analitica:voci_lista", "permission": "analitica.view_voce"},
-        {"label": "Assi", "url_name": "analitica:assi_lista", "permission": "analitica.change_asse"},
+        {"label": "Assi", "url_name": "analitica:assi_lista", "permission": "analitica.view_asse"},
         {"label": "Modelli di ripartizione", "url_name": "analitica:modelli_lista", "permission": "analitica.view_modelloripartizione"},
     ],
     "groups": {
