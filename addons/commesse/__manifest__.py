@@ -1,7 +1,7 @@
 {
     "name": "Commesse",
     "summary": "Dalle ore alla fattura: tariffe e costi, ore sui ticket, monte ore dei contratti, redditività dei progetti",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Servizi",
     "depends": ["timesheet", "fatturazione", "assistenza"],
