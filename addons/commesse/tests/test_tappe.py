@@ -113,3 +113,43 @@ def test_a_corpo_i_ricavi_contano_anche_cio_che_resta_da_fatturare(client, scena
     client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
     html = client.get(f"/progetti/progetti/{scena['progetto'].pk}/").content.decode()
     assert "Da fatturare 10000,00 €" in html and "(0 h)" not in html     # a corpo niente ore da fatturare
+
+
+def test_niente_fatture_da_zero_o_negative(scena):  # noqa: F811
+    """Una tappa in percentuale con «Importo a corpo» a 0 valeva 0 e «Completata: fattura» creava una fattura da 0 €;
+    importi negativi passavano sia nelle tappe sia nell'importo a corpo."""
+    c = scena["condizioni"]
+    with pytest.raises(ValidationError):
+        Tappa(condizioni=c, nome="Negativa", importo=D(-100)).full_clean()
+    with pytest.raises(ValidationError):
+        Tappa(condizioni=c, nome="Zero", importo=D(0)).full_clean()
+    c.importo_corpo = D(-1)
+    with pytest.raises(ValidationError):
+        c.full_clean()
+    c.tipo, c.importo_corpo = Condizioni.CORPO, D(0)
+    with pytest.raises(ValidationError, match="valore del progetto"):
+        c.full_clean()
+    c.tipo = Condizioni.TAPPE
+    c.save()
+    zero = Tappa.objects.create(condizioni=c, nome="Analisi", percentuale=D(30))      # 30% di 0
+    with pytest.raises(ValidationError, match="0"):
+        operazioni.completa_tappa(zero)
+    assert not Fattura.objects.exists()
+
+
+def test_le_tappe_oltre_il_valore_si_fermano_quando_si_salvano(client, scena):  # noqa: F811
+    """La somma delle tappe si controllava solo fatturando, e da lì bloccava ogni tappa: ora si controlla quando si
+    salvano le condizioni."""
+    c = scena["condizioni"]
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    dati = {"progetto": scena["progetto"].pk, "tipo": "tappe", "tariffa": "0", "importo_corpo": "10000",
+            "righe0-TOTAL_FORMS": "0", "righe0-INITIAL_FORMS": "0",
+            "righe1-TOTAL_FORMS": "2", "righe1-INITIAL_FORMS": "0",
+            "righe1-0-nome": "Analisi", "righe1-0-percentuale": "60",
+            "righe1-1-nome": "Rilascio", "righe1-1-importo": "5000"}
+    r = client.post(f"/commesse/condizioni/{c.pk}/modifica/", dati)
+    assert r.status_code == 200 and "più del valore del progetto" in r.content.decode()
+    assert not Tappa.objects.exists()
+    dati["righe1-1-importo"] = "4000"
+    assert client.post(f"/commesse/condizioni/{c.pk}/modifica/", dati).status_code == 302
+    assert Tappa.objects.count() == 2

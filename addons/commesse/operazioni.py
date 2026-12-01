@@ -249,6 +249,9 @@ def completa_tappa(tappa, utente=None):
     if tappa.fattura_id and tappa.fattura.stato != Fattura.ANNULLATA:
         raise ValidationError(f"La tappa ha già la {tappa.fattura}.")
     controlla_tappe(condizioni)
+    if tappa.valore <= 0:
+        raise ValidationError(f"La tappa «{tappa.nome}» vale {tappa.valore:.2f} €: indica l'«Importo a corpo (€)» del "
+                              "progetto o l'importo della tappa.")
     progetto = condizioni.progetto
     fattura = _fattura_progetto(progetto, condizioni, f"{progetto.nome}: {tappa.nome}", tappa.valore)
     tappa.completata_il, tappa.fattura = timezone.localdate(), fattura

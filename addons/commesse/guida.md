@@ -78,8 +78,9 @@ una consegna (milestone) o uno stato di avanzamento lavori (SAL).
 3. Premi «Completata: fattura» sulla riga della tappa. Nasce la fattura in bozza e nei messaggi del progetto resta una
    nota. Controllala ed emettila.
 
-Ogni tappa si fattura una volta sola: se la sua fattura si annulla, il pulsante ricompare. Se le tappe insieme valgono
-più dell'«Importo a corpo (€)», AdaBox non fattura e te lo dice: correggi le tappe nelle condizioni.
+Ogni tappa si fattura una volta sola: se la sua fattura si annulla, il pulsante ricompare. Le tappe insieme non possono
+valere più dell'«Importo a corpo (€)», e quelle in percentuale lo vogliono: se no le condizioni non si salvano e il
+messaggio dice che cosa correggere. Una tappa da 0 € non si fattura.
 
 > **Esempio.** Progetto da 20.000 €: «Analisi consegnata» al 30% e «Rilascio» al 70%. Consegnata l'analisi, premi
 > «Completata: fattura» e nasce la fattura da 6.000 €.
