@@ -49,8 +49,8 @@ nascono già con la frase.
 ### Controllare com'è andato un pagamento {permesso: pagamenti.view_pagamento}
 
 1. Apri [Pagamenti](url:pagamenti:pagamenti_lista) e, se serve, filtra per «Stato» o cerca il numero della fattura.
-2. **Pagato**: l'incasso è già sulla fattura, con metodo «Carta» e nel riferimento il nome del fornitore. Lo trovi
-   anche in [Incassi](url:fatturazione:incassi_lista).
+2. **Pagato**: l'incasso è già sulla fattura, con metodo «Carta» (o «PayPal») e nel riferimento il nome del
+   fornitore. Lo trovi anche in [Incassi](url:fatturazione:incassi_lista).
 3. **In corso**: il cliente ha aperto la pagina di pagamento, ma il fornitore non ha confermato: per esempio ha
    annullato o ha chiuso la pagina. In AdaBox non c'è nessun incasso.
 4. **Non riuscito**: la pagina di pagamento non è partita. Apri il pagamento: nella «Nota» c'è l'errore del

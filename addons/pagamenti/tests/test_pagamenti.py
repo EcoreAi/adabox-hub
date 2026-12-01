@@ -213,6 +213,7 @@ def test_paypal_ordine_cattura_al_ritorno(client, s, paypal):
     f.refresh_from_db()
     incasso = Incasso.objects.get(scadenza__fattura=f)
     assert f.residuo == 0 and "CAP9" in incasso.riferimento and Pagamento.objects.get().riferimento == "CAP9"
+    assert incasso.metodo == "paypal" and incasso.get_metodo_display() == "PayPal"      # non «Carta»
 
 
 def test_paypal_webhook_verificato(client, s, paypal):

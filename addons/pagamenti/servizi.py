@@ -70,7 +70,8 @@ def conferma(pagamento, riferimento=""):
     fattura = pagamento.fattura
     importo = min(pagamento.importo, fattura.residuo)
     if importo > Decimal(0):
-        fatture.incassa_fattura(fattura, importo, metodo="carta", riferimento=f"{pagamento.fornitore or 'online'} {riferimento}"[:120])
+        metodo = "paypal" if pagamento.fornitore and pagamento.fornitore.tipo == FornitorePagamento.PAYPAL else "carta"
+        fatture.incassa_fattura(fattura, importo, metodo=metodo, riferimento=f"{pagamento.fornitore or 'online'} {riferimento}"[:120])
         if importo < pagamento.importo:
             pagamento.nota = f"Pagati {pagamento.importo} €, ne restavano {importo}: il resto è da rimborsare."
     else:

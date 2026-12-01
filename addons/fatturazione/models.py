@@ -342,8 +342,8 @@ class Incasso(models.Model):
     INCASSO, COMPENSAZIONE, ABBUONO, CREDITO = "incasso", "compensazione", "abbuono", "credito"
     TIPI = [(INCASSO, "Incasso"), (COMPENSAZIONE, "Compensazione con nota di credito"), (ABBUONO, "Abbuono"),
             (CREDITO, "Dal credito del cliente")]
-    METODI = [("bonifico", "Bonifico"), ("contanti", "Contanti"), ("carta", "Carta"), ("assegno", "Assegno"),
-              ("riba", "RIBA"), ("sdd", "Addebito SEPA"), ("altro", "Altro")]
+    METODI = [("bonifico", "Bonifico"), ("contanti", "Contanti"), ("carta", "Carta"), ("paypal", "PayPal"),
+              ("assegno", "Assegno"), ("riba", "RIBA"), ("sdd", "Addebito SEPA"), ("altro", "Altro")]
     scadenza = models.ForeignKey(Scadenza, on_delete=models.CASCADE, related_name="incassi", verbose_name="scadenza")
     tipo = models.CharField("tipo", max_length=14, choices=TIPI, default=INCASSO)
     data = models.DateField("data", default=timezone.localdate)
