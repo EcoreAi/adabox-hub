@@ -132,12 +132,14 @@ def _iva_differita(fattura):
 
 
 def _differita_esigibile(azienda, anno, mesi_periodo):
-    """IVA differita che diventa esigibile nel periodo: la quota degli incassi, o il resto quando è passato un anno."""
+    """IVA differita che diventa esigibile nel periodo: la quota degli incassi, o il resto quando è passato un anno.
+    La compensazione con una nota di credito non è un pagamento: storna la fattura, e l'IVA non si versa (nemmeno dopo
+    un anno, perché il resto da versare la conta come chiusa)."""
     totale = ZERO
     incassi = (Incasso.objects.filter(scadenza__fattura__azienda=azienda, scadenza__fattura__stato=Fattura.EMESSA,
                                       data__year=anno, data__month__in=mesi_periodo,
                                       scadenza__fattura__righe__aliquota__esigibilita="D")
-               .distinct().select_related("scadenza__fattura"))
+               .exclude(tipo=Incasso.COMPENSAZIONE).distinct().select_related("scadenza__fattura"))
     for i in incassi:
         f = i.scadenza.fattura
         if f.totale and i.data <= _un_anno_dopo(f.data):
