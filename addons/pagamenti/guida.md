@@ -69,15 +69,14 @@ registra solo ciò che restava da incassare e lo scrive nella «Nota» del pagam
    risultava già incassata: da rimborsare o da verificare.» vuol dire che va restituito tutto, o controllato.
 3. Il rimborso si fa dal pannello di Stripe o di PayPal: AdaBox non lo fa.
 
-### Il cliente dice di aver pagato, ma il pagamento è «In corso» {permesso: fatturazione.change_scadenza}
+### Il cliente dice di aver pagato, ma il pagamento è «In corso» {permesso: pagamenti.view_pagamento}
 
 Succede se il cliente chiude la pagina prima di tornare e il webhook non è impostato (vedi sotto, «Per chi
 amministra»).
 
-1. Cerca il pagamento nel pannello di Stripe o di PayPal.
-2. Se risulta pagato, apri la fattura e registra l'incasso a mano, come spiega la
-   [guida della Fatturazione](guida:fatturazione#registrare-un-incasso). Metti nel «Riferimento» il codice del
-   pagamento.
+1. Apri il pagamento da [Pagamenti](url:pagamenti:pagamenti_lista) e premi «Chiedi al fornitore com'è andato».
+2. Se per Stripe o PayPal è pagato, l'incasso si registra da solo sulla fattura e il pagamento diventa «Pagato».
+3. Se no, AdaBox ti dice che per il fornitore non è ancora pagato: controlla nel suo pannello.
 
 Se poi la conferma arriva lo stesso, AdaBox non incassa due volte: scrive nella «Nota» che la fattura risultava già
 incassata.

@@ -59,9 +59,26 @@ class PagamentoView(ModelView):
     readonly_fields = ["fattura", "fornitore", "importo", "stato", "id_esterno", "url_pagamento", "riferimento", "nota", "creato", "completato_il"]
     form_layout = [("Pagamento", [("fattura", "importo"), ("stato", "fornitore"), ("riferimento", "completato_il"), "nota", "id_esterno"])]
     ai_descrizione = "I pagamenti online delle fatture (Stripe, PayPal): importo, stato, quando sono stati pagati."
+    buttons = ["verifica"]
 
     def has_add_permission(self, request):
         return False
+
+    def get_buttons(self, request, obj):
+        return [(n, e) for n, e in super().get_buttons(request, obj) if obj.stato == Pagamento.AVVIATO]
+
+    def verifica(self, request, obj):
+        """Senza webhook, se il cliente chiude la pagina il pagamento resta «In corso»: lo si chiede al fornitore."""
+        from . import fornitori, servizi
+        try:
+            pagamento = servizi.verifica(obj)
+        except fornitori.ErrorePagamento as e:
+            return f"Il fornitore non ha risposto: {e}"
+        if pagamento.stato == Pagamento.PAGATO:
+            return "Il fornitore lo dà per pagato: l'incasso è registrato sulla fattura."
+        return "Per il fornitore non è ancora pagato."
+    verifica.short_description = "Chiedi al fornitore com'è andato"
+    verifica.permission = "view"                   # registra solo ciò che il fornitore conferma, come il ritorno del cliente
 
     def has_change_permission(self, request, obj=None):
         return False if obj is not None else super().has_change_permission(request, obj)     # tutto in sola lettura

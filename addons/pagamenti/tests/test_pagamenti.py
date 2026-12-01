@@ -292,3 +292,16 @@ def test_un_pagamento_pagato_non_si_elimina_e_non_si_modifica(client, s):
     client.post(f"/pagamenti/pagamenti/{p.pk}/elimina/")
     assert Pagamento.objects.filter(pk=p.pk).exists()
     assert client.get(f"/pagamenti/pagamenti/{p.pk}/modifica/").status_code == 403
+
+
+def test_un_pagamento_in_corso_si_fa_ricontrollare(client, s, stripe):
+    """Senza webhook, se il cliente chiude la pagina il pagamento restava «In corso»: ora lo si chiede al fornitore."""
+    stripe.pagato = False
+    _stripe(s)
+    p = servizi.avvia(_fattura(s))
+    stripe.pagato = True                                              # nel frattempo il cliente ha pagato
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    assert "Chiedi al fornitore" in client.get(f"/pagamenti/pagamenti/{p.pk}/").content.decode()
+    client.post(f"/pagamenti/pagamenti/{p.pk}/bottone/verifica/")
+    p.refresh_from_db()
+    assert p.stato == Pagamento.PAGATO and Incasso.objects.count() == 1
