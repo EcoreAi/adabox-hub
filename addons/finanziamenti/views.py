@@ -1,3 +1,4 @@
+from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
 from django.utils import timezone
@@ -35,22 +36,33 @@ class FinanziamentoView(ModelView):
     chatter = True
     tracked_fields = ["capitale", "tasso", "durata", "prima_rata"]
     ai_descrizione = "I finanziamenti e mutui dell'azienda con il piano delle rate e il debito residuo."
-    buttons = ["rigenera", "estingui"]
+    buttons = ["rigenera", "estingui", "annulla_estinzione"]
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
         campi_piano = {"capitale", "tasso", "durata", "periodicita", "ammortamento", "prima_rata", "preammortamento", "spese_rata"}
         if obj.stato == Finanziamento.ATTIVO and (not change or campi_piano & set(form.changed_data)):
-            piano.genera(obj)                       # le rate già pagate restano, le altre si ricalcolano
+            if change and piano.estinzione_da_pagare(obj):           # la rata di estinzione non si perde
+                messages.warning(request, "Condizioni salvate, ma il piano non cambia finché c'è la rata di estinzione da "
+                                          "pagare. Per ricalcolarlo premi prima «Annulla l'estinzione».")
+            else:
+                piano.genera(obj)                   # le rate già pagate restano, le altre si ricalcolano
 
     def get_buttons(self, request, obj):
         if obj is None or obj.stato == Finanziamento.ESTINTO:
             return []
-        return super().get_buttons(request, obj)
+        in_estinzione = piano.estinzione_da_pagare(obj) is not None
+        nascosti = {"rigenera"} if in_estinzione else {"annulla_estinzione"}
+        return [(n, e) for n, e in super().get_buttons(request, obj) if n not in nascosti]
 
     def rigenera(self, request, obj):
         return _fai(piano.genera, obj, ok="Piano ricalcolato: {esito} rate da pagare.")
     rigenera.short_description = "Ricalcola il piano"
+
+    def annulla_estinzione(self, request, obj):
+        return _fai(piano.annulla_estinzione, obj, request.user,
+                    ok="Estinzione annullata: il piano torna quello normale, {esito} rate da pagare.")
+    annulla_estinzione.short_description = "Annulla l'estinzione"
 
     def estingui(self, request, obj):
         return redirect("finanziamenti:estingui", pk=obj.pk)
