@@ -145,8 +145,5 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Distinte 
 - **Sola lettura** e **Lavoro**: vedono distinte, mandati, coordinate bancarie e codici dei conti, e scaricano i file
   per la banca.
 - **Responsabile**: prepara, presenta ed elimina le distinte, segna gli esiti, gestisce mandati, coordinate e codici
-  dei conti. Ha anche i permessi per registrare e annullare gli incassi delle fatture e per pagare le scadenze dei
-  fornitori.
-
-Per scegliere il conto in «Nuova distinta» serve anche vedere i conti della Banca (almeno «Sola lettura»): senza,
-l'elenco dei conti resta vuoto.
+  dei conti. Ha anche i permessi per registrare e annullare gli incassi delle fatture, per pagare le scadenze dei
+  fornitori e per vedere i conti della Banca.

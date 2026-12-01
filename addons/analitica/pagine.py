@@ -13,7 +13,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from core.dashboard import queryset
 
 from . import fonti, operazioni
-from .models import Asse, ModelloRipartizione, Voce
+from .models import Asse, Imputazione, ModelloRipartizione, Voce
 
 
 def _data(testo, ripiego=None):
@@ -74,16 +74,20 @@ def imputa(request):
         if ritorno and url_has_allowed_host_and_scheme(ritorno, {request.get_host()}):
             return redirect(ritorno)
         return redirect(f"{request.path}?fonte={fonte.chiave}&dal={request.POST.get('dal', '')}&al={request.POST.get('al', '')}"
-                        + ("&senza=1" if request.POST.get("senza") else ""))
-    righe = list(fonte.righe(request.azienda, dal, al).order_by("-pk")[:300])
+                        + ("&senza=1" if request.POST.get("senza") else "")
+                        + (f"&asse={request.POST['asse_filtro']}" if request.POST.get("asse_filtro", "").isdigit() else ""))
+    qs = fonte.righe(request.azienda, dal, al)
+    asse_filtro = next((a for a in assi if str(a.pk) == request.GET.get("asse", "")), None)
+    if request.GET.get("senza") == "1":                    # prima del taglio a 300, e sull'asse scelto se c'è
+        gia = Imputazione.objects.filter(azienda=request.azienda, tipo_riga=fonte.tipo())
+        qs = qs.exclude(pk__in=(gia.filter(voce__asse=asse_filtro) if asse_filtro else gia).values("id_riga"))
+    righe = list(qs.order_by("-pk")[:300])
     mappa = operazioni.imputazioni_di(fonte, righe)
-    if request.GET.get("senza") == "1":
-        righe = [r for r in righe if r.pk not in mappa]
     elenco = [{"r": r, "data": fonte.data(r), "documento": fonte.documento(r), "controparte": fonte.controparte(r),
                "descrizione": fonte.descrizione(r), "importo": fonte.importo(r), "imputazioni": mappa.get(r.pk, [])} for r in righe]
     return render(request, "analitica/imputa.html", {
         "fonti": disponibili, "fonte": fonte, "dal": dal, "al": al, "righe": elenco, "voci": voci, "assi": assi,
-        "modelli": queryset(request, ModelloRipartizione), "senza": request.GET.get("senza") == "1"})
+        "modelli": queryset(request, ModelloRipartizione), "senza": request.GET.get("senza") == "1", "asse_filtro": asse_filtro})
 
 
 @login_required

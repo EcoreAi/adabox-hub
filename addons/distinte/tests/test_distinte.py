@@ -272,3 +272,9 @@ def test_i_bonifici_usano_anche_l_iban_delle_condizioni_del_fornitore(s):
     CondizioniFornitore.objects.create(azienda=s["azienda"], fornitore=s["fornitore"], iban=iban)
     c = {c.chiave: c for c in servizi.candidati(s["azienda"], Distinta.BONIFICI)}[f"p{passiva.pk}"]
     assert not c.problema and c.iban == iban
+
+
+def test_il_responsabile_delle_distinte_vede_i_conti_per_crearle():
+    """Senza banca.view_conto l'elenco dei conti di «Nuova distinta» era vuoto e diceva di aggiungere un conto."""
+    from core.registry import modules
+    assert "banca.view_conto" in modules.manifests_attivi()["distinte"].groups["Distinte / Responsabile"]

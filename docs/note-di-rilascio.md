@@ -5,6 +5,23 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-01
 
+- **Interfaccia e testi della contabilità** — Banca 1.4.6, IVA 1.0.5, Contratti ricorrenti 1.0.5, Pagamenti online
+  1.1.5, Distinte di pagamento 1.0.6, Analitica 1.0.5, Cassa 1.0.3, SDI 1.5.4. Nessuna migrazione; ricaricare gunicorn
+  (cambiano template).
+  - **Banca**: il titolo della scheda «Da abbinare» non contiene più codice (i suggerimenti delle categorie ora ci
+    sono); «Importa estratto» solo a chi importa; niente «MovimentoBanca» e «CollegamentoConto» in titoli e messaggi.
+  - **IVA**: la LIPE si apre sull'ultimo trimestre finito (a gennaio–marzo il quarto dell'anno prima); il messaggio
+    sulla partita IVA indica «Tutte le app» → «Aziende»; i link ai registri solo a chi può aprirli.
+  - **Contratti ricorrenti**: «Nuovo contratto» solo a chi può crearli. **Pagamenti online**: «Chiave segreta» e
+    «Segreto dei webhook» con la maiuscola. **Distinte**: «Distinte / Responsabile» vede i conti della Banca (serve
+    per «Nuova distinta»).
+  - **Analitica**: «Progetto» per nome; «Solo da imputare» filtra prima del limite di 300 righe e per l'asse scelto;
+    gli importi del non imputato nel report e «Imputa» delle schede aprono le righe giuste; «crea il primo» solo a
+    chi può.
+  - **Cassa**: la pagina di chiusura si aggiorna alla data scelta con «Mostra»; un solo «Chiudi la cassa».
+  - **SDI**: in Dashboard «pronte da caricare», «in attesa dello SDI», «scartate da correggere» ed «errori di
+    invio» contano ciascuno lo stato che il link filtra; le scadenze dei fornitori non hanno più un «Modifica» vuoto.
+
 - **Operazioni della contabilità che mancavano** — SDI 1.5.3, IVA 1.0.4, Banca 1.4.5, Pagamenti online 1.1.4, Distinte
   di pagamento 1.0.5 (`min_core` 1.21). Nessuna migrazione; ricaricare gunicorn (cambiano template).
   - **SDI**: una fattura ricevuta «Contestata» si rimette da verificare; a scadenza pagata del tutto «Vedi o annulla i

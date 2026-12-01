@@ -32,7 +32,7 @@
 
 {% if c %}
 <section class="ui-card is-revealed ui-section">
-  <div class="ui-card-head"><div class="ui-card-title">IVA a debito · {{ c.documenti_vendite }} documenti emessi</div><a class="ui-link" href="{% url 'fatturazione:registro_iva' %}?anno={{ r.anno }}{% if r.periodicita == 'M' %}&mese={{ r.periodo }}{% endif %}">Registro vendite</a></div>
+  <div class="ui-card-head"><div class="ui-card-title">IVA a debito · {{ c.documenti_vendite }} documenti emessi</div>{% if perms.fatturazione.view_fattura %}<a class="ui-link" href="{% url 'fatturazione:registro_iva' %}?anno={{ r.anno }}{% if r.periodicita == 'M' %}&mese={{ r.periodo }}{% endif %}">Registro vendite</a>{% endif %}</div>
   {% if c.vendite %}<div class="ui-table-wrap"><table class="ui-table is-revealed">
     <thead><tr><th>Aliquota</th><th class="ui-num">Imponibile</th><th class="ui-num">Imposta</th><th></th></tr></thead>
     <tbody>{% for v in c.vendite %}<tr><td>{{ v.descrizione }}</td><td class="ui-num">{{ v.imponibile|floatformat:"2g" }}</td><td class="ui-num">{{ v.imposta|floatformat:"2g" }}</td><td class="sub">{{ v.nota }}</td></tr>{% endfor %}
@@ -40,7 +40,7 @@
   </table></div>{% else %}<div class="ui-card-body"><p class="sub">Nessuna fattura emessa nel periodo.</p></div>{% endif %}
 </section>
 <section class="ui-card is-revealed ui-section">
-  <div class="ui-card-head"><div class="ui-card-title">IVA a credito · {{ c.documenti_acquisti }} fatture ricevute registrate</div><a class="ui-link" href="{% url 'sdi:registro_acquisti' %}?anno={{ r.anno }}{% if r.periodicita == 'M' %}&mese={{ r.periodo }}{% endif %}">Registro acquisti</a></div>
+  <div class="ui-card-head"><div class="ui-card-title">IVA a credito · {{ c.documenti_acquisti }} fatture ricevute registrate</div>{% if perms.sdi.view_fatturapassiva %}<a class="ui-link" href="{% url 'sdi:registro_acquisti' %}?anno={{ r.anno }}{% if r.periodicita == 'M' %}&mese={{ r.periodo }}{% endif %}">Registro acquisti</a>{% endif %}</div>
   {% if c.acquisti %}<div class="ui-table-wrap"><table class="ui-table is-revealed">
     <thead><tr><th>Aliquota</th><th class="ui-num">Imponibile</th><th class="ui-num">Imposta</th><th></th></tr></thead>
     <tbody>{% for v in c.acquisti %}<tr><td>{{ v.descrizione }}</td><td class="ui-num">{{ v.imponibile|floatformat:"2g" }}</td><td class="ui-num">{{ v.imposta|floatformat:"2g" }}</td><td class="sub">{{ v.nota }}</td></tr>{% endfor %}

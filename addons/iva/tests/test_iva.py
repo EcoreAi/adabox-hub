@@ -252,3 +252,25 @@ def test_riaprire_un_periodo_toglie_anche_il_versamento(client, superuser, s):
     client.post(f"/iva/periodo/{ANNO}/M/1/riapri/")
     liq = Liquidazione.objects.get(anno=ANNO, periodo=1)
     assert not liq.chiusa and liq.versata_il is None
+
+
+def test_testi_e_link_dell_iva(client, superuser, s):
+    """La LIPE a gennaio–marzo si apriva sul primo trimestre dell'anno, non ancora finito, invece che sul quarto
+    dell'anno prima; il messaggio sulla partita IVA rimandava a «Impostazioni → Azienda», che non c'è; i link ai
+    registri si vedevano anche a chi non può aprirli."""
+    from unittest import mock
+
+    from django.contrib.auth.models import Permission, User
+    with mock.patch("iva.pagine.oggi", return_value=datetime.date(2026, 2, 10)):
+        r = client.get("/iva/lipe/")
+    assert (r.context["anno"], r.context["trimestre"]) == (2025, 4)
+    s["azienda"].partita_iva = "123"
+    s["azienda"].save()
+    errori, _ = lipe.controlli(s["azienda"], ANNO, 1, "M", [])
+    assert not any("Impostazioni → Azienda" in e for e in errori) and any("Aziende" in e for e in errori)
+    lettore = User.objects.create_user("iva", "iva@x.it", "x")
+    lettore.user_permissions.add(*Permission.objects.filter(content_type__app_label="iva", codename__startswith="view_"))
+    lettore.profilo.aziende.set([s["azienda"]])
+    client.force_login(User.objects.get(pk=lettore.pk))
+    html = client.get(f"/iva/periodo/{ANNO}/M/1/").content.decode()
+    assert "Registro vendite" not in html and "Registro acquisti" not in html

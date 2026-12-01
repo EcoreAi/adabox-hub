@@ -157,3 +157,18 @@ def test_dopo_una_chiusura_saldo_iniziale_e_chiusure_restano_come_sono(client, s
     assert ChiusuraCassa.objects.filter(pk=prima.pk).exists()
     client.post(f"/cassa/movimenti/{rimborso.pk}/elimina/")
     assert MovimentoCassa.objects.filter(pk=rimborso.pk).exists()
+
+
+def test_pagina_di_chiusura_a_una_data_e_un_solo_pulsante(client, s):
+    """I riquadri in cima erano sempre a oggi anche scegliendo un'altra data; il minimo della data era il giorno
+    dell'ultima chiusura, che poi veniva rifiutato; «Chiudi la cassa» compariva due volte nella scheda."""
+    c = s["cassa"]
+    operazioni.registra(c, "40", MovimentoCassa.ALTRO, data=IERI - datetime.timedelta(days=2))
+    prima = operazioni.chiudi(c, IERI - datetime.timedelta(days=2), Decimal("140.00"))
+    operazioni.registra(c, "10", MovimentoCassa.ALTRO, data=IERI)
+    operazioni.registra(c, "5", MovimentoCassa.ALTRO, data=OGGI)
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    r = client.get(f"/cassa/casse/{c.pk}/chiudi/?data={IERI.isoformat()}")
+    assert r.context["atteso"] == Decimal("150.00") and len(r.context["aperti"]) == 1
+    assert f'min="{(prima.data + datetime.timedelta(days=1)).isoformat()}"' in r.content.decode()
+    assert client.get(f"/cassa/casse/{c.pk}/").content.decode().count("Chiudi la cassa") == 1

@@ -57,7 +57,7 @@ def ritorno(request, pk):
     except sincronia.ErroreBanca as e:
         c.stato, c.errore = CollegamentoConto.ERRORE, str(e)[:300]
         c.save(update_fields=["stato", "errore"])
-        messages.error(request, f"CollegamentoConto non riuscito: {e}")
+        messages.error(request, f"Collegamento non riuscito: {e}")
         return redirect("banca:conti_dettaglio", pk=c.conto_id)
     messages.success(request, f"Conto collegato: movimenti nuovi {esito.nuovi if esito else 0}. D'ora in poi arrivano da soli.")
     return redirect("banca:conti_dettaglio", pk=c.conto_id)
@@ -85,5 +85,5 @@ def scollega(request, pk):
     c = get_object_or_404(queryset(request, CollegamentoConto), pk=pk)
     conto = c.conto_id
     c.delete()
-    messages.success(request, "CollegamentoConto tolto: i movimenti già letti restano.")
+    messages.success(request, "Collegamento tolto: i movimenti già letti restano.")
     return redirect("banca:conti_dettaglio", pk=conto)

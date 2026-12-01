@@ -34,7 +34,7 @@ class DistintaView(ModelView):
     search_fields = ["identificativo", "voci__nome", "note"]
     readonly_fields = ["tipo", "conto", "data", "stato", "identificativo", "presentata_il", "utente", "creata"]
     form_layout = [("Distinta", [("tipo", "conto"), ("data", "stato"), ("identificativo", "presentata_il"), ("utente", "creata"), "note"])]
-    ai_descrizione = "Le distinte di bonifici SEPA ai fornitori, addebiti SDD e RiBa ai clienti, con le voci e gli esiti."
+    ai_descrizione = "Le distinte di bonifici SEPA ai fornitori, addebiti SDD e RiBa ai clienti: tipo, data, conto, stato."
     chatter = True
     tracked_fields = ["stato"]
 

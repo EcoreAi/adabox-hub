@@ -1,10 +1,10 @@
 {% extends 'core/base_app.html' %}
-{% block title %}Da abbinare · {{ theme.brand }}<datalist id="bn-categorie">{% for c in categorie %}<option value="{{ c }}">{% endfor %}</datalist>
-<style>.bn-classifica{margin-top:8px}.bn-classifica form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.bn-classifica .ui-input{max-width:240px}</style>
-{% endblock %}
+{% block title %}Da abbinare · {{ theme.brand }}{% endblock %}
+{% block head_extra %}<style>.bn-classifica{margin-top:8px}.bn-classifica form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.bn-classifica .ui-input{max-width:240px}</style>{% endblock %}
 {% block app_content %}
+<datalist id="bn-categorie">{% for c in categorie %}<option value="{{ c }}">{% endfor %}</datalist>
 <div class="ui-pagehead"><div><h1>Da abbinare</h1><div class="sub">Conferma a quale fattura corrisponde ogni movimento: l'incasso si registra da solo</div></div>
-  <div class="ui-pagehead-actions"><a class="ui-btn ui-btn-primary" href="{% url 'banca:importa' %}">Importa estratto</a></div></div>
+  <div class="ui-pagehead-actions">{% if perms.banca.add_importazione %}<a class="ui-btn ui-btn-primary" href="{% url 'banca:importa' %}">Importa estratto</a>{% endif %}</div></div>
 <div class="cm-tessere">
   <div class="cm-tessera"><small>Movimenti aperti</small><strong>{{ totale }}</strong></div>
   <div class="cm-tessera is-positivo"><small>Entrate</small><strong>{{ entrate|floatformat:2 }} €</strong></div>

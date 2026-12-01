@@ -33,8 +33,8 @@ con le note di credito in negativo; le fatture ricevute tranne quelle «Contesta
 rimborsare» o «Rimborsata». Le righe delle fatture contano per il loro importo senza IVA.
 
 Nella scheda di una fattura, e con le app SDI e Note spese anche in quella di una fattura ricevuta o di una nota spese,
-la sezione «Analitica» mostra su quali voci va ogni riga. «Imputa» apre «Imputa le righe» su quel tipo di documento:
-se il documento ha più di due o tre mesi, allarga il periodo con «dal» per trovarlo.
+la sezione «Analitica» mostra su quali voci va ogni riga. «Imputa» apre «Imputa le righe» su quel tipo di documento e
+sul giorno del documento.
 
 ## Come si fa
 
@@ -86,7 +86,8 @@ eliminarle. Senza, AdaBox te lo dice e non cambia nulla.
 2. Ogni voce ha i «Ricavi» delle fatture emesse, i «Costi esterni» delle fatture ricevute, le «Note spese» e il
    «Margine». Una riga divisa conta per la sua parte: il 60% di una fattura da 1.000 € vale 600 €.
 3. Sotto la tabella, «Non ancora imputato su questo asse» dice quanto manca per fatture emesse, fatture ricevute e
-   note spese. Il link «Imputa le righe» porta a imputarle.
+   note spese. Ogni importo apre «Imputa le righe» proprio su quelle righe: quel tipo di documento, quel periodo e solo
+   le righe ancora senza voce su quell'asse.
 4. «Esporta CSV» scarica la tabella dell'asse e del periodo scelti.
 
 ### Preparare un budget e seguirlo {permesso: analitica.add_budget}

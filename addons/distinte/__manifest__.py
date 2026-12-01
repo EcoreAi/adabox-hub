@@ -1,7 +1,7 @@
 {
     "name": "Distinte di pagamento",
     "summary": "Bonifici SEPA ai fornitori, addebiti SDD e RiBa ai clienti dalle scadenze aperte, con file per la banca ed esiti",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Contabilità",
     "depends": ["banca"],
@@ -16,7 +16,8 @@
     "groups": {
         "Distinte / Utente": ["distinte.view_distinta", "distinte.view_vocedistinta", "distinte.view_mandato",
                               "distinte.view_coordinatebancarie", "distinte.view_configconto"],
-        "Distinte / Responsabile": ["distinte.*", "fatturazione.view_scadenza", "fatturazione.add_incasso",
+        "Distinte / Responsabile": ["distinte.*", "banca.view_conto", "fatturazione.view_scadenza",
+                                    "fatturazione.add_incasso",
                                     "fatturazione.delete_incasso", "sdi.view_scadenzapassiva", "sdi.change_scadenzapassiva"],
     },
 }

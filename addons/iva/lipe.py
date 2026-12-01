@@ -61,7 +61,7 @@ def controlli(azienda, anno, trimestre, periodicita, voci):
     piva = (azienda.partita_iva or "").upper().removeprefix("IT")
     cf = (azienda.codice_fiscale or piva).upper()
     if not partita_iva_valida(piva):
-        errori.append("La partita IVA dell'azienda manca o non è valida (Impostazioni → Azienda).")
+        errori.append("La partita IVA dell'azienda manca o non è valida (dalla Dashboard: «Tutte le app» → «Aziende»).")
     if not _cf_valido(cf):
         errori.append("Il codice fiscale dell'azienda non è valido.")
     dichiarante = (parametri.leggi("iva.cf_dichiarante", azienda) or "").strip().upper()
