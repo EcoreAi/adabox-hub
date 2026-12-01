@@ -1,11 +1,5 @@
-"""Hook di installazione dello SDI."""
-from django.contrib.auth.models import Group, User
-
+"""Hook di installazione dello SDI. «SDI / Utente» registra fatture e pagamenti: lo dà il ruolo, non l'installazione."""
 from core.models import Azienda
-
-
-def post_install(modulo):
-    Group.objects.get(name="SDI / Utente").user_set.add(*User.objects.filter(is_active=True))
 
 
 def demo(modulo):

@@ -1,7 +1,6 @@
 """Hook di installazione della Fatturazione."""
 import datetime
 
-from django.contrib.auth.models import Group, User
 from django.utils import timezone
 
 from core.models import Azienda
@@ -33,8 +32,8 @@ def post_upgrade(modulo, da=""):
 
 
 def post_install(modulo):
+    """«Fatturazione / Utente» emette fatture e registra incassi: lo dà il ruolo, non l'installazione."""
     posizioni_predefinite()
-    Group.objects.get(name="Fatturazione / Utente").user_set.add(*User.objects.filter(is_active=True))
 
 
 def demo(modulo):
