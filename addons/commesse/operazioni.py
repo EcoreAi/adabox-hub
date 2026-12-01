@@ -19,10 +19,19 @@ SOGLIE_MONTE = (80, 100)
 
 
 def condizioni_di(progetto):
+    """Le condizioni del progetto o, se non ci sono ancora, quelle di partenza («A ore», senza tariffa) non salvate:
+    leggere non scrive (chi ha solo la lettura creava record aprendo una pagina). Si salvano da «Condizioni»."""
+    return (Condizioni.objects.filter(progetto=progetto).first()
+            or Condizioni(progetto=progetto, azienda_id=progetto.azienda_id))
+
+
+def crea_condizioni(progetto):
     return Condizioni.objects.get_or_create(progetto=progetto, defaults={"azienda": progetto.azienda})[0]
 
 
 def _tariffe(condizioni):
+    if condizioni.pk is None:
+        return {}
     return {t.utente_id: t.tariffa for t in condizioni.tariffe.all()}
 
 

@@ -15,8 +15,11 @@
         {"label": "Costi orari", "url_name": "commesse:costi_lista", "permission": "commesse.view_costoorario"},
     ],
     "groups": {
-        "Commesse / Utente": ["commesse.view_condizioni", "commesse.view_tariffapersona", "commesse.view_oreticket",
-                              "commesse.add_oreticket"],
+        "Commesse / Utente": ["commesse.view_condizioni", "commesse.view_tariffapersona", "commesse.view_oreticket"],
+        # dichiarato, non costruito dal kernel: senza i costi orari, che vede solo il Responsabile
+        "Commesse / Lettura": ["commesse.view_condizioni", "commesse.view_tariffapersona", "commesse.view_oreticket",
+                               "commesse.view_tappa", "commesse.view_orefatturate", "commesse.view_fatturaprogetto",
+                               "fatturazione.view_fattura"],
         "Commesse / Responsabile": ["commesse.*", "fatturazione.view_fattura", "fatturazione.add_fattura",
                                     "fatturazione.add_rigafattura"],
     },

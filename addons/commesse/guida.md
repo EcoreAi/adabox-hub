@@ -112,7 +112,8 @@ Apri la scheda del progetto e guarda la sezione «Redditività»:
   progetto (vedi [la guida di Analitica](guida:analitica#collegare-una-voce-a-un-progetto)). Se la voce ha un
   budget, la sezione mostra il margine previsto dal più recente e quello a fine periodo, al ritmo di finora.
 - **Margine**: i ricavi meno tutti i costi. **Margine %**: il margine diviso i ricavi. Sotto, la barra divide i
-  ricavi in «Fatturato» e «Da fatturare», e la tabella dice ore e costo di ogni persona.
+  ricavi in «Fatturato» e «Da fatturare», e la tabella dice le ore di ogni persona e, a chi vede i costi orari, il
+  loro costo.
 
 > **Esempio.** Ricavi 10.000 € (8.000 fatturati e 2.000 di ore da fatturare), costo delle ore 6.000 €, la fattura di
 > un grafico da 1.000 € imputata al progetto: margine 3.000 €, Margine % 30%.
@@ -169,9 +170,9 @@ l'avviso non parte. Il testo è il modello «Avviso interno sul monte ore», in 
 
 Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Commesse decide che cosa si fa.
 
-- **Lavoro**: vede Da fatturare, Portafoglio, le condizioni e, nei progetti che può vedere, la sezione «Redditività»
-  con le ore e il costo di ogni persona. Non vede la pagina dei costi orari.
-- **Sola lettura**: vede le stesse pagine e anche i costi orari.
+- **Sola lettura** e **Lavoro**: vedono Da fatturare, Portafoglio, le condizioni e, nei progetti che possono vedere,
+  la sezione «Redditività» con le ore di ogni persona. Non vedono i costi orari, né la pagina né il costo di ogni
+  persona.
 - **Responsabile**: può fare tutto nell'app e crea le fatture in bozza. Per emetterle serve anche la Fatturazione, per
   registrare le ore sui ticket il Timesheet.
 
