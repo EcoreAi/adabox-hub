@@ -74,7 +74,7 @@ cassa.
 
 Quando rimborsi una nota spese approvata, in [Note spese](url:spese:note_lista) puoi scegliere di pagarla dalla
 cassa, per esempio «Dalla Piccola cassa»: l'uscita si registra qui come «Rimborso spese», con la nota nella
-descrizione e il dipendente in «Da o per chi».
+descrizione e il dipendente in «Da o per chi». Questo movimento non si modifica e non si elimina dalla cassa.
 
 ## Chiedilo ad Ada {app: ai}
 
@@ -95,7 +95,7 @@ piccola cassa»: Ada prepara il movimento e lo salva solo quando confermi.
 1. In [Casse](url:cassa:casse_lista) premi «Nuovo».
 2. Scrivi il «Nome», per esempio Piccola cassa ufficio, e scegli il «Responsabile».
 3. In «Saldo iniziale» scrivi i contanti presenti il giorno in cui cominci, e quel giorno in «In uso dal»: prima di
-   quella data non si registrano movimenti.
+   quella data non si registrano movimenti. Dopo la prima chiusura questi due campi non si cambiano più.
 4. Spunta «Predefinita» sulla cassa in cui devono entrare da soli gli incassi delle fatture in contanti. Ce n'è una
    sola per azienda: sceglierne una toglie la spunta alle altre.
 5. Premi «Salva».

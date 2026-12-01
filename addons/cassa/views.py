@@ -68,12 +68,13 @@ class MovimentoCassaView(ModelView):
         super().save_model(request, obj, form, change)
 
     def has_change_permission(self, request, obj=None):
-        if obj is not None and (obj.chiusura_id or obj.incasso_id or obj.causale == obj.DIFFERENZA):
+        # chiuso, nato da un incasso o da un altro documento (il rimborso di una nota spese): si cambia da lì
+        if obj is not None and (obj.chiusura_id or obj.incasso_id or obj.id_documento or obj.causale == obj.DIFFERENZA):
             return False
         return super().has_change_permission(request, obj)
 
     def has_delete_permission(self, request, obj=None):
-        if obj is not None and (obj.chiusura_id or obj.incasso_id):
+        if obj is not None and (obj.chiusura_id or obj.incasso_id or obj.id_documento):
             return False
         return super().has_delete_permission(request, obj)
 
@@ -97,6 +98,9 @@ class ChiusuraView(ModelView):
 
     def has_change_permission(self, request, obj=None):
         return False if obj is not None else super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return False if obj is not None else super().has_delete_permission(request, obj)    # si annulla con «Annulla»
 
     def annulla(self, request, obj):
         from django.core.exceptions import ValidationError
