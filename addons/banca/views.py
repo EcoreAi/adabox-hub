@@ -30,7 +30,7 @@ class MovimentoView(ModelView):
     list_display = ["data", "conto", "importo", "controparte", "descrizione", "stato", "categoria"]
     list_filter = ["stato", "conto", "data", "categoria"]
     search_fields = ["descrizione", "controparte", "riferimento", "iban_controparte"]
-    form_layout = [("MovimentoBanca", [("data", "valuta"), ("conto", "importo"), ("controparte", "iban_controparte"), "riferimento", "descrizione"])]
+    form_layout = [("Movimento", [("data", "valuta"), ("conto", "importo"), ("controparte", "iban_controparte"), "riferimento", "descrizione"])]
     readonly_fields = ["data", "valuta", "conto", "importo", "controparte", "iban_controparte", "riferimento", "descrizione", "stato"]
     company_field = "azienda"
     list_sum = ["importo"]
@@ -113,7 +113,7 @@ class CollegamentoView(ModelView):
     list_filter = ["stato"]
     readonly_fields = ["conto", "aggregatore", "istituto", "nome_istituto", "richiesta", "link_consenso", "conto_esterno", "stato",
                        "scade_il", "giorni_storico", "ultima_lettura", "letto_fino_al", "errore", "utente", "creato"]
-    form_layout = [("CollegamentoConto", [("conto", "nome_istituto"), ("stato", "scade_il"), ("ultima_lettura", "letto_fino_al"), "errore",
+    form_layout = [("Collegamento", [("conto", "nome_istituto"), ("stato", "scade_il"), ("ultima_lettura", "letto_fino_al"), "errore",
                                      ("aggregatore", "utente")])]
     ai_descrizione = "I conti bancari collegati per la lettura automatica: banca, stato del consenso e ultima lettura."
 

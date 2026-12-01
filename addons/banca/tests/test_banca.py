@@ -547,3 +547,31 @@ def test_un_movimento_classificato_per_errore_si_ripristina(s, client):
     client.post(f"/banca/movimento/{m.pk}/ripristina/")
     m.refresh_from_db()
     assert m.stato == MovimentoBanca.DA_ABBINARE and m.categoria == ""
+
+
+def test_testi_e_pulsanti_della_banca(s, client):
+    """Il titolo della scheda «Da abbinare» conteneva datalist e stile (i suggerimenti delle categorie non c'erano);
+    «Importa estratto» compariva a chi non può importare; titoli e messaggi dicevano «MovimentoBanca» e
+    «CollegamentoConto»."""
+    import re
+
+    from django.contrib.auth.models import Permission
+
+    from banca.models import Aggregatore, CollegamentoConto
+    m = _mov(s, 10, "Bonifico")
+    lettore = User.objects.create_user("lettore", "l@example.com", "x")
+    lettore.user_permissions.add(*Permission.objects.filter(content_type__app_label="banca", codename__startswith="view_"))
+    client.force_login(lettore)
+    html = client.get("/banca/riconcilia/").content.decode()
+    titolo = re.search(r"<title>(.*?)</title>", html, re.S).group(1)
+    assert "<" not in titolo and "Da abbinare" in titolo
+    assert "Importa estratto" not in html.split("<main", 1)[-1]
+    client.force_login(s["io"])
+    assert 'id="bn-categorie"' in client.get("/banca/riconcilia/").content.decode()
+    assert "MovimentoBanca" not in client.get(f"/banca/movimenti/{m.pk}/").content.decode()
+    c = CollegamentoConto.objects.create(azienda=s["az"], conto=s["conto"], istituto="X",
+                                         aggregatore=Aggregatore.objects.create(azienda=s["az"], nome="Prova",
+                                                                                         tipo=Aggregatore.TIPI[-1][0]))
+    assert "CollegamentoConto" not in client.get(f"/banca/collegamenti/{c.pk}/").content.decode()
+    r = client.post(f"/banca/collegamento/{c.pk}/scollega/", follow=True)
+    assert "CollegamentoConto" not in r.content.decode() and "Collegamento tolto" in r.content.decode()
