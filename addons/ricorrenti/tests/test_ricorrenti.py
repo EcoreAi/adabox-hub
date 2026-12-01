@@ -361,3 +361,52 @@ def test_nuovo_contratto_solo_a_chi_puo_crearlo(scena, client):
     u.profilo.aziende.set([scena["azienda"]])
     client.force_login(User.objects.get(pk=u.pk))
     assert "Nuovo contratto" not in client.get("/ricorrenti/cruscotto/").content.decode()
+
+
+def _lavoro(scena, client):
+    """Una persona con il gruppo «Contratti ricorrenti / Utente», cioè il livello «Lavoro», e niente Fatturazione."""
+    from django.contrib.auth.models import Group
+
+    import ricorrenti
+    from core.registry import manifest
+    from core.registry.groups import crea_gruppi
+    crea_gruppi(manifest.leggi(Path(ricorrenti.__file__).parent))
+    u = User.objects.create_user("lavoro", "w@example.com", "x")
+    u.groups.add(Group.objects.get(name="Contratti ricorrenti / Utente"))
+    u.profilo.aziende.set([scena["azienda"]])
+    client.force_login(User.objects.get(pk=u.pk))
+    return u
+
+
+def test_il_livello_lavoro_crea_e_modifica_i_contratti_ma_non_fa_nascere_fatture(scena, client):
+    """«Lavoro» valeva quanto «Sola lettura». Ora crea e modifica i contratti, li sospende e registra le disdette; non li
+    elimina e non fa nulla che faccia nascere fatture (attivare, riprendere, revocare una disdetta, «Fattura ora»,
+    riportare indietro il prossimo periodo): quello resta a chi può creare fatture."""
+    _lavoro(scena, client)
+    dati = {"nome": "Assistenza", "cliente": scena["cliente"].pk, "inizio": "2026-01-01", "periodicita": "1",
+            "durata_mesi": "0", "preavviso_giorni": "0", "righe0-TOTAL_FORMS": "1", "righe0-INITIAL_FORMS": "0",
+            "righe0-0-descrizione": "Canone", "righe0-0-quantita": "1", "righe0-0-prezzo": "50",
+            "righe0-0-sconto": "0", "righe0-0-aliquota": AliquotaIva.objects.get(codice="22").pk}
+    assert client.post("/ricorrenti/canoni/nuovo/", dati).status_code == 302
+    bozza = Canone.objects.get(nome="Assistenza")
+    assert bozza.righe.count() == 1
+    assert client.post(f"/ricorrenti/canoni/{bozza.pk}/bottone/attiva/").status_code == 403
+    assert client.post(f"/ricorrenti/canoni/{bozza.pk}/elimina/").status_code in (403, 405)
+    c = _contratto(scena, attiva_il=G(2026, 3, 1))
+    pagina = client.get(f"/ricorrenti/canoni/{c.pk}/").content.decode()
+    assert "Sospendi" in pagina and "Fattura ora" not in pagina
+    assert client.post(f"/ricorrenti/canoni/{c.pk}/bottone/sospendi/").status_code == 302
+    c.refresh_from_db()
+    assert c.stato == Canone.SOSPESO
+    assert client.post(f"/ricorrenti/canoni/{c.pk}/bottone/riprendi/").status_code == 403
+    Canone.objects.filter(pk=c.pk).update(stato=Canone.ATTIVO)
+    assert client.post(f"/ricorrenti/canoni/{c.pk}/bottone/disdici/").status_code == 302
+    assert client.post(f"/ricorrenti/canoni/{c.pk}/bottone/revoca_disdetta/").status_code == 403
+    prima = c.prossimo_periodo
+    client.post(f"/ricorrenti/canoni/{c.pk}/modifica/", {
+        "nome": c.nome, "cliente": c.cliente_id, "inizio": "2026-01-01", "periodicita": "1", "anticipata": "on",
+        "prossimo_periodo": "2026-01-01", "durata_mesi": "0", "preavviso_giorni": "0", "note": "visto",
+        "righe0-TOTAL_FORMS": "0", "righe0-INITIAL_FORMS": "0"})
+    c.refresh_from_db()
+    assert c.note == "visto" and c.prossimo_periodo == prima                 # niente periodi passati da rifatturare
+    assert Canone.objects.filter(pk=bozza.pk).exists() and not Fattura.objects.exists()
