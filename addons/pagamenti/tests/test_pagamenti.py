@@ -305,3 +305,9 @@ def test_un_pagamento_in_corso_si_fa_ricontrollare(client, s, stripe):
     client.post(f"/pagamenti/pagamenti/{p.pk}/bottone/verifica/")
     p.refresh_from_db()
     assert p.stato == Pagamento.PAGATO and Incasso.objects.count() == 1
+
+
+def test_etichette_delle_chiavi_con_la_maiuscola():
+    from pagamenti.forms import FornitoreForm
+    campi = FornitoreForm.base_fields
+    assert campi["nuova_chiave"].label == "Chiave segreta" and campi["nuovo_segreto"].label == "Segreto dei webhook"

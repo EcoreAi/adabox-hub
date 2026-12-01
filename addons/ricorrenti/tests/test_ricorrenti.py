@@ -352,3 +352,12 @@ def test_in_scadenza_entro_90_giorni_uguale_in_dashboard_e_pagina(scena, rf):
     Canone.objects.filter(pk=ritardo.pk).update(numero="CT/2", stato=Canone.DISDETTO, scadenza=G(2026, 12, 31),
                                                 cessa_il=G(2027, 12, 31))
     assert conta() == 1
+
+
+def test_nuovo_contratto_solo_a_chi_puo_crearlo(scena, client):
+    from django.contrib.auth.models import Permission
+    u = User.objects.create_user("legge", "l@example.com", "x")
+    u.user_permissions.add(*Permission.objects.filter(content_type__app_label="ricorrenti", codename__startswith="view_"))
+    u.profilo.aziende.set([scena["azienda"]])
+    client.force_login(User.objects.get(pk=u.pk))
+    assert "Nuovo contratto" not in client.get("/ricorrenti/cruscotto/").content.decode()

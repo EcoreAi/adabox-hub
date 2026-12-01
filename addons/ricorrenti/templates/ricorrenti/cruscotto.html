@@ -2,7 +2,7 @@
 {% block title %}Ricavi ricorrenti · {{ theme.brand }}{% endblock %}
 {% block app_content %}
 <div class="ui-pagehead"><div><h1>Ricavi ricorrenti</h1><div class="sub">Quanto entra ogni mese dai contratti in corso, imponibile</div></div>
-  <div class="actions"><a class="ui-btn ui-btn-primary" href="{% url 'ricorrenti:canoni_nuovo' %}">Nuovo contratto</a></div></div>
+  <div class="actions">{% if perms.ricorrenti.add_canone %}<a class="ui-btn ui-btn-primary" href="{% url 'ricorrenti:canoni_nuovo' %}">Nuovo contratto</a>{% endif %}</div></div>
 <div class="cm-tessere">
   <div class="cm-tessera is-positivo"><small>Al mese</small><strong>{{ mensile|floatformat:2 }} €</strong></div>
   <div class="cm-tessera"><small>All'anno</small><strong>{{ annuale|floatformat:2 }} €</strong></div>

@@ -7,10 +7,10 @@ from .models import FornitorePagamento
 
 class FornitoreForm(forms.ModelForm):
     """Le chiavi si scrivono qui, si salvano cifrate e non si rileggono."""
-    nuova_chiave = forms.CharField(label="chiave segreta", required=False, strip=True,
+    nuova_chiave = forms.CharField(label="Chiave segreta", required=False, strip=True,
                                    widget=forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"}),
                                    help_text="Stripe: sk_test_… per le prove, sk_live_… per incassare davvero. PayPal: il Secret dell'app. Vuota per non cambiarla")
-    nuovo_segreto = forms.CharField(label="segreto dei webhook", required=False, strip=True,
+    nuovo_segreto = forms.CharField(label="Segreto dei webhook", required=False, strip=True,
                                     widget=forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"}),
                                     help_text="Stripe: whsec_… dall'endpoint webhook. PayPal: l'ID del webhook. Vuoto per non cambiarlo")
 

@@ -16,7 +16,8 @@
     "groups": {
         "Distinte / Utente": ["distinte.view_distinta", "distinte.view_vocedistinta", "distinte.view_mandato",
                               "distinte.view_coordinatebancarie", "distinte.view_configconto"],
-        "Distinte / Responsabile": ["distinte.*", "fatturazione.view_scadenza", "fatturazione.add_incasso",
+        "Distinte / Responsabile": ["distinte.*", "banca.view_conto", "fatturazione.view_scadenza",
+                                    "fatturazione.add_incasso",
                                     "fatturazione.delete_incasso", "sdi.view_scadenzapassiva", "sdi.change_scadenzapassiva"],
     },
 }
