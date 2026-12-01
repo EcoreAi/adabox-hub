@@ -535,3 +535,15 @@ def test_togli_su_un_rimborso_lo_dice_giusto(s, client):
     r = client.post(f"/banca/abbinamento/{a.pk}/annulla/", follow=True)
     testo = r.content.decode()
     assert "di nuovo aperta" not in testo and "restano pagat" in testo
+
+
+def test_un_movimento_classificato_per_errore_si_ripristina(s, client):
+    from banca import classifica
+    m = _mov(s, -12, "Commissioni bancarie")
+    classifica.classifica(m, "Commissioni", crea_regola=False)
+    client.force_login(s["io"])
+    html = client.get(f"/banca/movimenti/{m.pk}/").content.decode()
+    assert "Commissioni" in html and "Ripristina" in html
+    client.post(f"/banca/movimento/{m.pk}/ripristina/")
+    m.refresh_from_db()
+    assert m.stato == MovimentoBanca.DA_ABBINARE and m.categoria == ""

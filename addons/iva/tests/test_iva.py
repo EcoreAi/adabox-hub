@@ -240,3 +240,15 @@ def test_la_differita_stornata_con_nota_di_credito_non_diventa_esigibile(s):
 ])
 def test_scadenza_del_versamento_al_primo_giorno_lavorativo(anno, periodicita, periodo, attesa):
     assert calcolo.scadenza_versamento(anno, periodicita, periodo)[0] == attesa
+
+
+def test_riaprire_un_periodo_toglie_anche_il_versamento(client, superuser, s):
+    """Da riaperto «Versata il» non si vede più (il campo c'è solo a periodo chiuso), ma la lista lo leggeva prima dello
+    stato: il periodo restava «versata il …»."""
+    _vendita(s, 1, "1000")
+    client.post(f"/iva/periodo/{ANNO}/M/1/chiudi/")
+    client.post(f"/iva/periodo/{ANNO}/M/1/versata/", {"data": f"{ANNO}-02-16"})
+    assert Liquidazione.objects.get(anno=ANNO, periodo=1).versata_il
+    client.post(f"/iva/periodo/{ANNO}/M/1/riapri/")
+    liq = Liquidazione.objects.get(anno=ANNO, periodo=1)
+    assert not liq.chiusa and liq.versata_il is None

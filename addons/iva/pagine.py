@@ -122,9 +122,10 @@ def riapri(request, anno, periodicita, periodo):
     if dopo is not None and dopo.chiusa:
         messages.error(request, "Riapri prima il periodo successivo, che usa i numeri di questo.")
     elif liq is not None:
-        liq.chiusa, liq.dati = False, {}
-        liq.save(update_fields=["chiusa", "dati"])
-        messages.success(request, "Liquidazione riaperta: si ricalcola dai registri.")
+        liq.chiusa, liq.dati, liq.versata_il = False, {}, None       # riaperta si ricalcola: il versamento si risegna
+        liq.save(update_fields=["chiusa", "dati", "versata_il"])
+        messages.success(request, "Liquidazione riaperta: si ricalcola dai registri. Quando la richiudi, segna di nuovo "
+                                  "la data del versamento.")
     return redirect("iva:periodo", anno, periodicita, periodo)
 
 

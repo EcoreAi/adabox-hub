@@ -1,7 +1,7 @@
 {
     "name": "Banca",
     "summary": "Estratti conto importati o letti in automatico dalla banca, abbinati a fatture e fornitori: gli incassi si registrano con un clic, senza contabilità",
-    "version": "1.4.4",
+    "version": "1.4.5",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Contabilità",
     "depends": ["sdi"],
