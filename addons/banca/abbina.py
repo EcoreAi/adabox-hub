@@ -16,7 +16,9 @@ from sdi.models import ScadenzaPassiva
 from . import estratti
 from .models import Abbinamento, Conto, Importazione, MovimentoBanca, normalizza_iban
 
-METODI = {"MP12": "riba", "MP19": "sdd", "MP20": "sdd", "MP21": "sdd", "MP02": "assegno", "MP03": "assegno", "MP08": "carta", "MP01": "contanti"}
+# il metodo dell'incasso dalla modalità della scadenza; MP01 (contanti) no: un movimento della banca è denaro in banca,
+# e un incasso «contanti» entrerebbe anche nella cassa
+METODI = {"MP12": "riba", "MP19": "sdd", "MP20": "sdd", "MP21": "sdd", "MP02": "assegno", "MP03": "assegno", "MP08": "carta"}
 PUNTI_NUMERO, PUNTI_IMPORTO, PUNTI_PIVA, PUNTI_NOME = 60, 30, 40, 20
 PUNTI_MINIMI = 20
 SICURO = PUNTI_NUMERO + PUNTI_IMPORTO

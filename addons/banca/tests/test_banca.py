@@ -478,3 +478,19 @@ def test_chi_legge_solo_la_banca_non_vede_le_fatture_proposte(s, client):
     assert "Saldo fattura" in html                                       # i movimenti sì
     assert "Stesso importo" not in html and f"Numero {f.numero}" not in html
     assert f"Numero {p.fattura.numero}" not in html
+
+
+def test_bonifico_su_una_scadenza_in_contanti_non_entra_anche_in_cassa(s):
+    """Un movimento della banca è denaro in banca: anche se la scadenza diceva contanti (MP01), l'incasso è un bonifico
+    e non finisce nella cassa predefinita, che lo conterebbe due volte."""
+    from django.apps import apps
+    if not apps.is_installed("cassa"):
+        pytest.skip("Cassa non installata")
+    from cassa.models import Cassa, MovimentoCassa
+    Cassa.objects.create(azienda=s["az"], nome="Sede", predefinita=True, dal=G(2026, 1, 1))
+    f = _fattura(s)
+    f.scadenze.update(modalita="MP01")
+    m = _mov(s, f.totale, descrizione=f"Versamento fattura {f.numero}")
+    abbina.abbina(m, [f"a{f.scadenze.get().pk}"], s["io"])
+    assert Incasso.objects.get().metodo == "bonifico"
+    assert not MovimentoCassa.objects.exists()
