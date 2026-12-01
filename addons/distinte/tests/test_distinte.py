@@ -278,3 +278,33 @@ def test_il_responsabile_delle_distinte_vede_i_conti_per_crearle():
     """Senza banca.view_conto l'elenco dei conti di «Nuova distinta» era vuoto e diceva di aggiungere un conto."""
     from core.registry import modules
     assert "banca.view_conto" in modules.manifests_attivi()["distinte"].groups["Distinte / Responsabile"]
+
+
+def test_il_livello_lavoro_prepara_presenta_e_registra_gli_esiti(s, client):
+    """«Lavoro» valeva quanto «Sola lettura». Ora prepara la distinta, la presenta e ne registra gli esiti; non la
+    elimina e non tocca le impostazioni del conto, che restano al Responsabile."""
+    from pathlib import Path
+
+    from django.contrib.auth.models import Group, User
+
+    import distinte
+    from core.registry import manifest
+    from core.registry.groups import crea_gruppi
+    crea_gruppi(manifest.leggi(Path(distinte.__file__).parent))
+    scadenza = _passiva(s, iban=_iban("03069", "09606", "100000012345"))
+    u = User.objects.create_user("lavoro", "w@x.it", "x")
+    u.groups.add(Group.objects.get(name="Distinte / Utente"))
+    u.profilo.aziende.set([s["azienda"]])
+    client.force_login(User.objects.get(pk=u.pk))
+    client.post(reverse("distinte:nuova"), {"tipo": "bonifici", "conto": s["conto"].pk, "data": DOPODOMANI,
+                                            "scelte": [f"p{scadenza.pk}"]})
+    distinta = Distinta.objects.get()
+    client.post(reverse("distinte:presenta", args=[distinta.pk]))
+    client.post(reverse("distinte:esiti", args=[distinta.pk]), {"azione": "tutte"})
+    scadenza.refresh_from_db()
+    distinta.refresh_from_db()
+    assert distinta.stato == Distinta.CHIUSA and scadenza.pagata
+    bozza = servizi.crea(s["azienda"], Distinta.BONIFICI, s["conto"], DOPODOMANI,
+                         [f"p{_passiva(s, iban=_iban('03069', '09606', '100000012345'), numero='A9').pk}"])
+    assert client.post(f"/distinte/distinte/{bozza.pk}/elimina/").status_code == 403
+    assert client.post(reverse("distinte:config_conto", args=[s["conto"].pk])).status_code == 403
