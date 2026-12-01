@@ -61,12 +61,17 @@ def debito_rinviabile(periodicita, periodo):
 
 
 def scadenza_versamento(anno, periodicita, periodo):
-    """(data, codice tributo) del modello F24. Se la data cade di sabato o festivo si va al primo giorno lavorativo."""
+    """(data, codice tributo) del modello F24. I versamenti dal 1° al 20 agosto vanno al 20 (proroga di Ferragosto); se
+    la data cade di sabato, di domenica o in un festivo si va al primo giorno lavorativo."""
+    from core.calendario import primo_lavorativo
     if periodicita == Liquidazione.MENSILE:
-        data = datetime.date(anno + (periodo == 12), periodo % 12 + 1, 16)
-        return data, f"60{periodo:02d}"
-    return {1: (datetime.date(anno, 5, 16), "6031"), 2: (datetime.date(anno, 8, 20), "6032"),
-            3: (datetime.date(anno, 11, 16), "6033"), 4: (datetime.date(anno + 1, 3, 16), "6099")}[periodo]
+        data, codice = datetime.date(anno + (periodo == 12), periodo % 12 + 1, 16), f"60{periodo:02d}"
+    else:
+        data, codice = {1: (datetime.date(anno, 5, 16), "6031"), 2: (datetime.date(anno, 8, 16), "6032"),
+                        3: (datetime.date(anno, 11, 16), "6033"), 4: (datetime.date(anno + 1, 3, 16), "6099")}[periodo]
+    if data.month == 8 and data.day <= 20:
+        data = data.replace(day=20)
+    return primo_lavorativo(data), codice
 
 
 def _un_anno_dopo(data):
