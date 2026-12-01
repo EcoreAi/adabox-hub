@@ -5,6 +5,17 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-01
 
+- **Calcoli della contabilità, secondo gruppo** — Pagamenti online 1.1.3, Contratti ricorrenti 1.0.4, SDI 1.5.2,
+  Analitica 1.0.4 (nessuna migrazione).
+  - **Pagamenti online**: un pagamento «Pagato» non si elimina (l'incasso resterebbe sulla fattura); i pagamenti non
+    hanno più un «Modifica» vuoto.
+  - **Contratti ricorrenti**: l'adeguamento ISTAT accetta anche percentuali negative (da -100 a 100, non zero) con un
+    errore solo se è sbagliata, e tiene i prezzi a quattro decimali; l'avviso di scadenza non parte se l'ultimo giorno
+    per disdire è passato; «in scadenza entro 90 giorni» conta allo stesso modo in Dashboard e nella pagina.
+  - **SDI**: le righe di una fattura ricevuta non si modificano più da «Modifica» (vengono dall'XML del fornitore).
+  - **Analitica**: i modelli di ripartizione si controllano quando si salvano (stesso asse, percentuali sopra zero e
+    fino a 100); nel consuntivo del budget un saldo a credito dei costi resta a credito.
+
 - **Integrità dei dati della contabilità** — Finanziamenti 1.0.3, Impostazioni fiscali 1.1.3, Cassa 1.0.2, Banca 1.4.4
   (nessuna migrazione).
   - **Finanziamenti**: le rate si pagano in ordine e si riaprono dall'ultima (saltarne una rompeva ricalcolo ed
