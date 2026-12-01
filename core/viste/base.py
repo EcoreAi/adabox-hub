@@ -1,7 +1,7 @@
 """ModelView: viste di un modello dichiarate in Python, sullo stile di ModelAdmin."""
 from django.contrib.auth import get_user_model
 from django.db import models, transaction
-from django.db.models import Case, F, Sum, When
+from django.db.models import Case, F, Q, Sum, When
 from django.forms import modelform_factory
 from django.shortcuts import get_object_or_404
 from django.urls import NoReverseMatch, path, reverse
@@ -16,16 +16,31 @@ def _campo_form(campo, **kwargs):
     return campo.formfield(**kwargs)
 
 
+def _solo_attivi(form, nome, campo):
+    """Un modello con SCELTA_SOLO_ATTIVI = "attivo" (il nome del suo campo booleano) si sceglie solo se attivo; il valore
+    che il record ha già resta tra le scelte, così un record vecchio si salva ancora."""
+    attivo = getattr(campo.queryset.model, "SCELTA_SOLO_ATTIVI", None)
+    if not attivo:
+        return
+    valore = form.initial.get(nome)
+    valori = valore if isinstance(valore, (list, tuple, set)) else [valore]
+    gia = [getattr(v, "pk", v) for v in valori if v not in (None, "")]
+    campo.queryset = campo.queryset.filter(Q(**{attivo: True}) | Q(pk__in=gia))
+
+
 def form_per_azienda(base, azienda_id):
     """Sottoclasse del form in cui le scelte di FK e M2M verso modelli per azienda (con il campo `azienda`)
-    sono limitate all'azienda corrente: un record di un'altra azienda non si può né vedere né collegare."""
+    sono limitate all'azienda corrente: un record di un'altra azienda non si può né vedere né collegare. Le scelte
+    verso modelli con SCELTA_SOLO_ATTIVI mostrano solo i record attivi (vedi _solo_attivi)."""
     def __init__(self, *args, **kwargs):
         base.__init__(self, *args, **kwargs)
-        for campo in self.fields.values():
+        for nome, campo in self.fields.items():
             queryset = getattr(campo, "queryset", None)
-            if queryset is not None and any(f.name == "azienda" and f.is_relation
-                                            for f in queryset.model._meta.get_fields()):
+            if queryset is None:
+                continue
+            if any(f.name == "azienda" and f.is_relation for f in queryset.model._meta.get_fields()):
                 campo.queryset = queryset.none() if azienda_id is None else queryset.filter(azienda_id=azienda_id)
+            _solo_attivi(self, nome, campo)
 
     return type(base)(base.__name__, (base,), {"__init__": __init__, "__module__": base.__module__})
 

@@ -50,6 +50,7 @@ class AliquotaIva(models.Model):
                                    choices=[(IMMEDIATA, "Immediata"), (DIFFERITA, "Differita"),
                                             (SCISSIONE, "Scissione dei pagamenti")])
     attiva = models.BooleanField("attiva", default=True)
+    SCELTA_SOLO_ATTIVI = "attiva"           # nei form si scelgono solo le attive (core.viste.base)
 
     class Meta:
         verbose_name = "aliquota IVA"
@@ -89,6 +90,7 @@ class TerminePagamento(models.Model):
                             help_text='es. [{"giorni": 30, "percentuale": 50, "fine_mese": true}, …]')
     modalita = models.CharField("modalità di pagamento", max_length=4, choices=MODALITA, default="MP05")
     attivo = models.BooleanField("attivo", default=True)
+    SCELTA_SOLO_ATTIVI = "attivo"           # nei form si scelgono solo gli attivi (core.viste.base)
 
     class Meta:
         verbose_name = "termine di pagamento"
