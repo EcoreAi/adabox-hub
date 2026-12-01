@@ -5,6 +5,10 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-01
 
+- **Le guide di Magazzino, Commesse, Progetti, Timesheet e Capacità e consegne** — Magazzino 1.15.1, Commesse 1.1.1,
+  Progetti 1.2.1, Timesheet 1.1.2, Capacità e consegne 1.0.2 (nessuna migrazione). Nella pagina «Guida» e per Ada,
+  a chi vede le app; `modulo aggiorna --tutti` aggiorna le versioni.
+
 - **Residui della contabilità** — Kernel 1.22.0, Fatturazione 1.7.4 (migrazione `fatturazione.0006_metodo_paypal`,
   solo le scelte), SDI 1.5.6, Impostazioni fiscali 1.1.4 (tutti e tre `min_core` 1.22), Finanziamenti 1.0.4
   (migrazione `finanziamenti.0002_rata_di_estinzione`), Pagamenti online 1.1.6, Analitica 1.0.7, Cassa 1.0.4, Banca
