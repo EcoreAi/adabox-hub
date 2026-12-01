@@ -575,3 +575,19 @@ def test_testi_e_pulsanti_della_banca(s, client):
     assert "CollegamentoConto" not in client.get(f"/banca/collegamenti/{c.pk}/").content.decode()
     r = client.post(f"/banca/collegamento/{c.pk}/scollega/", follow=True)
     assert "CollegamentoConto" not in r.content.decode() and "Collegamento tolto" in r.content.decode()
+
+
+def test_collegamenti_e_importazioni_si_raggiungono_dal_menu(s, client):
+    """La pagina dei collegamenti non era nel menu e lo storico delle importazioni non aveva una pagina. Ora ci sono
+    tutte e due, in sola lettura: le importazioni nascono da «Importa estratto», i collegamenti dalla scheda del conto."""
+    from banca.models import Importazione
+    from core.registry import modules
+    menu = {v["label"]: v for v in modules.manifests_attivi()["banca"].menu}
+    assert menu["Collegamenti"]["permission"] == "banca.view_collegamentoconto"
+    assert menu["Importazioni"]["permission"] == "banca.view_importazione"
+    imp = Importazione.objects.create(azienda=s["az"], conto=s["conto"], nome_file="estratto.csv", formato="csv", nuovi=3)
+    client.force_login(s["io"])
+    lista = client.get("/banca/importazioni/").content.decode()
+    assert "estratto.csv" in lista and "/banca/importazioni/nuovo/" not in lista
+    assert client.get(f"/banca/importazioni/{imp.pk}/modifica/").status_code == 403
+    assert client.post(f"/banca/importazioni/{imp.pk}/elimina/").status_code == 403

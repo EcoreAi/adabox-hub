@@ -172,3 +172,17 @@ def test_pagina_di_chiusura_a_una_data_e_un_solo_pulsante(client, s):
     assert r.context["atteso"] == Decimal("150.00") and len(r.context["aperti"]) == 1
     assert f'min="{(prima.data + datetime.timedelta(days=1)).isoformat()}"' in r.content.decode()
     assert client.get(f"/cassa/casse/{c.pk}/").content.decode().count("Chiudi la cassa") == 1
+
+
+def test_ada_legge_il_saldo_delle_casse(s):
+    """Il saldo è calcolato, non un campo: Ada non lo leggeva e alla domanda «quanto c'è in cassa?» non sapeva
+    rispondere. Ora c'è la misura «Saldo di cassa», con il saldo di ogni cassa attiva come nella scheda."""
+    from django.contrib.auth.models import User
+
+    from core import misure
+    from core.viste.interroga import richiesta_di
+    Cassa.objects.create(azienda=s["azienda"], nome="Piccola cassa", saldo_iniziale=Decimal("20.00"), dal=OGGI)
+    Cassa.objects.create(azienda=s["azienda"], nome="Vecchia", saldo_iniziale=Decimal("5.00"), dal=OGGI, attiva=False)
+    r = misure.calcola("cassa.saldo", richiesta_di(User.objects.create_superuser("root", "r@x.it", "x"), s["azienda"]))
+    assert r["valore"] == 120.0
+    assert [(g["gruppo"], g["valore"]) for g in r["gruppi"]] == [("Cassa sede", 100.0), ("Piccola cassa", 20.0)]

@@ -56,6 +56,9 @@ def genera(f):
     f = Finanziamento.objects.select_for_update().get(pk=f.pk)
     if f.stato == Finanziamento.ESTINTO:
         raise ValidationError("Il finanziamento è estinto.")
+    if estinzione_da_pagare(f):
+        raise ValidationError("C'è una rata di estinzione da pagare: il piano non si ricalcola. Per tornare al piano "
+                              "normale premi «Annulla l'estinzione».")
     pagate = list(f.rate.filter(pagata=True).order_by("numero"))
     f.rate.filter(pagata=False).delete()
     dal = (pagate[-1].numero + 1) if pagate else 1
@@ -69,6 +72,22 @@ def genera(f):
              for n, q, i, d in calcola(residuo, f.tasso, f.numero_rate, f.periodicita, f.ammortamento, f.preammortamento, dal)]
     RataFinanziamento.objects.bulk_create(nuove)
     return len(nuove)
+
+
+def estinzione_da_pagare(f):
+    """La rata di estinzione anticipata creata e non ancora pagata, o None."""
+    return f.rate.filter(estinzione=True, pagata=False).first()
+
+
+@transaction.atomic
+def annulla_estinzione(f, utente=None):
+    """Toglie la rata di estinzione non pagata e rimette il piano normale dal debito residuo. Quante rate."""
+    f = Finanziamento.objects.select_for_update().get(pk=f.pk)
+    if not f.rate.filter(estinzione=True, pagata=False).delete()[0]:
+        raise ValidationError("Non c'è un'estinzione da annullare.")
+    n = genera(f)
+    chatter.scrivi(f, utente, "Estinzione anticipata annullata: il piano delle rate torna quello normale.", tipo="sistema")
+    return n
 
 
 def _chiudi_se_finito(f):
@@ -147,7 +166,7 @@ def estingui(f, data, penale=Decimal(0), utente=None):
     numero = (pagate[-1].numero + 1) if pagate else 1
     rata = RataFinanziamento.objects.create(azienda_id=f.azienda_id, finanziamento=f, numero=numero, data=data,
                                             quota_capitale=residuo, quota_interessi=interessi, spese=penale,
-                                            importo=residuo + interessi + penale, debito_residuo=0)
+                                            importo=residuo + interessi + penale, debito_residuo=0, estinzione=True)
     chatter.scrivi(f, utente, f"Estinzione anticipata al {data:%d/%m/%Y}: capitale {residuo} €, interessi {interessi} €"
                    + (f", penale {penale} €" if penale else "") + ".", tipo="sistema")
     return rata

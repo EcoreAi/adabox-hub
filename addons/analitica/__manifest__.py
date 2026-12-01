@@ -1,7 +1,7 @@
 {
     "name": "Analitica",
     "summary": "Centri di costo, commesse e altri assi su righe di fatture, fatture ricevute e note spese, con ripartizioni, budget e report per asse",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Contabilità",
     "depends": ["fatturazione"],
@@ -13,7 +13,7 @@
         {"label": "Imputa le righe", "url_name": "analitica:imputa", "permission": "analitica.add_imputazione"},
         {"label": "Budget", "url_name": "analitica:budget_lista", "permission": "analitica.view_budget"},
         {"label": "Voci", "url_name": "analitica:voci_lista", "permission": "analitica.view_voce"},
-        {"label": "Assi", "url_name": "analitica:assi_lista", "permission": "analitica.change_asse"},
+        {"label": "Assi", "url_name": "analitica:assi_lista", "permission": "analitica.view_asse"},
         {"label": "Modelli di ripartizione", "url_name": "analitica:modelli_lista", "permission": "analitica.view_modelloripartizione"},
     ],
     "groups": {

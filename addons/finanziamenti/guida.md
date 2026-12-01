@@ -90,7 +90,7 @@ pagamento».
 
 I cambi di capitale, tasso, durata e prima rata restano tra i messaggi della scheda. «Ricalcola il piano» rifà le rate
 non pagate senza cambiare le condizioni e ti dice quante sono. Attenzione: rimette anche le scadenze spostate a mano
-con «Modifica» e toglie la rata di estinzione, se non è ancora pagata.
+con «Modifica».
 
 ### Estinguere un finanziamento in anticipo {permesso: finanziamenti.change_finanziamento}
 
@@ -103,8 +103,9 @@ con «Modifica» e toglie la rata di estinzione, se non è ancora pagata.
 4. Quando la banca addebita l'importo, premi «Paga» su quella rata: il finanziamento diventa «Estinto».
 
 Gli interessi sono il debito residuo per il tasso annuo, per i giorni passati diviso 365. Finché non paghi la rata di
-estinzione il finanziamento resta «In corso»: non premere «Ricalcola il piano» e non cambiare le condizioni, o la rata
-di estinzione lascia di nuovo il posto al piano di prima.
+estinzione il finanziamento resta «In corso» e il piano non si ricalcola: «Ricalcola il piano» non c'è, e se cambi le
+condizioni si salvano ma le rate restano. Per cambiare data o penale premi di nuovo «Estinzione anticipata». Se
+l'estinzione non si fa più, premi «Annulla l'estinzione»: la rata di estinzione si toglie e torna il piano normale.
 
 > **Esempio.** Debito residuo 50.000 €, tasso 4%, 30 giorni dall'ultima rata pagata, penale 500 €: gli interessi sono
 > 164,38 € e la rata di estinzione è di 50.664,38 €.

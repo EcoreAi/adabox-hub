@@ -3,7 +3,7 @@ from django import forms
 from core import cifratura
 from core.viste import ModelView, register
 
-from .models import Aggregatore, CollegamentoConto, Conto, MovimentoBanca, RegolaMovimento
+from .models import Aggregatore, CollegamentoConto, Conto, Importazione, MovimentoBanca, RegolaMovimento
 
 
 @register
@@ -122,6 +122,30 @@ class CollegamentoView(ModelView):
 
     def has_change_permission(self, request, obj=None):
         return False if obj is not None else super().has_change_permission(request, obj)
+
+
+@register
+class ImportazioneView(ModelView):
+    """Lo storico degli estratti conto importati: nascono da «Importa estratto» e restano com'erano."""
+    model = Importazione
+    slug = "importazioni"
+    company_field = "azienda"
+    list_display = ["creata", "conto", "nome_file", "formato", "nuovi", "doppi", "scartati", "utente"]
+    list_filter = ["conto", "formato"]
+    search_fields = ["nome_file"]
+    form_layout = [("Importazione", [("conto", "nome_file"), ("formato", "creata"), ("nuovi", "doppi", "scartati"),
+                                     "utente"])]
+    readonly_fields = ["conto", "nome_file", "formato", "nuovi", "doppi", "scartati", "utente", "creata"]
+    ai_descrizione = "Gli estratti conto importati: file, conto, quando, movimenti nuovi, già presenti e righe non lette."
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False if obj is not None else super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @register

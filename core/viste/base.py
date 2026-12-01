@@ -1,6 +1,7 @@
 """ModelView: viste di un modello dichiarate in Python, sullo stile di ModelAdmin."""
 from django.contrib.auth import get_user_model
 from django.db import models, transaction
+from django.db.models import Case, F, Q, Sum, When
 from django.forms import modelform_factory
 from django.shortcuts import get_object_or_404
 from django.urls import NoReverseMatch, path, reverse
@@ -15,16 +16,31 @@ def _campo_form(campo, **kwargs):
     return campo.formfield(**kwargs)
 
 
+def _solo_attivi(form, nome, campo):
+    """Un modello con SCELTA_SOLO_ATTIVI = "attivo" (il nome del suo campo booleano) si sceglie solo se attivo; il valore
+    che il record ha già resta tra le scelte, così un record vecchio si salva ancora."""
+    attivo = getattr(campo.queryset.model, "SCELTA_SOLO_ATTIVI", None)
+    if not attivo:
+        return
+    valore = form.initial.get(nome)
+    valori = valore if isinstance(valore, (list, tuple, set)) else [valore]
+    gia = [getattr(v, "pk", v) for v in valori if v not in (None, "")]
+    campo.queryset = campo.queryset.filter(Q(**{attivo: True}) | Q(pk__in=gia))
+
+
 def form_per_azienda(base, azienda_id):
     """Sottoclasse del form in cui le scelte di FK e M2M verso modelli per azienda (con il campo `azienda`)
-    sono limitate all'azienda corrente: un record di un'altra azienda non si può né vedere né collegare."""
+    sono limitate all'azienda corrente: un record di un'altra azienda non si può né vedere né collegare. Le scelte
+    verso modelli con SCELTA_SOLO_ATTIVI mostrano solo i record attivi (vedi _solo_attivi)."""
     def __init__(self, *args, **kwargs):
         base.__init__(self, *args, **kwargs)
-        for campo in self.fields.values():
+        for nome, campo in self.fields.items():
             queryset = getattr(campo, "queryset", None)
-            if queryset is not None and any(f.name == "azienda" and f.is_relation
-                                            for f in queryset.model._meta.get_fields()):
+            if queryset is None:
+                continue
+            if any(f.name == "azienda" and f.is_relation for f in queryset.model._meta.get_fields()):
                 campo.queryset = queryset.none() if azienda_id is None else queryset.filter(azienda_id=azienda_id)
+            _solo_attivi(self, nome, campo)
 
     return type(base)(base.__name__, (base,), {"__init__": __init__, "__module__": base.__module__})
 
@@ -50,6 +66,8 @@ class ModelView:
     per_page = 50
     list_group_by = ()            # raggruppamenti ammessi: "campo", "data:mese", "data:anno"
     list_sum = ()                 # campi numerici con i totali (per gruppo e in fondo)
+    campi_con_segno = ()          # importi che nelle somme contano col segno meno sulle righe di `segno_meno`…
+    segno_meno = None             # …un Q, es. le note di credito: totali, grafici, pivot e Ada le sottraggono
     kanban_group = None           # vista kanban: campo con scelte o FK
     kanban_fields = ()            # campi mostrati nella card (oltre al titolo)
     kanban_limite = 30            # card caricate alla volta per colonna, le altre scorrendo
@@ -199,6 +217,16 @@ class ModelView:
                 chatter.segui(obj, request.user)
             elif vecchi is not None:
                 chatter.traccia(obj, vecchi, request.user)
+
+    def somma(self, campo, funzione=Sum):
+        """Sum (o Avg) di un campo del modello: con il segno meno sulle righe di `segno_meno` se il campo è tra
+        `campi_con_segno`, come la colonna che la lista mostra con il segno."""
+        if self.segno_meno is None or campo not in self.campi_con_segno:
+            return funzione(campo)
+        f = self.opts.get_field(campo)
+        uscita = (models.DecimalField(max_digits=f.max_digits, decimal_places=f.decimal_places)
+                  if isinstance(f, models.DecimalField) else f.__class__())
+        return funzione(Case(When(self.segno_meno, then=-F(campo)), default=F(campo), output_field=uscita))
 
     def _perm(self, request, azione):
         if self.funzione:

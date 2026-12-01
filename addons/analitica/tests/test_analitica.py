@@ -188,3 +188,10 @@ def test_contano_solo_le_fatture_ricevute_registrate(client, s):
     FatturaPassiva.objects.filter(pk=nuova.pk).update(stato=FatturaPassiva.REGISTRATA)
     assert passive.righe(s["azienda"]).filter(pk=riga.pk).exists()
     assert "fonte=passive" in client.get(f"/sdi/passive/{nuova.pk}/").content.decode()
+
+
+def test_la_voce_assi_si_vede_con_il_permesso_di_lettura():
+    """La voce di menu «Assi» chiedeva il permesso di modifica: «Analitica / Lettura» non la trovava nel menu."""
+    from core.registry import modules
+    voce = next(v for v in modules.manifests_attivi()["analitica"].menu if v["label"] == "Assi")
+    assert voce["permission"] == "analitica.view_asse"

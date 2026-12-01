@@ -17,10 +17,14 @@ del fornitore. Banca non fa registrazioni contabili: quelle restano al commercia
   positivo se entra e negativo se esce. I movimenti arrivano dalla banca: non si creano e non si modificano a mano.
   Nella scheda di un movimento, il riquadro «Abbinamenti» dice a che cosa è abbinato.
 - [Importa estratto](url:banca:importa): carichi il file dell'estratto conto scaricato dall'home banking.
+- [Importazioni](url:banca:importazioni_lista): gli estratti già importati, con conto, data, movimenti nuovi, già
+  presenti e righe non lette. Non si modificano.
 - [Conti](url:banca:conti_lista): i conti correnti dell'azienda, con IBAN, «Ultimo saldo dalla banca» e «Saldo al». Il
   saldo arriva dagli estratti che lo riportano e dalla lettura automatica: non si scrive a mano.
 - [Regole dei movimenti](url:banca:regole_lista): le regole che classificano da sole i movimenti senza fattura, come
   commissioni, F24, stipendi e utenze.
+- [Collegamenti](url:banca:collegamenti_lista): i conti letti in automatico, con lo stato del consenso, quando scade e
+  l'ultima lettura. Si collegano dalla scheda del conto.
 - [Lettura automatica](url:banca:aggregatori_lista): il servizio con cui AdaBox legge i conti direttamente dalla banca.
 
 Quanti movimenti restano da abbinare lo vedi anche in [Il mio riepilogo](url:riepilogo:pagina) e tra i numeri della

@@ -100,3 +100,28 @@ def test_aliquota_e_termine_gia_usati(dati, client, superuser):
                            termine_pagamento=termine)
     client.post(f"/fiscale/termini/{termine.pk}/elimina/")
     assert TerminePagamento.objects.filter(pk=termine.pk).exists()
+
+
+def test_aliquote_e_termini_disattivati_non_si_scelgono_piu(dati):
+    """«Attiva» e «Attivo» non toglievano nulla dagli elenchi di scelta. Ora un'aliquota o un termine disattivato non si
+    sceglie su un record nuovo, ma resta su quello che lo usa già."""
+    from django.contrib.auth.models import User
+
+    from core.models import Azienda
+    from core.viste import interroga
+    import prodotti as app_prodotti
+    from prodotti.models import Prodotto
+    call_command("loaddata", str(Path(app_prodotti.__file__).parent / "data" / "iniziali.json"), verbosity=0)
+    vecchia = AliquotaIva.objects.get(codice="10")
+    termine = TerminePagamento.objects.first()
+    AliquotaIva.objects.filter(pk=vecchia.pk).update(attiva=False)
+    TerminePagamento.objects.filter(pk=termine.pk).update(attivo=False)
+    req = interroga.richiesta_di(User.objects.create_superuser("root", "r@x.it", "x"), Azienda.objects.get(pk=1))
+    prodotti = interroga.vista_per_nome("prodotti.prodotti", req)
+    nuovo = prodotti.get_form_class(req)()
+    assert vecchia not in nuovo.fields["aliquota_iva"].queryset
+    assert AliquotaIva.objects.get(codice="22") in nuovo.fields["aliquota_iva"].queryset
+    usato = Prodotto.objects.create(azienda_id=1, nome="Libro", aliquota_iva=vecchia)
+    assert vecchia in prodotti.get_form_class(req)(instance=usato).fields["aliquota_iva"].queryset
+    fatture = interroga.vista_per_nome("fatturazione.fatture", req)
+    assert termine not in fatture.get_form_class(req)().fields["termine_pagamento"].queryset

@@ -305,6 +305,8 @@ def _misura(vista, misura):
     numerico = isinstance(f, (models.IntegerField, models.DecimalField, models.FloatField))
     if not numerico and not (funzione in ("min", "max") and isinstance(f, models.DateField)):
         raise ErroreInterrogazione(f"«{nome}» non è un campo numerico.")
+    if funzione in ("sum", "avg") and "__" not in lookup:          # note di credito in negativo, come nella lista
+        return vista.somma(lookup, AGGREGATI[funzione]), f
     return AGGREGATI[funzione](lookup), f
 
 

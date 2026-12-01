@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from django.core.exceptions import FieldDoesNotExist
 from django.db import models
-from django.db.models import Count, F, Sum
+from django.db.models import Count, F
 from django.db.models.functions import TruncMonth, TruncYear
 from django.utils import formats
 
@@ -98,7 +98,7 @@ def totali(vista, qs):
     campi = somme_ammesse(vista)
     if not campi:
         return {}
-    dati = qs.order_by().aggregate(**{f"s_{c}": Sum(c) for c in campi})
+    dati = qs.order_by().aggregate(**{f"s_{c}": vista.somma(c) for c in campi})
     return {c: somma(vista, c, dati[f"s_{c}"]) for c in campi}
 
 
@@ -107,7 +107,7 @@ def gruppi(vista, qs, chiave):
     campi = somme_ammesse(vista)
     annotato = qs.annotate(_gruppo=espressione(vista, chiave))
     righe = (annotato.order_by().values("_gruppo")
-             .annotate(_n=Count("pk"), **{f"s_{c}": Sum(c) for c in campi}).order_by("_gruppo"))
+             .annotate(_n=Count("pk"), **{f"s_{c}": vista.somma(c) for c in campi}).order_by("_gruppo"))
     righe = list(righe)
     nomi = etichette(vista, chiave, [r["_gruppo"] for r in righe])
     info = {r["_gruppo"]: {"etichetta": nomi[r["_gruppo"]], "n": r["_n"],

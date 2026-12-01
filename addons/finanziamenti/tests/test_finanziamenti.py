@@ -159,3 +159,46 @@ def test_le_rate_si_pagano_in_ordine_e_l_estinzione_non_va_prima_dell_ultima_pag
         piano.annulla_pagamento(prima)                                 # si riapre dall'ultima
     piano.annulla_pagamento(seconda)
     assert not f.rate.get(numero=2).pagata
+
+
+@pytest.mark.django_db
+def test_un_ricalcolo_non_cancella_la_rata_di_estinzione(client):
+    """«Ricalcola il piano», o un cambio delle condizioni, toglievano la rata di estinzione non ancora pagata e
+    rimettevano il piano di prima senza dirlo. Ora la rata di estinzione è segnata: finché c'è, il piano non si
+    ricalcola e «Annulla l'estinzione» rimette il piano di prima."""
+    f = _f()
+    piano.paga(f.rate.get(numero=1), datetime.date(2026, 2, 15))
+    rata = piano.estingui(f, datetime.date(2026, 3, 17))
+    assert rata.estinzione
+    with pytest.raises(ValidationError, match="Annulla l'estinzione"):
+        piano.genera(f)
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    pagina = client.get(f"/finanziamenti/finanziamenti/{f.pk}/").content.decode()
+    assert "Annulla l&#x27;estinzione" in pagina or "Annulla l'estinzione" in pagina
+    assert "Ricalcola il piano" not in pagina
+    client.post(f"/finanziamenti/finanziamenti/{f.pk}/modifica/", {
+        "nome": f.nome, "tipo": f.tipo, "capitale": "10000", "tasso": "2", "erogato_il": "2026-01-15", "durata": "12",
+        "periodicita": "1", "ammortamento": f.ammortamento, "prima_rata": "2026-02-15", "preammortamento": "0",
+        "spese_rata": "0"})
+    f.refresh_from_db()
+    assert f.tasso == Decimal("2")                                       # le condizioni si salvano…
+    assert f.rate.filter(estinzione=True, pagata=False).count() == 1 and f.rate.count() == 2    # …l'estinzione resta
+    client.post(f"/finanziamenti/finanziamenti/{f.pk}/bottone/annulla_estinzione/")
+    assert not f.rate.filter(estinzione=True).exists() and f.rate.count() == f.numero_rate
+
+
+@pytest.mark.django_db
+def test_la_migrazione_ritrova_le_estinzioni_gia_create():
+    """Le estinzioni create prima del campo si riconoscono: rata non pagata con debito residuo zero prima dell'ultima.
+    Le rate normali, compresa l'ultima, restano rate normali."""
+    import importlib
+
+    from django.apps import apps as registro
+    migrazione = importlib.import_module("finanziamenti.migrations.0002_rata_di_estinzione")
+    con_estinzione, normale = _f(), _f(nome="Leasing")
+    piano.paga(con_estinzione.rate.get(numero=1), datetime.date(2026, 2, 15))
+    rata = piano.estingui(con_estinzione, datetime.date(2026, 3, 17))
+    type(rata).objects.update(estinzione=False)                          # com'era prima della migrazione
+    migrazione.segna_le_estinzioni(registro, None)
+    rata.refresh_from_db()
+    assert rata.estinzione and not normale.rate.filter(estinzione=True).exists()

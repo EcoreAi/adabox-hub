@@ -49,8 +49,8 @@ nascono già con la frase.
 ### Controllare com'è andato un pagamento {permesso: pagamenti.view_pagamento}
 
 1. Apri [Pagamenti](url:pagamenti:pagamenti_lista) e, se serve, filtra per «Stato» o cerca il numero della fattura.
-2. **Pagato**: l'incasso è già sulla fattura, con metodo «Carta» e nel riferimento il nome del fornitore. Lo trovi
-   anche in [Incassi](url:fatturazione:incassi_lista).
+2. **Pagato**: l'incasso è già sulla fattura, con metodo «Carta» (o «PayPal») e nel riferimento il nome del
+   fornitore. Lo trovi anche in [Incassi](url:fatturazione:incassi_lista).
 3. **In corso**: il cliente ha aperto la pagina di pagamento, ma il fornitore non ha confermato: per esempio ha
    annullato o ha chiuso la pagina. In AdaBox non c'è nessun incasso.
 4. **Non riuscito**: la pagina di pagamento non è partita. Apri il pagamento: nella «Nota» c'è l'errore del
@@ -98,23 +98,23 @@ lasci vuoto il campo, resta quella di prima.
 ### Collegare Stripe
 
 1. In [Fornitori](url:pagamenti:fornitori_lista) premi «Nuovo». In «Fornitore» scegli «Stripe» e dai un «Nome».
-2. In «chiave segreta» incolla la chiave segreta del tuo conto Stripe: quella che comincia con sk_test_ per le prove,
-   con sk_live_ per incassare davvero. Premi «Salva».
+2. In «Chiave segreta» incolla la chiave segreta del tuo conto Stripe: quella che comincia con sk_test_ per le prove,
+   con sk_live_ per incassare davvero. Va bene anche una chiave limitata (rk_test_ o rk_live_). Premi «Salva».
 3. Nella scheda premi «Prova la chiave»: «Chiave valida: Stripe risponde.» vuol dire che è tutto a posto.
 4. Nel riquadro «Webhook di Stripe» copia l'indirizzo. Su Stripe, in Sviluppatori → Webhook, aggiungi un endpoint con
    quell'indirizzo e l'evento checkout.session.completed.
-5. Copia il segreto dell'endpoint (comincia con whsec_), premi «Modifica», incollalo in «segreto dei webhook» e premi
+5. Copia il segreto dell'endpoint (comincia con whsec_), premi «Modifica», incollalo in «Segreto dei webhook» e premi
    «Salva».
 
 ### Collegare PayPal
 
 1. Nel portale sviluppatori di PayPal crea un'app e prendi il suo Client ID e il suo Secret.
 2. In [Fornitori](url:pagamenti:fornitori_lista) premi «Nuovo», scegli «PayPal», scrivi il «Client ID» e incolla il
-   Secret in «chiave segreta». Per le prove spunta «Ambiente di prova» e usa le credenziali della sandbox.
+   Secret in «Chiave segreta». Per le prove spunta «Ambiente di prova» e usa le credenziali della sandbox.
 3. Premi «Salva», poi «Prova la chiave».
 4. Nel riquadro «Webhook di PayPal» copia l'indirizzo. Nell'app di PayPal aggiungi un webhook con quell'indirizzo e
    gli eventi Checkout order approved e Payment capture completed.
-5. Copia l'ID del webhook, premi «Modifica», incollalo in «segreto dei webhook» e premi «Salva».
+5. Copia l'ID del webhook, premi «Modifica», incollalo in «Segreto dei webhook» e premi «Salva».
 
 Senza webhook l'incasso si registra comunque quando il cliente torna dalla pagina di pagamento: il webhook serve
 quando la chiude prima.

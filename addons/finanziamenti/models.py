@@ -78,6 +78,7 @@ class RataFinanziamento(AziendaMixin):
     debito_residuo = models.DecimalField("debito residuo dopo la rata", max_digits=14, decimal_places=2, default=0)
     pagata = models.BooleanField("pagata", default=False)
     pagata_il = models.DateField("pagata il", null=True, blank=True)
+    estinzione = models.BooleanField("rata di estinzione", default=False, editable=False)
 
     class Meta(AziendaMixin.Meta):
         verbose_name = "rata"

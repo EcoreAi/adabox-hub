@@ -55,6 +55,9 @@ elimina: le fatture già fatte la leggono ancora, e il registro IVA le ricalcole
 codice nuovo, e sceglila sui prodotti e sui documenti da quel momento in poi. Descrizione, riferimento normativo e
 «Attiva» invece si cambiano.
 
+Togli la spunta «Attiva» a un'aliquota, o «Attivo» a un termine, che non vuoi più usare: non compare più tra le scelte
+dei prodotti e dei documenti nuovi, mentre quelli che la usano già la tengono e si salvano come prima.
+
 Per i termini è diverso: le scadenze nascono quando la fattura viene emessa, quindi cambiare le rate di un termine
 vale per le fatture emesse dopo; quelle già emesse tengono le loro scadenze. Un termine già usato da documenti o
 contratti non si elimina.

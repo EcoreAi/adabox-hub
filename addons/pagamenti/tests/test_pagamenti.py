@@ -213,6 +213,7 @@ def test_paypal_ordine_cattura_al_ritorno(client, s, paypal):
     f.refresh_from_db()
     incasso = Incasso.objects.get(scadenza__fattura=f)
     assert f.residuo == 0 and "CAP9" in incasso.riferimento and Pagamento.objects.get().riferimento == "CAP9"
+    assert incasso.metodo == "paypal" and incasso.get_metodo_display() == "PayPal"      # non «Carta»
 
 
 def test_paypal_webhook_verificato(client, s, paypal):
@@ -311,3 +312,12 @@ def test_etichette_delle_chiavi_con_la_maiuscola():
     from pagamenti.forms import FornitoreForm
     campi = FornitoreForm.base_fields
     assert campi["nuova_chiave"].label == "Chiave segreta" and campi["nuovo_segreto"].label == "Segreto dei webhook"
+    assert "rk_live_" in campi["nuova_chiave"].help_text            # le chiavi limitate si accettano: l'aiuto lo dice
+
+
+def test_la_voce_fornitori_si_vede_con_il_permesso_di_lettura():
+    """La voce di menu «Fornitori» chiedeva il permesso di modifica: «Pagamenti / Amministrazione», che può leggere la
+    lista, non la trovava nel menu."""
+    from core.registry import modules
+    voce = next(v for v in modules.manifests_attivi()["pagamenti"].menu if v["label"] == "Fornitori")
+    assert voce["permission"] == "pagamenti.view_fornitorepagamento"

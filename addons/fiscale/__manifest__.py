@@ -1,11 +1,11 @@
 {
     "name": "Impostazioni fiscali",
     "summary": "Aliquote IVA con natura e termini di pagamento, comuni a vendite, acquisti e fatture",
-    "version": "1.1.3",
+    "version": "1.1.4",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Contabilità",
     "depends": [],
-    "min_core": "1.0",
+    "min_core": "1.22",
     "application": True,
     "icon": "fiscale/icon.svg",
     "menu": [

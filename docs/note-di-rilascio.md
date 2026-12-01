@@ -5,6 +5,22 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-01
 
+- **Residui della contabilità** — Kernel 1.22.0, Fatturazione 1.7.4 (migrazione `fatturazione.0006_metodo_paypal`,
+  solo le scelte), SDI 1.5.6, Impostazioni fiscali 1.1.4 (tutti e tre `min_core` 1.22), Finanziamenti 1.0.4
+  (migrazione `finanziamenti.0002_rata_di_estinzione`), Pagamenti online 1.1.6, Analitica 1.0.7, Cassa 1.0.4, Banca
+  1.4.7. `modulo aggiorna --tutti`, poi riavvio di gunicorn (cambia il kernel).
+  - **Note di credito** (kernel, Fatturazione, SDI): totali delle liste, grafici, pivot e risposte di Ada le
+    sottraggono, come la colonna «Totale» che le mostra in negativo. Prima 1.000 di fatture e 200 di nota di credito
+    facevano 1.200. Nuovi attributi della `ModelView`: `campi_con_segno` e `segno_meno`. Il fatturato non cambia.
+  - **Impostazioni fiscali** (kernel): un'aliquota o un termine senza «Attiva»/«Attivo» non si sceglie più su
+    prodotti e documenti nuovi; chi lo usa già lo tiene. Nuovo attributo dei modelli: `SCELTA_SOLO_ATTIVI`.
+  - **Finanziamenti**: la rata di estinzione non pagata non si perde più con «Ricalcola il piano» o un cambio delle
+    condizioni; c'è «Annulla l'estinzione». La migrazione segna le estinzioni già create.
+  - **Pagamenti online**: gli incassi PayPal hanno il metodo «PayPal», non «Carta»; «Fornitori» nel menu con il
+    permesso di lettura; il testo di aiuto della chiave Stripe nomina le chiavi limitate `rk_`.
+  - **Analitica**: «Assi» nel menu con il permesso di lettura. **Cassa**: Ada legge il saldo delle casse (misura
+    «Saldo di cassa»). **Banca**: «Importazioni» (storico in sola lettura) e «Collegamenti» nel menu.
+
 - **Ruoli e regole della contabilità** — Contratti ricorrenti 1.0.6, Distinte di pagamento 1.0.7, SDI 1.5.5,
   Fatturazione 1.7.3, Analitica 1.0.6. Nessuna migrazione; `modulo aggiorna --tutti` riallinea i gruppi e i ruoli,
   poi ricaricare gunicorn (cambiano template).
