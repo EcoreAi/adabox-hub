@@ -62,3 +62,10 @@ class PagamentoView(ModelView):
 
     def has_add_permission(self, request):
         return False
+
+    def has_change_permission(self, request, obj=None):
+        return False if obj is not None else super().has_change_permission(request, obj)     # tutto in sola lettura
+
+    def has_delete_permission(self, request, obj=None):
+        # pagato è già un incasso sulla fattura: eliminarlo lascerebbe l'incasso senza il pagamento da cui viene
+        return super().has_delete_permission(request, obj) and (obj is None or obj.stato != Pagamento.PAGATO)

@@ -281,3 +281,14 @@ def test_la_pagina_simulata_vuole_la_firma(client, s):
     assert client.post(p.url_pagamento, {"azione": "paga"}).status_code == 302
     p.refresh_from_db()
     assert p.stato == Pagamento.PAGATO
+
+
+def test_un_pagamento_pagato_non_si_elimina_e_non_si_modifica(client, s):
+    """Eliminarlo lasciava l'incasso sulla fattura senza il pagamento da cui veniva; «Modifica» apriva un form vuoto."""
+    FornitorePagamento.objects.create(azienda=s["azienda"], tipo="finto")
+    p = servizi.avvia(_fattura(s))
+    servizi.conferma(p, "simulato")
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    client.post(f"/pagamenti/pagamenti/{p.pk}/elimina/")
+    assert Pagamento.objects.filter(pk=p.pk).exists()
+    assert client.get(f"/pagamenti/pagamenti/{p.pk}/modifica/").status_code == 403
