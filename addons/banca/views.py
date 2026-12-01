@@ -17,6 +17,10 @@ class ContoView(ModelView):
     readonly_fields = ["saldo", "saldo_al"]
     company_field = "azienda"
 
+    def has_delete_permission(self, request, obj=None):
+        # con movimenti si porterebbe via anche loro e i loro abbinamenti, lasciando gli incassi: si disattiva
+        return super().has_delete_permission(request, obj) and (obj is None or not obj.movimenti.exists())
+
 
 @register
 class MovimentoView(ModelView):
@@ -36,6 +40,10 @@ class MovimentoView(ModelView):
 
     def has_change_permission(self, request, obj=None):
         return False if obj is not None else super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        # abbinato: l'incasso o il pagamento resterebbero senza movimento; prima si toglie l'abbinamento
+        return super().has_delete_permission(request, obj) and (obj is None or not obj.abbinamenti.exists())
 
     def col_descrizione(self, obj):
         return obj.descrizione[:80] + ("…" if len(obj.descrizione) > 80 else "")

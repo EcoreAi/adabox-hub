@@ -494,3 +494,44 @@ def test_bonifico_su_una_scadenza_in_contanti_non_entra_anche_in_cassa(s):
     abbina.abbina(m, [f"a{f.scadenze.get().pk}"], s["io"])
     assert Incasso.objects.get().metodo == "bonifico"
     assert not MovimentoCassa.objects.exists()
+
+
+def test_movimento_abbinato_e_conto_con_movimenti_non_si_eliminano(s, client):
+    """Eliminare un movimento abbinato (o il conto che se lo porta via) lasciava l'incasso sulla fattura senza movimento."""
+    f = _fattura(s)
+    m = _mov(s, f.totale, f"Saldo fattura {f.numero}")
+    abbina.abbina(m, [f"a{f.scadenze.get().pk}"], s["io"])
+    client.force_login(s["io"])
+    client.post(f"/banca/movimenti/{m.pk}/elimina/")
+    client.post(f"/banca/conti/{s['conto'].pk}/elimina/")
+    assert MovimentoBanca.objects.filter(pk=m.pk).exists() and Conto.objects.filter(pk=s["conto"].pk).exists()
+
+
+def test_conferma_i_sicuri_abbina_solo_quelli_mostrati(s, client):
+    """Il pulsante conta i movimenti sicuri della pagina: abbina quelli, non altri fuori pagina."""
+    from banca import pagine
+    fatture = [_fattura(s, 100 + i) for i in range(3)]
+    movimenti = [_mov(s, f.totale, f"fattura {f.numero}", data=G(2026, 6, 10 + i)) for i, f in enumerate(fatture)]
+    client.force_login(s["io"])
+    vecchio = pagine.PER_PAGINA
+    pagine.PER_PAGINA = 2                                               # la pagina mostra i due più recenti
+    try:
+        html = client.get("/banca/riconcilia/").content.decode()
+        assert "Conferma i 2 sicuri" in html
+        client.post("/banca/abbina-sicuri/", {k: v for k, v in [("ritorno", "/banca/riconcilia/")]}
+                    | {"movimento": [m.pk for m in movimenti[1:]]})
+    finally:
+        pagine.PER_PAGINA = vecchio
+    movimenti[0].refresh_from_db()
+    assert movimenti[0].stato == MovimentoBanca.DA_ABBINARE and Incasso.objects.count() == 2
+
+
+def test_togli_su_un_rimborso_lo_dice_giusto(s, client):
+    from django.contrib.contenttypes.models import ContentType
+    m = _mov(s, -80, "Rimborso nota spese")
+    a = Abbinamento.objects.create(movimento=m, importo=D(80), tipo_documento=ContentType.objects.get_for_model(Conto),
+                                   id_documento=s["conto"].pk, utente=s["io"])
+    client.force_login(s["io"])
+    r = client.post(f"/banca/abbinamento/{a.pk}/annulla/", follow=True)
+    testo = r.content.decode()
+    assert "di nuovo aperta" not in testo and "restano pagat" in testo
