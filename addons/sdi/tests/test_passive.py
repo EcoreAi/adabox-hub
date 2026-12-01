@@ -1,3 +1,4 @@
+import datetime
 import io
 import subprocess
 import zipfile
@@ -208,3 +209,31 @@ def test_registra_comunque_ha_il_suo_permesso_e_la_registrata_non_si_elimina(cli
     passive.registra(fattura)
     client.post(f"/sdi/passive/{fattura.pk}/elimina/")
     assert FatturaPassiva.objects.filter(pk=fattura.pk).exists()
+
+
+def test_le_note_di_credito_ricevute_non_sono_debiti_e_conta_il_residuo(rf, superuser, xml_fornitore):
+    """Una nota di credito del fornitore arriva con una scadenza, ma non è da pagare: fuori da «Da pagare», dal numero
+    della Dashboard, dal riepilogo e dalle proposte della Banca. E un pagamento in parte abbassa ciò che resta."""
+    from banca import abbina
+    from sdi.dashboard import kpi
+    from sdi.riepilogo import voci
+    noi, nome, xml, _ = xml_fornitore
+    _, fattura = ricezione.ricevi(nome, xml)
+    prima = fattura.scadenze.order_by("data").first()
+    passive.paga(prima, timezone.localdate(), Decimal("100"))
+    nota = FatturaPassiva.objects.create(azienda=noi, fornitore=fattura.fornitore, tipo_documento="TD04", numero="NC9",
+                                         data=fattura.data, totale=Decimal("50"), nome_file="nc.xml")
+    nota.scadenze.create(data=timezone.localdate() - datetime.timedelta(days=3), importo=Decimal("50"))
+    richiesta = rf.get("/")
+    richiesta.user, richiesta.azienda = superuser, noi
+    attesi = fattura.totale - Decimal("100")
+    valore = {k["etichetta"]: k["valore"] for k in kpi(richiesta)["kpi"]}["da pagare ai fornitori"]
+    assert valore.startswith(f"{attesi:.2f}".replace(".", ",").split(",")[0])
+    scaduti = next(v for v in voci(richiesta, timezone.localdate(), timezone.localdate())
+                   if v["nome"] == "pagamenti a fornitori scaduti")
+    assert scaduti["numero"] == 0                                      # la nota scaduta da 3 giorni non è da pagare
+    assert all(s.fattura_id != nota.pk for s in abbina.aperte_passive(noi))
+    from core.viste import registry
+    from sdi.models import ScadenzaPassiva
+    vista = registry.per_modello(ScadenzaPassiva)
+    assert not vista.get_queryset(richiesta).filter(fattura=nota).exists()

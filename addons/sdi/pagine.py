@@ -11,7 +11,7 @@ from core.dashboard import queryset
 from fatturazione import scadenzario as motore
 from fatturazione.models import Fattura
 
-from . import ricezione, servizi
+from . import passive, ricezione, servizi
 from .models import FatturaPassiva, ScadenzaPassiva, Trasmissione
 
 
@@ -143,8 +143,7 @@ def registro_acquisti(request):
 
 def voci_fornitori(request):
     """Le note di credito non sono debiti da pagare, anche se dal file arrivano con una scadenza."""
-    scadenze = (queryset(request, ScadenzaPassiva).filter(pagata=False).exclude(fattura__tipo_documento="TD04")
-                .select_related("fattura__fornitore"))
+    scadenze = passive.debiti(queryset(request, ScadenzaPassiva)).select_related("fattura__fornitore")
     return [(s.fattura.fornitore_id, s.fattura.fornitore.nome, s.data, s.residuo) for s in scadenze]
 
 
@@ -192,7 +191,6 @@ def pagamento_passivo(request, pk):
 
     from django.utils import timezone
 
-    from . import passive
     from .models import PagamentoPassivo
     s = get_object_or_404(ScadenzaPassiva.objects.filter(fattura__azienda=request.azienda).select_related("fattura__fornitore"), pk=pk)
     if request.method == "POST":

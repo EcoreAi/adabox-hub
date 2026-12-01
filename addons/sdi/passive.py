@@ -256,6 +256,17 @@ def registra(fattura, forza=False):
     fattura.save(update_fields=["stato", "registrata_il"])
 
 
+def debiti(qs):
+    """Le scadenze ancora da pagare: le note di credito (TD04) arrivano dal file con una scadenza, ma non sono debiti."""
+    return qs.filter(pagata=False).exclude(fattura__tipo_documento="TD04")
+
+
+def residuo_totale(qs):
+    """Quanto resta da pagare: l'importo meno i pagamenti già fatti, non l'importo pieno."""
+    from django.db.models import F, Sum
+    return qs.aggregate(t=Sum(F("importo") - F("pagato")))["t"] or Decimal(0)
+
+
 def aggiorna_scadenza(scadenza):
     """Da chiamare dopo ogni pagamento: importo pagato, scadenza chiusa o riaperta, fattura pagata o no."""
     pagamenti = list(scadenza.pagamenti.all())

@@ -3,10 +3,9 @@ from django.urls import reverse
 
 from core.dashboard import queryset
 
-from django.db.models import Sum
-
 from core.viste.gruppi import numero
 
+from . import passive
 from .models import FatturaPassiva, ScadenzaPassiva, Trasmissione
 
 
@@ -21,6 +20,6 @@ def kpi(request):
         {"valore": qs.filter(stato=Trasmissione.MANCATA_CONSEGNA).count(), "etichetta": "non recapitate"},
         {"valore": queryset(request, FatturaPassiva).filter(stato=FatturaPassiva.DA_VERIFICARE).count(),
          "etichetta": "fatture ricevute da verificare", "url": reverse("sdi:passive_lista") + "?f_stato=da_verificare"},
-        {"valore": f"{numero(queryset(request, ScadenzaPassiva).filter(pagata=False).aggregate(t=Sum('importo'))['t'] or 0)} €",
+        {"valore": f"{numero(passive.residuo_totale(passive.debiti(queryset(request, ScadenzaPassiva))))} €",
          "etichetta": "da pagare ai fornitori", "url": reverse("sdi:pagamenti_lista") + "?f_pagata=0"},
     ]}

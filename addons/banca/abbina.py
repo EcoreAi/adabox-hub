@@ -102,7 +102,7 @@ def aperte_attive(azienda):
 
 
 def aperte_passive(azienda):
-    return list(ScadenzaPassiva.objects.filter(fattura__azienda=azienda, pagata=False).select_related("fattura__fornitore").order_by("data", "pk"))
+    return list(passive.debiti(ScadenzaPassiva.objects.filter(fattura__azienda=azienda)).select_related("fattura__fornitore").order_by("data", "pk"))
 
 
 def _numero_nel_testo(numero, testo):
