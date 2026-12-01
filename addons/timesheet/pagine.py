@@ -2,6 +2,7 @@
 import datetime
 from decimal import Decimal, InvalidOperation
 
+from django.apps import apps
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.contrib.auth.decorators import login_required, permission_required
@@ -20,6 +21,7 @@ from .models import Cronometro, RigaOre
 from .segnali import cronometro_fermato
 
 GIORNI = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
+DALLA_SETTIMANA = "Dalla settimana"
 
 
 def _lunedi(testo):
@@ -70,9 +72,19 @@ def settimana(request):
     })
 
 
+def _da_ridurre(utente, compito, giorno):
+    """Le righe di una cella che la settimana può ridurre: prima quelle «Dalla settimana», poi le altre, dalle più
+    recenti. Non quelle legate a un ticket: si tolgono dal ticket, per non perdere il monte ore."""
+    righe = RigaOre.objects.filter(utente=utente, compito=compito, data=giorno)
+    if apps.is_installed("commesse"):
+        righe = righe.filter(su_ticket__isnull=True)
+    return sorted(righe, key=lambda r: (r.descrizione != DALLA_SETTIMANA, -r.pk))
+
+
 def _salva(request, compiti, giorni, somme, chiuse=frozenset()):
-    """Per ogni cella cambiata: le righe dell'utente per quel compito e giorno diventano una sola riga.
-    Le celle con ore approvate o fatturate non si toccano."""
+    """Per ogni cella cambiata si aggiunge la differenza in una riga «Dalla settimana», o la si toglie dalle righe che
+    si possono ridurre: le righe che ci sono tengono descrizione, «Fatturabile» e ticket. Le celle con ore approvate o
+    fatturate non si toccano."""
     nuovi, errori = {}, []
     for c in compiti:
         for g in giorni:
@@ -81,6 +93,8 @@ def _salva(request, compiti, giorni, somme, chiuse=frozenset()):
             testo = request.POST.get(f"ore_{c.pk}_{g.isoformat()}", "").strip().replace(",", ".")
             try:
                 valore = Decimal(testo) if testo else Decimal(0)
+                if not valore.is_finite():
+                    raise InvalidOperation
             except InvalidOperation:
                 errori.append(f"{c.titolo}, {g:%d/%m}: «{testo}» non è un numero di ore.")
                 continue
@@ -88,6 +102,12 @@ def _salva(request, compiti, giorni, somme, chiuse=frozenset()):
                 errori.append(f"{c.titolo}, {g:%d/%m}: le ore vanno da 0 a 24.")
                 continue
             if valore != (somme.get((c.pk, g)) or 0):
+                prima = somme.get((c.pk, g)) or Decimal(0)
+                riducibili = sum((r.ore for r in _da_ridurre(request.user, c, g)), Decimal(0))
+                if valore < prima - riducibili:
+                    errori.append(f"{c.titolo}, {g:%d/%m}: {prima - riducibili} ore sono registrate su un ticket: si tolgono "
+                                  "dal ticket.")
+                    continue
                 nuovi[(c, g)] = valore
     for g in giorni:
         fuori = (RigaOre.objects.filter(utente=request.user, data=g).exclude(compito__in=[c for c, d in nuovi if d == g])
@@ -98,10 +118,22 @@ def _salva(request, compiti, giorni, somme, chiuse=frozenset()):
         return errori
     with transaction.atomic():
         for (c, g), valore in nuovi.items():
-            RigaOre.objects.filter(utente=request.user, compito=c, data=g).delete()
-            if valore:
+            differenza = valore - (somme.get((c.pk, g)) or Decimal(0))
+            if differenza > 0:
                 RigaOre.objects.create(azienda=c.azienda, utente=request.user, progetto=c.progetto, compito=c,
-                                       data=g, ore=valore, descrizione="Dalla settimana")
+                                       data=g, ore=differenza, descrizione=DALLA_SETTIMANA)
+                continue
+            da_togliere = -differenza
+            for riga in _da_ridurre(request.user, c, g):
+                if da_togliere <= 0:
+                    break
+                if riga.ore <= da_togliere:
+                    da_togliere -= riga.ore
+                    riga.delete()
+                else:
+                    riga.ore -= da_togliere
+                    riga.save(update_fields=["ore"])         # come una modifica: i segnali (budget del progetto) la vedono
+                    da_togliere = Decimal(0)
     return []
 
 

@@ -68,12 +68,42 @@ def _libera(controllo, utente):
 
 
 def mancanti_per_spedire(consegna):
-    """I controlli prima della spedizione non superati per i prodotti della consegna (li crea se mancano)."""
+    """I controlli prima della spedizione non superati per i prodotti della consegna: per ogni punto e prodotto conta
+    l'ultimo (un respinto si rifà con un controllo nuovo). Crea quelli che mancano: chi spedisce dentro una transazione
+    la chiama prima, fuori, così i controlli restano anche se la spedizione si ferma."""
     mancano = []
     for riga in consegna.righe.select_related("prodotto"):
         for p in punti(consegna.azienda, PuntoControllo.CONSEGNA, riga.prodotto):
-            c, _ = ControlloQualita.objects.get_or_create(azienda=consegna.azienda, punto=p, prodotto=riga.prodotto, consegna=consegna,
-                                                          defaults={"quantita": riga.quantita})
+            c = (ControlloQualita.objects.filter(azienda=consegna.azienda, punto=p, prodotto=riga.prodotto, consegna=consegna)
+                 .order_by("-pk").first())
+            if c is None:
+                c = ControlloQualita.objects.create(azienda=consegna.azienda, punto=p, prodotto=riga.prodotto, consegna=consegna,
+                                                    quantita=riga.quantita)
             if c.esito != ControlloQualita.SUPERATO:
                 mancano.append(c)
     return mancano
+
+
+def errore_per_spedire(mancano):
+    """Il messaggio per i controlli che fermano la spedizione: da fare, o respinti (da rifare)."""
+    respinti = [c for c in mancano if c.esito == ControlloQualita.RESPINTO]
+    da_fare = [c for c in mancano if c.esito != ControlloQualita.RESPINTO]
+    parti = []
+    if da_fare:
+        parti.append("Prima della spedizione mancano i controlli qualità: " + ", ".join(f"{c.punto} su {c.prodotto}" for c in da_fare)
+                     + ".")
+    if respinti:
+        parti.append("Controlli respinti: " + ", ".join(f"{c.punto} su {c.prodotto}" for c in respinti)
+                     + ". Sistemata la merce, nella scheda del controllo premi «Rifai il controllo».")
+    return " ".join(parti)
+
+
+def rifai(controllo):
+    """Un controllo prima della spedizione respinto si rifà: nasce un controllo nuovo da fare, il respinto resta."""
+    if not controllo.consegna_id or controllo.esito != ControlloQualita.RESPINTO:
+        raise ValidationError("Si rifà solo un controllo prima della spedizione respinto.")
+    if ControlloQualita.objects.filter(consegna=controllo.consegna, punto=controllo.punto, prodotto=controllo.prodotto,
+                                       pk__gt=controllo.pk).exists():
+        raise ValidationError("Il controllo è già stato rifatto.")
+    return ControlloQualita.objects.create(azienda=controllo.azienda, punto=controllo.punto, prodotto=controllo.prodotto,
+                                           consegna=controllo.consegna, quantita=controllo.quantita, lotto=controllo.lotto)

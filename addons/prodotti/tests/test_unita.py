@@ -84,3 +84,9 @@ def test_acquisto_e_ricevimento(s):
     assert r.unita.simbolo == "dz" and r.quantita_base == 120 and r.prezzo == Decimal("2.4000")
     ric = ricevimento_da_ordine(OrdineAcquisto, o)
     assert ric.righe.get().quantita == 120
+    # il costo di carico è per pezzo: 2,40 €/dz sono 0,20 €/pz, non 2,40 € a pezzo (valore di magazzino ×12)
+    from magazzino import operazioni
+    from magazzino.models import Movimento
+    assert operazioni.costi_ordine(ric) == {s["viti"].pk: Decimal("0.2000")}
+    operazioni.ricevi(ric)
+    assert Movimento.objects.get(prodotto=s["viti"]).costo_unitario == Decimal("0.2000")

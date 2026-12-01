@@ -69,7 +69,7 @@ def spedisci(consegna, utente=None):
     from . import qualita_merce
     mancano = qualita_merce.mancanti_per_spedire(consegna)
     if mancano:
-        raise ValidationError("Prima della spedizione mancano i controlli qualità: " + ", ".join(f"{c.punto} su {c.prodotto}" for c in mancano))
+        raise ValidationError(qualita_merce.errore_per_spedire(mancano))
     if not _negativa_ammessa(consegna.azienda):
         bisogno = {}
         for p in parti:
@@ -134,7 +134,9 @@ def ricevi(ricevimento, utente=None):
 
 def costi_ordine(ricevimento):
     """{prodotto: costo unitario} dalle righe dell'ordine d'acquisto da cui nasce il ricevimento, al netto dello sconto
-    (media pesata se il prodotto compare in più righe). Vuoto se il ricevimento non viene da un ordine d'acquisto."""
+    (media pesata se il prodotto compare in più righe). Vuoto se il ricevimento non viene da un ordine d'acquisto.
+    Il costo è per l'unità del prodotto, come la quantità che il ricevimento carica: il prezzo della riga è per l'unità
+    dell'ordine (10 dz a 2,40 € → 120 pz a 0,20 €)."""
     ordine = ricevimento.origine
     if ordine is None or not hasattr(ordine, "fornitore") or not hasattr(ordine, "righe"):
         return {}
@@ -143,8 +145,10 @@ def costi_ordine(ricevimento):
         if not r.prodotto_id or r.prezzo is None or not r.quantita:
             continue
         netto = Decimal(r.prezzo) * (Decimal(100) - Decimal(getattr(r, "sconto", 0) or 0)) / Decimal(100)
+        base = getattr(r, "quantita_base", None)
+        base = Decimal(base) if base else Decimal(r.quantita)
         quantita, valore = somme.get(r.prodotto_id, (Decimal(0), Decimal(0)))
-        somme[r.prodotto_id] = (quantita + r.quantita, valore + r.quantita * netto)
+        somme[r.prodotto_id] = (quantita + base, valore + r.quantita * netto)
     return {pk: costi.q4(valore / quantita) for pk, (quantita, valore) in somme.items() if quantita}
 
 

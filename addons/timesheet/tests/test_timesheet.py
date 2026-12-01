@@ -6,6 +6,7 @@ import pytest
 from django.contrib.auth.models import Group, Permission, User
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
+from django.db.models import Sum
 
 import progetti
 import timesheet
@@ -100,8 +101,55 @@ def test_settimana(client, scena):
     dati = {"data": LUNEDI.isoformat(), f"ore_{home.pk}_{LUNEDI.isoformat()}": "2,5",
             f"ore_{home.pk}_{(LUNEDI + datetime.timedelta(days=1)).isoformat()}": "4"}
     assert client.post("/timesheet/settimana/", dati).status_code == 302
-    righe = list(RigaOre.objects.filter(utente=utenti["ada"]).order_by("data").values_list("data", "ore"))
-    assert righe == [(LUNEDI, Decimal("2.50")), (LUNEDI + datetime.timedelta(days=1), Decimal("4.00"))]
+    per_giorno = {r["data"]: r["t"] for r in RigaOre.objects.filter(utente=utenti["ada"]).values("data").annotate(t=Sum("ore"))}
+    assert per_giorno == {LUNEDI: Decimal("2.50"), LUNEDI + datetime.timedelta(days=1): Decimal("4.00")}
+
+
+def test_la_settimana_non_rovina_le_righe_che_ci_sono(client, scena):
+    """Cambiando una casella, le righe del compito in quel giorno si cancellavano e ne nasceva una «Dalla settimana»,
+    fatturabile: si perdevano descrizione, «Fatturabile» spento e il collegamento al ticket (con il monte ore). Ora si
+    aggiunge la differenza, o si toglie dalle righe che si possono toccare; le ore di un ticket si tolgono dal ticket."""
+    from django.apps import apps
+    utenti, sito, home, _ = scena
+    riunione = _riga(utenti["ada"], sito, "2", compito=home)
+    RigaOre.objects.filter(pk=riunione.pk).update(descrizione="Riunione con il cliente", fatturabile=False)
+    client.force_login(utenti["ada"])
+    cella = f"ore_{home.pk}_{LUNEDI.isoformat()}"
+    client.post("/timesheet/settimana/", {"data": LUNEDI.isoformat(), cella: "3"})
+    riunione.refresh_from_db()
+    assert (riunione.ore, riunione.descrizione, riunione.fatturabile) == (Decimal("2.00"), "Riunione con il cliente", False)
+    assert RigaOre.objects.exclude(pk=riunione.pk).get().ore == Decimal("1.00")       # la differenza, a parte
+    client.post("/timesheet/settimana/", {"data": LUNEDI.isoformat(), cella: "2"})
+    assert list(RigaOre.objects.values_list("pk", flat=True)) == [riunione.pk]          # tolta prima quella della settimana
+    if apps.is_installed("commesse") and apps.is_installed("helpdesk"):
+        import helpdesk
+        from commesse.models import OreTicket
+        from helpdesk.models import Ticket
+        call_command("loaddata", str(Path(helpdesk.__file__).parent / "data" / "iniziali.json"), verbosity=0)
+        ticket = Ticket.objects.create(azienda=sito.azienda, oggetto="Errore")
+        OreTicket.objects.create(riga=riunione, ticket=ticket)
+        r = client.post("/timesheet/settimana/", {"data": LUNEDI.isoformat(), cella: ""})
+        assert "ticket" in r.content.decode() and RigaOre.objects.filter(pk=riunione.pk).exists()
+        assert OreTicket.objects.filter(riga=riunione).exists()
+
+
+def test_settimana_con_un_valore_non_numerico_non_va_in_errore(client, scena):
+    """«nan» passava il controllo del numero e poi faceva fallire il confronto: errore 500."""
+    utenti, sito, home, _ = scena
+    client.force_login(utenti["ada"])
+    r = client.post("/timesheet/settimana/", {"data": LUNEDI.isoformat(), f"ore_{home.pk}_{LUNEDI.isoformat()}": "nan"})
+    assert r.status_code == 200 and "non è un numero di ore" in r.content.decode() and not RigaOre.objects.exists()
+
+
+def test_il_limite_di_24_ore_vale_anche_per_una_riga_nuova(client, scena):
+    """Con «Nuovo» l'utente si assegnava dopo i controlli: il limite di 24 ore al giorno non si controllava e una
+    persona poteva registrarne di più."""
+    utenti, sito, home, _ = scena
+    _riga(utenti["bea"], sito, "20")
+    client.force_login(utenti["bea"])
+    r = client.post("/timesheet/ore/nuovo/", {"data": LUNEDI.isoformat(), "ore": "6", "progetto": sito.pk, "fatturabile": "on"})
+    assert r.status_code == 200 and "superano 24" in r.content.decode()
+    assert RigaOre.objects.count() == 1
 
 
 def test_settimana_errori(client, scena):

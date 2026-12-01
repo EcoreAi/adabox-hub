@@ -5,6 +5,19 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-01
 
+- **Calcoli e dati di Magazzino, Timesheet e Capacità** — Kernel 1.22.1, Magazzino 1.15.2, Timesheet 1.1.3, Capacità
+  e consegne 1.0.3. Nessuna migrazione; `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano kernel e
+  template).
+  - **Magazzino**: il costo di carico da un ordine in un'altra unità è per pezzo (10 dz a 2,40 € caricavano 120 pz a
+    2,40 € l'uno); il reso di un kit fa rientrare i componenti; un reso con la nota di credito già fatta si chiude al
+    rientro; i controlli prima della spedizione restano anche se la spedizione da un viaggio o dalla lettura codici si
+    ferma, e un controllo respinto si rifà con «Rifai il controllo».
+  - **Timesheet**: cambiando una casella di Settimana si aggiunge o si toglie la differenza, e le righe che ci sono
+    tengono descrizione, «Fatturabile» e ticket; il limite di 24 ore al giorno vale anche con «Nuovo»; «nan» non dà
+    più errore.
+  - **Kernel**: i vincoli unici che comprendono l'azienda si controllano nel form (prima errore 500), per esempio una
+    seconda scheda di capacità per la stessa persona.
+
 - **Le guide di Magazzino, Commesse, Progetti, Timesheet e Capacità e consegne** — Magazzino 1.15.1, Commesse 1.1.1,
   Progetti 1.2.1, Timesheet 1.1.2, Capacità e consegne 1.0.2 (nessuna migrazione). Nella pagina «Guida» e per Ada,
   a chi vede le app; `modulo aggiorna --tutti` aggiorna le versioni.

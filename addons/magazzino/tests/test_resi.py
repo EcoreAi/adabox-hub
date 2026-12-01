@@ -97,3 +97,21 @@ def test_pagine(client, s):
     assert "Merce resa" in html and "bottone/autorizza/" in html and "bottone/rientra/" not in html
     client.post(f"/magazzino/resi/{reso.pk}/bottone/autorizza/")
     assert "bottone/rientra/" in client.get(f"/magazzino/resi/{reso.pk}/").content.decode()
+
+
+def test_nota_di_credito_prima_del_rientro_poi_il_reso_si_chiude(s):
+    """Con la nota di credito fatta quando il reso era «Autorizzato», «Merce rientrata» lo lasciava lì per sempre: la
+    scheda non aveva più pulsanti e il reso non diventava mai «Chiuso». Ora al rientro si chiude."""
+    _fattura(s)
+    reso = resi.da_consegna(s["c"])
+    reso.righe.filter(prodotto=s["cavo"]).delete()
+    riga = reso.righe.get()
+    riga.quantita, riga.esito = 1, "magazzino"
+    riga.save()
+    resi.autorizza(reso)
+    resi.nota_di_credito(reso)
+    reso.refresh_from_db()
+    assert reso.stato == "autorizzato"
+    resi.rientra(reso)
+    reso.refresh_from_db()
+    assert reso.stato == "chiuso" and giacenza(s["monitor"]) == 8

@@ -479,7 +479,7 @@ class ControlloQualitaView(ModelView):
     list_filter = ["esito", "punto"]
     form_layout = [("Controllo", [("punto", "prodotto"), ("quantita", "lotto"), "nota"])]
     readonly_fields = ["punto", "prodotto", "quantita", "lotto", "ricevimento", "consegna", "esito", "controllato_da", "controllato_il"]
-    buttons = ["supera", "respingi"]
+    buttons = ["supera", "respingi", "rifai"]
     ai_descrizione = "I controlli qualità della merce con il loro esito."
 
     def has_add_permission(self, request):
@@ -489,7 +489,14 @@ class ControlloQualitaView(ModelView):
         return super().has_change_permission(request, obj) and (obj is None or obj.esito == obj.DA_FARE)
 
     def get_buttons(self, request, obj):
-        return super().get_buttons(request, obj) if obj.esito == obj.DA_FARE else []
+        if obj.esito == obj.DA_FARE:
+            ammessi = {"supera", "respingi"}
+        elif obj.esito == obj.RESPINTO and obj.consegna_id and not ControlloQualita.objects.filter(
+                consegna_id=obj.consegna_id, punto_id=obj.punto_id, prodotto_id=obj.prodotto_id, pk__gt=obj.pk).exists():
+            ammessi = {"rifai"}
+        else:
+            ammessi = set()
+        return [b for b in super().get_buttons(request, obj) if b[0] in ammessi]
 
     def supera(self, request, obj):
         from . import qualita_merce
@@ -506,8 +513,23 @@ class ControlloQualitaView(ModelView):
             qualita_merce.registra(obj, ControlloQualita.RESPINTO, request.user, obj.nota)
         except ValidationError as e:
             return " ".join(e.messages) + " (scrivilo nelle note con «Modifica»)"
-        return "Respinto: la merce resta in quarantena e la non conformità è aperta."
+        if obj.ricevimento_id:
+            return "Respinto: la merce resta in quarantena e la non conformità è aperta."
+        return "Respinto: la consegna non parte. Sistemata la merce, premi «Rifai il controllo»."
     respingi.short_description = "Respinto"
+
+    def rifai(self, request, obj):
+        from django.contrib import messages
+        from django.shortcuts import redirect
+
+        from . import qualita_merce
+        try:
+            nuovo = qualita_merce.rifai(obj)
+        except ValidationError as e:
+            return " ".join(e.messages)
+        messages.success(request, "Nuovo controllo da fare.")
+        return redirect(self.url("dettaglio", pk=nuovo.pk))
+    rifai.short_description = "Rifai il controllo"
 
 
 @register

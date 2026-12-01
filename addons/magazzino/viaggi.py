@@ -8,8 +8,18 @@ from . import operazioni
 from .models import Consegna, TappaViaggio, Viaggio
 
 
-@transaction.atomic
 def parti(viaggio, utente=None):
+    """Le consegne ancora aperte si spediscono e il viaggio va «In corso». I controlli prima della spedizione nascono
+    qui, fuori dalla transazione: se una spedizione si ferma per quei controlli, restano da fare."""
+    from . import qualita_merce
+    for t in viaggio.tappe.select_related("consegna"):
+        if t.consegna.stato in Consegna.APERTI:
+            qualita_merce.mancanti_per_spedire(t.consegna)
+    return _parti(viaggio, utente)
+
+
+@transaction.atomic
+def _parti(viaggio, utente=None):
     """Il viaggio parte: le consegne ancora aperte delle tappe si spediscono (DDT), e il mezzo diventa il vettore."""
     if viaggio.stato != Viaggio.PIANIFICATO:
         raise ValidationError("Il viaggio è già partito.")

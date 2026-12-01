@@ -109,3 +109,20 @@ def test_componenti_dal_form(client, kit):
     r = client.post(f"/prodotti/prodotti/{p.pk}/modifica/", dati)
     assert r.status_code == 302, r.content.decode()[:500]
     assert p.componenti.get(componente=monitor).quantita == 3 and p.confezioni.get().nome == "Scatola"
+
+
+def test_il_reso_di_un_kit_fa_rientrare_i_componenti(kit):
+    """La spedizione scarica i componenti, ma «Merce rientrata» caricava il kit, che non ha giacenza propria: i monitor
+    e i cavi non tornavano e il kit risultava in magazzino. Ora rientrano i componenti."""
+    from magazzino import resi
+    azienda, magazzino, cliente, fornitore, monitor, _ = kit["scena"]
+    c = Consegna.objects.create(azienda=azienda, magazzino=magazzino, cliente=cliente)
+    RigaConsegna.objects.create(consegna=c, prodotto=kit["postazione"], quantita=2)
+    operazioni.spedisci(c)
+    reso = resi.da_consegna(c)
+    riga = reso.righe.get()
+    riga.quantita, riga.esito = 1, "magazzino"
+    riga.save()
+    resi.autorizza(reso)
+    resi.rientra(reso)
+    assert giacenza(monitor) == 3 and giacenza(kit["cavo"]) == 8 and giacenza(kit["postazione"]) == 0

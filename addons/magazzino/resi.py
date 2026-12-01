@@ -69,8 +69,9 @@ def rifiuta(reso, utente=None):
 
 
 class _Riga:
-    def __init__(self, r):
-        self.quantita, self.lotti = r.quantita, r.lotti
+    def __init__(self, r, quantita=None, lotti=None):
+        self.quantita = r.quantita if quantita is None else quantita
+        self.lotti = r.lotti if lotti is None else lotti
 
 
 @transaction.atomic
@@ -87,12 +88,19 @@ def rientra(reso, utente=None):
     for r in righe:
         if r.esito != RigaReso.MAGAZZINO or not r.prodotto.a_magazzino:
             continue
-        costo = costi.costo_corrente(r.prodotto)
-        for lotto, q in lotti.per_entrata(_Riga(r), r.prodotto):
-            Movimento.objects.create(azienda=reso.azienda, prodotto=r.prodotto, magazzino=reso.magazzino, lotto=lotto, quantita=q,
-                                     tipo=Movimento.CARICO, causale=f"{reso}"[:200], utente=utente, content_type=ct, object_id=reso.pk,
-                                     costo_unitario=costo)
-    reso.stato, reso.rientrato_il = Reso.RIENTRATO, timezone.localdate()
+        esploso = r.prodotto.esploso(r.quantita)            # un kit è uscito come componenti: rientrano quelli
+        propria = len(esploso) == 1 and esploso[0][0] == r.prodotto
+        for prodotto, quantita in esploso:
+            costo = costi.costo_corrente(prodotto)
+            entrata = _Riga(r) if propria else _Riga(r, quantita, "")
+            causale = f"{reso}" + ("" if propria else f" (kit {r.prodotto.nome})")
+            for lotto, q in lotti.per_entrata(entrata, prodotto):
+                Movimento.objects.create(azienda=reso.azienda, prodotto=prodotto, magazzino=reso.magazzino, lotto=lotto, quantita=q,
+                                         tipo=Movimento.CARICO, causale=causale[:200], utente=utente, content_type=ct,
+                                         object_id=reso.pk, costo_unitario=costo)
+    # con la nota di credito già fatta non resta altro: il reso si chiude (prima restava «Merce rientrata» per sempre)
+    reso.stato = Reso.CHIUSO if reso.nota_credito_id else Reso.RIENTRATO
+    reso.rientrato_il = timezone.localdate()
     reso.save(update_fields=["stato", "rientrato_il"])
 
 

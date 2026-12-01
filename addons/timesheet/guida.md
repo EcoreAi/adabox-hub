@@ -37,9 +37,11 @@ Se nell'ultimo mese hai registrato ore e nell'ultimo giorno da lunedì a venerd�
 3. Premi «Salva la settimana». AdaBox conferma con «Ore della settimana salvate».
 
 Ogni casella va da 0 a 24 ore, e le ore di un giorno, tutte insieme, non superano 24. Le caselle con ore approvate o
-fatturate non si scrivono. Quando cambi una casella, le ore di quel compito in quel giorno diventano una sola riga, con
-descrizione «Dalla settimana» e «Fatturabile» acceso: se ti serve una descrizione o una riga non fatturabile, registrala
-da [Ore](url:timesheet:ore_lista).
+fatturate non si scrivono. Quando alzi una casella, la differenza diventa una riga nuova con descrizione «Dalla
+settimana» e «Fatturabile» acceso; quando la abbassi, le ore si tolgono prima dalle righe «Dalla settimana», poi dalle
+altre. Le righe che ci sono tengono descrizione e «Fatturabile». Le ore registrate su un ticket non si tolgono da qui:
+si tolgono dal ticket. Se ti serve una descrizione o una riga non fatturabile, registrala da
+[Ore](url:timesheet:ore_lista).
 
 Se la griglia è vuota non hai compiti aperti assegnati nei progetti attivi: le ore senza compito si registrano da
 [Ore](url:timesheet:ore_lista).
