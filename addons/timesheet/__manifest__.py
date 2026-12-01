@@ -1,7 +1,7 @@
 {
     "name": "Timesheet",
     "summary": "Ore lavorate su progetti e compiti, con totali e analisi",
-    "version": "1.1.2",
+    "version": "1.1.3",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Servizi",
     "depends": ["progetti"],
