@@ -29,12 +29,14 @@ parte.
   Produzione e 40% Uffici, da applicare a molte righe in un colpo.
 
 Contano solo i documenti validi: le fatture «Emessa», senza la riga del bollo e senza le autofatture (sono acquisti),
-con le note di credito in negativo; le fatture ricevute tranne quelle «Contestata»; le note spese «Approvata, da
-rimborsare» o «Rimborsata». Le righe delle fatture contano per il loro importo senza IVA.
+con le note di credito in negativo; le fatture ricevute «Registrata»; le note spese «Approvata, da rimborsare» o
+«Rimborsata». Le righe delle fatture contano per il loro importo senza IVA. Una fattura ricevuta appena arrivata
+entra nei conti quando la registri.
 
 Nella scheda di una fattura, e con le app SDI e Note spese anche in quella di una fattura ricevuta o di una nota spese,
 la sezione «Analitica» mostra su quali voci va ogni riga. «Imputa» apre «Imputa le righe» su quel tipo di documento e
-sul giorno del documento.
+sul giorno del documento. Su un documento che non conta ancora, come una bozza o una fattura «Da verificare», al posto
+di «Imputa» la sezione dice quando si potrà imputare.
 
 ## Come si fa
 

@@ -45,7 +45,7 @@ disdetti che cessano entro 30 giorni.
 7. Premi «Salva»: il contratto prende il numero (per esempio CT/2026/0001) ed è «Da attivare». Finché non lo attivi non
    parte nessuna fattura.
 
-### Attivare il contratto {permesso: ricorrenti.change_canone}
+### Attivare il contratto {permesso: ricorrenti.change_canone} {permesso: fatturazione.add_fattura}
 
 1. Apri il contratto «Da attivare» e premi «Attiva». Serve almeno una riga con un importo.
 2. Il contratto diventa «Attivo» e si fattura dal periodo in corso, o dall'inizio se l'inizio è nel futuro.
@@ -73,7 +73,7 @@ disdetti che cessano entro 30 giorni.
 Come si emette una bozza lo trovi nella
 [guida della Fatturazione](guida:fatturazione#emettere-la-fattura-e-mandarla-al-cliente).
 
-#### Rifare la fattura di un periodo {permesso: ricorrenti.change_canone}
+#### Rifare la fattura di un periodo {permesso: ricorrenti.change_canone} {permesso: fatturazione.add_fattura}
 
 Se elimini una bozza nata da un contratto, AdaBox non la ricrea e lo scrive tra i messaggi del contratto, con la data
 da cui ripartire. Nemmeno una fattura annullata, o stornata con una nota di credito, si rifà da sola.
@@ -97,6 +97,10 @@ li decide chi amministra), una volta per ogni scadenza: è il momento di sentire
    periodo in cui finisce il preavviso.
 4. Dopo l'ultimo periodo il contratto diventa «Concluso» e non si modifica più. Se il cliente ci ripensa prima,
    «Revoca la disdetta» lo riporta «Attivo».
+
+«Attiva», «Riprendi», «Revoca la disdetta» e «Fattura ora il prossimo periodo» fanno nascere fatture: li vede solo chi
+può creare fatture, come il campo «Prossimo periodo da fatturare, dal». Chi lavora sui contratti senza la Fatturazione
+li crea, li modifica, li sospende e registra le disdette.
 
 Un contratto senza rinnovo tacito si conclude da solo alla scadenza.
 

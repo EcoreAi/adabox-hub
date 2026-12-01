@@ -104,6 +104,7 @@ def test_le_autofatture_non_sono_ricavi(s):
     riga = RigaFattura.objects.create(fattura=auto, descrizione="Servizio estero", quantita=1, prezzo=Decimal("500"))
     Fattura.objects.filter(pk=auto.pk).update(stato=Fattura.EMESSA)
     assert not s["fonte"].righe(s["azienda"]).filter(pk=riga.pk).exists()
+    assert fonti.documento_e_righe(Fattura.objects.get(pk=auto.pk)) == (None, [])    # niente sezione «Analitica» nella scheda
 
 
 def test_il_modello_di_ripartizione_si_controlla_quando_si_salva(client, s):
@@ -168,3 +169,22 @@ def test_testi_e_link_dell_analitica(client, s):
     lettore.user_permissions.add(*Permission.objects.filter(content_type__app_label="analitica", codename__startswith="view_"))
     client.force_login(User.objects.get(pk=lettore.pk))
     assert "crea il primo" not in client.get("/analitica/report/").content.decode()
+
+
+def test_contano_solo_le_fatture_ricevute_registrate(client, s):
+    """Le fatture ricevute «Da verificare» entravano nei costi prima di essere controllate. Ora contano da registrate, e
+    la scheda di una non ancora registrata dice quando si potrà imputare invece di offrire «Imputa»."""
+    from sdi.models import FatturaPassiva, RigaPassiva
+    fornitore = Contatto.objects.create(azienda=s["azienda"], nome="Bianchi", fornitore=True)
+    nuova = FatturaPassiva.objects.create(azienda=s["azienda"], fornitore=fornitore, tipo_documento="TD01", numero="F7",
+                                          data=OGGI, totale=Decimal("50"), nome_file="f7.xml")
+    riga = RigaPassiva.objects.create(fattura=nuova, descrizione="Consulenza", quantita=1, prezzo=Decimal("50"),
+                                      importo=Decimal("50"))
+    passive = fonti.per_chiave("passive")
+    assert not passive.righe(s["azienda"]).filter(pk=riga.pk).exists()
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    scheda = client.get(f"/sdi/passive/{nuova.pk}/").content.decode()
+    assert "si imputa quando è registrata" in scheda and "fonte=passive" not in scheda
+    FatturaPassiva.objects.filter(pk=nuova.pk).update(stato=FatturaPassiva.REGISTRATA)
+    assert passive.righe(s["azienda"]).filter(pk=riga.pk).exists()
+    assert "fonte=passive" in client.get(f"/sdi/passive/{nuova.pk}/").content.decode()

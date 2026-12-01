@@ -14,6 +14,7 @@ class Fonte:
     modello: str                 # app_label.Model della riga
     categoria: str               # categoria del budget
     ricavo: bool
+    quando: str                  # da quando il documento conta, per chi lo guarda prima
 
     def modello_cls(self):
         return apps.get_model(self.modello)
@@ -31,7 +32,7 @@ class Fonte:
                   .select_related("fattura__cliente"))
             campo = "fattura__data"
         elif self.chiave == "passive":
-            qs = M.objects.filter(fattura__azienda=azienda).exclude(fattura__stato="contestata").select_related("fattura__fornitore")
+            qs = M.objects.filter(fattura__azienda=azienda, fattura__stato="registrata").select_related("fattura__fornitore")
             campo = "fattura__data"
         else:
             qs = M.objects.filter(nota__azienda=azienda, nota__stato__in=["approvata", "rimborsata"]).select_related("nota__dipendente", "categoria")
@@ -68,9 +69,9 @@ class Fonte:
         return r.descrizione if self.chiave != "spese" else f"{r.categoria}: {r.descrizione}"
 
 
-FONTI = [Fonte("fatture", "Fatture emesse", "fatturazione.RigaFattura", "ricavi", True),
-         Fonte("passive", "Fatture ricevute", "sdi.RigaPassiva", "acquisti", False),
-         Fonte("spese", "Note spese", "spese.RigaSpesa", "spese", False)]
+FONTI = [Fonte("fatture", "Fatture emesse", "fatturazione.RigaFattura", "ricavi", True, "emessa"),
+         Fonte("passive", "Fatture ricevute", "sdi.RigaPassiva", "acquisti", False, "registrata"),
+         Fonte("spese", "Note spese", "spese.RigaSpesa", "spese", False, "approvata")]
 
 
 def disponibili():
@@ -92,6 +93,8 @@ def documento_e_righe(documento):
     """(fonte, righe) per un documento: fattura, fattura ricevuta o nota spese."""
     nome = documento._meta.label
     if nome == "fatturazione.Fattura":
+        if documento.autofattura:                                    # acquisti: non entrano mai nell'Analitica
+            return None, []
         return per_chiave("fatture"), list(documento.righe.filter(is_bollo=False))
     if nome == "sdi.FatturaPassiva":
         return per_chiave("passive"), list(documento.righe.all())

@@ -41,21 +41,29 @@ class CanoneView(ModelView):
         return euro(obj.imponibile)
     col_imponibile.short_description = "Importo per periodo"
 
-    CAMPI_FATTURE = ("emissione_automatica", "invio_automatico")      # emettono e mandano fatture al posto di qualcuno
+    CAMPI_FATTURE = {                                                   # campo: (permesso che serve, perché)
+        "emissione_automatica": ("fatturazione.change_fattura", "Le cambia chi può emettere le fatture."),
+        "invio_automatico": ("fatturazione.change_fattura", "Le cambia chi può emettere le fatture."),
+        "prossimo_periodo": ("fatturazione.add_fattura", "Lo cambia chi può creare le fatture: riportarlo indietro "
+                                                         "rifattura i periodi passati."),
+    }
+    BOTTONI_FATTURE = {"attiva", "riprendi", "revoca_disdetta", "fattura_ora"}    # fanno nascere fatture
 
     def get_form_class(self, request=None):
         base = super().get_form_class(request)
-        if request is None or request.user.has_perm("fatturazione.change_fattura"):
+        if request is None:
             return base
-        campi = self.CAMPI_FATTURE
+        bloccati = {n: aiuto for n, (perm, aiuto) in self.CAMPI_FATTURE.items() if not request.user.has_perm(perm)}
+        if not bloccati:
+            return base
 
         class SenzaFatture(base):
             def __init__(self, *args, **kwargs):
                 super().__init__(*args, **kwargs)
-                for nome in campi:
+                for nome, aiuto in bloccati.items():
                     if nome in self.fields:
                         self.fields[nome].disabled = True
-                        self.fields[nome].help_text = "Le cambia chi può emettere le fatture."
+                        self.fields[nome].help_text = aiuto
         return SenzaFatture
 
     def has_delete_permission(self, request, obj=None):
@@ -73,8 +81,8 @@ class CanoneView(ModelView):
     def get_buttons(self, request, obj):
         ammessi = {Canone.BOZZA: {"attiva"}, Canone.ATTIVO: {"fattura_ora", "sospendi", "disdici"}, Canone.SOSPESO: {"riprendi"},
                    Canone.DISDETTO: {"fattura_ora", "revoca_disdetta"}, Canone.CONCLUSO: set()}[obj.stato]
-        if not request.user.has_perm("fatturazione.add_fattura"):    # «Fattura ora» crea una fattura
-            ammessi = ammessi - {"fattura_ora"}
+        if not request.user.has_perm("fatturazione.add_fattura"):    # un contratto attivo crea fatture a ogni giro
+            ammessi = ammessi - self.BOTTONI_FATTURE
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in ammessi]
 
     def _esegui(self, request, obj, funzione, *altri):

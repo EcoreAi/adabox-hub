@@ -191,6 +191,31 @@ def test_carica_non_scambia_una_fattura_emessa_per_una_ricevuta(client, superuse
     assert "emessa da questa azienda" in r.content.decode()
 
 
+def test_carica_crea_fatture_ricevute_solo_a_chi_puo_aggiungerle(client, xml_fornitore):
+    """Il permesso di caricare le notifiche bastava a creare fatture ricevute, senza sdi.add_fatturapassiva. Ora la
+    fattura non entra e l'esito lo dice; con il permesso entra. «SDI / Utente» ha il permesso: il livello «Lavoro»
+    continua a caricarle."""
+    from core.registry import modules
+    assert "sdi.add_fatturapassiva" in modules.manifests_attivi()["sdi"].groups["SDI / Utente"]
+    from django.contrib.auth.models import Permission, User
+    noi, nome, xml, _ = xml_fornitore
+    u = User.objects.create_user("notifiche", "n@x.it", "x")
+    u.user_permissions.add(*Permission.objects.filter(content_type__app_label="sdi",
+                                                      codename__in=["add_notificasdi", "view_notificasdi",
+                                                                    "view_fatturapassiva"]))
+    client.force_login(u)
+    _lavora_solo_in(u, noi, client)
+    r = client.post("/sdi/carica/", {"file": SimpleUploadedFile(nome, xml)})
+    assert FatturaPassiva.objects.count() == 0
+    assert "permesso di aggiungere fatture ricevute" in r.content.decode()
+    u.user_permissions.add(Permission.objects.get(content_type__app_label="sdi", codename="add_fatturapassiva"))
+    u = User.objects.get(pk=u.pk)                                           # i permessi si rileggono
+    client.force_login(u)
+    _lavora_solo_in(u, noi, client)
+    client.post("/sdi/carica/", {"file": SimpleUploadedFile(nome, xml)})
+    assert FatturaPassiva.objects.count() == 1
+
+
 def test_registra_comunque_ha_il_suo_permesso_e_la_registrata_non_si_elimina(client, xml_fornitore):
     """«Registra comunque» non dipende dal permesso di eliminare, e una fattura registrata non si elimina: sparirebbe
     dal registro acquisti con scadenze e pagamenti."""

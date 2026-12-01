@@ -303,3 +303,13 @@ def test_le_scadenze_dei_fornitori_non_hanno_un_modifica_vuoto(client, superuser
 def f_data():
     import datetime
     return datetime.date(2026, 11, 30)
+
+
+def test_l_installazione_non_da_lo_sdi_a_chi_non_ha_un_ruolo(db):
+    """«SDI / Utente» (registrare fatture ricevute, segnare pagamenti) andava a ogni utente attivo senza ruolo. Ora lo
+    dà solo il ruolo."""
+    from django.contrib.auth.models import Group, User
+    gruppo, _ = Group.objects.get_or_create(name="SDI / Utente")
+    nuovo = User.objects.create_user("nuovo", "n@x.it", "x")
+    getattr(hooks, "post_install", lambda modulo: None)(None)
+    assert not gruppo.user_set.filter(pk=nuovo.pk).exists()

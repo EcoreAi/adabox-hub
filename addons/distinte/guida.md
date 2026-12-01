@@ -142,8 +142,7 @@ attivi.
 
 Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Distinte di pagamento decide che cosa si fa.
 
-- **Sola lettura** e **Lavoro**: vedono distinte, mandati, coordinate bancarie e codici dei conti, e scaricano i file
-  per la banca.
-- **Responsabile**: prepara, presenta ed elimina le distinte, segna gli esiti, gestisce mandati, coordinate e codici
-  dei conti. Ha anche i permessi per registrare e annullare gli incassi delle fatture, per pagare le scadenze dei
-  fornitori e per vedere i conti della Banca.
+- **Sola lettura**: vede distinte, mandati, coordinate bancarie e codici dei conti, e scarica i file per la banca.
+- **Lavoro**: in più prepara e presenta le distinte e ne segna gli esiti. Per questo ha anche i permessi per vedere i
+  conti della Banca, per registrare e annullare gli incassi delle fatture e per pagare le scadenze dei fornitori.
+- **Responsabile**: in più elimina le distinte in bozza e gestisce mandati, coordinate e codici dei conti.

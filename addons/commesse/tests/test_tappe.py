@@ -63,7 +63,7 @@ def test_costi_esterni_budget_e_portafoglio(client, scena):  # noqa: F811
     voce = Voce.objects.create(azienda=azienda, asse=asse, nome="Portale", progetto_id=progetto.pk)
     fornitore = Contatto.objects.create(azienda=azienda, nome="Studio grafico", fornitore=True)
     fp = FatturaPassiva.objects.create(azienda=azienda, fornitore=fornitore, numero="7", data=datetime.date.today(), totale=D(1220),
-                                       imponibile=D(1000), imposta=D(220))
+                                       imponibile=D(1000), imposta=D(220), stato=FatturaPassiva.REGISTRATA)
     riga = RigaPassiva.objects.create(fattura=fp, descrizione="Grafica", quantita=1, prezzo=1000, importo=D(1000), aliquota=22)
     an.imputa(azienda, fonti.per_chiave("passive"), [riga.pk], voce)
     r = operazioni.redditivita(progetto)

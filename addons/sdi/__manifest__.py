@@ -1,7 +1,7 @@
 {
     "name": "SDI",
     "summary": "Fatture elettroniche allo SDI e dai fornitori: validazione, invio, notifiche, fatture passive",
-    "version": "1.5.4",
+    "version": "1.5.5",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Contabilità",
     "depends": ["fatturazione"],
@@ -22,7 +22,8 @@
     ],
     "groups": {
         "SDI / Utente": ["sdi.view_trasmissione", "sdi.add_trasmissione", "sdi.view_notificasdi",
-                         "sdi.add_notificasdi", "sdi.view_fatturapassiva", "sdi.change_fatturapassiva",
+                         "sdi.add_notificasdi", "sdi.view_fatturapassiva", "sdi.add_fatturapassiva",
+                         "sdi.change_fatturapassiva",
                          "sdi.view_rigapassiva", "sdi.view_scadenzapassiva", "sdi.change_scadenzapassiva"],
         "SDI / Responsabile": ["sdi.*"],
     },

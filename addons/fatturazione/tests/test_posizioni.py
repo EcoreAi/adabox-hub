@@ -97,3 +97,17 @@ def test_listino_iva_inclusa(s):
     o = OrdineVendita.objects.create(azienda=s["azienda"], cliente=_cliente(s, "Mario"), listino=pubblico)
     r = RigaVendita.objects.create(ordine=o, prodotto=s["bene"], quantita=1)
     assert r.prezzo == Decimal("1000.0000") and r.aliquota.codice == "22"
+
+
+def test_l_installazione_non_da_la_fatturazione_a_chi_non_ha_un_ruolo(db):
+    """Il gruppo di base della Fatturazione (fatture e incassi) andava a ogni utente attivo senza ruolo. Ora lo dà solo
+    il ruolo; le posizioni fiscali predefinite si creano come prima."""
+    from django.contrib.auth.models import Group
+    from fatturazione.models import PosizioneFiscale
+    gruppo, _ = Group.objects.get_or_create(name="Fatturazione / Utente")
+    for app in (fiscale, prodotti):
+        call_command("loaddata", str(Path(app.__file__).parent / "data" / "iniziali.json"), verbosity=0)
+    nuovo = User.objects.create_user("nuovo", "n@x.it", "x")
+    hooks.post_install(None)
+    assert not gruppo.user_set.filter(pk=nuovo.pk).exists()
+    assert PosizioneFiscale.objects.filter(ambito="ue_b2b").exists()
