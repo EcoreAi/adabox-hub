@@ -175,3 +175,15 @@ def test_pagine_permessi_e_dettaglio_progetto(s, client):
     assert "Uno" in client.get("/capacita/gantt/").content.decode()
     assert client.get("/capacita/carico/").status_code == 200
     assert "Consegna prevista" in client.get(f"/progetti/progetti/{s['p'].pk}/").content.decode()
+
+
+def test_una_seconda_scheda_per_la_stessa_persona_dice_che_c_e_gia(client, s):
+    """Il vincolo «una scheda per persona e azienda» comprende l'azienda, che nel form non c'è: Django lo saltava e il
+    salvataggio finiva in errore 500. Ora il form lo controlla e lo dice."""
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    marco = User.objects.create_user("marco", "m@example.com", "x")
+    dati = {"utente": marco.pk, "ore_giorno": "8", "quota": "80"}
+    assert client.post("/capacita/persone/nuovo/", dati).status_code == 302
+    r = client.post("/capacita/persone/nuovo/", dati)
+    assert r.status_code == 200 and "esiste già" in r.content.decode()
+    assert Capacita.objects.filter(utente=marco).count() == 1

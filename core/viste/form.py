@@ -1,9 +1,26 @@
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.shortcuts import redirect, render
 
 from .lista import VistaBase, urls_di
+
+
+def _vincoli_con_azienda(vista, request, form):
+    """I vincoli del modello che comprendono l'azienda (es. una scheda per persona e azienda). L'azienda non è nel form,
+    quindi Django li salta e il salvataggio finiva in IntegrityError, un errore 500: qui si controllano con l'azienda
+    in cui si lavora, la stessa che save_model assegna, e l'errore va nel form."""
+    campo = vista.company_field
+    if not campo or not form.instance._meta.constraints:
+        return
+    obj = form.instance
+    if getattr(obj, f"{campo}_id", None) is None:
+        setattr(obj, campo, getattr(request, "azienda", None))
+    fuori = {f.name for f in obj._meta.concrete_fields if f.name not in form.fields} - {campo}
+    try:
+        obj.validate_constraints(exclude=fuori)
+    except ValidationError as e:
+        form.add_error(None, e)
 
 
 def sezioni_form(vista, form):
@@ -63,6 +80,8 @@ class FormView(VistaBase):
         obj = self._oggetto(request, pk)
         form = vista.get_form_class(request)(request.POST, request.FILES, instance=obj)
         formsets = vista.formsets(request, obj, request.POST, request.FILES)
+        if form.is_valid():
+            _vincoli_con_azienda(vista, request, form)
         if not form.is_valid() or not all(fs.is_valid() for _, fs in formsets):
             return self._rendi(request, form, obj, formsets)
         with transaction.atomic():
