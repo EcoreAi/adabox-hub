@@ -129,7 +129,8 @@ def abbina(request, pk):
 @permission_required(PERMESSO_ABBINA, raise_exception=True)
 def abbina_sicuri(request):
     conto = queryset(request, Conto).filter(pk=request.POST.get("conto")).first() if str(request.POST.get("conto", "")).isdigit() else None
-    fatti = motore.abbina_i_sicuri(request.azienda, request.user, conto)
+    mostrati = [int(x) for x in request.POST.getlist("movimento") if x.isdigit()]     # quelli che il pulsante contava
+    fatti = motore.abbina_i_sicuri(request.azienda, request.user, conto, solo=mostrati)
     messages.success(request, f"Movimenti abbinati: {fatti}.")
     return _ritorno(request)
 
@@ -178,6 +179,9 @@ def ripristina(request, pk):
 @permission_required(PERMESSO_ABBINA, raise_exception=True)
 def annulla(request, pk):
     abbinamento = get_object_or_404(Abbinamento.objects.filter(Q(movimento__in=queryset(request, MovimentoBanca))), pk=pk)
+    documento = bool(abbinamento.id_documento)            # un rimborso, una rata: si scioglie solo il legame
     motore.annulla(abbinamento)
-    messages.success(request, "Abbinamento tolto: l'incasso non c'è più e la scadenza è di nuovo aperta.")
+    messages.success(request, "Abbinamento tolto: il documento che pagava (una nota spese, una rata…) e i suoi pagamenti "
+                              "restano pagati; se va riaperto, fallo dalla sua app." if documento else
+                     "Abbinamento tolto: l'incasso non c'è più e la scadenza è di nuovo aperta.")
     return _ritorno(request, "banca:movimenti_lista")

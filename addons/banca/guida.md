@@ -60,8 +60,8 @@ dare e avere.
    resta «Abbinato in parte», con la scritta «Restano … € da abbinare», finché non lo abbini al resto.
 
 > **Esempio.** «Abbinamenti sicuri» conta i movimenti con il numero della fattura nella causale, lo stesso importo e
-> un'unica fattura possibile. Sono evidenziati, e «Conferma i … sicuri» li abbina tutti insieme. Gli altri aspettano
-> sempre la tua conferma.
+> un'unica fattura possibile. Sono evidenziati, e «Conferma i … sicuri» abbina insieme quelli della pagina. Gli altri
+> aspettano sempre la tua conferma.
 
 AdaBox impara dagli abbinamenti che confermi: se un cliente paga sempre dallo stesso IBAN o con la stessa causale, la
 proposta lo dice, per esempio «Dallo stesso IBAN già 3 volte». Questo aiuta a proporre, ma da solo non rende sicuro un
@@ -131,9 +131,9 @@ movimenti e lo stato dei collegamenti alla banca, se puoi vederli. Non abbina i 
    l'IBAN sia scritto giusto; lo stesso IBAN non può stare in due conti della stessa azienda.
 3. Premi «Salva».
 
-Per non usare più un conto togli la spunta da «Attivo»: non si sceglie più in «Importa estratto» e i suoi movimenti
-restano. Con l'app Distinte, nella scheda del conto c'è anche il riquadro «Distinte di pagamento»: lo spiega la
-[guida delle Distinte](guida:distinte).
+Un conto con dei movimenti non si elimina. Per non usarlo più togli la spunta da «Attivo»: non si sceglie più in
+«Importa estratto» e i suoi movimenti restano. Con l'app Distinte, nella scheda del conto c'è anche il riquadro
+«Distinte di pagamento»: lo spiega la [guida delle Distinte](guida:distinte).
 
 ### Le regole dei movimenti {permesso: banca.add_regolamovimento}
 

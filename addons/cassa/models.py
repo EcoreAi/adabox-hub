@@ -42,6 +42,13 @@ class Cassa(AziendaMixin):
     def ultima_chiusura(self):
         return self.chiusure.order_by("-data", "-pk").first()
 
+    def clean(self):
+        # dopo una chiusura il saldo iniziale e la data d'inizio reggono tutti i saldi attesi: non si cambiano
+        if self.pk and self.chiusure.exists():
+            prima = Cassa.objects.filter(pk=self.pk).values("saldo_iniziale", "dal").first() or {}
+            if prima and (prima["saldo_iniziale"] != self.saldo_iniziale or prima["dal"] != self.dal):
+                raise ValidationError("La cassa ha già delle chiusure: saldo iniziale e data d'inizio non si cambiano più.")
+
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
         if self.predefinita:                            # una sola predefinita per azienda

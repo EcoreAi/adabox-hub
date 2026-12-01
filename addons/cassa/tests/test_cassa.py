@@ -133,3 +133,27 @@ def test_rimborso_nota_spese_in_contanti(client, s):
     m = MovimentoCassa.objects.get()
     assert nota.stato == NotaSpese.RIMBORSATA and m.importo == Decimal("-35.00") and m.documento == nota
     assert operazioni.movimenti_del_documento(nota).count() == 1
+
+
+def test_dopo_una_chiusura_saldo_iniziale_e_chiusure_restano_come_sono(client, s):
+    """Cambiare saldo iniziale o data d'inizio dopo una chiusura sposta tutti i saldi attesi; «Elimina» su una
+    chiusura saltava «Annulla la chiusura»; il rimborso di una nota spese si cambiava in cassa mentre la nota restava
+    rimborsata."""
+    from django.contrib.contenttypes.models import ContentType
+    c = s["cassa"]
+    operazioni.registra(c, "40", MovimentoCassa.ALTRO, data=IERI)
+    prima = operazioni.chiudi(c, IERI, Decimal("140.00"))
+    c.saldo_iniziale = Decimal("500.00")
+    with pytest.raises(ValidationError):
+        c.full_clean()
+    c.refresh_from_db()
+    c.nome = "Cassa sede centrale"
+    c.full_clean()                                                      # il nome sì
+    rimborso = operazioni.registra(c, "25", MovimentoCassa.RIMBORSO, data=OGGI, descrizione="Nota spese 3")
+    MovimentoCassa.objects.filter(pk=rimborso.pk).update(tipo_documento=ContentType.objects.get_for_model(Cassa),
+                                                         id_documento=c.pk)
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    client.post(f"/cassa/chiusure/{prima.pk}/elimina/")
+    assert ChiusuraCassa.objects.filter(pk=prima.pk).exists()
+    client.post(f"/cassa/movimenti/{rimborso.pk}/elimina/")
+    assert MovimentoCassa.objects.filter(pk=rimborso.pk).exists()

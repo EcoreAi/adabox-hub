@@ -281,11 +281,14 @@ def abbinamento_tolto(sender, instance, **kwargs):
         _aggiorna_stato(movimento)
 
 
-def abbina_i_sicuri(azienda, utente=None, conto=None):
-    """Solo quando l'utente lo chiede: i movimenti con numero e importo giusti e un'unica scadenza possibile."""
+def abbina_i_sicuri(azienda, utente=None, conto=None, solo=None):
+    """Solo quando l'utente lo chiede: i movimenti con numero e importo giusti e un'unica scadenza possibile. `solo`:
+    i pk dei movimenti che la pagina mostrava come sicuri (il pulsante dice quanti sono)."""
     movimenti = MovimentoBanca.objects.filter(azienda=azienda, stato=MovimentoBanca.DA_ABBINARE)
     if conto:
         movimenti = movimenti.filter(conto=conto)
+    if solo is not None:
+        movimenti = movimenti.filter(pk__in=solo)
     attive, da_pagare, fatti = aperte_attive(azienda), aperte_passive(azienda), 0
     usate = set()
     for movimento in movimenti.order_by("data", "pk")[:MASSIMO_SICURI]:

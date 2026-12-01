@@ -6,6 +6,7 @@ from decimal import Decimal
 import pytest
 from django.apps import apps
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 
 from core.models import Azienda
 from finanziamenti import piano
@@ -140,3 +141,21 @@ def test_abbinare_alla_banca_vuole_il_permesso_di_abbinare(client):
     client.post(f"/finanziamenti/rate/{prima.pk}/bottone/annulla_pagamento/")
     prima.refresh_from_db()
     assert prima.pagata and Abbinamento.objects.filter(movimento=m1).exists()
+
+
+@pytest.mark.django_db
+def test_le_rate_si_pagano_in_ordine_e_l_estinzione_non_va_prima_dell_ultima_pagata():
+    """Ricalcolo ed estinzione danno per scontato che le rate pagate siano le prime: saltarne una sparpagliava il suo
+    capitale sulle altre e ne perdeva gli interessi. E un'estinzione non può cadere prima dell'ultima rata pagata."""
+    f = _f()
+    prima, seconda, terza = f.rate.order_by("numero")[:3]
+    with pytest.raises(ValidationError):
+        piano.paga(terza, datetime.date(2026, 4, 15))
+    piano.paga(prima, datetime.date(2026, 2, 15))
+    piano.paga(seconda, datetime.date(2026, 3, 15))
+    with pytest.raises(ValidationError):
+        piano.estingui(f, datetime.date(2026, 3, 1))                   # prima della rata pagata il 15/03
+    with pytest.raises(ValidationError):
+        piano.annulla_pagamento(prima)                                 # si riapre dall'ultima
+    piano.annulla_pagamento(seconda)
+    assert not f.rate.get(numero=2).pagata
