@@ -5,6 +5,20 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-01
 
+- **Ruoli e regole della contabilità** — Contratti ricorrenti 1.0.6, Distinte di pagamento 1.0.7, SDI 1.5.5,
+  Fatturazione 1.7.3, Analitica 1.0.6. Nessuna migrazione; `modulo aggiorna --tutti` riallinea i gruppi e i ruoli,
+  poi ricaricare gunicorn (cambiano template).
+  - **Livello «Lavoro»**: in Contratti ricorrenti crea e modifica i contratti, li sospende e registra le disdette
+    (Attiva, Riprendi, Revoca la disdetta, Fattura ora e «Prossimo periodo da fatturare» restano a chi può creare
+    fatture); in Distinte prepara, presenta e segna gli esiti (eliminare e gestire mandati, coordinate e codici dei
+    conti resta al Responsabile). Prima valeva quanto «Sola lettura». L'IVA non cambia.
+  - **Installazione di SDI e Fatturazione**: il gruppo di base non va più a ogni utente attivo senza ruolo; lo dà il
+    ruolo. Chi l'ha già lo tiene. Gli altri moduli non cambiano.
+  - **SDI**: «Carica file dello SDI» crea fatture ricevute solo a chi ha `sdi.add_fatturapassiva`; «SDI / Utente» lo
+    ha, quindi per il livello «Lavoro» non cambia nulla.
+  - **Analitica**: contano solo le fatture ricevute «Registrata» (prima anche le «Da verificare»). Nella scheda di un
+    documento che non conta ancora la sezione «Analitica» dice quando si potrà imputare; sulle autofatture non c'è.
+
 - **Interfaccia e testi della contabilità** — Banca 1.4.6, IVA 1.0.5, Contratti ricorrenti 1.0.5, Pagamenti online
   1.1.5, Distinte di pagamento 1.0.6, Analitica 1.0.5, Cassa 1.0.3, SDI 1.5.4. Nessuna migrazione; ricaricare gunicorn
   (cambiano template).
