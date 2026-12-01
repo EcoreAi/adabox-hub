@@ -221,6 +221,7 @@ class SprintView(DelProgettoVisibile):
     list_filter = ["progetto", "stato"]
     search_fields = ["nome", "progetto__nome", "obiettivo"]
     form_layout = [("Sprint", [("nome", "progetto"), ("inizio", "fine"), "stato", "obiettivo"])]
+    readonly_fields = ["stato"]                    # cambia con «Avvia lo sprint» e «Chiudi lo sprint», che fanno il resto
     company_field = "azienda"
     kanban_group = "stato"
     kanban_fields = ["progetto", "inizio", "fine"]
@@ -234,6 +235,9 @@ class SprintView(DelProgettoVisibile):
     def kanban_queryset(self, qs):
         return qs.select_related("progetto")
 
+    def kanban_spostabile(self):
+        return False                               # trascinando la scheda si saltava «Chiudi lo sprint»
+
     def kanban_scheda(self, request, obj):
         esito = (*schede.FATTO, "Chiuso") if obj.stato == Sprint.CHIUSO else schede.entro(obj.fine, "Finisce il", "Doveva finire il")
         return schede.scheda(esito, sottotitolo=obj.progetto.nome, righe=[f"Dal {obj.inizio:%d/%m/%Y}"] if obj.inizio else None)
@@ -245,6 +249,9 @@ class SprintView(DelProgettoVisibile):
     def avvia(self, request, obj):
         if obj.stato != Sprint.PIANIFICATO:
             return "Lo sprint non è pianificato."
+        in_corso = Sprint.objects.filter(progetto=obj.progetto, stato=Sprint.ATTIVO).exclude(pk=obj.pk).first()
+        if in_corso:
+            return f"«{in_corso.nome}» è ancora in corso: chiudilo prima di avviare questo."
         vecchi = chatter.valori(obj, self.tracked_fields)
         obj.stato = Sprint.ATTIVO
         obj.save(update_fields=["stato"])
@@ -257,13 +264,13 @@ class SprintView(DelProgettoVisibile):
         if obj.stato != Sprint.ATTIVO:
             return "Lo sprint non è in corso."
         prossimo = obj.successivo()
+        totali, fatti = obj.punti()                  # prima di spostare gli aperti, che porterebbero via i loro punti
         aperti = obj.compiti.filter(fase__chiusa=False)
         n = aperti.update(sprint=prossimo)
         vecchi = chatter.valori(obj, self.tracked_fields)
         obj.stato = Sprint.CHIUSO
         obj.save(update_fields=["stato"])
         chatter.traccia(obj, vecchi, request.user)
-        totali, fatti = obj.punti()
         dove = f"in «{prossimo.nome}»" if prossimo else "nel backlog del progetto"
         chatter.scrivi(obj, request.user, f"Sprint chiuso: {fatti} punti completati su {totali}; "
                                           f"{n} compiti aperti spostati {dove}.", tipo="nota")
