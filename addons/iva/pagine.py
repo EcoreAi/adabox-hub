@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from core.decoratori import post_con_accesso
 from core.dashboard import queryset
@@ -23,6 +24,10 @@ VOCI = [("attive", "VP2", "Totale operazioni attive (senza IVA)"), ("passive", "
         ("credito_anno_precedente", "VP9", "Credito dell'anno prima"), ("versamenti_auto", "VP10", "Versamenti auto UE"),
         ("crediti_imposta", "VP11", "Crediti d'imposta"), ("interessi", "VP12", "Interessi dei trimestrali (1%)"),
         ("acconto", "VP13", "Acconto"), ("da_versare", "VP14", "Importo da versare"), ("a_credito", "VP14", "Importo a credito")]
+
+
+def oggi():
+    return timezone.localdate()
 
 
 def _anno(request):
@@ -149,10 +154,13 @@ def versata(request, anno, periodicita, periodo):
 @login_required
 @permission_required("iva.view_liquidazione", raise_exception=True)
 def lipe(request):
-    oggi = datetime.date.today()
-    anno = _anno(request)
+    giorno = oggi()
     valore = request.GET.get("trimestre", "")
-    trimestre = int(valore) if valore in ("1", "2", "3", "4") else max((oggi.month - 1) // 3, 1)
+    if valore in ("1", "2", "3", "4"):
+        anno, trimestre = _anno(request), int(valore)
+    else:                                                  # di partenza l'ultimo trimestre finito (a gennaio il quarto)
+        finito = (giorno.month - 1) // 3
+        anno, trimestre = (_anno(request), finito) if finito else (giorno.year - 1, 4)
     nome, xml, errori, avvisi = comunicazione.genera(request.azienda, anno, trimestre)
     if request.GET.get("scarica") and xml:
         risposta = HttpResponse(xml, content_type="application/xml")
@@ -160,7 +168,7 @@ def lipe(request):
         return risposta
     _, voci = comunicazione.risultati(request.azienda, anno, trimestre)
     return render(request, "iva/lipe.html", {
-        "anno": anno, "anni": range(oggi.year, oggi.year - 3, -1), "trimestre": trimestre, "errori": errori,
+        "anno": anno, "anni": range(giorno.year, giorno.year - 3, -1), "trimestre": trimestre, "errori": errori,
         "avvisi": avvisi, "voci": voci, "nome": nome, "xml": xml.decode() if xml else "",
         "scadenza": comunicazione.SCADENZE[trimestre]})
 
