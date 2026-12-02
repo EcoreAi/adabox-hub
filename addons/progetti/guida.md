@@ -20,6 +20,8 @@ loro burndown e i rilasci con le note generate dai compiti completati.
 - [Sprint](url:progetti:sprint_lista): i periodi di lavoro di un progetto, di solito di una o due settimane, con stato
   «Pianificato», «In corso» o «Chiuso». Anche come Kanban per stato e come Gantt.
 - [Milestone](url:progetti:milestone_lista): i traguardi di un progetto, con la loro scadenza. Anche come Calendario.
+  Nella scheda di una milestone, la sezione «Compiti della milestone» elenca i suoi compiti con fase e scadenza e dice
+  quanti sono completati; quando lo sono tutti compare «Raggiunta».
 - [Rilasci](url:progetti:rilasci_lista): le versioni da consegnare, con data prevista e stato («Pianificato» o
   «Rilasciato»). Anche come Calendario.
 - [Calendario](url:progetti:compiti_calendario): i compiti nel giorno della loro scadenza, colorati per priorità.

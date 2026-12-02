@@ -127,6 +127,10 @@ class Milestone(AziendaMixin):
         totale, fatti, _ = self.avanzamento()
         return bool(totale) and totale == fatti
 
+    def elenco_compiti(self):
+        """I compiti che contano nell'avanzamento, per la pagina della milestone."""
+        return self.compiti.select_related("fase")
+
 
 class Sprint(AziendaMixin):
     PIANIFICATO, ATTIVO, CHIUSO = "pianificato", "attivo", "chiuso"

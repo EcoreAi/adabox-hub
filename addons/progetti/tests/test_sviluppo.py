@@ -160,6 +160,21 @@ def test_milestone_e_scheda_del_progetto(client, scena):
     assert "Pianificazione" in html and "Beta" in html
 
 
+def test_la_pagina_della_milestone_elenca_i_compiti_e_dice_se_e_raggiunta(client, scena):
+    """La pagina della milestone non mostrava i suoi compiti né se era raggiunta: bisognava filtrare il kanban."""
+    m = Milestone.objects.create(azienda=scena["azienda"], progetto=scena["progetto"], nome="Beta")
+    _compito(scena, "Accesso", milestone=m, fase=scena["fatto"])
+    profilo = _compito(scena, "Profilo", milestone=m)
+    _compito(scena, "Estraneo")
+    client.force_login(scena["capo"])
+    html = client.get(f"/progetti/milestone/{m.pk}/").content.decode()
+    assert "Compiti della milestone (2)" in html and "Accesso" in html and "Profilo" in html
+    assert "Estraneo" not in html and "1 completati su 2" in html and ">Raggiunta<" not in html
+    profilo.fase = scena["fatto"]
+    profilo.save()
+    assert ">Raggiunta<" in client.get(f"/progetti/milestone/{m.pk}/").content.decode()
+
+
 @pytest.mark.skipif(not __import__("django.apps", fromlist=["apps"]).apps.is_installed("timesheet"),
                     reason="serve il timesheet")
 def test_avvisi_di_budget_dalle_ore(scena):

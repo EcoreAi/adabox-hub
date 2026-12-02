@@ -1,0 +1,17 @@
+{% with r=obj.avanzamento compiti=obj.elenco_compiti %}
+<section class="ui-card is-revealed ui-section">
+  <div class="ui-card-head"><div><div class="ui-card-title">Compiti della milestone ({{ r.0 }})</div>
+    <div class="ui-card-sub">{% if r.0 %}{{ r.1 }} completati su {{ r.0 }} · {{ r.2 }}%{% else %}Nessun compito: scegli questa milestone nella sezione «Pianificazione» dei compiti{% endif %}</div></div>
+    <div class="spacer"></div>
+    {% if obj.raggiunta %}<span class="ui-pill ui-pill-ok">Raggiunta</span>{% endif %}
+    {% if r.0 %}<a class="ui-btn ui-btn-ghost ui-btn-sm" href="{% url 'progetti:compiti_kanban' %}?f_milestone={{ obj.pk }}">Apri il kanban</a>{% endif %}</div>
+  {% if r.0 %}
+  <div class="ui-card-body"><div class="ui-avanzamento" role="progressbar" aria-valuenow="{{ r.2 }}" aria-valuemin="0" aria-valuemax="100"><span style="width: {{ r.2 }}%"></span></div></div>
+  <div class="ui-table-wrap"><table class="ui-table is-revealed">
+    <thead><tr><th scope="col">Compito</th><th scope="col">Fase</th><th scope="col">Scadenza</th></tr></thead>
+    <tbody>{% for c in compiti %}<tr><td><a class="ui-link" href="{% url 'progetti:compiti_dettaglio' c.pk %}">{{ c.titolo }}</a></td>
+      <td><span class="ui-pill {% if c.fase.chiusa %}ui-pill-ok{% else %}ui-pill-neutral{% endif %}">{{ c.fase }}</span></td>
+      <td>{{ c.scadenza|date:"d/m/Y"|default:"—" }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</section>{% endwith %}
