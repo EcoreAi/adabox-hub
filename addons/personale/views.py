@@ -166,10 +166,42 @@ class AssenzaView(ModelView):
         return qs.filter(Q(dipendente__utente=u) | Q(dipendente__responsabile__utente=u)
                          | Q(dipendente__reparto__responsabile__utente=u))
 
+    def _mio(self, request):
+        """La scheda di dipendente attiva collegata all'utente, nell'azienda in cui lavora."""
+        azienda = getattr(request, "azienda", None)
+        if azienda is None:
+            return None
+        return Dipendente.objects.filter(utente=request.user, attivo=True, azienda=azienda).first()
+
+    def has_add_permission(self, request):
+        """Chi non gestisce il personale registra assenze solo per sé: serve la sua scheda di dipendente."""
+        return super().has_add_permission(request) and (flusso.gestore(request.user) or self._mio(request) is not None)
+
     def has_change_permission(self, request, obj=None):
         return super().has_change_permission(request, obj) and (obj is None or obj.stato == Assenza.RICHIESTA)
 
+    def get_form_class(self, request=None):
+        base = super().get_form_class(request)
+        if request is None or flusso.gestore(request.user):
+            return base
+        mio = self._mio(request)
+
+        class Form(base):            # in «Dipendente» c'è solo il proprio (o, correggendo, quello della richiesta)
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                campo = self.fields.get("dipendente")
+                if campo is None:
+                    return
+                pk = self.instance.dipendente_id if self.instance.pk else getattr(mio, "pk", None)
+                campo.queryset = Dipendente.objects.filter(pk=pk) if pk else Dipendente.objects.none()
+                campo.empty_label, campo.initial = None, pk
+        return Form
+
     def save_model(self, request, obj, form, change):
+        if not change and not flusso.gestore(request.user):
+            mio = self._mio(request)
+            if mio is None or obj.dipendente_id != mio.pk:          # anche da Ada, dalla API o da un'importazione
+                raise PermissionDenied
         super().save_model(request, obj, form, change)
         if not change:
             flusso.richiesta_inviata(obj, request.user)
@@ -194,7 +226,7 @@ class AssenzaView(ModelView):
     def approva(self, request, obj):
         return self._decidi(request, obj, True)
     approva.short_description = "Approva"
-    approva.permission = "view"                          # decide chi approva, non il permesso di modifica
+    approva.permission = "view"                          # decide flusso.puo_decidere (livello e responsabile)
 
     def rifiuta(self, request, obj):
         return self._decidi(request, obj, False)
@@ -210,6 +242,10 @@ class AssenzaView(ModelView):
         return f"{obj} annullata."
     annulla.short_description = "Annulla"
     annulla.permission = "view"
+
+    def get_actions(self, request):
+        azioni = super().get_actions(request)
+        return azioni if flusso.decide(request.user) else [(n, e) for n, e in azioni if n != "approva_selezionate"]
 
     def approva_selezionate(self, request, queryset):
         n = 0

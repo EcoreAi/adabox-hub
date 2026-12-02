@@ -19,7 +19,8 @@ le presenze del mese, pronte per il consulente del lavoro.
 - [Assenze](url:personale:assenze_lista): le assenze, con «Dipendente», «Tipo», «Dal», «Al», «Durata» (giorni
   lavorativi o ore) e «Stato»: «Da approvare», «Approvata», «Rifiutata» o «Annullata». Vedi le tue e quelle delle
   persone di cui sei responsabile, direttamente o come responsabile del loro reparto; chi gestisce il personale le
-  vede tutte. Ci sono anche le viste «Kanban» (per stato), «Calendario» e «Pivot».
+  vede tutte. Ci sono anche le viste «Kanban» (per stato), «Calendario» e «Pivot». Con «Nuovo» registri un'assenza
+  solo per te: nel «Dipendente» c'è soltanto la tua scheda. Chi gestisce il personale sceglie chiunque.
 - [Calendario](url:personale:assenze_calendario): le stesse assenze in un calendario del mese o della settimana,
   colorate per stato: ognuna compare in tutti i giorni dal «Dal» all'«Al», quindi chi è in ferie da lunedì a venerdì
   si vede in tutti e cinque. Ci sono anche quelle rifiutate e annullate: per toglierle usa il filtro «Stato».
@@ -60,9 +61,10 @@ le presenze del mese, pronte per il consulente del lavoro.
   non si chiede più. I tipi valgono per tutte le aziende dell'istanza.
 
 Tra i numeri della [Dashboard](url:core:dashboard) ci sono gli assenti di oggi, le richieste da approvare dei tuoi
-collaboratori (di tutti, per chi gestisce il personale) e le tue ferie residue. [Il mio riepilogo](url:riepilogo:pagina)
-ti dice nella sezione «Da fare» le richieste da approvare e i contratti che finiscono nei prossimi 30 giorni senza un
-contratto dopo; ti dice anche chi è assente oggi e quali tue richieste sono state decise.
+collaboratori (di tutti, per chi gestisce il personale, senza le tue se qualcun altro può deciderle) e le tue ferie
+residue. [Il mio riepilogo](url:riepilogo:pagina) ti dice nella sezione «Da fare» le richieste da approvare e i
+contratti che finiscono nei prossimi 30 giorni senza un contratto dopo; ti dice anche chi è assente oggi e quali tue
+richieste sono state decise. Con il livello «Sola lettura» non ci sono richieste da approvare: non le puoi decidere.
 
 ## Come si fa
 
@@ -75,7 +77,8 @@ contratto dopo; ti dice anche chi è assente oggi e quali tue richieste sono sta
 
 Approva il «Responsabile» della tua scheda; se non c'è, il responsabile del tuo reparto. Se non c'è nessuno dei due,
 o se non ha un utente collegato, AdaBox aggiunge «Nessun responsabile indicato: la vedrà l'ufficio del personale.»: in
-quel caso nessuno riceve un messaggio e la richiesta aspetta che l'ufficio la trovi tra le assenze.
+quel caso nessuno riceve un messaggio e la richiesta aspetta che l'ufficio la trovi tra le assenze. Se il tuo
+responsabile ha solo il livello «Sola lettura» del Personale riceve il messaggio, ma la richiesta la decide l'ufficio.
 
 Le assenze a giorni contano i giorni lavorativi: da lunedì a venerdì, senza le festività nazionali (Pasqua e
 Pasquetta comprese). Il santo patrono non è escluso. Un periodo senza giorni lavorativi non si chiede, e due assenze a
@@ -109,10 +112,11 @@ più nel saldo. Una richiesta in attesa la annulli sempre; una approvata solo fi
 anche dopo, ma premendolo AdaBox risponde «Un'assenza già iniziata la annulla solo l'ufficio del personale.». Una
 richiesta non si modifica: annullala e fanne una nuova.
 
-### Approvare o rifiutare una richiesta {permesso: personale.view_assenza}
+### Approvare o rifiutare una richiesta {permesso: personale.add_assenza}
 
 Puoi decidere le richieste delle persone di cui sei il «Responsabile» nella scheda, o di cui guidi il reparto se nella
-loro scheda il responsabile manca. Il tuo utente deve essere collegato alla tua scheda.
+loro scheda il responsabile manca. Il tuo utente deve essere collegato alla tua scheda e ti serve almeno il livello
+«Lavoro» del Personale: con «Sola lettura» vedi le loro richieste, ma senza «Approva» e «Rifiuta».
 
 1. Trova le richieste: il messaggio che ricevi, «Da approvare: …» in [Le mie assenze](url:personale:mie), il numero
    «richieste da approvare» della [Dashboard](url:core:dashboard), oppure [Assenze](url:personale:assenze_lista) con
@@ -124,6 +128,11 @@ Per approvarne tante insieme, in [Assenze](url:personale:assenze_lista) spunta l
 selezionate:», premi «Approva»: AdaBox approva solo quelle che puoi decidere e dice «Richieste approvate: …». Una
 richiesta decisa non torna indietro e non si modifica più. «Approva» e «Rifiuta» non chiedono un motivo: se vuoi
 spiegare un rifiuto, scrivi prima un «Messaggio» nella scheda della richiesta.
+
+Chi gestisce il personale decide le richieste di tutti, ma non le proprie: le decide il suo responsabile o un altro
+che gestisce il personale. Solo se nessun altro può farlo (nessun responsabile nella sua scheda o nel suo reparto e
+nessun altro utente attivo dell'azienda che gestisce il personale) le decide lui, e nei messaggi della richiesta resta
+«L'ha decisa chi l'ha chiesta, perché nessun altro poteva farlo.».
 
 #### Registrare un'assenza per un collega {permesso: personale.vedi_tutte_assenze}
 
@@ -309,12 +318,15 @@ All'installazione tutti gli utenti attivi possono chiedere ferie e permessi. La 
 abbia una scheda di dipendente attiva collegata al suo utente, qualunque sia il livello.
 
 - **Sola lettura**: vede in Assenze e nel Calendario le proprie assenze e quelle dei suoi collaboratori; non chiede
-  assenze.
+  assenze e non approva né rifiuta quelle dei collaboratori.
 - **Lavoro**: chiede ferie e permessi, li annulla, vede il suo profilo e, come Sola lettura, le assenze sue e dei suoi
   collaboratori. Ha anche il Chiosco: da lì si timbra per chiunque, con il suo badge o il suo PIN.
-- **Responsabile**: può fare tutto nell'app. Vede e approva le assenze di tutti, anche le proprie (è il permesso «Vede
-  e approva le assenze di tutti»), gestisce schede, contratti con la retribuzione, documenti, presenze, timbrature,
-  turni e le tabelle di reparti, posizioni e tipi.
+- **Responsabile**: può fare tutto nell'app. Vede le assenze di tutti, le registra per chiunque e le approva, tranne
+  le proprie se c'è qualcun altro che può deciderle (è il permesso «Vede e approva le assenze di tutti»); gestisce
+  schede, contratti con la retribuzione, documenti, presenze, timbrature, turni e le tabelle di reparti, posizioni e
+  tipi. Chi ha l'accesso tecnico completo (Global Admin) fa lo stesso e, come lui, non decide le proprie richieste se
+  qualcun altro può farlo.
 
-Approvare le richieste non dipende dal livello: lo fa chi è il responsabile nella scheda del dipendente, o del suo
-reparto, anche con il livello «Sola lettura».
+Chi approva per i suoi collaboratori ha bisogno del livello «Lavoro»: con questo livello approva e rifiuta le
+richieste chi è il responsabile nella scheda del dipendente o, se lì manca, del suo reparto. Con «Sola lettura» vede
+le loro richieste ma non le decide. Senza il livello «Responsabile» le assenze si registrano solo per sé.

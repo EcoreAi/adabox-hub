@@ -4,12 +4,13 @@ from django.urls import reverse
 from core.dashboard import queryset
 from core.riepilogo import ATTENZIONE, NOVITA, OGGI, dettagli_di, voce
 
+from . import flusso
 from .models import Assenza
 
 
 def voci(request, dal, oggi):
     assenze = queryset(request, Assenza).select_related("dipendente", "tipo")
-    da_approvare = assenze.filter(stato=Assenza.RICHIESTA).exclude(dipendente__utente=request.user)
+    da_approvare = flusso.da_decidere(request.user, assenze.filter(stato=Assenza.RICHIESTA))
     assenti = assenze.filter(stato=Assenza.APPROVATA, dal__lte=oggi, al__gte=oggi).exclude(dipendente__utente=request.user)
     mie = assenze.filter(dipendente__utente=request.user, decisa_il__gte=dal, stato__in=(Assenza.APPROVATA, Assenza.RIFIUTATA))
     return [
