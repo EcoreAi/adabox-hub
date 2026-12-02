@@ -1,4 +1,6 @@
 """Il grafico o la tabella sotto una risposta si ricalcola lì dov'è (↻), con i dati di oggi e l'ora dei dati."""
+import re
+
 from django.contrib.auth.models import User
 
 from ai import artifact, strumenti
@@ -43,10 +45,11 @@ def test_senza_piu_accesso_all_azienda_il_grafico_non_si_ricalcola(client, super
     Azienda.objects.filter(pk=1).update(provincia="ZQ")       # un dato nuovo, che non deve più vedere da qui
     r = client.post(f"/ai/artifact/{a.pk}/aggiorna/", follow=True)
     a.refresh_from_db()
+    zq = re.compile(r"\bZQ\b")             # la sigla come parola: dentro un codice casuale della pagina può capitare
     assert a.dati["serie"] == fotografia and "non hai più accesso" in r.content.decode()
-    assert "ZQ" not in client.get(f"/ai/artifact/{a.pk}/csv/?oggi=1").content.decode()
+    assert not zq.search(client.get(f"/ai/artifact/{a.pk}/csv/?oggi=1").content.decode())
     pagina = client.get(f"/ai/artifact/{a.pk}/").content.decode()
-    assert "non hai più accesso" in pagina and "ZQ" not in pagina
+    assert "non hai più accesso" in pagina and not zq.search(pagina)
 
 
 def test_un_grafico_con_valori_non_numerici_non_rompe_la_chat(client, superuser):
