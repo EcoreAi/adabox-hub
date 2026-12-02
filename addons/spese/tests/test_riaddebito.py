@@ -82,3 +82,72 @@ def test_il_movimento_lo_sceglie_chi_in_banca_puo_abbinare(client, scena):
     scena["hr_u"].user_permissions.add(Permission.objects.get(codename="view_movimentobanca"))   # vede, non abbina
     client.force_login(scena["hr_u"])
     assert "Bonifico rimborso Rossi" not in client.get(f"/spese/rimborso/{nota.pk}/").content.decode()
+
+
+def _nella_azienda(scena, utente, *codici):
+    utente.user_permissions.add(*Permission.objects.filter(codename__in=codici))
+    utente.profilo.aziende.set([scena["azienda"]])
+    utente.profilo.azienda_predefinita = scena["azienda"]
+    utente.profilo.save()
+    return type(utente).objects.get(pk=utente.pk)
+
+
+@pytest.mark.skipif(not apps.is_installed("ai"), reason="serve l'Assistente AI")
+def test_segna_rimborsata_da_ada_non_dice_fatto_se_resta_la_pagina(scena):
+    from ai import strumenti
+    from ai.strumenti import scritture
+    nota = _approvata(scena)
+    hr = _nella_azienda(scena, scena["hr_u"], "view_movimentobanca")
+    with pytest.raises(strumenti.ErroreStrumento, match="Rimborso di") as errore:
+        scritture.esegui_bottone(strumenti.Contesto(utente=hr, azienda=scena["azienda"]), "spese.note", nota.pk, "rimborsa")
+    assert f"/spese/rimborso/{nota.pk}/" in str(errore.value) and "Fatto" not in str(errore.value)
+    nota.refresh_from_db()
+    assert nota.stato == NotaSpese.APPROVATA
+
+
+@pytest.mark.skipif(not apps.is_installed("ai"), reason="serve l'Assistente AI")
+def test_segna_rimborsata_da_ada_senza_scelte_rimborsa(scena):
+    from ai import strumenti
+    from ai.strumenti import scritture
+    nota = _approvata(scena)
+    hr = _nella_azienda(scena, scena["hr_u"])                  # né banca né cassa: niente da scegliere
+    esito = scritture.esegui_bottone(strumenti.Contesto(utente=hr, azienda=scena["azienda"]), "spese.note", nota.pk, "rimborsa")
+    nota.refresh_from_db()
+    assert nota.stato == NotaSpese.RIMBORSATA and "rimborsata" in esito["esito"]
+
+
+def test_segna_rimborsata_dall_api_non_dice_fatto_se_resta_la_pagina(client, scena):
+    from core.models import TokenApi
+    nota = _approvata(scena)
+    hr = _nella_azienda(scena, scena["hr_u"], "view_movimentobanca")
+    _, chiaro = TokenApi.genera(hr, "t")
+    r = client.post(f"/api/v1/spese/note/{nota.pk}/azioni/rimborsa/", HTTP_AUTHORIZATION=f"Bearer {chiaro}")
+    assert r.status_code == 409 and f"/spese/rimborso/{nota.pk}/" in r.json()["detail"]
+    nota.refresh_from_db()
+    assert nota.stato == NotaSpese.APPROVATA
+
+
+@pytest.mark.skipif(not apps.is_installed("cassa"), reason="serve Cassa")
+def test_rimborso_in_contanti_anche_senza_banca(client, scena, monkeypatch):
+    import datetime
+    from cassa.models import Cassa, MovimentoCassa
+    cassa = Cassa.objects.create(azienda=scena["azienda"], nome="Cassa sede", saldo_iniziale=Decimal("100.00"),
+                                 dal=OGGI - datetime.timedelta(days=10), predefinita=True)
+    nota = _approvata(scena)
+    hr = _nella_azienda(scena, scena["hr_u"], "add_movimentocassa")             # senza i permessi di Banca
+    client.force_login(hr)
+    r = client.post(f"/spese/note/{nota.pk}/bottone/rimborsa/")
+    assert r.status_code == 302 and r.url == f"/spese/rimborso/{nota.pk}/"
+    assert NotaSpese.objects.get(pk=nota.pk).stato == NotaSpese.APPROVATA
+    pagina = client.get(r.url).content.decode()
+    assert "Pagata in contanti" in pagina and "Movimento bancario" not in pagina
+    client.post(r.url, {"cassa": cassa.pk, "data": ""})
+    nota.refresh_from_db()
+    assert nota.stato == NotaSpese.RIMBORSATA and MovimentoCassa.objects.get().importo == -nota.totale
+    altra = _approvata(scena)                                    # senza l'app Banca, anche con i suoi permessi
+    monkeypatch.setattr(riaddebito, "banca_disponibile", lambda: False)
+    hr = _nella_azienda(scena, hr, "view_movimentobanca", "add_abbinamento")
+    client.force_login(hr)
+    assert client.post(f"/spese/note/{altra.pk}/bottone/rimborsa/").url == f"/spese/rimborso/{altra.pk}/"
+    pagina = client.get(f"/spese/rimborso/{altra.pk}/").content.decode()
+    assert "Pagata in contanti" in pagina and "Movimento bancario" not in pagina

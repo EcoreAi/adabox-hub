@@ -34,7 +34,8 @@ def invia(nota, utente):
         raise ValidationError(errori)
     nota.ricalcola()
     nota.stato, nota.inviata_il = NotaSpese.INVIATA, timezone.now()
-    nota.save(update_fields=["stato", "inviata_il"])
+    nota.decisa_da, nota.nota_decisione = None, ""             # una decisione di prima non vale per il nuovo invio
+    nota.save(update_fields=["stato", "inviata_il", "decisa_da", "nota_decisione"])
     for u in [nota.dipendente.utente, *nota.dipendente.approvatori()]:
         if u is not None:
             chatter.segui(nota, u)
@@ -51,6 +52,14 @@ def decidi(nota, utente, approvata, motivo=""):
     nota.save(update_fields=["stato", "decisa_da", "nota_decisione"])
     chatter.scrivi(nota, utente, ("Nota spese approvata: sarà rimborsata." if approvata else "Nota spese rifiutata.")
                    + (f" {motivo}" if motivo else ""), tipo="messaggio")
+
+
+def riapri(nota, utente):
+    """Riporta in bozza una nota rifiutata: chi l'ha rifiutata e il motivo non valgono più (restano nei messaggi)."""
+    if nota.stato != NotaSpese.RIFIUTATA:
+        raise ValidationError("Si riporta in bozza solo una nota rifiutata.")
+    nota.stato, nota.decisa_da, nota.nota_decisione = NotaSpese.BOZZA, None, ""
+    nota.save(update_fields=["stato", "decisa_da", "nota_decisione"])
 
 
 def rimborsa(nota, utente, data=None):

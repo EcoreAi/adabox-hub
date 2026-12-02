@@ -23,5 +23,12 @@ class ProvaView(SoloSuperuserView):
         return request.user.is_superuser
 
 
+class ProvaPeriodoView(ProvaView):
+    """Calendario con una data di fine: l'evento compare in tutti i giorni dall'inizio alla fine."""
+    slug = "periodi"
+    calendar_end = "finito"
+
+
 VISTA = ProvaView("prova")
-urlpatterns = [path("prova/", include((VISTA.get_urls(), "prova"))), *base]
+PERIODI = ProvaPeriodoView("prova")
+urlpatterns = [path("prova/", include((VISTA.get_urls() + PERIODI.get_urls(), "prova"))), *base]

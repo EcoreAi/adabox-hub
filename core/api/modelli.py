@@ -206,6 +206,8 @@ def _router_per(vista):
         if nome not in {n for n, _ in vista.get_buttons(request, obj)}:
             raise HttpError(404, "azione non disponibile")
         esito = getattr(vista, nome)(request, obj)
+        if getattr(esito, "da_completare", ""):            # si completa in una pagina: qui non è fatto
+            raise HttpError(409, f"{esito.da_completare} La pagina è {esito['Location']}.")
         if isinstance(esito, HttpResponseBase):            # una stampa, un file
             return esito
         return {"esito": str(esito) if esito else "", "dati": serializza(vista, vista.get_object(request, pk), request)}

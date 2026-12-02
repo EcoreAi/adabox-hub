@@ -6,6 +6,14 @@ from django.shortcuts import redirect
 from .lista import VistaBase
 
 
+def da_completare(testo, *args, **kwargs):
+    """Per un bottone che non fa l'operazione ma porta alla pagina dove si completa (es. il rimborso, con il conto o la
+    cassa): `redirect(*args, **kwargs)` per il browser; Ada e la API non dicono «Fatto», ma `testo` con l'indirizzo."""
+    risposta = redirect(*args, **kwargs)
+    risposta.da_completare = testo
+    return risposta
+
+
 def _esito(request, risultato, url):
     if isinstance(risultato, HttpResponse):
         return risultato

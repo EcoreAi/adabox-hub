@@ -323,6 +323,8 @@ def _esito(risultato, request, url):
     if isinstance(risultato, HttpResponse):
         if 300 <= risultato.status_code < 400:
             url = risultato["Location"]
+            if getattr(risultato, "da_completare", ""):          # porta a una pagina da compilare: non è fatto
+                raise ErroreStrumento(f"Non è fatto. {risultato.da_completare} La pagina è {url}.")
         else:
             testi.append("Fatto: il risultato è un file, aprilo dal record.")
     testi += richiesta.messaggi(request)

@@ -15,5 +15,6 @@
     <td class="num">{% if r.km %}{{ r.km|floatformat:"-1" }}{% endif %}</td><td class="num">{{ r.importo|floatformat:2 }} €</td><td>{% if r.ricevuta %}sì{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
 </table>
 <p class="num" style="font-size:12pt;"><strong>Totale {{ obj.totale|floatformat:2 }} €</strong></p>
-<div class="firme"><span>Il dipendente</span><span>Approvata da {{ obj.decisa_da|default:"________________" }}</span></div>
+{% with chi=obj.decisa_da %}<div class="firme"><span>Il dipendente</span>
+  <span>{% if obj.stato == "rifiutata" %}Rifiutata da{% else %}Approvata da{% endif %} {% if chi and obj.stato != "bozza" and obj.stato != "inviata" %}{{ chi.get_full_name|default:chi.username }}{% else %}________________{% endif %}</span></div>{% endwith %}
 {% endblock %}

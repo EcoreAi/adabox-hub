@@ -77,6 +77,7 @@ class ModelView:
     kanban_ricco = False          # le card e le colonne vengono da kanban_scheda e kanban_colonna
     kanban_colori = {}            # {valore della colonna: colore da core.colori}; senza, per posizione
     calendar_date = None          # vista calendario: campo data
+    calendar_end = None           # …e campo data di fine (facoltativo): l'evento compare in tutti i giorni fino a lì
     calendar_color = None         # campo con scelte che colora gli eventi
     gantt_inizio = None           # vista Gantt: campo data d'inizio…
     gantt_fine = None             # …e di fine (vuota = ancora in corso)

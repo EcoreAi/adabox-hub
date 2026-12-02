@@ -117,6 +117,9 @@ class TipoAssenza(models.Model):
     nome = models.CharField("nome", max_length=80, unique=True)
     unita = models.CharField("si chiede a", max_length=6, choices=UNITA, default="giorni")
     saldo = models.CharField("saldo", max_length=10, choices=SALDI, blank=True)
+    lavoro = models.BooleanField("è lavoro", default=False,
+                                 help_text="es. smart working o trasferta: le ore previste restano e il giorno non è "
+                                           "un'assenza nelle presenze")
     colore = models.CharField("colore", max_length=7, default="#1e3a8a")
     ordine = models.PositiveSmallIntegerField("ordine", default=10)
     attivo = models.BooleanField("attivo", default=True)
@@ -128,6 +131,10 @@ class TipoAssenza(models.Model):
 
     def __str__(self):
         return self.nome
+
+    def clean(self):
+        if self.lavoro and self.saldo:
+            raise ValidationError({"saldo": "Un tipo che è lavoro non scala dalle ferie né dai permessi."})
 
 
 class Assenza(AziendaMixin):

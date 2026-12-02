@@ -21,8 +21,8 @@ le presenze del mese, pronte per il consulente del lavoro.
   persone di cui sei responsabile, direttamente o come responsabile del loro reparto; chi gestisce il personale le
   vede tutte. Ci sono anche le viste «Kanban» (per stato), «Calendario» e «Pivot».
 - [Calendario](url:personale:assenze_calendario): le stesse assenze in un calendario del mese o della settimana,
-  colorate per stato. Attenzione: ogni assenza compare solo nel suo primo giorno, quindi chi è in ferie da lunedì a
-  venerdì si vede solo il lunedì. Ci sono anche quelle rifiutate e annullate: per toglierle usa il filtro «Stato».
+  colorate per stato: ognuna compare in tutti i giorni dal «Dal» all'«Al», quindi chi è in ferie da lunedì a venerdì
+  si vede in tutti e cinque. Ci sono anche quelle rifiutate e annullate: per toglierle usa il filtro «Stato».
 - [Dipendenti](url:personale:dipendenti_lista): le schede delle persone, con «Reparto», «Ruolo», «Responsabile»,
   «Contratto» e «Attivo», e la vista «Kanban» per reparto. Nella scheda ci sono anche il saldo di ferie e permessi
   dell'anno con le ultime assenze, i contratti (a chi li può vedere) e la sezione «Chiosco» con badge e PIN (a chi
@@ -33,7 +33,7 @@ le presenze del mese, pronte per il consulente del lavoro.
   dipendenti. «Letto il» dice quando il dipendente l'ha aperto; vuoto vuol dire che non l'ha ancora aperto.
 - [Richieste di modifica](url:personale:richieste_lista): le richieste dei dipendenti di correggere i propri dati,
   con «Chiesta il», «Nuova email», «Nuovo telefono» e «Stato»: «In attesa», «Approvata» o «Rifiutata».
-- [Presenze](url:personale:presenze): le presenze del mese. Per ogni dipendente attivo: ore «Lavorate» (dalle
+- [Presenze](url:personale:presenze): le presenze del mese. Per ogni dipendente in forza: ore «Lavorate» (dalle
   timbrature), «Previste», «Differenza», «Giorni di assenza» e «Anomalie». Il nome apre il dettaglio giorno per
   giorno. «← Mese prima» e «Mese dopo →» cambiano mese; «Excel per il consulente» scarica il file del mese.
 - [Turni](url:personale:turni): la griglia della settimana, una riga per persona e una colonna per giorno, con le
@@ -53,8 +53,10 @@ le presenze del mese, pronte per il consulente del lavoro.
 - [Reparti](url:personale:reparti_lista): i reparti, con il loro «Responsabile». Il responsabile del reparto approva
   le richieste di chi non ha un responsabile nella scheda.
 - [Tipi di assenza](url:personale:tipi_lista): i tipi che si possono chiedere. «Si chiede a» dice se si chiede a
-  «Giorni» o a «Ore»; «Saldo» se scala dalle ferie, dai permessi o da nessuno dei due («Non scala»). Di partenza ci
-  sono Ferie, Permesso (ROL), Malattia, Congedo parentale, Permesso retribuito e Smart working. Un tipo non «Attivo»
+  «Giorni» o a «Ore»; «Saldo» se scala dalle ferie, dai permessi o da nessuno dei due («Non scala»). «È lavoro» vuol
+  dire che in quei giorni si lavora (lo Smart working, una trasferta): nelle presenze le ore previste restano e il
+  giorno non è un'assenza; un tipo così non scala dalle ferie né dai permessi. Di partenza ci sono Ferie, Permesso
+  (ROL), Malattia, Congedo parentale, Permesso retribuito e Smart working, l'unico con «È lavoro». Un tipo non «Attivo»
   non si chiede più. I tipi valgono per tutte le aziende dell'istanza.
 
 Tra i numeri della [Dashboard](url:core:dashboard) ci sono gli assenti di oggi, le richieste da approvare dei tuoi
@@ -135,7 +137,7 @@ Al chiosco all'ingresso:
 
 1. Passa il badge sul lettore o scrivi il tuo PIN, e premi «Avanti».
 2. Compare «Ciao» con il tuo nome: premi «Entrata» o «Uscita». AdaBox propone, colorato, «Uscita» se la tua ultima
-   timbratura di oggi è un'entrata, se no «Entrata».
+   timbratura è un'entrata di oggi o di meno di 14 ore fa (il turno di notte), se no «Entrata».
 3. AdaBox saluta, per esempio con «Buongiorno, Marco: entrata alle 08:58.». Se non sei tu premi «Non sono io»; dopo 30
    secondi senza scelta il chiosco torna all'inizio.
 
@@ -146,8 +148,10 @@ Dal telefono o dal computer: nella pagina «In tasca» (quella con cui si apre l
 «Entrata» o «Uscita». AdaBox conferma, per esempio con «Entrata registrata alle 08:58.». Sotto vedi le timbrature di
 oggi e le «Ore lavorate finora». La voce compare se il tuo utente è collegato a una scheda di dipendente.
 
-Le ore si contano giorno per giorno: un turno che passa la mezzanotte (entrata alle 22, uscita alle 6) diventa
-un'entrata senza uscita e un'uscita senza entrata, e quelle ore non risultano lavorate.
+Un turno che passa la mezzanotte conta nel giorno dell'entrata. Un'entrata rimasta senza uscita a fine giornata si
+chiude con la timbratura che viene dopo, se è un'uscita entro 14 ore: con l'entrata alle 22 e l'uscita alle 6 del
+giorno dopo risultano 8 ore lavorate nel giorno dell'entrata, senza anomalie in nessuno dei due giorni. Un'uscita più
+tardi non chiude più quell'entrata: restano «manca l'uscita» e «uscita senza entrata», da correggere a mano.
 
 ### Usare il tuo profilo {permesso: personale.add_assenza}
 
@@ -188,29 +192,32 @@ sono nel contratto.
 > nuovo contratto dal 1° aprile e l'avviso sparisce.
 
 Quando una persona lascia l'azienda scrivi «Cessato il» e togli la spunta ad «Attivo»: non può più chiedere assenze né
-timbrare, ed esce da presenze, turni e organigramma. Non eliminare la scheda: con lei si cancellano le sue assenze,
-timbrature, contratti e documenti.
+timbrare, ed esce da turni e organigramma. Nelle presenze resta fino al mese di «Cessato il», così l'ultimo mese
+arriva al consulente; senza la data compare solo nei mesi in cui ha timbrature o assenze approvate. Non eliminare la
+scheda: con lei si cancellano le sue assenze, timbrature, contratti e documenti.
 
 ### Preparare le presenze del mese {permesso: personale.view_timbratura}
 
 1. Apri [Presenze](url:personale:presenze) e con «← Mese prima» vai al mese da chiudere.
 2. Guarda la colonna «Anomalie» e premi il nome di chi ne ha: il dettaglio mostra ogni giorno con timbrature, ore e
    anomalie. Le anomalie sono «manca l'uscita», «uscita senza entrata», «due entrate di seguito» e «nessuna
-   timbratura» (un giorno lavorativo passato senza timbrature né assenze approvate).
+   timbratura» (un giorno lavorativo passato senza timbrature né assenze approvate; un'assenza di un tipo che «È
+   lavoro» non basta).
 3. Correggi le timbrature (vedi sotto).
 4. Premi «Excel per il consulente»: il file ha una riga per persona e giorno, con ore lavorate, previste, assenza,
    differenza, anomalie e le timbrature.
 
 «Previste» sono le ore settimanali della scheda divise per 5 nei giorni lavorativi, 0 il sabato, la domenica e nelle
 festività, meno le ore di un'assenza approvata: le «Ore» scritte nell'assenza o, se sono vuote, la giornata intera. I
-turni non contano. «Differenza» è lavorate meno previste. Ci sono solo i dipendenti attivi: chi è stato disattivato
-non compare più, nemmeno nei mesi in cui lavorava. I mesi passati si ricalcolano con le ore settimanali di oggi.
+turni non contano. «Differenza» è lavorate meno previste. Ci sono i dipendenti in forza nel mese, da «Assunto il» a
+«Cessato il», anche se oggi la scheda non è più attiva. I mesi passati si ricalcolano con le ore settimanali di oggi.
 
 > **Esempio.** Sara ha 40 ore settimanali, cioè 8 al giorno. Martedì ha un permesso approvato di 2 ore e timbra dalle
 > 9:00 alle 15:00: lavorate 6, previste 6, differenza 0.
 
-Lo Smart working è un tipo di assenza: in quel giorno le ore previste sono 0, e se la persona timbra dal telefono
-tutte le sue ore risultano in più nella «Differenza».
+Lo Smart working è un tipo di assenza che «È lavoro»: in quel giorno le ore previste restano, la persona timbra dal
+telefono e il giorno non conta tra i «Giorni di assenza»; nel dettaglio e nell'Excel il suo nome resta in «Assenza»,
+con 0 ore di assenza. Se non timbra, il giorno ha «nessuna timbratura» e nella «Differenza» le ore mancano.
 
 #### Correggere una timbratura {permesso: personale.change_timbratura}
 
@@ -228,7 +235,8 @@ Correggendo una timbratura, l'ora di prima non resta da nessuna parte.
    Mattina), «Dalle», «Alle», «Pausa (minuti)» e «Colore».
 2. Apri [Turni](url:personale:turni) e scegli la settimana con «‹ Settimana prima» e «Settimana dopo ›».
 3. In ogni casella scegli il turno della persona per quel giorno; «—» vuol dire nessun turno. Una casella grigia con
-   il nome di un'assenza è un'assenza approvata; rossa con «in turno!» vuol dire un turno in un giorno di assenza.
+   il nome di un'assenza è un'assenza approvata; rossa con «in turno!» vuol dire un turno in un giorno di assenza
+   (non con i tipi che «È lavoro», come lo Smart working).
 4. Premi «Salva i turni». AdaBox conferma con «Turni salvati.».
 
 La colonna «Ore» somma le ore dei turni della settimana, senza le pause, e le confronta con le ore settimanali della
@@ -236,8 +244,8 @@ persona: in rosso se le supera. «Copia dalla settimana prima» copia i turni de
 l'azienda nei giorni ancora vuoti, anche dove ora c'è un'assenza. Ognuno vede i suoi turni dei prossimi 14 giorni in
 «I miei turni», nel profilo.
 
-Un tipo di turno non più «Attivo» non compare nelle caselle: se salvi una settimana in cui era assegnato, quelle
-assegnazioni si cancellano.
+Un tipo di turno non più «Attivo» non si sceglie più nelle caselle. Dove era già assegnato resta, con «(non attivo)»
+dopo il nome, e salvando la settimana non si cancella; per toglierlo scegli «—».
 
 ### Pubblicare cedolini e documenti {permesso: personale.add_documentodipendente}
 

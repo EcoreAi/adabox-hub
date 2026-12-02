@@ -78,8 +78,8 @@ class TimbraturaView(ModelView):
 class TipoAssenzaView(ModelView):
     model = TipoAssenza
     slug = "tipi"
-    list_display = ["nome", "unita", "saldo", "attivo"]
-    form_layout = [("Tipo di assenza", [("nome", "unita"), ("saldo", "colore"), ("ordine", "attivo")])]
+    list_display = ["nome", "unita", "saldo", "lavoro", "attivo"]
+    form_layout = [("Tipo di assenza", [("nome", "unita"), ("saldo", "lavoro"), ("colore", "ordine"), "attivo"])]
 
 
 @register
@@ -131,7 +131,7 @@ class AssenzaView(ModelView):
     readonly_fields = ["stato", "decisa_da", "decisa_il", "nota_decisione"]
     company_field = "azienda"
     list_group_by = ["stato", "tipo", "dipendente", "dal:mese"]
-    calendar_date = "dal"
+    calendar_date, calendar_end = "dal", "al"            # in tutti i giorni dell'assenza
     calendar_color = "stato"
     kanban_group = "stato"
     kanban_fields = ["tipo", "dal", "al"]

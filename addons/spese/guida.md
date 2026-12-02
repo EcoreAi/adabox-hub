@@ -22,7 +22,8 @@ serve, rifattura le spese al cliente.
   è un rimborso chilometrico e la tariffa al km.
 
 Nella scheda di una nota, in alto, ci sono i pulsanti che puoi usare adesso, «Stampa» (il PDF della nota con le spese,
-il totale e lo spazio per le firme) e, finché è in bozza, «Modifica» ed «Elimina». Sotto trovi i dati della nota; in
+il totale e le firme: «Approvata da» con il nome di chi l'ha approvata, «Rifiutata da» se è rifiutata, la riga vuota
+finché nessuno ha deciso) e, finché è in bozza, «Modifica» ed «Elimina». Sotto trovi i dati della nota; in
 «Altre informazioni» «Numero», «Stato», «Totale», «Inviata il», «Decisa da», «Nota» e «Rimborsata il». Poi la tabella
 «Spese» con il «Totale» e la sezione **Ricevute**: ogni spesa con categoria e importo, e un clic sul nome apre la
 ricevuta. «ricevuta mancante» segnala una spesa senza ricevuta in una categoria che la vuole, «senza ricevuta» le
@@ -84,7 +85,8 @@ trova tra le note da approvare. Chi ha il livello «Responsabile» può inviare 
 3. Correggi con «Modifica» e premi di nuovo «Invia per l'approvazione».
 
 Una nota rifiutata non si modifica finché non la riporti in bozza. Lo può fare il dipendente della nota o chi ha il
-livello «Responsabile».
+livello «Responsabile». Riportata in bozza, la nota non ha più «Decisa da» né «Nota»: il rifiuto e il suo motivo
+restano nei messaggi.
 
 ### Approvare o rifiutare una nota {permesso: spese.view_notaspese}
 
@@ -106,8 +108,9 @@ proprie note: fa eccezione solo chi ha l'accesso tecnico completo (Global Admin)
 
 1. In [Note spese](url:spese:note_lista) metti «Stato» su «Approvata, da rimborsare», oppure guarda quella colonna
    nel «Kanban».
-2. Apri la nota e premi «Segna rimborsata». Senza l'app Banca, o se non vedi i movimenti della banca, la nota diventa
-   subito «Rimborsata» con la data di oggi e AdaBox risponde «… rimborsata.».
+2. Apri la nota e premi «Segna rimborsata». Se non c'è niente da scegliere, né il movimento della banca né la cassa
+   (vedi sotto), la nota diventa subito «Rimborsata» con la data di oggi e AdaBox risponde «… rimborsata.»; se no si
+   apre la pagina «Rimborso di …».
 3. Nei messaggi compare «Rimborsati … € il …» e chi ha scritto la nota lo riceve per email.
 
 Per molte note insieme spunta le righe nella lista e, accanto a «Sulle righe selezionate:», premi «Segna rimborsate»:
@@ -132,14 +135,11 @@ la nota resta rimborsata.
 
 #### In contanti dalla cassa {app: cassa}
 
-Sulla stessa pagina «Rimborso di …», chi può registrare i movimenti di cassa trova «Pagata in contanti»: scegli la
-cassa («Dalla …», con il suo saldo) e premi «Segna rimborsata». L'uscita si registra nella cassa come «Rimborso
-spese», con la nota nella descrizione e il dipendente in «Da o per chi»; il movimento della banca, anche se scelto,
-non conta. AdaBox risponde «… rimborsata, in contanti da …».
-
-La pagina però si apre solo se c'è anche l'app Banca e ne vedi i movimenti. Senza, «Segna rimborsata» segna la nota
-rimborsata senza chiedere niente e la cassa non si muove: l'uscita va registrata a mano in
-[Movimenti](url:cassa:movimenti_lista).
+Se puoi registrare i movimenti di cassa, «Segna rimborsata» apre la pagina «Rimborso di …» anche senza l'app Banca o
+senza i suoi permessi, e lì c'è «Pagata in contanti»: scegli la cassa («Dalla …», con il suo saldo) e premi «Segna
+rimborsata». L'uscita si registra nella cassa come «Rimborso spese», con la nota nella descrizione e il dipendente in
+«Da o per chi»; il movimento della banca, anche se scelto, non conta. AdaBox risponde «… rimborsata, in contanti da
+…». Con «No» la nota diventa rimborsata e la cassa non si muove.
 
 ### Rifatturare le spese al cliente {permesso: fatturazione.add_fattura}
 
@@ -186,9 +186,9 @@ di oggi e un pranzo da 28 €»: Ada la prepara e la salva solo quando confermi.
 allegano: aggiungile con «Modifica» prima di inviare la nota.
 
 Ada può anche premere per te i pulsanti della nota che puoi usare («Invia per l'approvazione», «Approva», «Rifiuta»,
-«Riporta in bozza», «Segna rimborsata»), sempre dopo la tua conferma. Con l'app Banca, se ne vedi i movimenti,
-«Segna rimborsata» chiesto ad Ada non rimborsa: la nota resta «Approvata, da rimborsare» e la finisci tu dalla
-pagina «Rimborso di …».
+«Riporta in bozza», «Segna rimborsata»), sempre dopo la tua conferma. Quando per te «Segna rimborsata» apre la pagina
+«Rimborso di …» (per scegliere il movimento della banca o la cassa), Ada non rimborsa e lo dice: la proposta risulta
+«Non riuscita», la nota resta «Approvata, da rimborsare» e la finisci tu da quella pagina.
 
 ## Per chi amministra {permesso: spese.change_categoriaspesa}
 
