@@ -307,6 +307,38 @@ def test_l_informativa_dice_per_quanti_giorni(client, aziende):
     assert "li conserviamo per 30 giorni" in client.get("/reception/chiosco/").content.decode()
 
 
+def test_chi_incontri_solo_chi_riceve_visite(aziende):
+    """In «Chi incontri» non ci sono l'utente del tablet (solo gruppi del chiosco), i superutenti senza nome né gli
+    esterni; ci sono i colleghi, anche senza accesso alla Reception, chi sta al banco e i superutenti con un nome."""
+    from pathlib import Path
+
+    from django.contrib.auth.models import Group
+
+    import reception
+    from core.registry import manifest
+    from core.registry.groups import crea_gruppi
+    from reception.pagine import EntrataForm
+    crea_gruppi(manifest.leggi(Path(reception.__file__).parent))
+    az = aziende[0]
+    laura = _collega(az, "laura")
+    tablet = _collega(az, "tablet")
+    tablet.groups.add(Group.objects.get(name="Reception / Chiosco"))
+    timbra = _collega(az, "timbra")
+    timbra.groups.add(Group.objects.get_or_create(name="Personale / Chiosco")[0])
+    capo = _collega(az, "capo")
+    capo.groups.add(*Group.objects.filter(name__startswith="Reception / "))   # «Responsabile»: ha anche il chiosco
+    admin = User.objects.create_superuser("admin", "admin@example.com", "x")
+    admin.profilo.aziende.set([az])
+    titolare = User.objects.create_superuser("titolare", "t@example.com", "x", first_name="Ugo", last_name="Neri")
+    titolare.profilo.aziende.set([az])
+    esterno = _collega(az, "esterno")
+    esterno.profilo.esterno = True
+    esterno.profilo.save()
+    scelte = set(EntrataForm(azienda=az).fields["ospite"].queryset)
+    assert {laura, capo, titolare} <= scelte
+    assert not scelte & {tablet, timbra, admin, esterno}
+
+
 def test_omonimi_sul_tablet_hanno_pulsanti_diversi(client, aziende):
     """Due presenti con lo stesso nome e la stessa iniziale: sul pulsante anche l'ora di entrata, mai l'azienda."""
     from datetime import timedelta

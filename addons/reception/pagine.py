@@ -7,17 +7,26 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.models import Group
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from core.decoratori import post_con_accesso
+from core.ruoli import FINE_CHIOSCO
 
 from . import servizi
 
 
 def _colleghi(azienda):
-    return (get_user_model().objects.filter(is_active=True, profilo__aziende=azienda).exclude(profilo__esterno=True)
+    """Chi può ricevere un visitatore: gli utenti attivi dell'azienda, tranne gli esterni, gli utenti dei tablet (chi ha
+    soltanto gruppi «… / Chiosco», cioè «Solo chiosco» e nessun altro accesso) e i superutenti senza nome e cognome,
+    gli account tecnici. Chi ha «Responsabile» ha anche il gruppo del chiosco, ma non solo quello: resta."""
+    utenti = get_user_model().objects
+    tablet = utenti.filter(groups__name__endswith=FINE_CHIOSCO).exclude(
+        groups__in=Group.objects.exclude(name__endswith=FINE_CHIOSCO))
+    return (utenti.filter(is_active=True, profilo__aziende=azienda).exclude(profilo__esterno=True)
+            .exclude(pk__in=tablet.values("pk")).exclude(is_superuser=True, first_name="", last_name="")
             .order_by("first_name", "last_name", "username"))
 
 
