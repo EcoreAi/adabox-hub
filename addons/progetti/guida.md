@@ -33,6 +33,9 @@ dei suoi compiti completati. Se l'azienda usa le altre app, nella scheda trovi a
 ([guida del Timesheet](guida:timesheet)), la redditività ([guida delle Commesse](guida:commesse)) e la consegna
 prevista ([guida di Capacità e consegne](guida:capacita)).
 
+[Il mio riepilogo](url:riepilogo:pagina) ti segnala i compiti assegnati a te dall'ultimo accesso, anche se esistevano
+già, quelli in scadenza oggi, quelli scaduti e le milestone in scadenza oggi.
+
 Vedi i progetti di cui sei responsabile o membro, i loro compiti e i compiti assegnati a te anche in altri progetti:
 quelli li porti avanti e ci registri le ore come gli altri.
 Chi può vedere tutti i progetti li vede tutti. Tra i widget della [Dashboard](url:core:dashboard) ci sono i numeri dei

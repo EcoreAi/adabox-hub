@@ -225,8 +225,8 @@ class Compito(AziendaMixin, ProprietaMixin):
     descrizione = models.TextField("descrizione", blank=True)
     fase = models.ForeignKey(FaseCompito, on_delete=models.PROTECT, default=fase_iniziale, related_name="compiti",
                              verbose_name="fase")
-    assegnatari = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="compiti",
-                                         verbose_name="assegnatari")
+    assegnatari = models.ManyToManyField(settings.AUTH_USER_MODEL, through="Assegnazione", blank=True,
+                                         related_name="compiti", verbose_name="assegnatari")
     scadenza = models.DateField("scadenza", null=True, blank=True)
     priorita = models.CharField("priorità", max_length=7, choices=[(NORMALE, "Normale"), (ALTA, "Alta")], default=NORMALE)
     ore_previste = models.DecimalField("ore previste", max_digits=7, decimal_places=2, default=0)
@@ -283,6 +283,24 @@ class Compito(AziendaMixin, ProprietaMixin):
             if kwargs.get("update_fields") is not None:
                 kwargs["update_fields"] = {*kwargs["update_fields"], "completato_il"}
         super().save(*args, **kwargs)
+
+
+class Assegnazione(models.Model):
+    """Chi fa un compito e da quando: il riepilogo segnala i compiti assegnati dall'ultimo accesso, anche se creati
+    prima. È la tabella degli assegnatari di sempre, con la data in più."""
+    compito = models.ForeignKey(Compito, on_delete=models.CASCADE, related_name="assegnazioni", verbose_name="compito")
+    utente = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, db_column="user_id", related_name="+",
+                               verbose_name="persona")
+    dal = models.DateTimeField("assegnato il", default=timezone.now)
+
+    class Meta:
+        db_table = "progetti_compito_assegnatari"
+        unique_together = [("compito", "utente")]
+        verbose_name = "assegnazione"
+        verbose_name_plural = "assegnazioni"
+
+    def __str__(self):
+        return f"{self.compito} · {self.utente}"
 
 
 def blocco(aperti):
