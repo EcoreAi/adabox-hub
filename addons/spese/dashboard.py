@@ -13,7 +13,9 @@ def kpi(request):
     note = queryset(request, NotaSpese)
     u = request.user
     da_approvare = note.filter(stato=NotaSpese.INVIATA).exclude(dipendente__utente=u)
-    if not flusso.gestore(u):
+    if not flusso.decide(u):                             # con «Sola lettura» non decide: niente da approvare
+        da_approvare = da_approvare.none()
+    elif not flusso.gestore(u):
         da_approvare = da_approvare.filter(Q(dipendente__responsabile__utente=u)
                                            | Q(dipendente__reparto__responsabile__utente=u))
     lista = reverse("spese:note_lista")

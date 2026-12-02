@@ -13,22 +13,24 @@ serve, rifattura le spese al cliente.
   «Rifiutata» e «Rimborsata». Vedi le tue note e quelle dei dipendenti di cui sei responsabile, direttamente o come
   responsabile del loro reparto; con il livello «Responsabile» le vedi tutte. «Raggruppa per» le divide per stato,
   dipendente o mese dell'invio. Nella vista «Kanban» c'è una colonna per stato con il suo totale, e ogni scheda dice
-  che cosa manca: «Da inviare», «Da approvare» o «Da rimborsare».
+  che cosa manca: «Da inviare», «Da approvare» o «Da rimborsare». Le note degli altri le correggi e le elimini solo
+  con il livello «Responsabile»: chi le approva le vede in sola lettura.
 - [Da riaddebitare](url:spese:riaddebiti): con l'app Fatturazione, le «Spese da riaddebitare»: le spese con un
   cliente in «Riaddebita a», di note approvate o rimborsate, non ancora in una fattura. Sono divise per cliente, prima
   chi ha il totale più alto, e da qui diventano una fattura in bozza. La pagina mostra le spese di tutti i dipendenti
-  dell'azienda, anche a chi nelle note spese vede solo le proprie.
+  dell'azienda: la apre chi ha il livello «Responsabile» delle Note spese e può anche creare le fatture.
 - [Categorie](url:spese:categorie_lista): i tipi di spesa, con il limite per spesa, se la ricevuta è obbligatoria, se
   è un rimborso chilometrico e la tariffa al km.
 
 Nella scheda di una nota, in alto, ci sono i pulsanti che puoi usare adesso, «Stampa» (il PDF della nota con le spese,
 il totale e le firme: «Approvata da» con il nome di chi l'ha approvata, «Rifiutata da» se è rifiutata, la riga vuota
-finché nessuno ha deciso) e, finché è in bozza, «Modifica» ed «Elimina». Sotto trovi i dati della nota; in
-«Altre informazioni» «Numero», «Stato», «Totale», «Inviata il», «Decisa da», «Nota» e «Rimborsata il». Poi la tabella
-«Spese» con il «Totale» e la sezione **Ricevute**: ogni spesa con categoria e importo, e un clic sul nome apre la
-ricevuta. «ricevuta mancante» segnala una spesa senza ricevuta in una categoria che la vuole, «senza ricevuta» le
-altre; «riaddebito a …» dice a quale cliente si rifattura, con «(fatturata)» quando è già in una fattura. In fondo,
-in «Messaggi e attività», restano l'invio, la decisione e il rimborso.
+finché nessuno ha deciso) e, finché è in bozza, «Modifica» ed «Elimina» (su una nota non tua solo con il livello
+«Responsabile»). Sotto trovi i dati della nota; in «Altre informazioni» «Numero», «Stato», «Totale», «Inviata il»,
+«Decisa da», «Nota» e «Rimborsata il». Poi la tabella «Spese» con il «Totale» e la sezione **Ricevute**: ogni spesa
+con categoria e importo, e un clic sul nome apre la ricevuta. «ricevuta mancante» segnala una spesa senza ricevuta in
+una categoria che la vuole, «senza ricevuta» le altre; «riaddebito a …» dice a quale cliente si rifattura, con
+«(fatturata)» quando è già in una fattura. In fondo, in «Messaggi e attività», restano l'invio, la decisione e il
+rimborso.
 
 Nella [Dashboard](url:core:dashboard) ci sono «note spese da approvare», «da rimborsare» (in euro, sulle note che
 vedi) e «tue note in bozza». [Il mio riepilogo](url:riepilogo:pagina) mostra in «Da fare» le note da approvare e in
@@ -57,8 +59,9 @@ lo calcola AdaBox, km per tariffa al km arrotondato al centesimo, e quello scrit
 non si salva («Indica i chilometri.»). Nelle altre categorie i km scritti restano nella riga e nella stampa, ma non
 contano.
 
-Finché è in bozza la nota si corregge con «Modifica» e si cancella con «Elimina». Per scrivere le tue note devi essere
-tra i dipendenti, collegato al tuo utente: se «Nuovo» non c'è, chiedilo a chi gestisce il personale.
+Finché è in bozza la nota si corregge con «Modifica» e si cancella con «Elimina»: le tue le correggi tu, quelle degli
+altri solo chi ha il livello «Responsabile». Per scrivere le tue note devi essere tra i dipendenti, collegato al tuo
+utente: se «Nuovo» non c'è, chiedilo a chi gestisce il personale.
 
 > **Esempio.** Per la visita a Torino metti una riga «Rimborso chilometrico» con 180 nei «Km» (diventano 75,60 €) e
 > una riga «Vitto» con 28 nell'«Importo (€)» e la foto dello scontrino. Il totale della nota è 103,60 €. Una cena da
@@ -75,7 +78,9 @@ tra i dipendenti, collegato al tuo utente: se «Nuovo» non c'è, chiedilo a chi
 
 Il tuo responsabile è quello scritto nella tua scheda di dipendente o, se manca, il responsabile del tuo reparto. Se
 non c'è nessuno, la nota la approva chi ha il livello «Responsabile» delle Note spese, ma nessuno riceve l'email: la
-trova tra le note da approvare. Chi ha il livello «Responsabile» può inviare anche le note degli altri.
+trova tra le note da approvare. Se il tuo responsabile ha solo il livello «Sola lettura» delle Note spese riceve
+l'email ma non può approvare: la nota la approva chi ha il livello «Responsabile». Chi ha il livello «Responsabile»
+può inviare anche le note degli altri.
 
 #### Correggere una nota rifiutata
 
@@ -88,7 +93,7 @@ Una nota rifiutata non si modifica finché non la riporti in bozza. Lo può fare
 livello «Responsabile». Riportata in bozza, la nota non ha più «Decisa da» né «Nota»: il rifiuto e il suo motivo
 restano nei messaggi.
 
-### Approvare o rifiutare una nota {permesso: spese.view_notaspese}
+### Approvare o rifiutare una nota {permesso: spese.add_notaspese}
 
 Le note che aspettano te le trovi nella [Dashboard](url:core:dashboard) («note spese da approvare»), in
 [Il mio riepilogo](url:riepilogo:pagina) o in [Note spese](url:spese:note_lista) con «Stato» su «Da approvare».
@@ -99,10 +104,13 @@ Le note che aspettano te le trovi nella [Dashboard](url:core:dashboard) («note 
 3. «Rifiuta» non chiede il motivo: scrivilo tu come «Messaggio» in «Messaggi e attività», così arriva per email a chi
    ha scritto la nota.
 
-Approva il responsabile del dipendente (quello della sua scheda o, se manca, quello del suo reparto) e chi ha il
-livello «Responsabile» delle Note spese. Il responsabile del reparto di un dipendente che ha già un responsabile
-diretto vede le sue note, che gli risultano anche tra quelle da approvare, ma non ha i pulsanti. Nessuno approva le
-proprie note: fa eccezione solo chi ha l'accesso tecnico completo (Global Admin).
+Approva il responsabile del dipendente (quello della sua scheda o, se manca, quello del suo reparto), se ha almeno il
+livello «Lavoro» delle Note spese, e chi ha il livello «Responsabile». Con «Sola lettura» il responsabile vede le note
+dei suoi collaboratori, ma non ha i pulsanti e non le trova tra quelle da approvare. Le note dei collaboratori non le
+correggi e non le elimini: se c'è da cambiare qualcosa, rifiutala e scrivi nei messaggi che cosa. Il responsabile del
+reparto di un dipendente che ha già un responsabile diretto vede le sue note, che gli risultano anche tra quelle da
+approvare, ma non ha i pulsanti. Nessuno approva le proprie note: fa eccezione solo chi ha l'accesso tecnico completo
+(Global Admin).
 
 ### Rimborsare una nota approvata {permesso: spese.vedi_tutte_note}
 
@@ -141,7 +149,7 @@ rimborsata». L'uscita si registra nella cassa come «Rimborso spese», con la n
 «Da o per chi»; il movimento della banca, anche se scelto, non conta. AdaBox risponde «… rimborsata, in contanti da
 …». Con «No» la nota diventa rimborsata e la cassa non si muove.
 
-### Rifatturare le spese al cliente {permesso: fatturazione.add_fattura}
+### Rifatturare le spese al cliente {permesso: fatturazione.add_fattura} {permesso: spese.vedi_tutte_note}
 
 1. Nella riga della spesa, chi scrive la nota sceglie il cliente in «Riaddebita a».
 2. Quando la nota è approvata, o già rimborsata, la spesa compare in [Da riaddebitare](url:spese:riaddebiti), nel
@@ -214,8 +222,9 @@ dati vi fanno riferimento.»).
 Una nota la approva il «Responsabile» scritto nella scheda del dipendente, in
 [Dipendenti](url:personale:dipendenti_lista); se è vuoto, il «Responsabile» del suo reparto, in
 [Reparti](url:personale:reparti_lista). Il responsabile deve essere collegato al suo utente con il campo «Utente»
-della sua scheda di dipendente, e lo stesso vale per chi scrive le proprie note, che deve essere anche un dipendente
-attivo. Senza nessun responsabile, approva solo chi ha il livello «Responsabile» delle Note spese.
+della sua scheda di dipendente e avere almeno il livello «Lavoro» delle Note spese; anche chi scrive le proprie note
+deve essere collegato al suo utente, e deve essere un dipendente attivo. Senza nessun responsabile, approva solo chi
+ha il livello «Responsabile» delle Note spese.
 
 ### Numerazione delle note spese {permesso: core.change_parametro} {permesso: core.change_sequenza}
 
@@ -230,13 +239,14 @@ le note di chi, invece, lo decide il «Responsabile» nella scheda di dipendente
 gli utenti attivi ricevono il livello «Lavoro», tranne chi ha un ruolo, che prende il livello del suo ruolo.
 
 - **Sola lettura**: vede le proprie note e quelle dei dipendenti di cui è responsabile, con le ricevute; non scrive
-  note. I pulsanti della nota però non guardano il livello: può inviare e riportare in bozza una nota sua e, se è il
-  responsabile di qualcuno, approvarne e rifiutarne le note.
-- **Lavoro**: in più scrive le proprie note e le corregge o le elimina finché sono in bozza. Lo stesso può fare con
-  le bozze dei dipendenti di cui è responsabile, ma non può inviarle.
-- **Responsabile**: vede tutte le note dell'azienda, le scrive anche per altri, le invia, le approva e le rifiuta
-  (non le proprie), le segna rimborsate (anche le proprie) e cambia le categorie. È il permesso «Vede, approva e
-  rimborsa le note spese di tutti».
+  note, non le invia, non le riporta in bozza e non approva né rifiuta quelle dei suoi collaboratori.
+- **Lavoro**: in più scrive le proprie note, le corregge o le elimina finché sono in bozza, le invia e le riporta in
+  bozza. Se è il responsabile di qualcuno ne approva e rifiuta le note, che vede in sola lettura: non le corregge e
+  non le elimina.
+- **Responsabile**: vede tutte le note dell'azienda, le scrive anche per altri, le corregge e le elimina finché sono
+  in bozza, le invia, le approva e le rifiuta (non le proprie), le segna rimborsate (anche le proprie) e cambia le
+  categorie. È il permesso «Vede, approva e rimborsa le note spese di tutti».
 
-Per abbinare il rimborso a un movimento della banca servono anche i permessi di Banca, per pagarlo dalla cassa quelli
-di Cassa; per rifatturare le spese serve poter creare le fatture.
+Chi approva per i suoi collaboratori ha bisogno del livello «Lavoro». Per abbinare il rimborso a un movimento della
+banca servono anche i permessi di Banca, per pagarlo dalla cassa quelli di Cassa; per rifatturare le spese da
+[Da riaddebitare](url:spese:riaddebiti) servono il livello «Responsabile» e poter creare le fatture.
