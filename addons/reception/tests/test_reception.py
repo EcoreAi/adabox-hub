@@ -184,3 +184,41 @@ def test_chiosco_senza_chi_incontri_e_senza_reception_non_promette_avvisi(client
     html = client.post("/reception/chiosco/", {"nome": "Mario Rossi", "privacy": "on"}, follow=True).content.decode()
     assert "sa che sei arrivato" not in html and "Benvenuto, Mario! La tua visita è registrata." in html
     assert not [e for e in mail.outbox if "arrivato in reception" in e.body]
+
+
+def test_il_tablet_vede_solo_il_chiosco_e_il_banco_lavora(client, aziende):
+    """Il gruppo del chiosco (livello «Solo chiosco») registra visite dal tablet e basta: niente registro né presenti,
+    con nomi, email e telefoni. Chi sta al banco (livello «Lavoro») vede il registro, segna entrate e uscite e riceve
+    l'arrivo di chi non sa chi incontra."""
+    from pathlib import Path
+
+    from django.contrib.auth.models import Group
+
+    import reception
+    from core import chatter
+    from core.registry import manifest
+    from core.registry.groups import crea_gruppi
+    crea_gruppi(manifest.leggi(Path(reception.__file__).parent))
+    az = aziende[0]
+
+    def con_gruppo(nome, gruppo):
+        u = _collega(az, nome)
+        u.groups.add(Group.objects.get(name=gruppo))
+        u.profilo.azienda_predefinita = az
+        u.profilo.save()
+        return User.objects.get(pk=u.pk)
+    tablet, banco = con_gruppo("tablet", "Reception / Chiosco"), con_gruppo("banco", "Reception / Addetto")
+    v = Visita.objects.create(azienda=az, nome="Pino Neri", email="pino@example.com")
+    client.force_login(tablet)
+    html = client.get("/reception/chiosco/").content.decode()
+    assert 'href="/reception/visite/"' not in html and 'href="/reception/presenti/"' not in html
+    for url in ("/reception/presenti/", URL, f"{URL}{v.pk}/"):
+        assert client.get(url).status_code == 403, url
+    client.post("/reception/chiosco/", {"nome": "Mario Rossi", "privacy": "on"})
+    assert chatter.segue(Visita.objects.get(nome="Mario Rossi"), banco)
+    client.force_login(banco)
+    assert "Pino Neri" in client.get(URL).content.decode()
+    assert client.get("/reception/presenti/").status_code == 200
+    assert client.post(f"{URL}{v.pk}/bottone/segna_entrata/").status_code == 302
+    v.refresh_from_db()
+    assert v.entrata is not None

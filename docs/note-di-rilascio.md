@@ -41,6 +41,22 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     solo quelli in uso. Un veicolo con costi o contratti non si elimina più (prima si cancellavano con lui): quando
     esce dal parco si toglie «In uso».
 
+- **Livello «Solo chiosco»** — Kernel 1.24.0, Personale 1.6.2, Reception 1.1.0 (`min_core` 1.24). `modulo aggiorna
+  --tutti`, poi riavvio di gunicorn (cambia il kernel). **Dopo l'aggiornamento** gli utenti dei tablet (chiosco delle
+  timbrature, chiosco della Reception) vanno passati, nel loro ruolo, a «Solo chiosco» per Personale e Reception: con
+  «Lavoro» un tablet della Reception vede il registro, e quello del Personale non ha più il Chiosco.
+  - **Ruoli**: per i moduli con un chiosco (Personale, Reception) si sceglie un livello in più, «Solo chiosco», nella
+    pagina del ruolo, nella scheda di una persona, nella tabella «Utenti e ruoli» e nella pagina dell'app in
+    «Applicazioni». Dà solo il gruppo «… / Chiosco». Il livello «Lavoro» non riceve più i gruppi del chiosco.
+  - **Personale**: chi ha «Lavoro» non ha più la voce «Chiosco», dove si timbra per chiunque; ognuno timbra dal
+    telefono. Una timbratura «Inserita a mano» la scrive solo chi corregge le timbrature (livello «Responsabile»),
+    anche dalla pagina «Nuovo» delle Timbrature e da Ada.
+  - **Reception**: gruppo nuovo «Reception / Addetto» per chi sta in reception (livello «Lavoro»): vede Presenti ora e
+    Visite, registra e modifica le visite, scrive il badge, segna entrata e uscita dalla scheda e riceve il messaggio
+    dei visitatori che sul tablet non scelgono chi incontrano. Il gruppo «Reception / Chiosco» ha solo la
+    registrazione delle visite: dal tablet non si aprono più Presenti ora e Visite. Chi senza ruolo aveva a mano il
+    gruppo «Reception / Chiosco» per lavorare al banco va messo in «Reception / Addetto».
+
 - **Permessi di Personale e Note spese** — Personale 1.6.1, Note spese 1.1.4. Nessuna migrazione;
   `modulo aggiorna --tutti`.
   - **Personale, assenze per sé**: senza il livello «Responsabile» (il permesso «Vede e approva le assenze di

@@ -224,7 +224,9 @@ con `core.mixins.ProprietaMixin` (valori nel JSON `proprieta`): compaiono nel fo
 
 `python manage.py modulo installa timesheet crm helpdesk calendario --demo --si` installa tutto, con le dipendenze
 (contatti, progetti) e i dati dimostrativi. Chi installa un'app riceve il suo gruppo base; i gruppi "Responsabile"
-danno anche i permessi speciali (`progetti.vedi_tutti_progetti`, `timesheet.vedi_tutte_ore`).
+danno anche i permessi speciali (`progetti.vedi_tutti_progetti`, `timesheet.vedi_tutte_ore`). I gruppi che finiscono
+con "/ Chiosco" sono per un tablet (timbrature del Personale, visitatori della Reception): non li riceve il livello
+«Lavoro» ma «Solo chiosco», che nei ruoli compare solo per i moduli che ne hanno uno (kernel 1.24.0).
 
 Per l'helpdesk via email: casella delle risposte configurata (vedi "Posta del chatter"), un indirizzo dedicato
 (es. `assistenza@cliente.it`) che arrivi nella stessa casella, e quell'indirizzo nel parametro "Indirizzo email
