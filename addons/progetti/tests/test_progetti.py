@@ -102,3 +102,39 @@ def test_viste(client, scena):
     for url in ("/progetti/compiti/kanban/", "/progetti/compiti/calendario/", "/progetti/compiti/grafico/",
                 "/progetti/progetti/kanban/"):
         assert client.get(url).status_code == 200, url
+
+
+def test_chi_e_assegnato_a_un_compito_di_un_altro_progetto_lo_porta_avanti(client, scena):
+    """Una persona assegnata a un compito di un progetto di cui non è membro lo vedeva, ma «Salva» falliva: il
+    «Progetto» del compito non era tra le scelte. Ora il form tiene il progetto del compito; i nuovi compiti restano
+    nei progetti che vede."""
+    utenti, sito, segreto = scena
+    riservato = Compito.objects.get(titolo="Riservato")
+    riservato.assegnatari.add(utenti["esterno"])
+    client.force_login(utenti["esterno"])
+    form = client.get(f"/progetti/compiti/{riservato.pk}/modifica/").context["form"]
+    assert segreto in form.fields["progetto"].queryset
+    r = client.post(f"/progetti/compiti/{riservato.pk}/modifica/", {
+        "titolo": "Riservato", "progetto": segreto.pk, "fase": riservato.fase_id, "priorita": riservato.priorita,
+        "assegnatari": [utenti["esterno"].pk], "descrizione": "fatto il primo pezzo", "ore_previste": "0"})
+    assert r.status_code == 302
+    riservato.refresh_from_db()
+    assert riservato.descrizione == "fatto il primo pezzo"
+    nuovo = client.get("/progetti/compiti/nuovo/").context["form"]
+    assert segreto not in nuovo.fields["progetto"].queryset
+
+
+def test_i_pulsanti_del_progetto_seguono_i_permessi(client, scena):
+    """«Nuovo compito», «Nuovo sprint» e «Nuovo rilascio» comparivano anche a chi non può crearli (403); e un progetto
+    nuovo non aveva la sezione «Pianificazione», quindi nemmeno la scorciatoia per il primo sprint."""
+    from django.contrib.auth.models import Permission
+    utenti, sito, segreto = scena
+    lettore = User.objects.create_user("lettore", "l@example.com", "x")
+    lettore.user_permissions.add(*Permission.objects.filter(content_type__app_label="progetti", codename__startswith="view_"))
+    sito.membri.add(lettore)
+    client.force_login(User.objects.get(pk=lettore.pk))
+    html = client.get(f"/progetti/progetti/{sito.pk}/").content.decode()
+    assert "Nuovo compito" not in html and "Nuovo sprint" not in html and "Nuovo rilascio" not in html
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    html = client.get(f"/progetti/progetti/{sito.pk}/").content.decode()
+    assert "Pianificazione" in html and "Nuovo sprint" in html and "Nuovo compito" in html

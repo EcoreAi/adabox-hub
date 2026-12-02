@@ -304,6 +304,16 @@ def crea_ciclo(compito, bloccanti):
     return False
 
 
+def progetti_di_lavoro(user, qs=None):
+    """I progetti visibili più quelli in cui l'utente ha compiti assegnati: lì porta avanti i suoi compiti e registra
+    le ore, anche senza esserne membro (quei compiti li vede già)."""
+    qs = Progetto.objects.all() if qs is None else qs
+    if user.is_superuser or user.has_perm("progetti.vedi_tutti_progetti"):
+        return qs
+    return qs.filter(pk__in=Progetto.objects.filter(Q(responsabile=user) | Q(membri=user) | Q(compiti__assegnatari=user))
+                     .values("pk"))
+
+
 def progetti_visibili(user, qs=None):
     """Progetti che l'utente vede: tutti con il permesso vedi_tutti_progetti, altrimenti quelli di cui è
     responsabile o membro."""

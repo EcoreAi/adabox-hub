@@ -9,9 +9,10 @@ fattura.
 ## Le pagine
 
 - [Settimana](url:timesheet:settimana): «La mia settimana», una griglia con i tuoi compiti sulle righe e i giorni, da
-  lunedì a domenica, sulle colonne. Ci sono i compiti dei progetti attivi che vedi: quelli aperti assegnati a te e
-  quelli su cui hai già ore in quella settimana. «‹ Precedente», «Questa settimana» e «Successiva ›» cambiano
-  settimana. «Totale del giorno» e il totale in alto contano tutte le tue ore, anche quelle registrate senza compito.
+  lunedì a domenica, sulle colonne. Ci sono i compiti aperti assegnati a te nei progetti attivi, anche in quelli di
+  cui non sei membro, e quelli su cui hai già ore in quella settimana. «‹ Precedente», «Questa settimana» e
+  «Successiva ›» cambiano settimana. «Totale del giorno» e il totale in alto contano tutte le tue ore, anche quelle
+  registrate senza compito.
 - [Ore](url:timesheet:ore_lista): le righe di ore, con «Data», «Utente», «Progetto», «Compito», «Descrizione», «Ore»,
   «Fatturabile» e «Stato»: «Da approvare», «Approvata» o «Fatturata». In fondo c'è il totale delle ore. Se non hai il
   permesso di vedere le ore di tutti, vedi solo le tue, sui progetti che vedi. «Raggruppa per» le divide per progetto,
@@ -73,7 +74,8 @@ ore, quando lo fermi, finiscono sul ticket con descrizione «Ticket …». Lì p
 1. In [Ore](url:timesheet:ore_lista) premi «Nuovo», oppure premi «Registra ore» nella scheda del compito: progetto e
    compito sono già scelti.
 2. Scegli la «Data» (è proposta oggi), le «Ore» (da 0,01 a 24), il «Progetto» e, se vuoi, il «Compito». Nel «Progetto»
-   ci sono solo i progetti attivi che vedi, e il compito deve essere di quel progetto.
+   ci sono i progetti attivi che vedi, più quelli dove hai compiti assegnati (lì solo su quei compiti), e il compito
+   deve essere di quel progetto.
 3. Scrivi la «Descrizione» e togli la spunta a «Fatturabile» se quelle ore non vanno fatturate al cliente.
 4. Premi «Salva».
 
@@ -105,8 +107,7 @@ ore approvate», entrano solo le righe approvate. Il resto è nella
 ## Chiedilo ad Ada {app: ai}
 
 Ada legge le righe di ore che puoi vedere: le tue, o quelle di tutti se hai il permesso di vederle. Conosce data,
-persona, progetto, compito, descrizione, ore e se sono fatturabili. Non vede se una riga è approvata o già fatturata:
-per questo usa i filtri «Approvata» e «Già fatturata» in [Ore](url:timesheet:ore_lista).
+persona, progetto, compito, descrizione, ore, se sono fatturabili e se sono approvate o già fatturate.
 
 > **Esempio.** «Quante ore ho registrato questa settimana?» · «Quante ore abbiamo lavorato sul progetto Portale questo
 > mese, per persona?» · «Quante ore non fatturabili abbiamo registrato a novembre?» · «Su quali compiti ho lavorato

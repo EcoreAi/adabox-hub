@@ -24,7 +24,9 @@ def situazione(request, solo_sotto_scorta=False, cerca="", alla=None):
     azienda = getattr(request, "azienda", None)
     impegni, arrivi = impegni_e_arrivi(azienda) if azienda and alla is None else ({}, {})
     scorte = {}
-    for sc in queryset(request, ScortaMagazzino):
+    # le soglie sono regole dei magazzini che si vedono, non dati riservati: valgono anche per chi non può aprire la
+    # pagina delle scorte (il livello «Lavoro»), altrimenti vedrebbe meno prodotti sotto scorta del responsabile
+    for sc in ScortaMagazzino.objects.filter(magazzino__in=magazzini):
         scorte[(sc.prodotto_id, sc.magazzino_id)] = sc.punto_riordino
     righe = []
     for p in prodotti:

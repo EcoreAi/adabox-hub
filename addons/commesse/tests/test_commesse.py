@@ -14,7 +14,7 @@ import helpdesk
 import prodotti
 from assistenza.models import Contratto, DatiTicket, PoliticaSLA, Supporto
 from commesse import operazioni
-from commesse.models import Condizioni, CostoOrario, FatturaProgetto, OreFatturate, OreTicket, TariffaPersona
+from commesse.models import Condizioni, CostoOrario, FatturaProgetto, OreFatturate, OreTicket, Tappa, TariffaPersona
 from contatti.models import Contatto
 from core import parametri
 from core.models import Azienda
@@ -210,3 +210,85 @@ def test_fatture_di_un_altra_azienda_non_si_collegano(client, superuser, scena):
     estranea = Fattura.objects.create(azienda=altra, cliente=cliente)
     r = client.post(f"/commesse/progetto/{scena['progetto'].pk}/collega/", {"fattura": estranea.pk})
     assert r.status_code == 404 and not FatturaProgetto.objects.exists()
+
+
+def _con_permessi(s, *codici, nome="lettore"):
+    from django.contrib.auth.models import Permission
+    from progetti.models import Progetto
+    u = User.objects.create_user(nome, f"{nome}@x.it", "x")
+    perms = Permission.objects.filter(content_type__app_label__in=["commesse", "progetti", "fatturazione", "timesheet"],
+                                      codename__in=codici)
+    u.user_permissions.add(*perms)
+    u.profilo.aziende.set([s["azienda"]])
+    Progetto.objects.filter(pk=s["progetto"].pk).first().membri.add(u)
+    return User.objects.get(pk=u.pk)
+
+
+def test_chi_legge_soltanto_non_crea_condizioni_e_non_vede_i_costi_dei_colleghi(client, scena):
+    """Aprire scheda del progetto, Portafoglio o «Condizioni» creava le condizioni anche a chi ha solo la lettura, e la
+    tabella della redditività mostrava a tutti il costo di ogni persona (dividendo per le ore, il costo orario). Ora
+    leggere non scrive, e il costo per persona lo vede chi vede i costi orari."""
+    from progetti.models import Progetto
+    nuovo = Progetto.objects.create(azienda=scena["azienda"], nome="Nuovo", cliente=scena["cliente"])
+    CostoOrario.objects.create(azienda=scena["azienda"], utente=scena["anna"], costo=D(30), dal=datetime.date(2026, 1, 1))
+    _ore(scena, scena["anna"], 4)
+    lettore = _con_permessi(scena, "view_condizioni", "view_progetto", "view_rigaore")
+    Progetto.objects.get(pk=nuovo.pk).membri.add(lettore)
+    client.force_login(lettore)
+    client.get(f"/progetti/progetti/{nuovo.pk}/")
+    client.get("/commesse/portafoglio/")
+    client.get(f"/commesse/progetto/{nuovo.pk}/condizioni/")
+    assert not Condizioni.objects.filter(progetto=nuovo).exists()
+    html = client.get(f"/progetti/progetti/{scena['progetto'].pk}/").content.decode()
+    assert "Redditività" in html and '<th class="num">Costo</th>' not in html    # niente costo per persona
+    assert "Fattura</a>" not in client.get("/commesse/da-fatturare/").content.decode()
+    capo = _con_permessi(scena, "view_condizioni", "view_progetto", "view_rigaore", "view_costoorario", nome="capo2")
+    client.force_login(capo)
+    assert '<th class="num">Costo</th>' in client.get(f"/progetti/progetti/{scena['progetto'].pk}/").content.decode()
+
+
+def test_collegare_una_fattura_e_completare_una_tappa_si_controllano_sul_server(client, superuser, scena):
+    """«Collega al progetto» accettava qualunque fattura dell'azienda (di un altro cliente, in bozza, una nota di credito,
+    o già su un altro progetto, che spostava senza dirlo); «Completata: fattura» non guardava se il progetto si vede."""
+    from progetti.models import Progetto
+    altro = Contatto.objects.create(azienda=scena["azienda"], nome="Bianchi", cliente=True)
+    di_altri = Fattura.objects.create(azienda=scena["azienda"], cliente=altro)
+    Fattura.objects.filter(pk=di_altri.pk).update(stato=Fattura.EMESSA)
+    bozza = Fattura.objects.create(azienda=scena["azienda"], cliente=scena["cliente"])
+    url = f"/commesse/progetto/{scena['progetto'].pk}/collega/"
+    for f in (di_altri, bozza):
+        client.post(url, {"fattura": f.pk})
+    assert not FatturaProgetto.objects.exists()
+    giusta = Fattura.objects.create(azienda=scena["azienda"], cliente=scena["cliente"])
+    Fattura.objects.filter(pk=giusta.pk).update(stato=Fattura.EMESSA)
+    secondo = Progetto.objects.create(azienda=scena["azienda"], nome="Secondo", cliente=scena["cliente"])
+    FatturaProgetto.objects.create(fattura=giusta, progetto=secondo)
+    client.post(url, {"fattura": giusta.pk})
+    assert FatturaProgetto.objects.get(fattura=giusta).progetto == secondo           # non si sposta in silenzio
+    c = scena["condizioni"]
+    c.tipo, c.importo_corpo = Condizioni.TAPPE, D(1000)
+    c.save()
+    tappa = Tappa.objects.create(condizioni=c, nome="Analisi", percentuale=D(50))
+    estraneo = _con_permessi(scena, "add_fattura", "view_condizioni", nome="estraneo")
+    Progetto.objects.get(pk=scena["progetto"].pk).membri.remove(estraneo)
+    client.force_login(estraneo)
+    assert client.post(f"/commesse/tappa/{tappa.pk}/completa/").status_code == 404
+    assert not Fattura.objects.filter(tappe=tappa).exists()
+
+
+def test_sola_lettura_non_vede_i_costi_orari(db):
+    """Il gruppo «Sola lettura» lo costruiva il kernel con tutti i permessi di vista del modulo, anche quello dei costi
+    orari che il modulo dà solo al Responsabile: «Sola lettura» vedeva i costi, «Lavoro» no. Ora il modulo lo dichiara."""
+    from django.contrib.auth.models import Group
+
+    import commesse
+    from core import ruoli
+    from core.registry import manifest, modules
+    from core.registry.groups import crea_gruppi
+    crea_gruppi(manifest.leggi(Path(commesse.__file__).parent))
+    m = modules.manifests_attivi()["commesse"]
+    assert not Group.objects.get(name="Commesse / Lettura").permissions.filter(codename="view_costoorario").exists()
+    assert ruoli.gruppi_per_livello(m, ruoli.LETTURA) == {"Commesse / Lettura"}
+    assert "commesse.view_costoorario" not in m.groups["Commesse / Lettura"]
+    assert "commesse.view_condizioni" in m.groups["Commesse / Lettura"]
+    assert "commesse.add_oreticket" not in m.groups["Commesse / Utente"]         # non serviva: le ore le registra il Timesheet

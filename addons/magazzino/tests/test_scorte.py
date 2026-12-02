@@ -68,3 +68,34 @@ def test_barra_sotto_scorta_nel_grafico(scena, superuser):  # noqa: F811
     dati = kpi(richiesta)
     assert dati["kpi"][0]["valore"] == 1
     assert dati["grafici"][0]["dati"] == [("Monitor", 5.0)]            # 10 - 5
+
+
+def test_chi_lavora_in_magazzino_vede_le_stesse_soglie(client, s):
+    """Le soglie «Riordina sotto» si leggevano con i permessi di chi guarda: «Magazzino / Operatore» (il livello «Lavoro»)
+    non ha il permesso di vedere le scorte per magazzino e trovava meno prodotti sotto scorta del responsabile."""
+    from pathlib import Path
+
+    from django.contrib.auth.models import Group
+
+    import magazzino
+    from core.registry import manifest
+    from core.registry.groups import crea_gruppi
+    from magazzino.pagine import situazione
+    crea_gruppi(manifest.leggi(Path(magazzino.__file__).parent))
+    ScortaMagazzino.objects.create(azienda=s["azienda"], magazzino=s["negozio"], prodotto=s["monitor"], punto_riordino=3, scorta_obiettivo=5)
+    operatore = User.objects.create_user("op", "op@x.it", "x")
+    from django.contrib.auth.models import Permission
+    operatore.groups.add(Group.objects.get(name="Magazzino / Operatore"))
+    operatore.user_permissions.add(Permission.objects.get(codename="view_prodotto"))      # dal ruolo dei Prodotti
+    operatore.profilo.aziende.set([s["azienda"]])
+    operatore = User.objects.get(pk=operatore.pk)
+    assert not operatore.has_perm("magazzino.view_scortamagazzino")
+    richiesta = type("R", (), {"user": operatore, "azienda": s["azienda"]})()
+    _, righe = situazione(richiesta, solo_sotto_scorta=True)
+    assert [r["sotto_magazzino"] for r in righe] == [["Negozio"]]
+    lettore = User.objects.create_user("lettore", "l@x.it", "x")             # «Rettifica» solo a chi può rettificare
+    lettore.user_permissions.add(*Permission.objects.filter(codename__in=["view_movimento", "view_prodotto"]))
+    lettore.profilo.aziende.set([s["azienda"]])
+    client.force_login(User.objects.get(pk=lettore.pk))
+    pagina = client.get("/magazzino/giacenze/").content.decode()
+    assert "Giacenze" in pagina and "Rettifica</a>" not in pagina

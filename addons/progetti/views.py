@@ -136,10 +136,16 @@ class CompitoView(ModelView):
         base = super().get_form_class(request)
         if request is None:
             return base
-        progetti = progetti_visibili(request.user)
+        visibili = progetti_visibili(request.user)
 
         def __init__(form, *args, **kwargs):
             base.__init__(form, *args, **kwargs)
+            # un compito assegnato in un progetto di cui non si è membri si porta avanti: il suo progetto resta tra le
+            # scelte (prima «Salva» falliva); i compiti nuovi vanno solo nei progetti che si vedono
+            ammessi = Q(pk__in=visibili.values("pk"))
+            if form.instance.progetto_id:
+                ammessi |= Q(pk=form.instance.progetto_id)
+            progetti = Progetto.objects.filter(ammessi)
             if "progetto" in form.fields:
                 form.fields["progetto"].queryset = form.fields["progetto"].queryset.filter(pk__in=progetti.values("pk"))
             for campo in ("padre", "bloccato_da", "milestone", "sprint", "rilascio"):

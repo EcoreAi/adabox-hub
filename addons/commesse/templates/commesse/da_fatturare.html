@@ -7,7 +7,7 @@
   <tbody>{% for s in schede %}<tr>
     <td><a class="ui-link" href="{% url 'progetti:progetti_dettaglio' s.progetto.pk %}">{{ s.progetto }}</a></td><td>{{ s.progetto.cliente|default:"—" }}</td>
     <td class="num">{{ s.ore|floatformat:"-2" }}</td><td class="num">{% if s.senza_tariffa %}<span class="ui-pill ui-pill-warn">Manca la tariffa</span>{% else %}{{ s.importo|floatformat:2 }} €{% endif %}</td>
-    <td class="actions"><a class="ui-btn ui-btn-primary ui-btn-sm" href="{% url 'commesse:fattura_ore' s.progetto.pk %}">Fattura</a></td></tr>{% endfor %}</tbody></table>
+    <td class="actions">{% if perms.fatturazione.add_fattura %}<a class="ui-btn ui-btn-primary ui-btn-sm" href="{% url 'commesse:fattura_ore' s.progetto.pk %}">Fattura</a>{% endif %}</td></tr>{% endfor %}</tbody></table>
   {% else %}<div class="ui-empty"><svg><use href="#icon-inbox"/></svg><p>Tutte le ore sono già in fattura.</p></div>{% endif %}
 </div></section>
 {% endblock %}

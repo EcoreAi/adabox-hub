@@ -33,7 +33,8 @@ dei suoi compiti completati. Se l'azienda usa le altre app, nella scheda trovi a
 ([guida del Timesheet](guida:timesheet)), la redditività ([guida delle Commesse](guida:commesse)) e la consegna
 prevista ([guida di Capacità e consegne](guida:capacita)).
 
-Vedi i progetti di cui sei responsabile o membro, i loro compiti e i compiti assegnati a te anche in altri progetti.
+Vedi i progetti di cui sei responsabile o membro, i loro compiti e i compiti assegnati a te anche in altri progetti:
+quelli li porti avanti e ci registri le ore come gli altri.
 Chi può vedere tutti i progetti li vede tutti. Tra i widget della [Dashboard](url:core:dashboard) ci sono i numeri dei
 Progetti (progetti attivi, compiti aperti, in ritardo e tuoi) e il grafico «Compiti per fase».
 

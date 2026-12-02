@@ -73,8 +73,14 @@ def fattura_corpo(request, pk):
 @login_required
 @permission_required("commesse.view_condizioni", raise_exception=True)
 def condizioni_progetto(request, pk):
-    """Dal progetto alle sue condizioni, che nascono qui la prima volta."""
-    condizioni = operazioni.condizioni_di(_progetto(request, pk))
+    """Dal progetto alle sue condizioni, che nascono qui la prima volta, se chi apre le può scrivere."""
+    progetto = _progetto(request, pk)
+    condizioni = operazioni.condizioni_di(progetto)
+    if condizioni.pk is None:
+        if not request.user.has_perm("commesse.add_condizioni"):
+            messages.info(request, "Il progetto non ha ancora condizioni: si fattura «A ore», senza tariffa.")
+            return redirect("progetti:progetti_dettaglio", pk=pk)
+        condizioni = operazioni.crea_condizioni(progetto)
     return redirect("commesse:condizioni_dettaglio", pk=condizioni.pk)
 
 
@@ -83,8 +89,15 @@ def condizioni_progetto(request, pk):
 def collega_fattura(request, pk):
     progetto = _progetto(request, pk)
     fattura = get_object_or_404(queryset(request, Fattura), pk=request.POST.get("fattura") or 0)
-    FatturaProgetto.objects.update_or_create(fattura=fattura, defaults={"progetto": progetto})
-    messages.success(request, f"{fattura} conta tra i ricavi del progetto.")
+    gia = FatturaProgetto.objects.filter(fattura=fattura).exclude(progetto=progetto).select_related("progetto").first()
+    # gli stessi controlli dell'elenco «Collega al progetto», ripetuti qui: una richiesta fatta a mano non li salta
+    if fattura.cliente_id != progetto.cliente_id or fattura.stato != Fattura.EMESSA or fattura.tipo == Fattura.NOTA_CREDITO:
+        messages.error(request, f"{fattura} non si collega: dev'essere una fattura emessa al cliente del progetto.")
+    elif gia:
+        messages.error(request, f"{fattura} conta già per il progetto «{gia.progetto}».")
+    else:
+        FatturaProgetto.objects.get_or_create(fattura=fattura, defaults={"progetto": progetto})
+        messages.success(request, f"{fattura} conta tra i ricavi del progetto.")
     return redirect("progetti:progetti_dettaglio", pk=pk)
 
 
@@ -113,6 +126,7 @@ def ore_ticket(request, pk):
 def completa_tappa(request, pk):
     from .models import Tappa
     tappa = get_object_or_404(Tappa.objects.select_related("condizioni__progetto"), pk=pk, condizioni__azienda=request.azienda)
+    _progetto(request, tappa.condizioni.progetto_id)          # solo nei progetti che la persona vede, come le altre
     try:
         fattura = operazioni.completa_tappa(tappa, request.user)
     except ValidationError as e:

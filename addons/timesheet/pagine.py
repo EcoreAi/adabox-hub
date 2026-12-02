@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import transaction
 from django.db.models import Q, Sum
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -15,7 +16,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 from core.decoratori import post_con_accesso
 from core import parametri
-from progetti.models import Compito, progetti_visibili
+from progetti.models import Compito, progetti_di_lavoro, progetti_visibili
 
 from .models import Cronometro, RigaOre
 from .segnali import cronometro_fermato
@@ -33,8 +34,9 @@ def _lunedi(testo):
 
 
 def _compiti(user, giorni):
-    """I compiti aperti assegnati all'utente nei progetti attivi che vede, più quelli con ore in settimana."""
-    progetti = progetti_visibili(user).filter(stato="attivo").values("pk")
+    """I compiti aperti assegnati all'utente nei progetti attivi, anche in quelli di cui non è membro, più quelli
+    con ore in settimana."""
+    progetti = progetti_di_lavoro(user).filter(stato="attivo").values("pk")
     con_ore = RigaOre.objects.filter(utente=user, data__in=giorni).exclude(compito=None).values("compito")
     return (Compito.objects.filter(progetto__in=progetti)
             .filter(Q(assegnatari=user, fase__chiusa=False) | Q(pk__in=con_ore))
@@ -149,11 +151,14 @@ def _torna(request):
 def cronometro_avvia(request):
     """Avvia il cronometro; se ne girava un altro, prima lo ferma e salva le sue ore."""
     from progetti.models import Progetto
-    progetto = get_object_or_404(progetti_visibili(request.user, Progetto.objects.filter(azienda=request.azienda, stato="attivo")),
+    progetto = get_object_or_404(progetti_di_lavoro(request.user, Progetto.objects.filter(azienda=request.azienda, stato="attivo")),
                                  pk=request.POST.get("progetto") or 0)
     compito = None
     if request.POST.get("compito"):
         compito = get_object_or_404(Compito, pk=request.POST["compito"], progetto=progetto)
+    if not progetti_visibili(request.user).filter(pk=progetto.pk).exists() and (
+            compito is None or not compito.assegnatari.filter(pk=request.user.pk).exists()):
+        raise Http404                       # fuori dai propri progetti, solo sui compiti assegnati a sé
     corrente = Cronometro.objects.filter(utente=request.user).first()
     if corrente:
         _ferma(request, corrente)
