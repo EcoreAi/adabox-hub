@@ -5,6 +5,19 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-02
 
+- **Smart working nel piano e nelle ore, bottoni che portano a una pagina** — Capacità e consegne 1.0.6, Timesheet
+  1.1.7, Cassa 1.0.5, Finanziamenti 1.0.5, SDI 1.5.7, Magazzino 1.16.1 (`min_core` 1.23 per Cassa, Finanziamenti,
+  SDI e Magazzino). Nessuna migrazione; `modulo aggiorna --tutti`, poi ricaricare gunicorn.
+  - **Capacità e consegne, Timesheet**: un'assenza approvata di un tipo con «È lavoro» (lo Smart working, una
+    trasferta) non toglie più ore alla persona in Consegne, Carico, Gantt ed «E se…»: è un giorno di lavoro con tutte
+    le sue ore, e le date previste di chi lavora in smart working possono venire prima. Il promemoria «non hai
+    registrato ore» di Il mio riepilogo non salta più quei giorni.
+  - **Cassa, Finanziamenti, SDI, Magazzino**: «Chiudi la cassa», «Paga» ed «Estinzione anticipata» dei
+    finanziamenti, «Pagamento parziale o abbuono» e «Vedi o annulla i pagamenti» delle scadenze dei fornitori,
+    «Prelievo e colli», «Leggi i codici» e «Conta» del magazzino, chiamati dalla API, rispondono con l'errore 409 e
+    la pagina in cui l'operazione si completa, invece di un rinvio (302) che sembrava riuscito. Nel browser non cambia
+    nulla; Ada continua a non usare questi bottoni.
+
 - **Parco auto, chi vede quali veicoli** — Parco auto 1.1.0 (migrazione `flotta.0002_vedi_tutti_veicoli`, con il
   permesso nuovo «Vede tutti i veicoli e i loro costi, non solo i propri»). `modulo aggiorna --tutti` (applica la
   migrazione e dà il permesso al gruppo «Parco auto / Responsabile»), poi ricaricare gunicorn (cambiano viste e
