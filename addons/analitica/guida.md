@@ -35,8 +35,9 @@ entra nei conti quando la registri.
 
 Nella scheda di una fattura, e con le app SDI e Note spese anche in quella di una fattura ricevuta o di una nota spese,
 la sezione «Analitica» mostra su quali voci va ogni riga. «Imputa» apre «Imputa le righe» su quel tipo di documento e
-sul giorno del documento. Su un documento che non conta ancora, come una bozza o una fattura «Da verificare», al posto
-di «Imputa» la sezione dice quando si potrà imputare.
+sul giorno del documento; per una nota spese dal giorno della prima spesa a quello dell'ultima, così ci sono tutte le
+sue spese (e anche quelle delle altre note di quei giorni). Su un documento che non conta ancora, come una bozza o una
+fattura «Da verificare», al posto di «Imputa» la sezione dice quando si potrà imputare.
 
 ## Come si fa
 
