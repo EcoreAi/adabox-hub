@@ -5,6 +5,25 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-02
 
+- **Dati di Parco auto e Reception, importazione** — Kernel 1.23.2, Parco auto 1.0.3, Reception 1.0.2. Nessuna
+  migrazione; `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano kernel e template).
+  - **Parco auto**: i «Canoni» della scheda del veicolo contano un canone per ogni mese di contratto, dalla data
+    d'inizio, nell'anno in cui cade: un contratto di 12 mesi che parte il 15 conta 12 canoni, non 13. «Canoni» e
+    «Totale» dei veicoli con contratti che non partono il primo del mese scendono.
+  - **Reception**: «Presenti ora» non va più in errore con un visitatore senza «Chi lo riceve»; «Segna entrata» della
+    scheda (e di Ada) segna l'entrata proprio di quella visita, anche senza «Prevista il» o prevista un altro giorno,
+    invece di cercarne una per nome; «Informativa accettata» si spunta solo quando il visitatore la accetta sul tablet.
+    Senza «Chi incontri» il messaggio d'arrivo va a chi ha il livello «Responsabile» della Reception nell'azienda;
+    se non c'è nessuno da avvisare, il tablet dice «La tua visita è registrata.» invece di promettere un avviso. Le
+    visite entrate finora con «Segna entrata» restano con «Informativa accettata»: si riconoscono perché nei messaggi
+    l'arrivo porta il nome di chi l'ha segnato, e la spunta si toglie con «Modifica».
+  - **Kernel**: nell'importazione da CSV o Excel i record nuovi prendono i valori di partenza del modello per ciò che
+    il file non dice (prima un booleano di partenza acceso, come «In uso» dei veicoli o «Attiva» delle aziende,
+    arrivava spento). La chiave di «Aggiorna i record esistenti» si cerca anche come la normalizza il form (la targa
+    «ab 123 cd» trova AB123CD); la «Prova a secco» controlla i vincoli unici con l'azienda e i doppioni tra le righe
+    del file, e un vincolo violato al salvataggio annulla l'importazione con un errore sulla riga invece di un errore
+    500.
+
 - **Le guide di Personale, Note spese, Parco auto e Reception** — Personale 1.5.2, Note spese 1.1.2, Parco auto
   1.0.2, Reception 1.0.1 (nessuna migrazione). Nella pagina «Guida» e per Ada, a chi vede le app;
   `modulo aggiorna --tutti` aggiorna le versioni, poi ricaricare gunicorn perché le guide nuove compaiano.
