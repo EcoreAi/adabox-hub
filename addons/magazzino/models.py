@@ -21,6 +21,11 @@ class Magazzino(AziendaMixin):
         verbose_name_plural = "magazzini"
         ordering = ["-predefinito", "nome"]
 
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.predefinito:                        # uno solo per azienda, come le ubicazioni predefinite
+            Magazzino.objects.filter(azienda_id=self.azienda_id, predefinito=True).exclude(pk=self.pk).update(predefinito=False)
+
     def __str__(self):
         return self.nome
 
@@ -38,7 +43,7 @@ class Ubicazione(AziendaMixin):
     codice = models.CharField("codice", max_length=30, help_text="es. A-01-3")
     nome = models.CharField("descrizione", max_length=80, blank=True, help_text="es. Scaffale 1, ripiano 3")
     predefinita = models.BooleanField("predefinita", default=False,
-                                      help_text="dove vanno i carichi e da dove partono le uscite senza ubicazione")
+                                      help_text="dove vanno i carichi senza ubicazione (le uscite partono da dove ce n'è di più)")
     quarantena = models.BooleanField("quarantena", default=False,
                                      help_text="la merce qui aspetta il controllo qualità: non esce con le consegne")
     attiva = models.BooleanField("attiva", default=True)
@@ -551,6 +556,7 @@ class RipartizioneCosto(models.Model):
     movimento = models.ForeignKey(Movimento, on_delete=models.CASCADE, related_name="+", verbose_name="movimento")
     quota = models.DecimalField("quota (€)", max_digits=12, decimal_places=2)
     costo_prima = models.DecimalField("costo unitario di prima", max_digits=14, decimal_places=4, null=True)
+    fissato_prima = models.BooleanField("costo dato all'entrata, prima", default=True)
 
     class Meta:
         verbose_name = "ripartizione"

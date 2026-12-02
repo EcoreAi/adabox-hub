@@ -320,3 +320,15 @@ def test_il_cronometro_del_ticket_passa_il_compito(client, superuser, scena):
     DatiTicket.objects.filter(ticket=t).update(compito=compito)
     html = client.get(f"/helpdesk/ticket/{t.pk}/").content.decode()
     assert f'name="compito" value="{compito.pk}"' in html
+
+
+def test_il_portafoglio_dice_quando_taglia(client, superuser, scena, monkeypatch):
+    """Il Portafoglio si fermava a 150 progetti senza dirlo, e anche i totali in alto contavano solo quelli."""
+    from commesse import pagine
+    from progetti.models import Progetto
+    monkeypatch.setattr(pagine, "PORTAFOGLIO_MASSIMO", 1)
+    Progetto.objects.create(azienda=scena["azienda"], nome="Zeta", cliente=scena["cliente"])
+    html = client.get("/commesse/portafoglio/").content.decode()
+    assert "mostra i primi 1 progetti" in html
+    monkeypatch.setattr(pagine, "PORTAFOGLIO_MASSIMO", 150)
+    assert "mostra i primi" not in client.get("/commesse/portafoglio/").content.decode()

@@ -138,3 +138,15 @@ def test_i_pulsanti_del_progetto_seguono_i_permessi(client, scena):
     client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
     html = client.get(f"/progetti/progetti/{sito.pk}/").content.decode()
     assert "Pianificazione" in html and "Nuovo sprint" in html and "Nuovo compito" in html
+
+
+def test_segna_come_completato_solo_sui_compiti_aperti(client, scena):
+    """«Completato» compariva anche sui compiti già completati e si leggeva come uno stato, non come un'azione."""
+    utenti, sito, segreto = scena
+    home = Compito.objects.get(titolo="Home")
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    assert "Segna come completato" in client.get(f"/progetti/compiti/{home.pk}/").content.decode()
+    client.post(f"/progetti/compiti/{home.pk}/bottone/completa/")
+    home.refresh_from_db()
+    assert home.fase.chiusa
+    assert "Segna come completato" not in client.get(f"/progetti/compiti/{home.pk}/").content.decode()

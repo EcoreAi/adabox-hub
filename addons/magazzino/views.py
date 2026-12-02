@@ -131,7 +131,7 @@ class ConsegnaView(ModelView):
         return qs.select_related("cliente")
 
     def kanban_scheda(self, request, obj):
-        esito = {"fatto": (*schede.FATTO, "Spedita"), "annullato": (*schede.FERMO, "Annullato"),
+        esito = {"fatto": (*schede.FATTO, "Spedita"), "annullato": (*schede.FERMO, "Annullata"),
                  "pronto": ("viola", "icon-check", "Pronta")}.get(obj.stato) or ("azzurro", "icon-calendar", "Da spedire")
         return schede.scheda(esito, sottotitolo=obj.cliente.nome, righe=[r for r in (f"Del {obj.data:%d/%m/%Y}", obj.riferimento) if r])
 
@@ -303,6 +303,24 @@ class InventarioView(ModelView):
 
     def has_change_permission(self, request, obj=None):
         return super().has_change_permission(request, obj) and (obj is None or obj.stato == obj.CONTA)
+
+    PERIMETRO = ("magazzino", "ubicazione", "categoria")
+
+    def get_form_class(self, request=None):
+        """Il perimetro (magazzino, ubicazione, categoria) si sceglie alla creazione: le righe si fotografano lì, e
+        cambiandolo dopo l'approvazione rettificherebbe nel magazzino nuovo le righe del vecchio."""
+        base = super().get_form_class(request)
+        perimetro = self.PERIMETRO
+
+        class SenzaPerimetro(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                if self.instance.pk:
+                    for nome in perimetro:
+                        if nome in self.fields:
+                            self.fields[nome].disabled = True
+                            self.fields[nome].help_text = "Si sceglie alla creazione: per un altro perimetro fai un inventario nuovo."
+        return SenzaPerimetro
 
     def get_buttons(self, request, obj):
         return super().get_buttons(request, obj) if obj.stato == obj.CONTA else []
@@ -570,6 +588,28 @@ class ViaggioView(ModelView):
     calendar_date = "data"
     buttons = ["parti"]
     ai_descrizione = "I viaggi di consegna con mezzo, autista e tappe."
+
+    def formsets(self, request, obj, data=None, files=None):
+        # nelle tappe solo le consegne da caricare (aperte, non già in un altro viaggio non concluso), più quella che
+        # la tappa ha già: prima si potevano scegliere anche consegne spedite, annullate o già su un altro furgone
+        coppie = super().formsets(request, obj, data, files)
+        gia = TappaViaggio.objects.exclude(viaggio__stato=Viaggio.CONCLUSO)
+        if obj is not None and obj.pk:
+            gia = gia.exclude(viaggio=obj)
+        libere = Consegna.objects.filter(azienda=getattr(request, "azienda", None), stato__in=Consegna.APERTI).exclude(
+            pk__in=gia.values("consegna_id"))
+        for _, fs in coppie:
+            base = fs.form
+
+            class SoloDaCaricare(base):
+                def __init__(self, *args, **kwargs):
+                    super().__init__(*args, **kwargs)
+                    if "consegna" in self.fields:
+                        from django.db.models import Q
+                        self.fields["consegna"].queryset = Consegna.objects.filter(
+                            Q(pk__in=libere.values("pk")) | Q(pk=self.instance.consegna_id or 0))
+            fs.form = SoloDaCaricare
+        return coppie
 
     def has_change_permission(self, request, obj=None):
         return super().has_change_permission(request, obj) and (obj is None or obj.stato == obj.PIANIFICATO)

@@ -60,3 +60,16 @@ def test_pagina(client, s):
     client.post(f"/magazzino/accessori/{costo.pk}/bottone/applica/")
     costo.refresh_from_db()
     assert costo.stato == "applicato"
+
+
+def test_annullare_la_ripartizione_riporta_il_costo_com_era(s):
+    """«Applica al costo della merce» fissava il costo dei carichi e «Annulla la ripartizione» lo lasciava fissato: un
+    carico che prima seguiva il costo corrente restava a costo fisso. Ora torna com'era."""
+    from django.contrib.contenttypes.models import ContentType
+    ct = ContentType.objects.get_for_model(s["r"])
+    Movimento.objects.filter(content_type=ct, object_id=s["r"].pk).update(costo_fissato=False)
+    costo = _costo(s, CostoAccessorio.VALORE)
+    accessori.applica(costo)
+    assert all(Movimento.objects.filter(content_type=ct, object_id=s["r"].pk).values_list("costo_fissato", flat=True))
+    accessori.annulla(costo)
+    assert not any(Movimento.objects.filter(content_type=ct, object_id=s["r"].pk).values_list("costo_fissato", flat=True))

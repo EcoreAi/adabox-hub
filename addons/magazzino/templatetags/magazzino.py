@@ -40,16 +40,23 @@ def tracciabilita(lotto):
     """Saldo per magazzino e movimenti del lotto con il documento: a monte i ricevimenti, a valle le consegne."""
     from django.db.models import Sum
 
-    from magazzino.models import Movimento
+    from core.viste import registry
+    from magazzino.models import Consegna, Movimento, Ricevimento
     movimenti = list(Movimento.objects.filter(lotto=lotto).select_related("magazzino", "ubicazione", "content_type").order_by("data", "pk"))
     for m in movimenti:
         documento = m.documento
         m.chi = getattr(documento, "fornitore", None) or getattr(documento, "cliente", None)
         m.doc = documento
+        vista = registry.per_modello(type(documento)) if documento is not None else None
+        try:                                    # ogni documento apre la sua scheda (un reso apriva la consegna)
+            m.url = vista.url("dettaglio", pk=documento.pk) if vista else ""
+        except Exception:
+            m.url = ""
     saldi = (Movimento.objects.filter(lotto=lotto).values("magazzino__nome").annotate(t=Sum("quantita")).exclude(t=0))
+    # a monte i fornitori dei ricevimenti, a valle i clienti delle consegne: non i clienti dei resi né gli storni
     return {"movimenti": movimenti, "saldi": list(saldi),
-            "fornitori": sorted({str(m.chi) for m in movimenti if m.quantita > 0 and m.chi}),
-            "clienti": sorted({str(m.chi) for m in movimenti if m.quantita < 0 and m.chi and m.tipo == "scarico"})}
+            "fornitori": sorted({str(m.chi) for m in movimenti if m.quantita > 0 and isinstance(m.doc, Ricevimento) and m.chi}),
+            "clienti": sorted({str(m.chi) for m in movimenti if m.quantita < 0 and isinstance(m.doc, Consegna) and m.chi})}
 
 
 @register.simple_tag

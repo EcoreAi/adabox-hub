@@ -177,6 +177,10 @@ class CompitoView(ModelView):
             return blocco(aperti)
         return None
 
+    def get_buttons(self, request, obj):
+        # su un compito già completato il pulsante non serve (prima compariva comunque)
+        return [] if obj.fase_id and obj.fase.chiusa else super().get_buttons(request, obj)
+
     def completa(self, request, obj):
         fase = FaseCompito.objects.filter(chiusa=True).first()
         if fase is None:
@@ -188,7 +192,7 @@ class CompitoView(ModelView):
         obj.save(update_fields=["fase"])
         chatter.traccia(obj, vecchi, request.user)
         return f"«{obj}» completato."
-    completa.short_description = "Completato"
+    completa.short_description = "Segna come completato"
 
 
 @register

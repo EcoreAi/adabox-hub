@@ -18,6 +18,9 @@ from . import operazioni
 from .models import Condizioni, FatturaProgetto
 
 
+PORTAFOGLIO_MASSIMO = 150             # oltre, la pagina diventerebbe lenta: lo dice, invece di tagliare in silenzio
+
+
 def _progetto(request, pk):
     return get_object_or_404(queryset(request, Progetto), pk=pk)
 
@@ -144,5 +147,8 @@ def portafoglio(request):
     progetti = queryset(request, Progetto).select_related("cliente").order_by("nome")
     if request.GET.get("tutti") != "1":
         progetti = progetti.exclude(stato=Progetto.CHIUSO)
-    righe, totale = operazioni.portafoglio(request.azienda, list(progetti[:150]))
-    return render(request, "commesse/portafoglio.html", {"righe": righe, "totale": totale, "tutti": request.GET.get("tutti") == "1"})
+    massimo = PORTAFOGLIO_MASSIMO
+    scelti = list(progetti[:massimo + 1])
+    righe, totale = operazioni.portafoglio(request.azienda, scelti[:massimo])
+    return render(request, "commesse/portafoglio.html", {"righe": righe, "totale": totale, "tutti": request.GET.get("tutti") == "1",
+                                                         "tagliato": len(scelti) > massimo, "massimo": massimo})
