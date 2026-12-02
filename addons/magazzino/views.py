@@ -558,11 +558,49 @@ class NonConformitaView(ModelView):
     list_display = ["creata", "fornitore", "prodotto", "quantita", "stato"]
     list_filter = ["stato", "fornitore"]
     form_layout = [("Non conformità", [("fornitore", "prodotto"), ("quantita", "stato"), "descrizione", "soluzione"])]
-    readonly_fields = ["controllo", "creata"]
+    readonly_fields = ["controllo", "consegna_reso", "creata"]
+    buttons = ["rendi", "scarta", "accetta"]
     ai_descrizione = "Le non conformità della merce respinta ai controlli, per fornitore."
 
     def has_add_permission(self, request):
         return False
+
+    def get_buttons(self, request, obj):
+        """Rendere, scartare o accettare la merce chiude la non conformità: si fa con quella aperta, da chi può modificarla
+        e muovere la merce (il reso crea anche una consegna)."""
+        if obj.stato != NonConformita.APERTA or not obj.controllo.ricevimento_id or not self._perm(request, "change"):
+            return []
+        return super().get_buttons(request, obj)
+
+    def _azione(self, request, obj, funzione, messaggio):
+        from . import qualita_merce
+        try:
+            risultato = getattr(qualita_merce, funzione)(obj, request.user)
+        except ValidationError as e:
+            return " ".join(e.messages)
+        return messaggio(risultato)
+
+    def rendi(self, request, obj):
+        from django.contrib import messages
+        from django.shortcuts import redirect
+
+        def apri(reso):
+            messages.success(request, "Documento di reso pronto: preleva la merce dalla quarantena. Controllalo e spediscilo.")
+            return redirect("magazzino:consegne_dettaglio", pk=reso.pk)
+        return self._azione(request, obj, "rendi", apri)
+    rendi.short_description = "Rendi al fornitore"
+    rendi.permission = "magazzino.add_consegna"
+
+    def scarta(self, request, obj):
+        return self._azione(request, obj, "scarta", lambda nc: "Merce scartata: è uscita dalla quarantena e la non conformità è chiusa.")
+    scarta.short_description = "Scarta"
+    scarta.permission = "magazzino.add_movimento"
+    scarta.rischio = "irreversibile"
+
+    def accetta(self, request, obj):
+        return self._azione(request, obj, "accetta", lambda nc: "Merce accettata: è passata in giacenza e la non conformità è chiusa.")
+    accetta.short_description = "Accetta comunque"
+    accetta.permission = "magazzino.add_movimento"
 
 
 @register

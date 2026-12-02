@@ -128,7 +128,8 @@ la controlli e la invii.
    «Manca», con lo stato: «Da ricevere», «Ricevuto in parte», «Ricevuto» o «Ricevuto più dell'ordinato».
 5. Se è arrivata solo una parte, nell'ordine premi «Ricevi ciò che manca»: si apre il ricevimento del resto. Per
    rimandare merce al fornitore premi «Reso al fornitore»: si apre il documento di reso con la merce arrivata, da
-   correggere prima di spedirlo.
+   correggere prima di spedirlo. La merce respinta al controllo qualità, che è in quarantena, si rende invece dalla sua
+   non conformità nel Magazzino, con «Rendi al fornitore»: anche quel reso conta nel «Reso» del riscontro.
 
 Servizi e righe senza prodotto non passano dal magazzino (nel riscontro risultano «fuori magazzino»), e nemmeno gli
 ordini in triangolazione.

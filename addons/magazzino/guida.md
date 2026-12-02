@@ -25,12 +25,17 @@ sta finendo. Qui fai anche inventari, resi dei clienti, controlli qualità e gir
   gli Acquisti nascono quando confermi l'ordine al fornitore.
 - [Viaggi](url:magazzino:viaggi_lista): i giri di consegna con il tuo mezzo, con le «Tappe» in ordine. «Parti
   (spedisci le consegne)» spedisce quelle ancora aperte e il viaggio va «In corso»; poi per ogni tappa premi
-  «Consegnata» o «Non consegnata». Con tutti gli esiti il viaggio è «Concluso». «Foglio di viaggio» va all'autista.
+  «Consegnata» o «Non consegnata». Con «Non consegnata» la merce rientra in magazzino, la consegna si storna (il suo
+  DDT resta, «Annullata», e non si fattura) e ne nasce una uguale «Da spedire», da caricare in un altro viaggio: la
+  trovi con il link «da rifare» nella tappa. Con tutti gli esiti il viaggio è «Concluso». «Foglio di viaggio» va
+  all'autista.
 - [Imballi](url:magazzino:imballi_lista): scatole e bancali, con misure e «Tara (kg)», per i «Colli» delle consegne.
 - [Resi](url:magazzino:resi_lista): i resi dei clienti, da «Richiesto» ad «Autorizzato», «Merce rientrata» e «Chiuso».
 - [Controlli qualità](url:magazzino:controlli_lista): i controlli «Da fare», «Superato» o «Respinto»; nascono da soli.
 - [Non conformità](url:magazzino:non-conformita_lista): la merce respinta al controllo del ricevimento, per fornitore.
-  Quando l'hai risolta, con «Modifica» scrivi «Come si è chiusa» e metti «Stato» a «Chiusa».
+  Nella scheda decidi che cosa farne: «Rendi al fornitore», «Scarta» o «Accetta comunque» (vedi «Controllare la
+  qualità della merce»). Se l'hai risolta in un altro modo, per esempio con una nota di credito, con «Modifica» scrivi
+  «Come si è chiusa» e metti «Stato» a «Chiusa».
 - [Punti di controllo](url:magazzino:punti-controllo_lista): che cosa controllare, su quali prodotti e quando.
 - [Movimenti](url:magazzino:movimenti_lista): ogni «Carico», «Scarico», «Rettifica» e «Trasferimento», con costo
   unitario e valore. Non si modificano né si eliminano: un errore si corregge con una rettifica o con «Storna».
@@ -159,11 +164,18 @@ la trova, la nota di credito va fatta a mano dalla fattura.
 ### Controllare la qualità della merce {permesso: magazzino.change_controlloqualita}
 
 1. Quando ricevi un bene con un punto di controllo «Al ricevimento», la merce va nell'ubicazione «QUARANTENA» e nasce il
-   controllo «Da fare». La merce in quarantena non esce con le consegne.
+   controllo «Da fare». La merce in quarantena non esce con le consegne: solo con il reso al fornitore.
 2. Apri il controllo da [Controlli qualità](url:magazzino:controlli_lista) e controlla la merce.
 3. Se va bene premi «Superato»: superati tutti i controlli del prodotto, la merce passa nell'ubicazione predefinita.
 4. Se no, con «Modifica» scrivi nelle «Note» che cosa non va, premi «Salva» e poi «Respinto»: la merce resta in
    quarantena e nasce una [non conformità](url:magazzino:non-conformita_lista) verso il fornitore.
+5. Nella scheda della non conformità decidi che cosa fare della merce respinta. Ogni scelta chiude la non conformità
+   e scrive «Come si è chiusa»:
+   - «Rendi al fornitore» apre il documento di reso, che preleva la merce dalla quarantena (anche il lotto giusto) e
+     non tocca quella buona: controllalo e premi «Spedisci (emetti DDT)». Se la merce viene da un ordine d'acquisto,
+     il reso compare nel riscontro dell'ordine.
+   - «Scarta» la scarica dalla quarantena.
+   - «Accetta comunque» la passa nell'ubicazione predefinita, come un controllo superato.
 
 I controlli «Prima della spedizione» nascono quando la consegna diventa «Pronta» o la spedisci: finché non sono
 superati, la consegna non parte. Se ne respingi uno, sistema la merce e nella scheda del controllo premi «Rifai il

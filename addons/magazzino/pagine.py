@@ -334,9 +334,12 @@ def tappa_esito(request, pk):
     tappa = get_object_or_404(TappaViaggio.objects.select_related("viaggio"), pk=pk, viaggio__azienda=request.azienda)
     if request.method == "POST":
         try:
-            viaggi.esito(tappa, request.POST.get("esito") == "si", request.POST.get("nota", ""))
+            tappa = viaggi.esito(tappa, request.POST.get("esito") == "si", request.POST.get("nota", ""), request.user)
         except ValidationError as e:
             messages.error(request, " ".join(e.messages))
+        else:
+            if tappa.da_rifare_id:
+                messages.success(request, "Non consegnata: la merce è rientrata in magazzino e la consegna da rifare aspetta un altro viaggio.")
     return redirect("magazzino:viaggi_dettaglio", pk=tappa.viaggio_id)
 
 

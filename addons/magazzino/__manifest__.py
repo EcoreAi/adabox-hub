@@ -1,7 +1,7 @@
 {
     "name": "Magazzino",
     "summary": "Giacenze, movimenti, consegne con DDT, ricevimenti e scorte minime",
-    "version": "1.15.5",
+    "version": "1.16.0",
     "misure": "magazzino.misure",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Magazzino",
