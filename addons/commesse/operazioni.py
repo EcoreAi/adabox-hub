@@ -58,12 +58,18 @@ def contratto_del_ticket(ticket):
     return Contratto.valido_per(ticket.contatto)
 
 
+def _ore_nel_monte(contratto):
+    """Le ore dei ticket che consumano il monte: solo le fatturabili, quelle regalate non tolgono ore al cliente."""
+    return contratto.ore_ticket.filter(riga__fatturabile=True)
+
+
 def ore_coperte(contratto):
-    """{riga: ore comprese nel monte}, consumando il monte dalla riga più vecchia."""
+    """{riga: ore comprese nel monte}, consumando il monte nell'ordine di registrazione: una riga retrodatata arriva
+    per ultima e non toglie copertura a righe già calcolate, magari già fatturate."""
     rimaste, coperte = contratto.ore_incluse, {}
     if rimaste <= 0:
         return coperte
-    for voce in contratto.ore_ticket.select_related("riga").order_by("riga__data", "riga__pk"):
+    for voce in _ore_nel_monte(contratto).select_related("riga").order_by("riga__pk"):
         quota = min(rimaste, voce.riga.ore)
         coperte[voce.riga_id] = quota
         rimaste -= quota
@@ -73,7 +79,7 @@ def ore_coperte(contratto):
 
 
 def monte_ore(contratto):
-    usate = contratto.ore_ticket.aggregate(t=Sum("riga__ore"))["t"] or Decimal(0)
+    usate = _ore_nel_monte(contratto).aggregate(t=Sum("riga__ore"))["t"] or Decimal(0)
     incluse = contratto.ore_incluse
     percentuale = int(usate * 100 / incluse) if incluse else 0
     return {"contratto": contratto, "incluse": incluse, "usate": usate, "residue": max(incluse - usate, Decimal(0)),

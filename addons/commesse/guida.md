@@ -21,7 +21,7 @@ ricavi con il costo delle ore e con le altre spese, e ti dice quanto rende ogni 
 Nelle schede di altre app ci sono tre sezioni: **Redditività** in quella di un progetto (ricavi, costi, margine e i
 pulsanti per fatturare; «Condizioni» apre le condizioni del progetto), **Ore sul ticket** in quella di un ticket e
 **Monte ore** in quella di un contratto di assistenza con ore incluse: «Incluse», «Usate» e «Restano» (oppure «Oltre il
-monte, si fatturano»). Il cliente vede lo stesso conto nel portale dell'assistenza.
+monte, si fatturano»); contano solo le ore fatturabili. Il cliente vede lo stesso conto nel portale dell'assistenza.
 
 ## Come si fa
 
@@ -92,9 +92,10 @@ messaggio dice che cosa correggere. Una tappa da 0 € non si fattura.
    fermalo quando hai finito. Le ore vanno nel timesheet, sul progetto del ticket.
 
 Il ticket deve essere collegato a un progetto: lo vedi in «Progetto», nella sezione «Assistenza» del ticket. Se il
-contratto di assistenza del cliente ha un «Monte ore incluso», le ore si scalano da lì, dalle più vecchie: quelle
-comprese nel monte non si fatturano, quelle oltre sì. In «Fattura le ore» una registrazione coperta solo in parte ha
-accanto «in parte nel monte ore».
+contratto di assistenza del cliente ha un «Monte ore incluso», le ore si scalano da lì nell'ordine in cui sono
+registrate: quelle comprese nel monte non si fatturano, quelle oltre sì. Una registrazione con una data passata arriva
+per ultima e non toglie ore del monte a quelle registrate prima. Le ore senza «Fatturabile» non consumano il monte.
+In «Fattura le ore» una registrazione coperta solo in parte ha accanto «in parte nel monte ore».
 
 > **Esempio.** Contratto «Premium 2026» con 40 ore incluse: dopo 38 ore di ticket ne restano 2. Un intervento da 3 ore
 > ne prende 2 dal monte, e 1 ora va da fatturare.
@@ -161,8 +162,8 @@ per l'azienda in cui lavori. Le ore si approvano in [Ore](url:timesheet:ore_list
 
 ### L'avviso sul monte ore
 
-Quando le ore dei ticket arrivano all'80% e poi al 100% del monte ore di un contratto, AdaBox manda un'email (una
-volta per soglia) ai responsabili dell'assistenza e dei progetti che in
+Quando le ore fatturabili dei ticket arrivano all'80% e poi al 100% del monte ore di un contratto, AdaBox manda
+un'email (una volta per soglia) ai responsabili dell'assistenza e dei progetti che in
 [Supporto dei progetti](url:assistenza:supporto_lista) usano quel contratto: scritto in «Contratto» o, con «Contratto»
 vuoto, perché è quello valido del cliente del progetto. Se non c'è nessuno a cui mandarlo, l'avviso aspetta e parte
 quando c'è. Il testo è il modello «Avviso interno sul monte ore», in [Modelli email](url:automazioni:modelli).
