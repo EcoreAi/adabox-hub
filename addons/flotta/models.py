@@ -39,6 +39,7 @@ class Veicolo(AziendaMixin):
         verbose_name_plural = "veicoli"
         ordering = ["targa"]
         constraints = [models.UniqueConstraint(fields=["azienda", "targa"], name="flotta_targa_unica")]
+        permissions = [("vedi_tutti_veicoli", "Vede tutti i veicoli e i loro costi, non solo i propri")]
 
     def __str__(self):
         return f"{self.targa} · {self.modello}"
@@ -123,11 +124,16 @@ def canoni_nell_anno(contratto, anno):
     return sum(1 for k in range(primo, ultimo + 1) if _mesi_dopo(dal, k) <= al)
 
 
-def riepilogo_costi(veicolo, anno=None):
+def riepilogo_costi(veicolo, anno=None, con_canoni=True):
+    """Le spese dell'anno e, con `con_canoni` (a chi vede i contratti), i canoni e il totale. Senza, «canoni» e
+    «totale» sono None: i contratti non si leggono nemmeno sommati."""
     anno = anno or timezone.localdate().year
     costi = veicolo.costi.filter(data__year=anno)
     totale = costi.aggregate(t=Sum("importo"))["t"] or Decimal(0)
-    canoni = sum((c.canone * canoni_nell_anno(c, anno) for c in veicolo.contratti.all()), Decimal(0))
+    canoni = None
+    if con_canoni:
+        canoni = sum((c.canone * canoni_nell_anno(c, anno) for c in veicolo.contratti.all()), Decimal(0))
     per_tipo = {r["tipo"]: r["t"] for r in costi.values("tipo").annotate(t=Sum("importo"))}
-    return {"anno": anno, "costi": totale, "canoni": canoni, "totale": totale + canoni,
+    return {"anno": anno, "costi": totale, "con_canoni": con_canoni, "canoni": canoni,
+            "totale": totale + canoni if con_canoni else None,
             "per_tipo": [(dict(CostoVeicolo.TIPI)[k], v) for k, v in sorted(per_tipo.items(), key=lambda x: -x[1])]}
