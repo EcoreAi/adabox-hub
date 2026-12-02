@@ -39,6 +39,7 @@ class Veicolo(AziendaMixin):
         verbose_name_plural = "veicoli"
         ordering = ["targa"]
         constraints = [models.UniqueConstraint(fields=["azienda", "targa"], name="flotta_targa_unica")]
+        permissions = [("vedi_tutti_veicoli", "Vede tutti i veicoli e i loro costi, non solo i propri")]
 
     def __str__(self):
         return f"{self.targa} · {self.modello}"
