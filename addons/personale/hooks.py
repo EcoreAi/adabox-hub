@@ -47,7 +47,7 @@ def demo(modulo):
              (dipendenti[3], ferie, lunedi(4), 4, None, None)]
     for dipendente, tipo, dal, giorni, ore, approvata in piano:
         al = dal + datetime.timedelta(days=giorni)
-        if tipo.unita == "giorni" and not calendario_lavoro.giorni_lavorativi(dal, al):
+        if tipo.unita == "giorni" and not calendario_lavoro.giorni_lavorativi(dal, al, dipendente):
             continue
         a = Assenza.objects.create(azienda=azienda, dipendente=dipendente, tipo=tipo, dal=dal, al=al, ore=ore,
                                    motivo="Dati dimostrativi")

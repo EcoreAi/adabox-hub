@@ -18,8 +18,8 @@ def kpi(request):
         da_approvare = da_approvare.filter(Q(dipendente__responsabile__utente=u)
                                            | Q(dipendente__reparto__responsabile__utente=u))
     da_approvare = flusso.da_decidere(u, da_approvare)
-    voci = [{"valore": assenze.filter(stato=Assenza.APPROVATA, dal__lte=oggi, al__gte=oggi).count(),
-             "etichetta": "assenti oggi", "url": reverse("personale:assenze_calendario")},
+    assenti = assenze.filter(stato=Assenza.APPROVATA, dal__lte=oggi, al__gte=oggi).exclude(tipo__lavoro=True)
+    voci = [{"valore": assenti.count(), "etichetta": "assenti oggi", "url": reverse("personale:assenze_calendario")},
             {"valore": da_approvare.count(), "etichetta": "richieste da approvare",
              "url": reverse("personale:assenze_lista") + "?f_stato=richiesta"}]
     mio = Dipendente.objects.filter(utente=u, attivo=True).first()

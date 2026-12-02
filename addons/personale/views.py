@@ -99,7 +99,8 @@ class DipendenteView(ModelView):
         ("Anagrafica", [("nome", "cognome"), ("codice_fiscale", "utente"), ("email", "telefono")]),
         ("Chiosco", ["badge"]),
         ("Lavoro", [("reparto", "posizione"), ("ruolo", "responsabile"), ("tipo_contratto", "ore_settimanali"),
-                    ("data_assunzione", "data_cessazione"), ("giorni_ferie_annui", "ore_permesso_annue"), "attivo"]),
+                    "giorni_lavorati", ("data_assunzione", "data_cessazione"), ("giorni_ferie_annui", "ore_permesso_annue"),
+                    "attivo"]),
         ("Altro", ["@proprieta"]),
     ]
     company_field = "azienda"

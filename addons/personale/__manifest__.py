@@ -1,7 +1,7 @@
 {
     "name": "Personale",
     "summary": "Dipendenti e reparti, richieste di ferie e permessi con approvazione, saldi e calendario delle assenze",
-    "version": "1.6.2",
+    "version": "1.7.0",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Risorse umane",
     "depends": [],
@@ -40,5 +40,20 @@
     "settings": [
         {"chiave": "riporto_dal", "label": "Riporto del residuo dall'anno", "tipo": "intero", "default": 0, "per_azienda": True,
          "help": "Da quest'anno il residuo di ferie e permessi passa all'anno dopo (0 = mai). Mettilo all'anno da cui le assenze sono tutte registrate qui"},
+        {"chiave": "patrono_giorno", "label": "Santo patrono: giorno", "tipo": "scelta", "default": "0",
+         "per_azienda": True,
+         "scelte": [["0", "—"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"], ["7", "7"],
+                    ["8", "8"], ["9", "9"], ["10", "10"], ["11", "11"], ["12", "12"], ["13", "13"], ["14", "14"],
+                    ["15", "15"], ["16", "16"], ["17", "17"], ["18", "18"], ["19", "19"], ["20", "20"], ["21", "21"],
+                    ["22", "22"], ["23", "23"], ["24", "24"], ["25", "25"], ["26", "26"], ["27", "27"], ["28", "28"],
+                    ["29", "29"], ["30", "30"], ["31", "31"]],
+         "help": "Il giorno della festa del patrono del comune in cui si lavora: per saldi e presenze non è "
+                 "lavorativo"},
+        {"chiave": "patrono_mese", "label": "Santo patrono: mese", "tipo": "scelta", "default": "0",
+         "per_azienda": True,
+         "scelte": [["0", "Nessuno"], ["1", "gennaio"], ["2", "febbraio"], ["3", "marzo"], ["4", "aprile"],
+                    ["5", "maggio"], ["6", "giugno"], ["7", "luglio"], ["8", "agosto"], ["9", "settembre"],
+                    ["10", "ottobre"], ["11", "novembre"], ["12", "dicembre"]],
+         "help": "Con «Nessuno» (o senza giorno) non c'è un patrono"},
     ],
 }
