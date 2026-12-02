@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
+from core.dashboard import queryset
 from core.viste import registry
 
 from . import flusso, organigramma as org, saldi
@@ -36,14 +37,18 @@ def mie(request):
     if request.method == "POST" and form.is_valid():
         assenza = form.save()
         flusso.richiesta_inviata(assenza, request.user)
-        messages.success(request, f"Richiesta inviata: {assenza}." + (
-            "" if dipendente.approvatori() else " Nessun responsabile indicato: la vedrà l'ufficio del personale."))
+        avviso = ""
+        if not dipendente.approvatori():
+            avviso = " Nessun responsabile indicato: la vedrà l'ufficio del personale."
+        elif flusso.senza_approvatori(dipendente):
+            avviso = " Il tuo responsabile non può deciderla: la vedrà l'ufficio del personale."
+        messages.success(request, f"Richiesta inviata: {assenza}.{avviso}")
         return redirect("personale:mie")
     anno = timezone.localdate().year
+    da_approvare = flusso.da_decidere(request.user, queryset(request, Assenza).filter(stato=Assenza.RICHIESTA))
     return render(request, "personale/mie.html", {
         "dipendente": dipendente, "form": form, "saldo": saldi.saldo(dipendente, anno), "anno": anno,
-        "assenze": dipendente.assenze.select_related("tipo")[:30],
-        "da_approvare": Assenza.objects.filter(stato=Assenza.RICHIESTA, dipendente__responsabile=dipendente).count()})
+        "assenze": dipendente.assenze.select_related("tipo")[:30], "da_approvare": da_approvare.count()})
 
 
 @login_required

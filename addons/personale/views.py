@@ -215,8 +215,7 @@ class AssenzaView(ModelView):
         nomi = set()
         if obj.stato == Assenza.RICHIESTA and flusso.puo_decidere(request.user, obj):
             nomi |= {"approva", "rifiuta"}
-        if obj.stato in (Assenza.RICHIESTA, Assenza.APPROVATA) and (
-                obj.dipendente.utente_id == request.user.pk or flusso.gestore(request.user)):
+        if flusso.puo_annullare(request.user, obj):
             nomi.add("annulla")
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in nomi]
 
