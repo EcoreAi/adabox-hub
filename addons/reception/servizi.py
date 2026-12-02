@@ -20,8 +20,9 @@ def attese_oggi(azienda):
 
 
 def responsabili(azienda):
-    """Chi ha il livello «Responsabile» della Reception nell'azienda (può modificare le visite), esterni esclusi: riceve
-    l'arrivo dei visitatori che sul tablet non scelgono chi incontrano."""
+    """Chi sta in reception nell'azienda: può modificare le visite (livello «Lavoro» o «Responsabile»; non l'utente del
+    tablet, che ha «Solo chiosco»), esterni esclusi. Riceve l'arrivo dei visitatori che sul tablet non scelgono chi
+    incontrano."""
     return (get_user_model().objects.with_perm("reception.change_visita", include_superusers=False,
                                                backend="django.contrib.auth.backends.ModelBackend")
             .filter(profilo__aziende=azienda).exclude(profilo__esterno=True))
@@ -30,7 +31,7 @@ def responsabili(azienda):
 def entra(azienda, nome, societa="", ospite=None, motivo="", email="", telefono="", registrata_da=None, privacy=False):
     """Il visitatore si registra sul tablet: si usa la visita attesa di oggi con lo stesso nome (o email), altrimenti
     una nuova. `privacy`: ha accettato l'informativa (solo il tablet la mostra). Chi lo riceve è avvisato; senza chi lo
-    riceve, chi ha il livello Responsabile. `v.avvisati` dice chi ha ricevuto il messaggio: vuoto, nessuno."""
+    riceve, chi sta in reception (vedi responsabili). `v.avvisati` dice chi ha ricevuto il messaggio: vuoto, nessuno."""
     nome = " ".join(nome.split())
     attesa = attese_oggi(azienda).filter(Q(nome__iexact=nome) | (Q(email__iexact=email) if email else Q(pk=None))).first()
     v = attesa or Visita(azienda=azienda, nome=nome)
@@ -56,7 +57,7 @@ def segna_entrata(visita, utente=None):
 
 def _annuncia(v, autore, dal_tablet):
     """Chi lo riceve segue la visita e riceve il messaggio d'arrivo: per email e, se c'è Discuss, nella posta in arrivo.
-    Dal tablet, senza chi lo riceve, il messaggio va a chi ha il livello Responsabile (e a chi segue già la visita, per
+    Dal tablet, senza chi lo riceve, il messaggio va a chi sta in reception (e a chi segue già la visita, per
     esempio chi l'ha registrata). Dalla scheda, senza chi lo riceve, nessun avviso: l'entrata la segna la reception.
     [chi riceve il messaggio]"""
     testo = f"{v} è arrivato in reception" + (f" per: {v.motivo}" if v.motivo else "") + "."

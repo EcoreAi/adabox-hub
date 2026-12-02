@@ -69,6 +69,11 @@ class TimbraturaView(ModelView):
                 return dati
         return Form
 
+    def has_add_permission(self, request):
+        """Inserire a mano è correggere le presenze: solo chi corregge le timbrature. Il tablet del chiosco ha
+        add_timbratura per timbrare con badge o PIN, non per scrivere timbrature di altri a qualunque ora."""
+        return super().has_add_permission(request) and request.user.has_perm("personale.change_timbratura")
+
     def save_model(self, request, obj, form, change):
         obj.fonte, obj.inserita_da = "manuale", request.user
         super().save_model(request, obj, form, change)

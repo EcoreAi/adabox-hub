@@ -129,9 +129,8 @@ class RuoloForm(forms.ModelForm):
 
 def _livelli_dal_post(request, prefisso="livello_"):
     """{slug: livello} dai campi del modulo; vuoto = come il ruolo (o come la base)."""
-    ammessi = dict(ruoli.LIVELLI)
-    return {slug: request.POST[f"{prefisso}{slug}"] for slug, _ in ruoli.moduli_gestibili()
-            if request.POST.get(f"{prefisso}{slug}") in ammessi}
+    return {slug: request.POST[f"{prefisso}{slug}"] for slug, m in ruoli.moduli_gestibili()
+            if ruoli.ammesso(request.POST.get(f"{prefisso}{slug}"), m)}
 
 
 def invia_invito(utente):
@@ -165,6 +164,7 @@ def _righe_moduli(profilo, ruolo):
     for slug, m in ruoli.moduli_gestibili():
         del_ruolo = (ruolo.livelli.get(slug, ruolo.livello_base) if ruolo else None)
         righe.append({"slug": slug, "nome": m.name, "del_ruolo": del_ruolo, "del_ruolo_testo": ruoli.ETICHETTE.get(del_ruolo, "—"),
+                      "livelli": ruoli.livelli_del_modulo(m),
                       "eccezione": (profilo.eccezioni if profilo else {}).get(slug, ""),
                       "fuori": not dipartimenti.dentro(slug, consentite)})
     return righe
@@ -223,7 +223,7 @@ def scheda(request, pk=None):
     if isinstance(ruolo_scelto, int):
         ruolo_scelto = Ruolo.objects.filter(pk=ruolo_scelto).first()
     return render(request, "core/utenti/scheda.html", {
-        "form": form, "utente": utente, "profilo": profilo, "se_stesso": se_stesso, "livelli": ruoli.LIVELLI,
+        "form": form, "utente": utente, "profilo": profilo, "se_stesso": se_stesso, "livelli": list(ruoli.ETICHETTE.items()),
         "moduli": _righe_moduli(profilo, ruolo_scelto), "ruoli": Ruolo.objects.all(),
         "livelli_ruoli": {r.pk: {slug: r.livelli.get(slug, r.livello_base) for slug, _ in ruoli.moduli_gestibili()} for r in Ruolo.objects.all()},
         "due_fattori": DueFattori.objects.filter(utente=utente, attiva_dal__isnull=False).exists() if utente else False,
@@ -262,7 +262,7 @@ def livello(request, pk):
     utente = _utente(request, pk)
     slug, valore = request.POST.get("modulo", ""), request.POST.get("livello", "")
     moduli = dict(ruoli.moduli_gestibili(anche_spenti=True))
-    if slug not in moduli or (valore != "ruolo" and valore not in ruoli.ETICHETTE):
+    if slug not in moduli or (valore != "ruolo" and not ruoli.ammesso(valore, moduli[slug])):
         return HttpResponseBadRequest("modulo o livello non valido")
     profilo = crea_profilo(utente)
     if valore == "ruolo":
@@ -283,7 +283,7 @@ def _cella(utente, profilo, slug, manifest, consentite=dipartimenti.NESSUN_LIMIT
         if liv != ruoli.NESSUNO and not dipartimenti.dentro(slug, consentite, profilo.eccezioni):
             liv, fuori = ruoli.NESSUNO, True
     return {"slug": slug, "livello": liv, "testo": ruoli.ETICHETTE[liv], "eccezione": slug in profilo.eccezioni,
-            "con_ruolo": profilo.ruolo_id is not None, "livelli": ruoli.LIVELLI, "fuori": fuori}
+            "con_ruolo": profilo.ruolo_id is not None, "livelli": ruoli.livelli_del_modulo(manifest), "fuori": fuori}
 
 
 @login_required
@@ -330,8 +330,9 @@ def ruolo(request, pk=None):
             return redirect("core:ruolo", pk=r.pk)
     else:
         form = RuoloForm(instance=istanza, tecnico_ammesso=request.user.is_superuser)
-    righe = [{"slug": slug, "nome": m.name, "livello": (istanza.livelli.get(slug, "") if istanza else "")} for slug, m in ruoli.moduli_gestibili()]
-    return render(request, "core/utenti/ruolo.html", {"form": form, "ruolo": istanza, "moduli": righe, "livelli": ruoli.LIVELLI,
+    righe = [{"slug": slug, "nome": m.name, "livello": (istanza.livelli.get(slug, "") if istanza else ""),
+              "livelli": ruoli.livelli_del_modulo(m)} for slug, m in ruoli.moduli_gestibili()]
+    return render(request, "core/utenti/ruolo.html", {"form": form, "ruolo": istanza, "moduli": righe,
                                                        "utenti": istanza.profili.count() if istanza else 0})
 
 

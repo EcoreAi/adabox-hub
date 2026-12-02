@@ -12,7 +12,7 @@
   </div></section>
   <section class="ui-card is-revealed ui-section"><div class="ui-card-head"><div><div class="ui-card-title">Differenze per modulo</div><div class="ui-card-sub">Dove il ruolo non segue il livello base</div></div></div>
     <div class="ui-table-wrap"><table class="ui-table ut-moduli"><thead><tr><th>Modulo</th><th>Livello</th></tr></thead><tbody>
-      {% for m in moduli %}<tr><td>{{ m.nome }}</td><td><select class="ui-input ui-input-sm" name="livello_{{ m.slug }}" aria-label="Livello in {{ m.nome }}"><option value="">Come il livello base</option>{% for codice, nome in livelli %}<option value="{{ codice }}"{% if m.livello == codice %} selected{% endif %}>{{ nome }}</option>{% endfor %}</select></td></tr>{% endfor %}
+      {% for m in moduli %}<tr><td>{{ m.nome }}</td><td><select class="ui-input ui-input-sm" name="livello_{{ m.slug }}" aria-label="Livello in {{ m.nome }}"><option value="">Come il livello base</option>{% for codice, nome in m.livelli %}<option value="{{ codice }}"{% if m.livello == codice %} selected{% endif %}>{{ nome }}</option>{% endfor %}</select></td></tr>{% endfor %}
     </tbody></table></div></section>
   <div class="ut-salva"><button class="ui-btn ui-btn-primary" type="submit"><svg><use href="#icon-save"/></svg> Salva</button></div>
 </form>

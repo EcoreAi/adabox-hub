@@ -31,6 +31,7 @@ ETICHETTE = {ATTIVA: "Attiva", NON_ATTIVA: "Non attiva", IN_ARRIVO: "In arrivo",
 ALTRE = "Altre"
 SPIEGAZIONI = [("Nessuno", "Non vede l'app."), ("Lettura", "Consulta i dati, senza modificarli."),
                ("Lavoro", "Lavora nell'app: crea e modifica."), ("Responsabile", "Tutto, comprese approvazioni e configurazione dell'app.")]
+SPIEGAZIONE_CHIOSCO = ("Solo chiosco", "Per l'utente del tablet: solo la pagina del chiosco.")
 
 
 def _voce(slug, nome, riassunto, categoria, icona="", statica=""):
@@ -200,7 +201,8 @@ def scheda(request, slug):
     for u in get_user_model().objects.filter(is_active=True).exclude(profilo__esterno=True).select_related("profilo", "profilo__ruolo").prefetch_related("groups"):
         persone.append({"u": u, "ruolo": getattr(crea_profilo(u).ruolo, "nome", ""), "cella": _cella(u, crea_profilo(u), slug, manifest)})
     return render(request, "core/applicazione.html", {
-        "v": voce, "con_permessi": bool(manifest.groups), "righe_ruoli": righe_ruoli, "persone": persone, "livelli": ruoli.LIVELLI, "spiegazioni": SPIEGAZIONI,
+        "v": voce, "con_permessi": bool(manifest.groups), "righe_ruoli": righe_ruoli, "persone": persone, "livelli": ruoli.livelli_del_modulo(manifest),
+        "spiegazioni": [*SPIEGAZIONI[:1], *([SPIEGAZIONE_CHIOSCO] if ruoli.gruppi_chiosco(manifest) else []), *SPIEGAZIONI[1:]],
         "comune": Modulo.objects.filter(slug=slug, comune=True).exists(), "applicazione": manifest.application,
         "voci_menu": _voci_menu(slug, manifest, request.GET.get("ruolo")), "ruoli_menu": Ruolo.objects.all(),
         "ruolo_menu": request.GET.get("ruolo", ""),
@@ -213,10 +215,10 @@ def scheda(request, slug):
 @permission_required("core.change_ruolo", raise_exception=True)
 def ruolo(request, slug):
     """Il livello di un ruolo in quest'app: il segnale del ruolo lo applica subito a chi lo ha."""
-    voce, _ = _gestibile(slug)
+    voce, manifest = _gestibile(slug)
     valore = request.POST.get("livello", "")
     r = Ruolo.objects.filter(pk=request.POST.get("ruolo") if str(request.POST.get("ruolo", "")).isdigit() else None).first()
-    if r is None or (valore and valore not in ruoli.ETICHETTE):
+    if r is None or (valore and not ruoli.ammesso(valore, manifest)):
         return HttpResponseBadRequest("ruolo o livello non valido")
     if r.tecnico and not request.user.is_superuser:
         raise PermissionDenied
