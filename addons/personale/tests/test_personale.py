@@ -213,3 +213,17 @@ def test_posizioni_dai_ruoli_della_migrazione(db):
     mig.posizioni_dai_ruoli(registro, None)
     p = Posizione.objects.get(nome="Magazziniere")
     assert p.organico == 2 and p.dipendenti.count() == 2
+
+
+def test_calendario_mostra_l_assenza_in_tutti_i_giorni(client, superuser, scena):
+    a = Assenza.objects.create(azienda=scena["azienda"], dipendente=scena["mario"], tipo=scena["ferie"],
+                               dal=datetime.date(2026, 10, 5), al=datetime.date(2026, 10, 9), stato="approvata")
+    lunga = Assenza.objects.create(azienda=scena["azienda"], dipendente=scena["capo"], tipo=scena["malattia"],
+                                   dal=datetime.date(2026, 9, 14), al=datetime.date(2026, 10, 2), stato="approvata")
+    r = client.get("/personale/assenze/calendario/", {"mese": "2026-10"})
+    giorni = {g["data"]: [e["obj"].pk for e in g["eventi"]] for sett in r.context["settimane"] for g in sett}
+    assert [d.day for d, pk in giorni.items() if a.pk in pk] == [5, 6, 7, 8, 9]
+    assert [d for d, pk in giorni.items() if lunga.pk in pk] == [datetime.date(2026, 9, 28) + datetime.timedelta(days=i)
+                                                                  for i in range(5)]    # da inizio griglia al 2/10
+    settimana = client.get("/personale/assenze/calendario/", {"settimana": "2026-10-07"}).content.decode()
+    assert settimana.count(f'/personale/assenze/{a.pk}/"') == 5

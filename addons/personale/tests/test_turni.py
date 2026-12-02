@@ -46,3 +46,28 @@ def test_nel_profilo(client, s):
     AssegnazioneTurno.objects.create(azienda=s["azienda"], dipendente=s["mario"], data=datetime.date.today(), turno=s["notte"])
     client.force_login(s["u"])
     assert "I miei turni" in client.get("/personale/profilo/").content.decode()
+
+
+def test_tipo_di_turno_disattivato_resta_assegnato(client, s):
+    """Disattivare un tipo di turno non cancella i turni già assegnati quando si salva la settimana."""
+    m, notte = s["mario"], s["notte"]
+    AssegnazioneTurno.objects.create(azienda=s["azienda"], dipendente=m, data=LUN, turno=notte)
+    TurnoLavoro.objects.filter(pk=notte.pk).update(attivo=False)
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    html = client.get(f"/personale/turni/?settimana={LUN.isoformat()}").content.decode()
+    assert f'<option value="{notte.pk}" selected>Notte (non attivo)</option>' in html
+    assert html.count(f'<option value="{notte.pk}"') == 1                       # non si sceglie nelle altre caselle
+    martedi = LUN + datetime.timedelta(days=1)
+    client.post("/personale/turni/", {"settimana": LUN.isoformat(), f"t_{m.pk}_{LUN.isoformat()}": str(notte.pk),
+                                      f"t_{m.pk}_{martedi.isoformat()}": str(notte.pk)})
+    assert list(AssegnazioneTurno.objects.filter(dipendente=m).values_list("data", "turno")) == [(LUN, notte.pk)]
+    client.post("/personale/turni/", {"settimana": LUN.isoformat(), f"t_{m.pk}_{LUN.isoformat()}": ""})
+    assert not AssegnazioneTurno.objects.filter(dipendente=m).exists()   # «—» lo toglie
+
+
+def test_smart_working_non_e_un_conflitto_con_il_turno(s):
+    smart = TipoAssenza.objects.create(nome="Lavoro da casa", lavoro=True)
+    AssegnazioneTurno.objects.create(azienda=s["azienda"], dipendente=s["mario"], data=LUN, turno=s["lungo"])
+    Assenza.objects.create(azienda=s["azienda"], dipendente=s["mario"], tipo=smart, dal=LUN, al=LUN, stato=Assenza.APPROVATA)
+    _, righe = turni.settimana(s["azienda"], LUN, [s["mario"]])
+    assert righe[0]["celle"][0]["assenza"] and not righe[0]["celle"][0]["conflitto"]

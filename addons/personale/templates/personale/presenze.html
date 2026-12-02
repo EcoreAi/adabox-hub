@@ -13,7 +13,7 @@
       <td class="num">{{ r.lavorate|floatformat:"-2" }}</td><td class="num">{{ r.previste|floatformat:"-2" }}</td>
       <td class="num">{{ r.differenza|floatformat:"-2" }}</td><td class="num">{{ r.giorni_assenza }}</td>
       <td class="num">{% if r.anomalie %}<span class="ui-pill ui-pill-warn">{{ r.anomalie }}</span>{% else %}—{% endif %}</td></tr>
-    {% empty %}<tr><td colspan="6" class="ui-help">Nessun dipendente attivo.</td></tr>{% endfor %}</tbody>
+    {% empty %}<tr><td colspan="6" class="ui-help">Nessun dipendente in forza nel mese.</td></tr>{% endfor %}</tbody>
   </table></div>
 </div></section>
 {% if scelto %}

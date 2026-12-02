@@ -2,7 +2,11 @@
 approvate e le anomalie; il riepilogo del mese per il consulente del lavoro.
 
 Il PIN del chiosco si conserva come impronta HMAC con la chiave segreta dell'istanza (non la password: deve essere
-cercabile e unico per azienda); dopo troppi tentativi sbagliati il chiosco si ferma per qualche minuto."""
+cercabile e unico per azienda); dopo troppi tentativi sbagliati il chiosco si ferma per qualche minuto.
+
+Turni che passano la mezzanotte: un'entrata rimasta aperta a fine giornata si chiude con la timbratura che viene dopo,
+se è un'uscita entro TURNO_MASSIMO ore; le ore contano nel giorno dell'entrata e quell'uscita non è un'anomalia del
+giorno dopo."""
 import datetime
 import hashlib
 import hmac
@@ -10,6 +14,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from . import calendario_lavoro
@@ -17,6 +22,7 @@ from .models import Assenza, Dipendente, Timbratura
 
 TENTATIVI = 5
 BLOCCO_MINUTI = 5
+TURNO_MASSIMO = 14                    # ore: oltre, un'uscita non chiude più l'entrata rimasta aperta
 
 
 def impronta_pin(pin):
@@ -59,10 +65,16 @@ def ultima(dipendente):
     return dipendente.timbrature.order_by("-il").first()
 
 
+def _entro_un_turno(da, a):
+    return datetime.timedelta(0) <= a - da <= datetime.timedelta(hours=TURNO_MASSIMO)
+
+
 def prossimo_verso(dipendente):
-    """Uscita se l'ultima timbratura di oggi è un'entrata, altrimenti entrata."""
+    """Uscita se l'ultima timbratura è un'entrata di oggi, o di meno di TURNO_MASSIMO ore fa (il turno di notte),
+    altrimenti entrata."""
     u = ultima(dipendente)
-    if u and u.verso == Timbratura.ENTRATA and timezone.localtime(u.il).date() == timezone.localdate():
+    if u and u.verso == Timbratura.ENTRATA and (timezone.localtime(u.il).date() == timezone.localdate()
+                                                 or _entro_un_turno(u.il, timezone.now())):
         return Timbratura.USCITA
     return Timbratura.ENTRATA
 
@@ -76,46 +88,84 @@ def _ore(da, a):
     return Decimal((a - da).total_seconds() / 3600).quantize(Decimal("0.01"))
 
 
+def _timbrature_attorno(dipendente, dal, al):
+    """Le timbrature dal giorno prima di `dal` al giorno dopo `al`, in ordine: servono per i turni di notte."""
+    return list(dipendente.timbrature.filter(il__date__gte=dal - datetime.timedelta(days=1),
+                                             il__date__lte=al + datetime.timedelta(days=1)).order_by("il"))
+
+
+def _del_giorno(tutte, giorno):
+    """(l'ultima timbratura prima del giorno, quelle del giorno, la prima dopo) da un elenco in ordine di ora."""
+    prima, del_giorno, dopo = None, [], None
+    for t in tutte:
+        d = timezone.localtime(t.il).date()
+        if d < giorno:
+            prima = t
+        elif d == giorno:
+            del_giorno.append(t)
+        else:
+            dopo = t
+            break
+    return prima, del_giorno, dopo
+
+
+def _chiude(entrata, uscita):
+    """L'uscita chiude l'entrata rimasta aperta (anche del giorno prima): entro TURNO_MASSIMO ore."""
+    return (entrata is not None and uscita is not None and entrata.verso == Timbratura.ENTRATA
+            and uscita.verso == Timbratura.USCITA and _entro_un_turno(entrata.il, uscita.il))
+
+
 def giornata(dipendente, giorno, timbrature=None, assenze=None):
-    """{giorno, lavorate, previste, assenza, ore_assenza, differenza, anomalia, timbrature}"""
+    """{giorno, lavorativo, lavorate, previste, assenza, assente, ore_assenza, differenza, anomalia, timbrature}.
+    `timbrature`: in ordine di ora, quelle del giorno e attorno (vedi _timbrature_attorno); `assenze`: quelle approvate
+    del giorno. Un tipo di assenza che è lavoro (smart working) non toglie ore previste e non rende il giorno assente."""
     if timbrature is None:
-        timbrature = list(dipendente.timbrature.filter(il__date=giorno).order_by("il"))
+        timbrature = _timbrature_attorno(dipendente, giorno, giorno)
     if assenze is None:
         assenze = list(dipendente.assenze.filter(stato=Assenza.APPROVATA, dal__lte=giorno, al__gte=giorno).select_related("tipo"))
+    prima, del_giorno, dopo = _del_giorno(timbrature, giorno)
+    da_contare = del_giorno
+    if del_giorno and _chiude(prima, del_giorno[0]):
+        da_contare = del_giorno[1:]                     # chiude il turno di notte cominciato ieri: lì contano le ore
     lavorate, aperta, anomalie = Decimal(0), None, []
-    for t in sorted(timbrature, key=lambda t: t.il):
+    for t in da_contare:
         if t.verso == Timbratura.ENTRATA:
             if aperta is not None:
                 anomalie.append("due entrate di seguito")
-            aperta = t.il
+            aperta = t
         else:
             if aperta is None:
                 anomalie.append("uscita senza entrata")
             else:
-                lavorate += _ore(aperta, t.il)
+                lavorate += _ore(aperta.il, t.il)
                 aperta = None
-    if aperta is not None and giorno < timezone.localdate():
-        anomalie.append("manca l'uscita")
+    if aperta is not None:
+        if _chiude(aperta, dopo):                       # turno che passa la mezzanotte
+            lavorate += _ore(aperta.il, dopo.il)
+        elif giorno < timezone.localdate() and not _entro_un_turno(aperta.il, timezone.now()):
+            anomalie.append("manca l'uscita")
     lavorativo = calendario_lavoro.lavorativo(giorno)
     previste = dipendente.ore_al_giorno if lavorativo else Decimal(0)
     ore_assenza = Decimal(0)
-    nomi = []
+    nomi, assente = [], False
     for a in assenze:
         nomi.append(str(a.tipo))
-        ore_assenza += a.ore if a.ore else previste
+        if not a.tipo.lavoro:
+            assente = True
+            ore_assenza += a.ore if a.ore else previste
     previste_nette = max(previste - ore_assenza, Decimal(0))
-    if lavorativo and not timbrature and not assenze and giorno < timezone.localdate():
+    if lavorativo and not del_giorno and not assente and giorno < timezone.localdate():
         anomalie.append("nessuna timbratura")
     return {"giorno": giorno, "lavorativo": lavorativo, "lavorate": lavorate, "previste": previste_nette.quantize(Decimal("0.01")),
-            "assenza": ", ".join(nomi), "ore_assenza": ore_assenza.quantize(Decimal("0.01")),
+            "assenza": ", ".join(nomi), "assente": assente, "ore_assenza": ore_assenza.quantize(Decimal("0.01")),
             "differenza": (lavorate - previste_nette).quantize(Decimal("0.01")), "anomalia": "; ".join(anomalie),
-            "timbrature": timbrature}
+            "timbrature": del_giorno}
 
 
 def mese(dipendente, anno, numero):
     primo = datetime.date(anno, numero, 1)
     ultimo = (primo + datetime.timedelta(days=32)).replace(day=1) - datetime.timedelta(days=1)
-    tutte = list(dipendente.timbrature.filter(il__date__gte=primo, il__date__lte=ultimo))
+    tutte = _timbrature_attorno(dipendente, primo, ultimo)
     assenze = list(dipendente.assenze.filter(stato=Assenza.APPROVATA, dal__lte=ultimo, al__gte=primo).select_related("tipo"))
     giorni = []
     d = primo
@@ -123,22 +173,35 @@ def mese(dipendente, anno, numero):
         if d < dipendente.data_assunzione or (dipendente.data_cessazione and d > dipendente.data_cessazione):
             d += datetime.timedelta(days=1)
             continue
-        giorni.append(giornata(dipendente, d, [t for t in tutte if timezone.localtime(t.il).date() == d],
-                               [a for a in assenze if a.dal <= d <= a.al]))
+        giorni.append(giornata(dipendente, d, tutte, [a for a in assenze if a.dal <= d <= a.al]))
         d += datetime.timedelta(days=1)
     return giorni
 
 
+def in_forza(azienda, primo, ultimo):
+    """I dipendenti in forza tra `primo` e `ultimo`: assunti entro la fine e non cessati prima dell'inizio, attivi o no
+    oggi. Chi è disattivato senza «Cessato il» conta solo se nel periodo ha timbrature o assenze approvate."""
+    timbrature = Timbratura.objects.filter(dipendente=OuterRef("pk"), il__date__gte=primo, il__date__lte=ultimo)
+    assenze = Assenza.objects.filter(dipendente=OuterRef("pk"), stato=Assenza.APPROVATA, dal__lte=ultimo, al__gte=primo)
+    return (Dipendente.objects.filter(azienda=azienda, data_assunzione__lte=ultimo)
+            .annotate(ha_timbrature=Exists(timbrature), ha_assenze=Exists(assenze))
+            .filter(Q(data_cessazione__gte=primo) | Q(data_cessazione__isnull=True, attivo=True)
+                    | Q(data_cessazione__isnull=True, ha_timbrature=True) | Q(data_cessazione__isnull=True, ha_assenze=True)))
+
+
 def riepilogo(azienda, anno, numero):
-    """[{dipendente, lavorate, previste, differenza, giorni_assenza, anomalie, giorni}] dei dipendenti attivi."""
+    """[{dipendente, lavorate, previste, differenza, giorni_assenza, anomalie, giorni}] dei dipendenti in forza nel
+    mese (vedi in_forza), anche se oggi la loro scheda non è più attiva."""
+    primo = datetime.date(anno, numero, 1)
+    ultimo = (primo + datetime.timedelta(days=32)).replace(day=1) - datetime.timedelta(days=1)
     righe = []
-    for dip in Dipendente.objects.filter(azienda=azienda, attivo=True).order_by("cognome", "nome"):
+    for dip in in_forza(azienda, primo, ultimo).order_by("cognome", "nome"):
         giorni = mese(dip, anno, numero)
         righe.append({"dipendente": dip, "giorni": giorni,
                       "lavorate": sum((g["lavorate"] for g in giorni), Decimal(0)),
                       "previste": sum((g["previste"] for g in giorni), Decimal(0)),
                       "differenza": sum((g["differenza"] for g in giorni), Decimal(0)),
-                      "giorni_assenza": sum(1 for g in giorni if g["assenza"]),
+                      "giorni_assenza": sum(1 for g in giorni if g["assente"]),
                       "anomalie": sum(1 for g in giorni if g["anomalia"])})
     return righe
 

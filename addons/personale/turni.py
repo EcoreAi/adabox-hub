@@ -1,4 +1,5 @@
-"""Turni: la settimana per persona, con le assenze approvate e le ore rispetto al contratto; copia dalla settimana prima."""
+"""Turni: la settimana per persona, con le assenze approvate e le ore rispetto al contratto; copia dalla settimana prima.
+Si assegnano solo i tipi di turno attivi; quelli spenti già assegnati restano e si vedono nella loro casella."""
 import datetime
 from decimal import Decimal
 
@@ -38,7 +39,9 @@ def settimana(azienda, inizio, dipendenti):
         for g in giorni:
             a = assegnati.get((d.pk, g))
             ore += a.turno.ore if a else 0
-            celle.append({"data": g, "assegnato": a, "assenza": assenze.get((d.pk, g)), "conflitto": bool(a and assenze.get((d.pk, g)))})
+            assenza = assenze.get((d.pk, g))
+            celle.append({"data": g, "assegnato": a, "assenza": assenza,
+                          "conflitto": bool(a and assenza and not assenza.tipo.lavoro)})     # lo smart working è lavoro
         righe.append({"d": d, "celle": celle, "ore": ore.quantize(Decimal("0.1")), "contratto": d.ore_settimanali,
                       "oltre": ore > d.ore_settimanali})
     return giorni, righe
@@ -68,6 +71,8 @@ def griglia(request):
 
 @transaction.atomic
 def salva(request, inizio, dipendenti, turni):
+    """«—» toglie il turno, un tipo attivo lo assegna; un altro valore (il tipo non più attivo già assegnato in quella
+    casella) lascia l'assegnazione com'è."""
     per_pk = {str(t.pk): t for t in turni}
     for d in dipendenti:
         for i in range(7):
@@ -77,7 +82,7 @@ def salva(request, inizio, dipendenti, turni):
                 continue
             if valore in per_pk:
                 AssegnazioneTurno.objects.update_or_create(dipendente=d, data=g, defaults={"azienda": d.azienda, "turno": per_pk[valore]})
-            else:
+            elif valore == "":
                 AssegnazioneTurno.objects.filter(dipendente=d, data=g).delete()
 
 
