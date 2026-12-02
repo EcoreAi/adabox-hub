@@ -1,11 +1,11 @@
 {
     "name": "Cassa",
     "summary": "Casse e piccola cassa: entrate e uscite in contanti, chiusura con il contato e la differenza, incassi e rimborsi in contanti già dentro",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Contabilità",
     "depends": ["fatturazione"],
-    "min_core": "1.0",
+    "min_core": "1.23",
     "application": True,
     "misure": "cassa.misure",
     "icon": "cassa/icon.svg",
