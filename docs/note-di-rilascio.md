@@ -5,6 +5,17 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-02
 
+- **Dettagli di Magazzino, Progetti e Commesse** — Magazzino 1.15.5 (migrazioni `magazzino.0015_aiuto_ubicazione_predefinita`,
+  solo un testo di aiuto, e `magazzino.0016_ripartizione_fissato_prima`), Progetti 1.2.5, Commesse 1.1.5.
+  `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano template).
+  - **Magazzino**: la tracciabilità del lotto distingue ricevimenti, consegne e resi e apre il documento giusto; un
+    solo magazzino predefinito; «Annullata» nel kanban delle consegne; il CSV del valore non va in errore senza la
+    Fatturazione; il perimetro di un inventario si sceglie alla creazione; nelle tappe di un viaggio solo consegne da
+    caricare; «Annulla la ripartizione» riporta il costo dei carichi com'era; tolta la casella «con scadenza» del
+    tracciamento, che non faceva nulla.
+  - **Progetti**: «Segna come completato» al posto di «Completato», solo sui compiti aperti.
+  - **Commesse**: il Portafoglio avvisa quando si ferma a 150 progetti.
+
 - **Avvisi e date di Commesse, Progetti, Timesheet e Capacità** — Kernel 1.23.1, Commesse 1.1.4, Progetti 1.2.4,
   Timesheet 1.1.5, Capacità e consegne 1.0.4 (`min_core` 1.21). Nessuna migrazione; `modulo aggiorna --tutti`, poi
   riavvio di gunicorn (cambia il kernel).
