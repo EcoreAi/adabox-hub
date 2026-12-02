@@ -30,6 +30,23 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     più chi può creare le fatture); la pagina vuole tutti e due, «Responsabile» delle Note spese e poter creare le
     fatture, perché mostra le spese di tutti i dipendenti.
 
+- **Parco auto, chi vede quali veicoli** — Parco auto 1.1.0 (migrazione `flotta.0002_vedi_tutti_veicoli`, con il
+  permesso nuovo «Vede tutti i veicoli e i loro costi, non solo i propri»). `modulo aggiorna --tutti` (applica la
+  migrazione e dà il permesso al gruppo «Parco auto / Responsabile»), poi ricaricare gunicorn (cambiano viste e
+  template). Prima di aggiornare conviene controllare che chi guida abbia una scheda in Personale con il suo utente in
+  «Utente» e che quella scheda sia in «Assegnato a» del suo veicolo: altrimenti, dopo, il veicolo non lo vede più.
+  - Con «Sola lettura» e «Lavoro» si vedono solo i veicoli assegnati alla propria scheda di Personale e quelli senza
+    «Assegnato a», con i loro costi: nelle liste Veicoli e Costi, nelle schede (le altre non si aprono), nella vista
+    «Pivot», nelle esportazioni, nelle scadenze di «Il mio riepilogo», nella riga «Veicoli assegnati:» della scheda di
+    un dipendente, con Ada e con la API. Chi non ha una scheda collegata al suo utente vede solo i veicoli senza
+    «Assegnato a». Il livello «Responsabile» vede tutto, come prima.
+  - Con «Lavoro» i costi si registrano solo su quei veicoli: nel form «Veicolo» propone solo quelli e «Chi» solo la
+    propria scheda, e il form rifiuta un altro veicolo o un'altra persona, anche da Ada, dalla API e
+    dall'importazione. Nella lista dei costi, con «Sola lettura» e «Lavoro», il filtro per veicolo diventa «Targa»,
+    con le targhe dei costi che si vedono.
+  - La sezione «Costi del …» della scheda del veicolo mostra «Canoni» e «Totale» solo a chi vede i contratti; agli
+    altri le sole «Spese».
+
 - **Dati di Personale e Note spese** — Kernel 1.23.3, Personale 1.6.0 (migrazione `personale.0007_tipo_lavoro`),
   Note spese 1.1.3, Assistente AI 1.73.2 (`min_core` 1.23 per Personale e Note spese). `modulo aggiorna --tutti`, poi
   riavvio di gunicorn (cambia il kernel).
