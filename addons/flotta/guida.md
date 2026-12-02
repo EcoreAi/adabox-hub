@@ -53,12 +53,12 @@ Nella stessa azienda due veicoli non possono avere la stessa targa. In «Assegna
 in cui lavori, anche quelli non più attivi. Quando con «Modifica» cambi «Assegnato a» o «Chilometri», il cambio resta
 tra i messaggi del veicolo: così sai chi l'ha avuto e quando.
 
-Per caricare tanti veicoli insieme usa «Dati», «Importa da CSV o Excel…». Nel file servono anche il possesso e i
-chilometri, e una colonna da collegare a «In uso» con «Sì»: senza, i veicoli nuovi arrivano non in uso e le loro
-scadenze non compaiono nel riepilogo. Con «Aggiorna i record esistenti con lo stesso targa» una riga con una targa già
-presente aggiorna quel veicolo invece di crearne uno nuovo. Scrivi le targhe come le mostra AdaBox, senza spazi e in
-maiuscolo, e ognuna una volta sola: «AB 123 CD» non viene riconosciuta come AB123CD e, come due righe con la stessa
-targa, fa fermare l'importazione con un errore anche se la «Prova a secco» è riuscita. In quel caso non si salva nulla.
+Per caricare tanti veicoli insieme usa «Dati», «Importa da CSV o Excel…». Ciò che il file non dice prende i valori
+di partenza, come nel form: un veicolo nuovo senza le colonne «In uso», «Possesso» e «Chilometri» è in uso, di
+proprietà e a 0 km. Con «Aggiorna i record esistenti con lo stesso targa» una riga con una targa già presente aggiorna
+quel veicolo invece di crearne uno nuovo; anche qui spazi e minuscole non contano, «AB 123 CD» è AB123CD. Senza quella
+spunta una targa già presente è un errore, e lo è anche una targa che compare in due righe del file: la «Prova a secco»
+li elenca con il numero della riga, e finché ci sono errori non si salva nulla.
 
 ### Tenere aggiornate le scadenze {permesso: flotta.change_veicolo}
 
