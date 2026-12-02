@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from assistenza.models import Contratto, DatiTicket, Supporto
@@ -90,13 +90,17 @@ def _avvisa_monte(contratto):
     soglia = max((s for s in SOGLIE_MONTE if stato["percentuale"] >= s), default=0)
     if soglia <= contratto.monte_avvisato:
         return
-    Contratto.objects.filter(pk=contratto.pk).update(monte_avvisato=soglia)
-    supporti = Supporto.objects.filter(contratto=contratto).select_related("responsabile", "progetto__responsabile")
+    # i supporti che usano questo contratto: scritto, o vuoto quando vale quello del cliente (contratto_valido)
+    candidati = (Supporto.objects.filter(Q(contratto=contratto) | Q(contratto__isnull=True, progetto__cliente=contratto.cliente))
+                 .select_related("responsabile", "progetto__responsabile", "progetto__cliente", "contratto"))
+    supporti = [s for s in candidati if s.contratto_id == contratto.pk or s.contratto_valido() == contratto]
     indirizzi = {u.email for s in supporti for u in (s.responsabile, s.progetto.responsabile) if u and u.email}
-    if indirizzi:
-        modelli_email.messaggio("commesse.monte_ore", contratto.azienda, {
-            "contratto": str(contratto), "soglia": soglia, "usate": stato["usate"], "incluse": stato["incluse"]},
-            sorted(indirizzi)).send(fail_silently=True)
+    if not indirizzi:
+        return                                  # la soglia resta da avvisare: arriverà quando c'è a chi mandarla
+    Contratto.objects.filter(pk=contratto.pk).update(monte_avvisato=soglia)
+    modelli_email.messaggio("commesse.monte_ore", contratto.azienda, {
+        "contratto": str(contratto), "soglia": soglia, "usate": stato["usate"], "incluse": stato["incluse"]},
+        sorted(indirizzi)).send(fail_silently=True)
 
 
 # ---------- ore sui ticket

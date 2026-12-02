@@ -292,3 +292,18 @@ def test_sola_lettura_non_vede_i_costi_orari(db):
     assert "commesse.view_costoorario" not in m.groups["Commesse / Lettura"]
     assert "commesse.view_condizioni" in m.groups["Commesse / Lettura"]
     assert "commesse.add_oreticket" not in m.groups["Commesse / Utente"]         # non serviva: le ore le registra il Timesheet
+
+
+def test_l_avviso_sul_monte_ore_arriva_anche_con_il_contratto_del_cliente(scena):
+    """I destinatari si cercavano solo tra i supporti con il contratto scritto: con «Contratto» vuoto (vale quello del
+    cliente) le ore si scalavano ma l'email non partiva. E la soglia si segnava come avvisata anche senza destinatari,
+    quindi l'avviso non arrivava più nemmeno dopo."""
+    contratto = _contratto(scena, 10)
+    t = _ticket(scena)
+    operazioni.registra_su_ticket(t, scena["anna"], D(8), data=GIORNO)            # 80%, ancora nessun supporto
+    contratto.refresh_from_db()
+    assert contratto.monte_avvisato == 0 and not [m for m in mail.outbox if "Monte ore" in m.subject]
+    Supporto.objects.create(azienda=scena["azienda"], progetto=scena["progetto"])   # «Contratto» vuoto
+    operazioni.registra_su_ticket(t, scena["anna"], D("0.5"), data=GIORNO)
+    avvisi = [m for m in mail.outbox if "Monte ore" in m.subject]
+    assert len(avvisi) == 1 and avvisi[0].to == ["capo@example.com"]
