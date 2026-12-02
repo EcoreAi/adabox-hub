@@ -202,3 +202,25 @@ def test_la_migrazione_ritrova_le_estinzioni_gia_create():
     migrazione.segna_le_estinzioni(registro, None)
     rata.refresh_from_db()
     assert rata.estinzione and not normale.rate.filter(estinzione=True).exists()
+
+
+@pytest.mark.django_db
+def test_paga_ed_estinzione_dall_api_non_dicono_fatto(client):
+    """«Paga» e «Estinzione anticipata» portano alla pagina dove si completano: la API rispondeva 302, come se la rata
+    fosse pagata. Ora 409 con la pagina; il browser ci va come prima."""
+    from core.models import TokenApi
+    f = _f()
+    rata = f.rate.order_by("numero").first()
+    root = User.objects.create_superuser("root", "r@x.it", "x")
+    root.profilo.aziende.set([f.azienda])
+    _, chiaro = TokenApi.genera(root, "t")
+    r = client.post(f"/api/v1/finanziamenti/rate/{rata.pk}/azioni/paga/", HTTP_AUTHORIZATION=f"Bearer {chiaro}")
+    assert r.status_code == 409 and f"/finanziamenti/rate/{rata.pk}/paga/" in r.json()["detail"]
+    assert f"«Rata 1 di {f}»" in r.json()["detail"]
+    r = client.post(f"/api/v1/finanziamenti/finanziamenti/{f.pk}/azioni/estingui/",
+                    HTTP_AUTHORIZATION=f"Bearer {chiaro}")
+    assert r.status_code == 409 and f"/finanziamenti/finanziamenti/{f.pk}/estingui/" in r.json()["detail"]
+    rata.refresh_from_db()
+    assert not rata.pagata and not f.rate.filter(estinzione=True).exists()
+    client.force_login(root)
+    assert client.post(f"/finanziamenti/rate/{rata.pk}/bottone/paga/").url == f"/finanziamenti/rate/{rata.pk}/paga/"

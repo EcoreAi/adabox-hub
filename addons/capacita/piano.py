@@ -59,14 +59,17 @@ class Voce:
 
 
 class Calendario:
-    """Le ore utili di ogni persona in ogni giorno, tolte festività e assenze approvate."""
+    """Le ore utili di ogni persona in ogni giorno, tolte festività e assenze approvate. Un'assenza di un tipo che è
+    lavoro (smart working, trasferta) non toglie niente: è un giorno di lavoro con le sue ore."""
 
     def __init__(self, azienda):
         self.schede = {c.utente_id: c for c in Capacita.objects.filter(azienda=azienda)}
         self.assenti, self.permessi = defaultdict(set), defaultdict(Decimal)
         if apps.is_installed("personale"):
             from personale.models import Assenza
-            for a in Assenza.objects.filter(azienda=azienda, stato=Assenza.APPROVATA).exclude(dipendente__utente=None).select_related("dipendente"):
+            assenze = (Assenza.objects.filter(azienda=azienda, stato=Assenza.APPROVATA, tipo__lavoro=False)
+                       .exclude(dipendente__utente=None).select_related("dipendente"))
+            for a in assenze:
                 utente = a.dipendente.utente_id
                 if a.ore:
                     self.permessi[utente, a.dal] += a.ore

@@ -2,6 +2,7 @@ from django.apps import apps
 from django.core.exceptions import ValidationError
 
 from core.viste import Inline, ModelView, register, schede
+from core.viste.azioni import da_completare
 
 from . import operazioni
 from .models import Consegna, Magazzino, Movimento, Ricevimento, RigaConsegna, RigaRicevimento, Ubicazione
@@ -91,10 +92,11 @@ def _bottone(request, funzione, obj, messaggio):
 
 
 def _leggi(obj, tipo):
-    from django.shortcuts import redirect
     if obj.stato not in obj.APERTI:
         return "Il documento non è più da evadere."
-    return redirect("magazzino:lettura_documento", tipo=tipo, pk=obj.pk)
+    titolo = f"Ricevimento da {obj.fornitore}" if tipo == "ricevimento" else f"Consegna a {obj.cliente}"
+    return da_completare(f"I codici si leggono dalla pagina «{titolo}», con il telefono o un lettore: il documento "
+                         "resta com'è.", "magazzino:lettura_documento", tipo=tipo, pk=obj.pk)
 
 
 @register
@@ -188,8 +190,13 @@ class ConsegnaView(ModelView):
     reso.permission = "magazzino.add_reso"
 
     def preleva(self, request, obj):
-        from django.shortcuts import redirect
-        return redirect("magazzino:prelievo", pk=obj.pk)
+        pagina = f"dalla pagina «Prelievo per {obj.cliente}»"
+        if obj.stato in Consegna.APERTI:
+            testo = (f"Il prelievo si fa {pagina}, con i pezzi prelevati e i colli, e si conferma con «Conferma: "
+                     "merce pronta»")
+        else:
+            testo = f"Lista di prelievo e distinta colli si stampano {pagina}"
+        return da_completare(f"{testo}: la consegna resta com'è.", "magazzino:prelievo", pk=obj.pk)
     preleva.short_description = "Prelievo e colli"
     preleva.ai = False
 
@@ -326,8 +333,9 @@ class InventarioView(ModelView):
         return super().get_buttons(request, obj) if obj.stato == obj.CONTA else []
 
     def conta(self, request, obj):
-        from django.shortcuts import redirect
-        return redirect("magazzino:inventario_conta", pk=obj.pk)
+        return da_completare(f"La conta si scrive dalla pagina dell'inventario «{obj}», con «Salva il contato» e poi "
+                             "«Approva e rettifica»: l'inventario resta com'è.", "magazzino:inventario_conta",
+                             pk=obj.pk)
     conta.short_description = "Conta"
     conta.ai = False
 

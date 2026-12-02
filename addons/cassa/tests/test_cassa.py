@@ -186,3 +186,19 @@ def test_ada_legge_il_saldo_delle_casse(s):
     r = misure.calcola("cassa.saldo", richiesta_di(User.objects.create_superuser("root", "r@x.it", "x"), s["azienda"]))
     assert r["valore"] == 120.0
     assert [(g["gruppo"], g["valore"]) for g in r["gruppi"]] == [("Cassa sede", 100.0), ("Piccola cassa", 20.0)]
+
+
+def test_chiudi_la_cassa_dall_api_non_dice_fatto(client, s):
+    """«Chiudi la cassa» porta alla pagina dove si chiude: la API rispondeva 302, come se fosse andata. Ora 409 con la
+    pagina; il browser ci va come prima."""
+    from core.models import TokenApi
+    c = s["cassa"]
+    root = User.objects.create_superuser("root", "r@x.it", "x")
+    root.profilo.aziende.set([s["azienda"]])
+    _, chiaro = TokenApi.genera(root, "t")
+    r = client.post(f"/api/v1/cassa/casse/{c.pk}/azioni/chiudi/", HTTP_AUTHORIZATION=f"Bearer {chiaro}")
+    assert r.status_code == 409
+    assert "«Chiudi la cassa»" in r.json()["detail"] and f"/cassa/casse/{c.pk}/chiudi/" in r.json()["detail"]
+    assert not ChiusuraCassa.objects.exists()
+    client.force_login(root)
+    assert client.post(f"/cassa/casse/{c.pk}/bottone/chiudi/").url == f"/cassa/casse/{c.pk}/chiudi/"
