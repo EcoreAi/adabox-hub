@@ -72,8 +72,8 @@ Progetti (progetti attivi, compiti aperti, in ritardo e tuoi) e il grafico «Com
 2. Trascina la scheda nella colonna della nuova fase, per esempio da «Da fare» a «In corso». Compare l'avviso
    «Spostata in…»: se vuoi, aggiungi una nota. Dal telefono apri il compito, premi «Modifica», cambia la «Fase» e premi
    «Salva».
-3. Quando hai finito, trascinalo in «Fatto» oppure, nella scheda del compito, premi «Completato». Il compito prende la
-   data in «Completato il» e conta nella percentuale del progetto, della milestone e dello sprint.
+3. Quando hai finito, trascinalo in «Fatto» oppure, nella scheda del compito, premi «Segna come completato». Il compito
+   prende la data in «Completato il» e conta nella percentuale del progetto, della milestone e dello sprint.
 4. Se il compito è bloccato da altri non ancora completati, non si completa: il messaggio dice quali vanno finiti prima.
 
 Riportare un compito in una fase precedente lo riapre e toglie «Completato il». Le modifiche a fase, scadenza,
@@ -138,8 +138,8 @@ In [Fasi](url:progetti:fasi_lista) decidi le colonne del kanban dei compiti. All
 
 - «Nome»;
 - «Ordine»: la posizione nel kanban, dal numero più piccolo; un compito nuovo parte dalla prima fase;
-- «Compito completato»: un compito che entra in questa fase è completato. Il pulsante «Completato» porta il compito
-  nella prima fase con questa spunta. Nel kanban la colonna è verde e parte ripiegata.
+- «Compito completato»: un compito che entra in questa fase è completato. Il pulsante «Segna come completato» porta il
+  compito nella prima fase con questa spunta. Nel kanban la colonna è verde e parte ripiegata.
 
 Le fasi valgono per tutte le aziende. Una fase che ha dei compiti non si elimina: prima sposta i compiti in un'altra.
 
