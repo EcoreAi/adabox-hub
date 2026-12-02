@@ -10,7 +10,14 @@ from core.mixins import AziendaMixin
 from core.storage import StoragePrivato
 
 
+def euro(valore):
+    """Un importo alla italiana, per messaggi ed errori: 1.234,50 €."""
+    from core.viste.gruppi import numero
+    return f"{numero(valore)} €"
+
+
 class CategoriaSpesa(models.Model):
+    SCELTA_SOLO_ATTIVI = "attiva"           # nelle righe si scelgono solo le attive; una riga tiene la sua (core.viste.base)
     nome = models.CharField("nome", max_length=80, unique=True)
     limite = models.DecimalField("limite per spesa (€)", max_digits=10, decimal_places=2, null=True, blank=True,
                                  help_text="vuoto: nessun limite")
@@ -28,6 +35,13 @@ class CategoriaSpesa(models.Model):
     def __str__(self):
         return self.nome
 
+    def clean(self):
+        if self.chilometrica and not (self.tariffa_km and self.tariffa_km > 0):
+            raise ValidationError({"tariffa_km": "Indica la tariffa al km: senza, le spese di questa categoria valgono 0 €."})
+
+    def importo_km(self, km):
+        return (Decimal(km) * self.tariffa_km).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
 
 class NotaSpese(AziendaMixin):
     BOZZA, INVIATA, APPROVATA, RIFIUTATA, RIMBORSATA = "bozza", "inviata", "approvata", "rifiutata", "rimborsata"
@@ -44,6 +58,8 @@ class NotaSpese(AziendaMixin):
                                   related_name="+", verbose_name="decisa da", editable=False)
     nota_decisione = models.CharField("nota", max_length=250, blank=True, editable=False)
     rimborsata_il = models.DateField("rimborsata il", null=True, blank=True, editable=False)
+    # quando il rimborso è stato registrato: «Rimborsata il» può essere una data passata (quella del movimento) o futura
+    rimborso_registrato_il = models.DateTimeField("rimborso registrato il", null=True, blank=True, editable=False)
     note = models.TextField("note", blank=True)
 
     class Meta(AziendaMixin.Meta):
@@ -95,16 +111,34 @@ class RigaSpesa(models.Model):
         if self.categoria_id and self.categoria.chilometrica:
             if not self.km or self.km <= 0:
                 errori["km"] = "Indica i chilometri."
-        elif self.importo is None or self.importo <= 0:
-            errori["importo"] = "Indica l'importo."
-        elif self.categoria_id and self.categoria.limite and self.importo > self.categoria.limite:
-            errori["importo"] = f"Oltre il limite di {self.categoria.limite} € per {self.categoria}."
+            elif not self.categoria.tariffa_km or self.categoria.tariffa_km <= 0:
+                errori["categoria"] = (f"«{self.categoria}» non ha la tariffa al km: chiedi a chi gestisce le categorie "
+                                       "di scriverla.")
+            elif self.importo is not None and self.importo != self.categoria.importo_km(self.km) \
+                    and self.importo != self._importo_salvato():
+                # l'importo lo calcola AdaBox: uno scritto a mano diverso non si sovrascrive in silenzio
+                errori["importo"] = (f"Nel rimborso chilometrico l'importo è km × tariffa "
+                                     f"({euro(self.categoria.importo_km(self.km))}): lascia vuoto il campo.")
+        else:
+            if self.km:
+                errori["km"] = "I km contano solo nelle categorie di rimborso chilometrico: lascia vuoto il campo."
+            if self.importo is None or self.importo <= 0:
+                errori["importo"] = "Indica l'importo."
+            elif self.categoria_id and self.categoria.limite and self.importo > self.categoria.limite:
+                errori["importo"] = f"Oltre il limite di {euro(self.categoria.limite)} per {self.categoria}."
         if self.data and self.data > timezone.localdate():
             errori["data"] = "La data è nel futuro."
         if errori:
             raise ValidationError(errori)
 
+    def _importo_salvato(self):
+        """L'importo che la riga ha nel database: correggendo i km di una riga già salvata, l'importo di prima (rimasto
+        nel form) si ricalcola senza errore."""
+        if self.pk is None:
+            return None
+        return RigaSpesa.objects.filter(pk=self.pk).values_list("importo", flat=True).first()
+
     def save(self, *args, **kwargs):
         if self.categoria.chilometrica and self.km:
-            self.importo = (self.km * self.categoria.tariffa_km).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            self.importo = self.categoria.importo_km(self.km)
         super().save(*args, **kwargs)
