@@ -790,7 +790,7 @@ deploy/flotta.py elimina rossi --conferma rossi
 | `modulo lista` | moduli su disco e installati, versioni, stato |
 | `modulo verifica <cartella>` | valida il manifest |
 | `modulo installa <slug>... [--demo] [--riavvia] [--si]` | backup, stato, migrazioni, fixture, gruppi, hook; installa anche le dipendenze mancanti (chiede conferma, salvo `--si`) |
-| `modulo aggiorna <slug>...` / `--tutti` `[--riavvia]` | per i moduli con versione nuova su disco |
+| `modulo aggiorna <slug>...` / `--tutti` `[--riavvia]` | per i moduli con versione nuova su disco; con `--tutti` ricostruisce anche i gruppi «… / Lettura» di tutti i moduli (servono dopo un aggiornamento del kernel) |
 | `modulo disinstalla <slug> [--elimina-dati] [--riavvia] [--si]` | rifiuta se altri moduli ne dipendono; senza `--elimina-dati` le tabelle restano |
 | `modulo sincronizza` | allinea la tabella `Modulo` al disco |
 | `modulo chiavi` · `impacchetta` · `carica` · `indice` · `collauda` | distribuzione dei moduli (vedi sopra) |

@@ -65,6 +65,23 @@ def gruppi_del_kernel(manifest):
     return [gruppo.name]
 
 
+def ricostruisci_letture():
+    """Ricostruisce i gruppi «… / Lettura» di tutti i moduli attivi con la regola di oggi e riallinea chi ha un ruolo:
+    dopo un aggiornamento del kernel, che può cambiare la regola senza che cambi la versione dei moduli. I nomi dei
+    gruppi cambiati."""
+    cambiati = []
+    for _, manifest in sorted(modules.manifests_attivi().items()):
+        if not manifest.groups or any(n.endswith("/ Lettura") for n in manifest.groups):
+            continue
+        nome = nome_lettura(manifest)
+        prima = set(Permission.objects.filter(group__name=nome).values_list("pk", flat=True))
+        gruppi_del_kernel(manifest)
+        if set(Permission.objects.filter(group__name=nome).values_list("pk", flat=True)) != prima:
+            cambiati.append(nome)
+    applica_a_tutti()
+    return cambiati
+
+
 def gruppo_piattaforma():
     gruppo, _ = Group.objects.get_or_create(name=PIATTAFORMA)
     gruppo.permissions.set(_permessi({c for perm in PERMESSI_PIATTAFORMA for c in groups.espandi(perm)}))

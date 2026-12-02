@@ -223,3 +223,19 @@ def test_sola_lettura_non_vede_piu_di_lavoro(gruppi):
                     .values_list("codename", flat=True))
     assert lettura == venditore
     assert "view_pianoprovvigioni" not in lettura and "view_ordinevendita" in lettura
+
+
+def test_aggiorna_tutti_ricostruisce_i_gruppi_di_lettura(gruppi, monkeypatch, capsys):
+    """`modulo aggiorna --tutti` ricostruiva i gruppi «… / Lettura» solo dei moduli con una versione nuova: una regola
+    nuova del kernel (come quella del 2026-12-02) restava a metà e andava applicata a mano. Ora li ricostruisce tutti,
+    anche quando non c'è nessun modulo da aggiornare."""
+    from django.contrib.auth.models import Permission
+    from django.core.management import call_command
+
+    from core.registry import install
+    vecchio = Group.objects.get(name="Vendite / Lettura")
+    vecchio.permissions.add(Permission.objects.get(codename="view_pianoprovvigioni"))      # rimasto da prima
+    monkeypatch.setattr(install, "aggiorna", lambda *a, **k: (_ for _ in ()).throw(install.NienteDaAggiornare("nessuno")))
+    call_command("modulo", "aggiorna", "--tutti")
+    assert not vecchio.permissions.filter(codename="view_pianoprovvigioni").exists()
+    assert "== FINE ok ==" in capsys.readouterr().out
