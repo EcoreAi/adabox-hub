@@ -5,7 +5,9 @@ persona ha un ruolo e, se serve, le sue eccezioni. Un ruolo «tecnico» rende su
 «amministra» dà dal front utenti, ruoli, applicazioni e impostazioni (Admin). Da questi si ricavano i gruppi: «lavoro» sono i gruppi di base del
 modulo (Utente, Operatore, Venditore…), «responsabile» tutti i suoi gruppi, «lettura» un gruppo con i soli permessi di
 vista dei gruppi di base, che il kernel crea per lui se il modulo non lo dichiara (viste_di_lettura): non vede più di
-«lavoro». Chi non ha un ruolo resta com'era: i suoi gruppi non si toccano.
+«lavoro». I gruppi «… / Chiosco» sono per un tablet (il chiosco delle timbrature, quello della reception): «lavoro» non
+li riceve, li dà il livello «Solo chiosco», che si sceglie solo nei moduli che ne hanno uno (livelli_del_modulo).
+Chi non ha un ruolo resta com'era: i suoi gruppi non si toccano.
 I dipartimenti restringono: in un'app fuori dai dipartimenti della persona il livello diventa «nessuno», salvo
 un'eccezione per lei (vedi core.dipartimenti)."""
 from django.contrib.auth import get_user_model
@@ -16,10 +18,11 @@ from . import dipartimenti
 from .models import Ruolo
 from .registry import groups, modules
 
-NESSUNO, LETTURA, LAVORO, RESPONSABILE = "nessuno", "lettura", "lavoro", "responsabile"
+NESSUNO, LETTURA, LAVORO, RESPONSABILE, CHIOSCO = "nessuno", "lettura", "lavoro", "responsabile", "chiosco"
 LIVELLI = Ruolo.LIVELLI
-ETICHETTE = dict(LIVELLI)
+ETICHETTE = {**dict(LIVELLI), CHIOSCO: "Solo chiosco"}
 ALTI = ("/ Responsabile", "/ Amministratore", "/ Gestore")       # i gruppi che il livello «Lavoro» non riceve
+FINE_CHIOSCO = "/ Chiosco"                                       # i gruppi per un tablet: solo «Solo chiosco» e Responsabile
 PIATTAFORMA = "Piattaforma / Amministratore"
 PERMESSI_PIATTAFORMA = ["core.*", "auth.view_user", "auth.add_user", "auth.change_user", "auth.view_group"]
 
@@ -31,6 +34,23 @@ def _permessi(codici):
     return Permission.objects.filter(filtro)
 
 
+def gruppi_chiosco(manifest):
+    """I gruppi «… / Chiosco» del modulo: quelli da dare a un tablet, non alle persone che lavorano nell'app."""
+    return {n for n in manifest.groups if n.endswith(FINE_CHIOSCO)}
+
+
+def livelli_del_modulo(manifest):
+    """[(codice, etichetta)] dei livelli che si scelgono in un modulo: quelli di sempre, più «Solo chiosco» se il modulo
+    ha un chiosco. Il livello di partenza di un ruolo (per tutti i moduli) non può essere «Solo chiosco»."""
+    if not gruppi_chiosco(manifest):
+        return list(LIVELLI)
+    return [LIVELLI[0], (CHIOSCO, ETICHETTE[CHIOSCO]), *LIVELLI[1:]]
+
+
+def ammesso(livello, manifest):
+    return livello in dict(livelli_del_modulo(manifest))
+
+
 def nome_lettura(manifest):
     proprio = [n for n in manifest.groups if n.endswith("/ Lettura")]
     return proprio[0] if proprio else f"{manifest.name} / Lettura"
@@ -39,9 +59,9 @@ def nome_lettura(manifest):
 def viste_di_lettura(manifest):
     """I permessi di vista del gruppo «Lettura» che costruisce il kernel: quelli che danno i gruppi di base del modulo
     (il livello «Lavoro»), così «Sola lettura» non vede più di «Lavoro»; ciò che il modulo dà solo ai gruppi alti
-    (Responsabile, Amministratore, Gestore) resta loro. Un modulo con i soli gruppi alti dà tutte le viste dei suoi
+    (Responsabile, Amministratore, Gestore) resta loro, e i gruppi del chiosco non contano. Un modulo con i soli gruppi alti dà tutte le viste dei suoi
     modelli e dei suoi gruppi, come prima del 2026-12-02."""
-    base = [n for n in manifest.groups if not n.endswith(ALTI)]
+    base = [n for n in manifest.groups if not n.endswith((*ALTI, FINE_CHIOSCO))]
     codici = set()
     for nome in base or list(manifest.groups):
         for perm in manifest.groups[nome]:
@@ -102,8 +122,11 @@ def gruppi_per_livello(manifest, livello):
     nomi = list(manifest.groups)
     if livello == RESPONSABILE:
         return set(nomi)
+    if livello == CHIOSCO:
+        return gruppi_chiosco(manifest)
     if livello == LAVORO:
-        return {n for n in nomi if not n.endswith(ALTI)} or set(nomi)
+        persone = [n for n in nomi if not n.endswith(FINE_CHIOSCO)]
+        return {n for n in persone if not n.endswith(ALTI)} or set(persone)
     if livello == LETTURA:
         nome = nome_lettura(manifest)
         if not Group.objects.filter(name=nome).exists() and not gruppi_del_kernel(manifest):
@@ -132,14 +155,17 @@ def livello_effettivo(profilo, slug, consentite=dipartimenti.NESSUN_LIMITE):
 
 def livello_dai_gruppi(nomi, manifest):
     """Per chi non ha un ruolo: il livello che i suoi gruppi fanno pensare (serve alla matrice)."""
-    tutti = set(manifest.groups)
+    tutti, chiosco = set(manifest.groups), gruppi_chiosco(manifest)
     alti = {n for n in tutti if n.endswith(ALTI)}
     if nomi & alti or (tutti and tutti <= nomi):
         return RESPONSABILE
-    if nomi & ((tutti - alti) or tutti):
+    persone = tutti - chiosco
+    if nomi & ((persone - alti) or persone):
         return LAVORO
     if nome_lettura(manifest) in nomi:
         return LETTURA
+    if nomi & chiosco:
+        return CHIOSCO
     return NESSUNO
 
 
