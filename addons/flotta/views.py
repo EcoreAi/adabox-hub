@@ -1,6 +1,52 @@
+import copy
+
+from django.db.models import Q
+
 from core.viste import ModelView, register
 
 from .models import ContrattoVeicolo, CostoVeicolo, Veicolo
+
+
+def vede_tutti(user):
+    """Chi ha il livello «Responsabile» (il permesso flotta.vedi_tutti_veicoli) vede tutti i veicoli dell'azienda."""
+    return user.is_superuser or user.has_perm("flotta.vedi_tutti_veicoli")
+
+
+def visibili(user, prefisso=""):
+    """Il filtro dei veicoli che `user` vede, per un queryset di veicoli (o, con prefisso "veicolo__", dei loro costi e
+    contratti): tutti con vedi_tutti_veicoli; altrimenti quelli assegnati alla sua scheda di Personale e quelli senza
+    «Assegnato a». Senza una scheda collegata all'utente, solo quelli senza «Assegnato a»."""
+    if vede_tutti(user):
+        return Q()
+    liberi = Q(**{f"{prefisso}assegnato_a__isnull": True})
+    if not getattr(user, "pk", None):
+        return liberi
+    return liberi | Q(**{f"{prefisso}assegnato_a__utente_id": user.pk})
+
+
+class DeiVeicoliVisibili:
+    """Per i record di un veicolo (contratti, costi): si vedono quelli dei veicoli visibili e, per chi non li vede
+    tutti, il form propone in «Veicolo» solo quelli e rifiuta gli altri (anche da Ada, dalla API e dall'importazione,
+    che usano lo stesso form)."""
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(visibili(request.user, "veicolo__"))
+
+    def limita_form(self, form, user):
+        if "veicolo" in form.fields:
+            form.fields["veicolo"].queryset = form.fields["veicolo"].queryset.filter(visibili(user))
+
+    def get_form_class(self, request=None):
+        base = super().get_form_class(request)
+        if request is None or vede_tutti(request.user):
+            return base
+        vista, user = self, request.user
+
+        def __init__(form, *args, **kwargs):
+            base.__init__(form, *args, **kwargs)
+            vista.limita_form(form, user)
+
+        return type(base)(base.__name__, (base,), {"__init__": __init__, "__module__": base.__module__})
 
 
 @register
@@ -18,9 +64,12 @@ class VeicoloView(ModelView):
     tracked_fields = ["assegnato_a", "km"]
     ai_descrizione = "I veicoli aziendali con assegnatario, chilometri e scadenze."
 
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(visibili(request.user))
+
 
 @register
-class ContrattoVeicoloView(ModelView):
+class ContrattoVeicoloView(DeiVeicoliVisibili, ModelView):
     model = ContrattoVeicolo
     slug = "contratti"
     company_field = "azienda"
@@ -31,7 +80,7 @@ class ContrattoVeicoloView(ModelView):
 
 
 @register
-class CostoVeicoloView(ModelView):
+class CostoVeicoloView(DeiVeicoliVisibili, ModelView):
     model = CostoVeicolo
     slug = "costi"
     company_field = "azienda"
@@ -41,3 +90,21 @@ class CostoVeicoloView(ModelView):
     list_group_by = ["tipo", "veicolo", "data:mese"]
     form_layout = [("Costo", [("veicolo", "data"), ("tipo", "importo"), ("km", "litri"), ("dipendente", "descrizione")])]
     ai_descrizione = "I costi dei veicoli: carburante, manutenzioni, multe, pedaggi."
+
+    def limita_form(self, form, user):
+        """In più, in «Chi» solo sé stesso (o chi il costo ha già)."""
+        super().limita_form(form, user)
+        if "dipendente" in form.fields:
+            form.fields["dipendente"].queryset = form.fields["dipendente"].queryset.filter(
+                Q(utente_id=user.pk) | Q(pk=form.instance.dipendente_id))
+
+    def personalizzata(self, request):
+        """Chi non vede tutti i veicoli filtra per «Targa», con le targhe dei costi che vede: il filtro «Veicolo»
+        proporrebbe tutti i veicoli dell'azienda."""
+        vista = super().personalizzata(request)
+        if vede_tutti(request.user) or "veicolo" not in vista.list_filter:
+            return vista
+        copia = copy.copy(vista)
+        copia.list_filter = ["veicolo__targa" if c == "veicolo" else c for c in vista.list_filter]
+        copia.originale = getattr(vista, "originale", vista)
+        return copia
