@@ -332,3 +332,17 @@ def test_il_portafoglio_dice_quando_taglia(client, superuser, scena, monkeypatch
     assert "mostra i primi 1 progetti" in html
     monkeypatch.setattr(pagine, "PORTAFOGLIO_MASSIMO", 150)
     assert "mostra i primi" not in client.get("/commesse/portafoglio/").content.decode()
+
+
+def test_le_ore_sul_ticket_di_un_compito_padre_restano_sul_ticket(scena):
+    """Con le ore vietate sui compiti padre, «Registra» del ticket le rifiutava se il compito del ticket ha dei
+    sottocompiti (dalla scheda del ticket non si sceglie un sottocompito): vanno sul ticket e sul progetto, come il cronometro."""
+    import progetti
+    call_command("loaddata", str(Path(progetti.__file__).parent / "data" / "fasi.json"), verbosity=0)
+    t = _ticket(scena)
+    padre = Compito.objects.create(azienda=scena["azienda"], progetto=scena["progetto"], titolo="Login")
+    Compito.objects.create(azienda=scena["azienda"], progetto=scena["progetto"], titolo="Password dimenticata", padre=padre)
+    DatiTicket.objects.filter(ticket=t).update(compito=padre)
+    riga = operazioni.registra_su_ticket(t, scena["anna"], D(2), data=GIORNO)
+    assert riga.compito_id is None and riga.progetto == scena["progetto"]
+    assert OreTicket.objects.get(riga=riga).ticket == t

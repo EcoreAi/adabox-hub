@@ -117,8 +117,11 @@ def registra_su_ticket(ticket, utente, ore, descrizione="", data=None):
     progetto = dati.progetto if dati else None
     if progetto is None:
         raise ValidationError("Il ticket non è collegato a un progetto: indicalo prima di registrare le ore.")
+    compito = dati.compito
+    if compito is not None and compito.sottocompiti.exists():
+        compito = None                      # niente ore sui compiti padre: restano sul ticket e sul progetto, come col cronometro
     riga = RigaOre(azienda=ticket.azienda, utente=utente, progetto=progetto, ore=ore,
-                   compito=dati.compito, descrizione=descrizione or f"Ticket {ticket.numero}")
+                   compito=compito, descrizione=descrizione or f"Ticket {ticket.numero}")
     if data:
         riga.data = data
     riga.full_clean(exclude=["azienda"])
