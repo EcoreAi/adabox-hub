@@ -24,6 +24,11 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     del file, e un vincolo violato al salvataggio annulla l'importazione con un errore sulla riga invece di un errore
     500.
 
+- **Le guide di Helpdesk, Assistenza clienti, Riparazioni, Qualità e Portale clienti** — Helpdesk 1.1.3, Assistenza
+  clienti 1.3.1, Riparazioni 1.0.1, Qualità 1.0.2, Portale clienti 1.2.1 (nessuna migrazione). Nella pagina «Guida»
+  e per Ada, a chi vede le app; `modulo aggiorna --tutti` aggiorna le versioni, poi ricaricare gunicorn perché le
+  guide nuove compaiano.
+
 - **Le guide di Personale, Note spese, Parco auto e Reception** — Personale 1.5.2, Note spese 1.1.2, Parco auto
   1.0.2, Reception 1.0.1 (nessuna migrazione). Nella pagina «Guida» e per Ada, a chi vede le app;
   `modulo aggiorna --tutti` aggiorna le versioni, poi ricaricare gunicorn perché le guide nuove compaiano.
