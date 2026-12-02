@@ -1,7 +1,7 @@
 {
     "name": "Reception",
     "summary": "Registro dei visitatori: entrata e uscita dal tablet all'ingresso, avviso a chi li riceve, presenti per l'evacuazione",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Risorse umane",
     "depends": [],
