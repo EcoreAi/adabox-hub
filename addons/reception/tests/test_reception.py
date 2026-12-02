@@ -103,3 +103,84 @@ def test_conservazione(aziende):
     presente = Visita.objects.create(azienda=aziende[0], nome="Ancora dentro", entrata=timezone.now())
     Visita.objects.filter(pk=presente.pk).update(creato=timezone.now() - timedelta(days=400))
     assert servizi.cancella_vecchie() == 1 and list(Visita.objects.all()) == [Visita.objects.get(pk=presente.pk)]
+
+
+def test_presenti_con_un_visitatore_senza_chi_lo_riceve(client, aziende):
+    """Chi sul tablet lascia «Non lo so / la reception» non ha «Chi lo riceve»: la lista per l'evacuazione si apre lo
+    stesso, con «—» al posto del nome."""
+    from django.utils import timezone
+    az = aziende[0]
+    Visita.objects.create(azienda=az, nome="Senza Ospite", entrata=timezone.now())
+    client.force_login(_utente(az, "view_visita"))
+    r = client.get("/reception/presenti/")
+    assert r.status_code == 200 and "Senza Ospite" in r.content.decode()
+
+
+def test_segna_entrata_entra_proprio_quella_visita(client, aziende):
+    """«Segna entrata» lavora sulla visita aperta, anche senza «Prevista il» o prevista un altro giorno: non ne crea
+    un'altra e non prende quella di un omonimo atteso oggi. Chi lo riceve è avvisato come dal tablet."""
+    from datetime import timedelta
+
+    from django.core import mail
+    from django.utils import timezone
+
+    from core import chatter
+    az = aziende[0]
+    laura = _collega(az, "laura")
+    omonimo = Visita.objects.create(azienda=az, nome="Pino Neri", prevista_il=timezone.now())
+    aperta = Visita.objects.create(azienda=az, nome="Pino  Neri", ospite=laura)
+    domani = Visita.objects.create(azienda=az, nome="Ada Blu", prevista_il=timezone.now() + timedelta(days=1))
+    client.force_login(_utente(az, "view_visita", "change_visita"))
+    for v in (aperta, domani):
+        assert client.post(f"{URL}{v.pk}/bottone/segna_entrata/").status_code == 302
+    assert Visita.objects.count() == 3
+    assert [Visita.objects.get(pk=v.pk).stato for v in (aperta, domani, omonimo)] == ["presente", "presente", "attesa"]
+    assert chatter.segue(aperta, laura) and any(e.to == ["laura@example.com"] and "arrivato in reception" in e.body
+                                                for e in mail.outbox)
+
+
+def test_informativa_accettata_solo_dal_tablet(client, aziende):
+    """L'entrata segnata dalla scheda (o da Ada, con lo stesso pulsante) non dice che il visitatore ha accettato
+    l'informativa: lo dice solo il tablet, dove la spunta."""
+    from django.utils import timezone
+    az = aziende[0]
+    attesa = Visita.objects.create(azienda=az, nome="Giulia Verdi", prevista_il=timezone.now())
+    client.force_login(_utente(az, "view_visita", "change_visita"))
+    client.post(f"{URL}{attesa.pk}/bottone/segna_entrata/")
+    attesa.refresh_from_db()
+    assert attesa.stato == "presente" and attesa.privacy is False
+
+
+def _responsabile(azienda, nome):
+    u = _collega(azienda, nome)
+    u.user_permissions.add(Permission.objects.get(content_type__app_label="reception", codename="change_visita"))
+    return u
+
+
+def test_chiosco_senza_chi_incontri_avvisa_la_reception(client, aziende):
+    """Senza «Chi incontri» l'avviso va a chi ha il livello «Responsabile» della Reception nell'azienda: il tablet dice
+    «La reception sa che sei arrivato.» solo perché qualcuno lo sa davvero."""
+    from django.core import mail
+
+    from core import chatter
+    az, altra = aziende
+    anna = _responsabile(az, "anna")
+    bruno = _collega(az, "bruno")                                      # senza livello Responsabile
+    _responsabile(altra, "carla")                                      # di un'altra azienda
+    client.force_login(_utente(az, "add_visita", "view_visita"))
+    r = client.post("/reception/chiosco/", {"nome": "Mario Rossi", "motivo": "Consegna", "privacy": "on"}, follow=True)
+    assert "Benvenuto, Mario! La reception sa che sei arrivato." in r.content.decode()
+    v = Visita.objects.get()
+    assert v.ospite is None and chatter.segue(v, anna) and not chatter.segue(v, bruno)
+    avvisi = [e for e in mail.outbox if "arrivato in reception" in e.body]
+    assert [e.to for e in avvisi] == [["anna@example.com"]] and "Consegna" in avvisi[0].body
+
+
+def test_chiosco_senza_chi_incontri_e_senza_reception_non_promette_avvisi(client, aziende):
+    from django.core import mail
+    az = aziende[0]
+    _collega(az, "bruno")
+    client.force_login(_utente(az, "add_visita", "view_visita"))
+    html = client.post("/reception/chiosco/", {"nome": "Mario Rossi", "privacy": "on"}, follow=True).content.decode()
+    assert "sa che sei arrivato" not in html and "Benvenuto, Mario! La tua visita è registrata." in html
+    assert not [e for e in mail.outbox if "arrivato in reception" in e.body]

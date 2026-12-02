@@ -37,9 +37,12 @@ Sul Chiosco lo fa il visitatore da solo:
 5. Quando se ne va, il visitatore tocca il suo nome sotto «Stai uscendo?» e il tablet risponde «Arrivederci, Mario!».
 
 In «Chi incontri» ci sono tutti gli utenti attivi dell'azienda, tranne gli esterni. Chi viene scelto segue la visita e
-riceve il messaggio per email, se ha un indirizzo, e nella posta di Discuss, se lo usate. Se il visitatore lascia «Non
-lo so / la reception», il tablet dice «La reception sa che sei arrivato.», ma AdaBox non avvisa nessuno: la visita
-compare solo in [Presenti ora](url:reception:presenti).
+riceve il messaggio per email, se ha un indirizzo, e nella posta di Discuss, se lo usate.
+
+Se il visitatore lascia «Non lo so / la reception», il messaggio, con in fondo «Non ha indicato chi incontra.», va a
+chi ha il livello «Responsabile» della Reception nell'azienda (non agli esterni) e a chi segue già la visita, e il
+tablet dice «La reception sa che sei arrivato.». Se non c'è nessuno a cui mandarlo, il tablet dice soltanto «La tua
+visita è registrata.» e la visita compare in [Presenti ora](url:reception:presenti).
 
 Chi esce senza toccare il suo nome resta tra i presenti, sul tablet e nella lista per l'evacuazione, anche nei giorni
 dopo: AdaBox non chiude le visite da solo. Se sai che se n'è andato, tocca tu il suo nome sul Chiosco. Due visitatori
@@ -59,9 +62,9 @@ ciò che il visitatore scrive sul tablet prende il posto di azienda, motivo e ch
 com'era. Con un nome scritto in un altro modo, per esempio «Verdi Giulia» invece di «Giulia Verdi», nasce una visita
 nuova e quella attesa resta tra gli «Attesi oggi».
 
-Chi lo riceve non è avvisato quando registri la visita, solo all'arrivo. Chi la registra la segue: se c'è qualcuno in
-«Chi lo riceve», all'arrivo il messaggio arriva anche a lui. Una visita attesa che non arriva resta «attesa» nel
-registro, finché non si cancella con le visite vecchie.
+Chi lo riceve non è avvisato quando registri la visita, solo all'arrivo. Chi la registra la segue, quindi all'arrivo
+riceve anche lui il messaggio; con «Segna entrata», solo se c'è qualcuno in «Chi lo riceve». Una visita attesa che non
+arriva resta «attesa» nel registro, finché non si cancella con le visite vecchie.
 
 > **Esempio.** Lunedì registri Giulia Verdi, attesa giovedì alle 10 da Laura. Giovedì Giulia scrive «giulia verdi» sul
 > tablet e lascia vuoto «Chi incontri»: entra nella visita di lunedì, e Laura riceve l'avviso.
@@ -72,24 +75,22 @@ registro, finché non si cancella con le visite vecchie.
 2. Premi «Stampa per l'evacuazione»: si apre la stampa del browser.
 
 Nella lista ci sono solo i visitatori, non i dipendenti. «Entrato alle» mostra solo l'ora, anche per chi è entrato un
-altro giorno e non è mai uscito: prima di stampare fai uscire chi se n'è già andato. Oggi la pagina va in errore se tra
-i presenti c'è un visitatore senza «Chi lo riceve», per esempio chi sul tablet ha scelto «Non lo so / la reception»:
-finché non è corretto, chi ha il livello «Responsabile» apre la sua visita da [Visite](url:reception:visite_lista) e,
-con «Modifica», sceglie chi lo riceve.
+altro giorno e non è mai uscito: prima di stampare fai uscire chi se n'è già andato. Chi non ha «Chi lo riceve», per
+esempio chi sul tablet ha scelto «Non lo so / la reception», ha «—» in quella colonna.
 
 ### Segnare entrata e uscita dalla scheda {permesso: reception.change_visita}
 
 Per un visitatore che non usa il tablet:
 
-1. Apri la visita da [Visite](url:reception:visite_lista) o dagli «Attesi oggi».
-2. Premi «Segna entrata»: chi lo riceve viene avvisato come dal tablet. Da quel momento la scheda ha «Segna uscita».
+1. Apri la visita da [Visite](url:reception:visite_lista) o dagli «Attesi oggi». Se il visitatore non è registrato,
+   crea prima la visita con «Nuovo».
+2. Premi «Segna entrata»: entra proprio quella visita, che abbia «Prevista il» oggi, un altro giorno o vuoto. Chi lo
+   riceve viene avvisato come dal tablet. Da quel momento la scheda ha «Segna uscita».
 3. Quando il visitatore se ne va premi «Segna uscita».
 
-«Segna entrata» funziona come il tablet: cerca tra le visite previste per oggi quella con lo stesso nome o la stessa
-email. Su una visita con «Prevista il» oggi, entra quella. Su una visita senza «Prevista il», o prevista per un altro
-giorno, AdaBox crea una visita nuova già entrata, e quella che hai aperto resta in attesa con il suo «Segna entrata».
-In tutti e due i casi la visita entrata risulta con «Informativa accettata», anche se il visitatore non l'ha vista:
-fagliela leggere tu.
+«Segna entrata» non tocca «Informativa accettata»: si spunta da sola solo quando il visitatore accetta l'informativa
+sul tablet. Se gliela fai leggere tu, per esempio su carta, spunta «Informativa accettata» con «Modifica». Senza «Chi
+lo riceve», «Segna entrata» non avvisa nessuno: l'entrata la stai segnando tu.
 
 Per chiudere in una volta le visite di chi è uscito senza dirlo: in [Visite](url:reception:visite_lista) spunta le
 righe e, accanto a «Sulle righe selezionate:», premi «Segna uscita». AdaBox risponde, per esempio, «Uscite registrate:
@@ -136,7 +137,8 @@ In «Impostazioni», «Lavori pianificati», il lavoro «Cancella le visite vecc
 
 La barra in alto resta sullo schermo: con il livello «Lavoro» dal tablet si aprono anche Presenti ora e Visite, con
 nomi, aziende, email e telefoni di tutti i visitatori. Tienine conto quando scegli dove mettere il tablet. L'utente del
-tablet compare anche tra le persone di «Chi incontri».
+tablet compare anche tra le persone di «Chi incontri». Non dargli il livello «Responsabile»: riceverebbe anche lui il
+messaggio di chi non sa chi incontrare.
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 
@@ -147,4 +149,4 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per la Recept
   non cancella le visite e non ha «Segna entrata» e «Segna uscita» nella scheda: le visite dimenticate le chiude
   toccando il nome sul Chiosco, e per scrivere il badge serve «Responsabile».
 - **Responsabile**: può fare tutto: modifica (badge compreso), cancella, segna entrata e uscita, anche su più visite
-  insieme.
+  insieme. Riceve il messaggio dei visitatori che sul tablet lasciano «Non lo so / la reception».

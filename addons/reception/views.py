@@ -30,7 +30,7 @@ class VisitaView(ModelView):
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in nomi]
 
     def segna_entrata(self, request, obj):
-        servizi.entra(obj.azienda, obj.nome, obj.societa, obj.ospite, obj.motivo, obj.email, obj.telefono, request.user)
+        servizi.segna_entrata(obj, request.user)
         return f"{obj} è entrato."
     segna_entrata.short_description = "Segna entrata"
 

@@ -2,6 +2,7 @@
 import csv
 import datetime
 import io
+import logging
 import uuid
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -11,11 +12,12 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from core.models import Azienda
 
 VERI = {"sì", "si", "s", "yes", "y", "true", "vero", "1", "x"}
+logger = logging.getLogger(__name__)
 
 
 class ImportNonValido(ValueError):
@@ -167,36 +169,35 @@ class Convertitore:
 
 def valida(vista, request, intestazioni, righe, mappa, aggiorna):
     """(operazioni, errori): operazioni = [(form, nuovo)], errori = [{riga, campo, messaggio}]. Con colonne «riga.»
-    ogni form porta in `_righe` le form delle sue righe."""
+    ogni form porta in `_righe` le form delle sue righe. Un record nuovo parte dai valori predefiniti del modello per
+    ciò che il file non dice, come il form. Si controllano anche i vincoli unici con l'azienda e i doppioni tra le
+    righe del file, che altrimenti fermerebbero «Importa» dopo una prova a secco riuscita."""
     if vista.inlines and any(m.startswith(RIGA) for m in mappa if m):
         return _valida_con_righe(vista, request, righe, mappa, aggiorna)
     form_class = vista.get_form_class(request)
     converti = Convertitore(form_class)
+    predefiniti = _predefiniti(form_class)
     colonne = [(i, nome) for i, nome in enumerate(mappa) if nome]
     chiave = vista.import_key if aggiorna and vista.import_key in mappa else None
     esistenti = vista.get_queryset(request)
     puo_aggiungere, puo_modificare = vista.has_add_permission(request), vista.has_change_permission(request)
-    operazioni, errori = [], []
+    operazioni, errori, unici = [], [], {}
     for n, riga in enumerate(righe, start=2):            # riga 1 = intestazioni, come in Excel
+        dal_file = {nome: converti(nome, riga[i]) for i, nome in colonne if nome in form_class.base_fields}
         istanza = None
         if chiave:
-            valore = _testo(riga[mappa.index(chiave)])
-            istanza = esistenti.filter(**{chiave: valore}).first() if valore else None
+            istanza = _esistente(esistenti, form_class, chiave, _testo(riga[mappa.index(chiave)]), {**predefiniti, **dal_file})
         if istanza is None and not puo_aggiungere:
             errori.append({"riga": n, "campo": "", "messaggio": "non hai il permesso di creare record"})
             continue
         if istanza is not None and not puo_modificare:
             errori.append({"riga": n, "campo": "", "messaggio": "non hai il permesso di modificare record"})
             continue
-        dati = {}
-        if istanza is not None:                          # aggiornamento: i campi non mappati restano com'erano
-            from django.forms.models import model_to_dict
-            dati.update(model_to_dict(istanza, fields=list(form_class.base_fields)))
-        for i, nome in colonne:
-            if nome in form_class.base_fields:
-                dati[nome] = converti(nome, riga[i])
-        form = form_class(data=dati, instance=istanza)
+        form = form_class(data=_dati(istanza, form_class, predefiniti, dal_file), instance=istanza)
         if form.is_valid():
+            _vincoli(vista, request, form, n, unici)
+        if form.is_valid():
+            form._riga = n
             operazioni.append((form, istanza is None))
         else:
             for campo, messaggi in form.errors.items():
@@ -205,27 +206,96 @@ def valida(vista, request, intestazioni, righe, mappa, aggiorna):
     return operazioni, errori
 
 
+def _dati(istanza, form_class, predefiniti, dal_file):
+    """I dati del form: aggiornando, i campi non mappati restano com'erano; un record nuovo parte dai predefiniti."""
+    if istanza is None:
+        return {**predefiniti, **dal_file}
+    from django.forms.models import model_to_dict
+    return {**model_to_dict(istanza, fields=list(form_class.base_fields)), **dal_file}
+
+
+def _esistente(esistenti, form_class, chiave, valore, dati):
+    """Il record con la stessa chiave di aggiornamento. Si cerca il valore del file e, se non c'è, il valore come lo
+    salverebbe il form (es. la targa «ab 123 cd», che il clean del modello fa diventare «AB123CD»)."""
+    if not valore:
+        return None
+    istanza = esistenti.filter(**{chiave: valore}).first()
+    if istanza is None and chiave in form_class.base_fields:
+        form = form_class(data=dati)
+        form.is_valid()                                     # il clean del modello normalizza form.instance
+        normale = getattr(form.instance, chiave, None) if chiave not in form.errors else None
+        if normale not in (None, "", valore):
+            istanza = esistenti.filter(**{chiave: normale}).first()
+    return istanza
+
+
+def _insiemi_unici(modello):
+    """I gruppi di campi che il database vuole unici: vincoli senza condizione, unique_together, campi unique."""
+    meta = modello._meta
+    insiemi = [tuple(c.fields) for c in meta.total_unique_constraints]
+    insiemi += [tuple(u) for u in meta.unique_together]
+    insiemi += [(f.name,) for f in meta.concrete_fields if f.unique and not f.primary_key]
+    return insiemi
+
+
+def _vincoli(vista, request, form, n, unici):
+    """Su un form valido: i vincoli unici con l'azienda, come il form delle viste (core.viste.form), e i doppioni tra
+    le righe del file, che i controlli sul database non vedono perché nessuna riga è ancora salvata. `unici` ricorda
+    i valori delle righe già valide: {(campi, valori): riga}. Gli errori vanno nel form."""
+    from core.viste.form import _vincoli_con_azienda
+    _vincoli_con_azienda(vista, request, form)
+    if not form.is_valid():
+        return
+    obj = form.instance
+    trovati = []
+    for campi in _insiemi_unici(type(obj)):
+        valori = tuple(getattr(obj, obj._meta.get_field(c).attname) for c in campi)
+        if any(v is None or v == "" for v in valori):         # vuoti: nulli distinti, o assegnati al salvataggio
+            continue
+        prima = unici.get((campi, valori))
+        if prima is not None:
+            nel_form = [c for c in campi if c in form.fields]
+            if len(nel_form) == 1:
+                form.add_error(nel_form[0], f"lo stesso valore è già nella riga {prima} del file")
+            else:
+                nomi = ", ".join(vista.etichetta(c) for c in campi if c != vista.company_field)
+                form.add_error(None, f"{nomi}: gli stessi valori sono già nella riga {prima} del file")
+            return
+        trovati.append((campi, valori))
+    for voce in trovati:
+        unici[voce] = n
+
+
 def esegui(vista, request, intestazioni, righe, mappa, aggiorna):
     """Tutto o niente: se una riga non è valida non si salva nulla. Restituisce (nuovi, aggiornati, errori)."""
     operazioni, errori = valida(vista, request, intestazioni, righe, mappa, aggiorna)
     if errori:
         return 0, 0, errori
     nuovi = aggiornati = 0
-    with transaction.atomic():
-        for form, nuovo in operazioni:
-            obj = form.save(commit=False)
-            vista.save_model(request, obj, form, change=not nuovo)
-            righe_form = getattr(form, "_righe", None)
-            if righe_form is not None:
-                inline = vista.inlines[0]
-                if not nuovo:                              # aggiornando un documento, le righe del file sostituiscono le sue
-                    inline.model._default_manager.filter(**{inline.fk: obj}).delete()
-                for rf in righe_form:
-                    riga = rf.save(commit=False)
-                    setattr(riga, inline.fk, obj)
-                    riga.save()
-                vista.dopo_righe(request, obj)
-            nuovi, aggiornati = nuovi + nuovo, aggiornati + (not nuovo)
+    numero = None
+    try:
+        with transaction.atomic():
+            for form, nuovo in operazioni:
+                numero = getattr(form, "_riga", None)
+                obj = form.save(commit=False)
+                vista.save_model(request, obj, form, change=not nuovo)
+                righe_form = getattr(form, "_righe", None)
+                if righe_form is not None:
+                    inline = vista.inlines[0]
+                    if not nuovo:                          # aggiornando un documento, le righe del file sostituiscono le sue
+                        inline.model._default_manager.filter(**{inline.fk: obj}).delete()
+                    for rf in righe_form:
+                        riga = rf.save(commit=False)
+                        setattr(riga, inline.fk, obj)
+                        riga.save()
+                    vista.dopo_righe(request, obj)
+                nuovi, aggiornati = nuovi + nuovo, aggiornati + (not nuovo)
+    except IntegrityError:
+        # la prova controlla i vincoli, ma il database resta l'ultima parola (un record salvato nel frattempo, un vincolo
+        # che la prova non conosce): tutto annullato, come per gli altri errori, e non un errore 500
+        logger.warning("Import %s annullato alla riga %s", vista.verbose_name_plural, numero, exc_info=True)
+        return 0, 0, [{"riga": numero, "campo": "", "messaggio": "il database non accetta la riga: un valore che deve essere "
+                       "unico è già usato o manca un dato obbligatorio. Nessuna riga salvata"}]
     return nuovi, aggiornati, []
 
 
@@ -262,24 +332,20 @@ def _valida_con_righe(vista, request, righe, mappa, aggiorna):
     chiave = vista.import_key if aggiorna and vista.import_key in mappa else None
     esistenti = vista.get_queryset(request)
     puo_aggiungere, puo_modificare = vista.has_add_permission(request), vista.has_change_permission(request)
-    operazioni, errori = [], []
+    predefiniti = _predefiniti(form_class)
+    operazioni, errori, unici = [], [], {}
     for n, gruppo in _gruppi(righe, testata):
         prima = gruppo[0][1]
+        dal_file = {nome: converti(nome, prima[i]) for i, nome in testata if nome in form_class.base_fields}
         istanza = None
         if chiave:
-            valore = _testo(prima[mappa.index(chiave)])
-            istanza = esistenti.filter(**{chiave: valore}).first() if valore else None
+            istanza = _esistente(esistenti, form_class, chiave, _testo(prima[mappa.index(chiave)]), {**predefiniti, **dal_file})
         if (istanza is None and not puo_aggiungere) or (istanza is not None and not puo_modificare):
             errori.append({"riga": n, "campo": "", "messaggio": "non hai il permesso di creare o modificare questo documento"})
             continue
-        dati = {} if istanza is not None else _predefiniti(form_class)
-        if istanza is not None:
-            from django.forms.models import model_to_dict
-            dati.update(model_to_dict(istanza, fields=list(form_class.base_fields)))
-        for i, nome in testata:
-            if nome in form_class.base_fields:
-                dati[nome] = converti(nome, prima[i])
-        form = form_class(data=dati, instance=istanza)
+        form = form_class(data=_dati(istanza, form_class, predefiniti, dal_file), instance=istanza)
+        if form.is_valid():
+            _vincoli(vista, request, form, n, unici)
         righe_form, ok = [], form.is_valid()
         if not ok:
             for campo, messaggi in form.errors.items():
@@ -296,7 +362,7 @@ def _valida_con_righe(vista, request, righe, mappa, aggiorna):
                 for campo, messaggi in rf.errors.items():
                     errori.extend({"riga": nr, "campo": f"Riga · {campo}" if campo != "__all__" else "Riga", "messaggio": str(m)} for m in messaggi)
         if ok:
-            form._righe = righe_form
+            form._righe, form._riga = righe_form, n
             operazioni.append((form, istanza is None))
     return operazioni, errori
 

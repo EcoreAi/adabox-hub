@@ -1,7 +1,7 @@
 {
     "name": "Parco auto",
     "summary": "I veicoli aziendali: a chi sono assegnati, noleggi e leasing, costi, chilometri e scadenze di assicurazione, bollo e revisione",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Risorse umane",
     "depends": ["personale", "contatti"],
