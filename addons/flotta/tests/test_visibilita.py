@@ -1,6 +1,7 @@
 """Parco auto, chi vede che cosa: con «Sola lettura» e «Lavoro» i veicoli assegnati alla propria scheda di Personale e
 quelli senza «Assegnato a», con i loro costi, ovunque (liste, schede, filtri, esportazioni, riepilogo, scheda del
-dipendente, Ada, API); costi registrati solo su quei veicoli. «Responsabile» vede tutto."""
+dipendente, Ada, API); costi registrati solo su quei veicoli. «Responsabile» vede tutto. I canoni solo a chi vede i
+contratti."""
 import datetime
 import json
 from decimal import Decimal
@@ -150,6 +151,20 @@ def test_veicoli_assegnati_nella_scheda_del_dipendente(client, scena):
     assert "Veicoli assegnati" not in pagina and "BB222BB" not in pagina
     client.force_login(scena.capo)
     assert "BB222BB" in client.get(f"/personale/dipendenti/{scena.schede['bruno'].pk}/").content.decode()
+
+
+def test_canoni_e_totale_solo_a_chi_vede_i_contratti(client, scena):
+    """La sezione «Costi del …» mostra «Canoni» e «Totale» solo a chi vede i contratti; agli altri le sole spese."""
+    v = scena.v["CC333CC"]
+    ContrattoVeicolo.objects.create(azienda=scena.az, veicolo=v, dal=datetime.date(OGGI.year, 1, 1),
+                                    al=datetime.date(OGGI.year, 12, 31), canone=Decimal("400"))
+    client.force_login(scena.anna)
+    pagina = client.get(f"/flotta/veicoli/{v.pk}/").content.decode()
+    assert "<small>Spese</small><strong>50,00 €" in pagina
+    assert "<small>Canoni</small>" not in pagina and "<small>Totale</small>" not in pagina and "4800" not in pagina
+    client.force_login(scena.capo)
+    pagina = client.get(f"/flotta/veicoli/{v.pk}/").content.decode()
+    assert "<small>Canoni</small><strong>4800,00 €" in pagina and "<small>Totale</small><strong>4850,00 €" in pagina
 
 
 @pytest.mark.parametrize("chi, numero", [("anna", 2), ("lia", 2), ("ugo", 1), ("capo", 4)])
