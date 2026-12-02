@@ -41,6 +41,36 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     solo quelli in uso. Un veicolo con costi o contratti non si elimina più (prima si cancellavano con lui): quando
     esce dal parco si toglie «In uso».
 
+- **Personale, difetti minori** — Personale 1.6.3. Nessuna migrazione; `modulo aggiorna --tutti` (cambia anche il
+  nome del lavoro notturno dei contratti, ora «Contratti cominciati e finiti»).
+  - **«Da approvare»**: Le mie assenze, la Dashboard e il riepilogo contano le stesse richieste, quelle che la persona
+    può decidere: chi guida un reparto non conta più le richieste di chi ha un responsabile nella scheda.
+  - **«Annulla»**: su un'assenza approvata già cominciata il dipendente non vede più il pulsante; la annulla l'ufficio.
+  - **Contratti**: un contratto nuovo parte da «Tipo», «Ore settimanali», «Ferie annue (giorni)» e «Permessi annui
+    (ore)» della scheda (da «Nuovo contratto» della scheda li trova già scritti; lasciati vuoti si prendono dalla
+    scheda): salvarlo senza toccarli non porta più i permessi a 32 ore. Eliminando il contratto in vigore la scheda
+    torna al contratto precedente (senza, resta com'è) e nei messaggi della scheda resta una riga. Il lavoro della
+    notte recupera i contratti cominciati nei giorni in cui non è girato; un contratto finito senza un contratto dopo
+    non cambia la scheda, ma chi modifica i contratti riceve il messaggio «Il contratto è finito …».
+  - **Timbrature**: correggerne una lascia nei suoi messaggi il valore di prima e quello nuovo, chi e quando;
+    eliminarla lascia «Timbratura eliminata: …» nei messaggi della scheda del dipendente.
+  - **Badge e PIN**: il badge è unico in azienda (anche tra le schede non più attive) e non può essere il PIN di un
+    collega; il PIN non può essere il badge di un collega. Al chiosco un codice che vale per più di una persona non
+    riconosce nessuno («Questo codice vale per più di una persona: …»): controllate i badge se qualcuno lo segnala.
+    Riattivando una scheda il cui PIN è nel frattempo di un collega attivo, il PIN si toglie, con un avviso.
+  - **Avvisi**: una richiesta di assenza che nessun responsabile può decidere la seguono gli utenti dell'azienda con
+    «Vede e approva le assenze di tutti» (se nessuno, i superutenti), che ricevono il messaggio. Le richieste di
+    modifica dei dati arrivano come messaggio a chi le decide (senza i valori nuovi) e il dipendente riceve l'esito.
+    Un documento nuovo arriva come messaggio al dipendente, che lo apre dal profilo.
+  - **Richieste di modifica**: approvando, la conferma ricorda di aggiornare a mano «altro» e, se l'email cambia, che
+    l'email dell'utente di AdaBox non cambia da sola (si aggiorna in «Utenti e ruoli»).
+  - **Turni**: «Copia dalla settimana prima» copia solo i turni dei dipendenti attivi e non nei giorni di un'assenza
+    approvata (lo Smart working e gli altri tipi che «È lavoro» non contano).
+  - **Assenze**: nel «Tipo» del form «Nuovo» ci sono solo i tipi attivi. Un'assenza approvata, anche già passata, non
+    si elimina: si annulla.
+  - **Dipendenti**: una scheda con assenze, timbrature, turni, contratti, documenti o richieste di modifica non si
+    elimina; il dettaglio lo dice e suggerisce di scrivere «Cessato il» e togliere «Attivo».
+
 - **Smart working nel piano e nelle ore, bottoni che portano a una pagina** — Capacità e consegne 1.0.6, Timesheet
   1.1.7, Cassa 1.0.5, Finanziamenti 1.0.5, SDI 1.5.7, Magazzino 1.16.1 (`min_core` 1.23 per Cassa, Finanziamenti,
   SDI e Magazzino). Nessuna migrazione; `modulo aggiorna --tutti`, poi ricaricare gunicorn.
