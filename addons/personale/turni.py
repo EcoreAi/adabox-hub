@@ -1,5 +1,6 @@
-"""Turni: la settimana per persona, con le assenze approvate e le ore rispetto al contratto; copia dalla settimana prima.
-Si assegnano solo i tipi di turno attivi; quelli spenti già assegnati restano e si vedono nella loro casella."""
+"""Turni: la settimana per persona, con le assenze approvate e le ore rispetto al contratto; copia dalla settimana prima
+(solo per chi è attivo, mai in un giorno di assenza approvata). Si assegnano solo i tipi di turno attivi; quelli spenti
+già assegnati restano e si vedono nella loro casella."""
 import datetime
 from decimal import Decimal
 
@@ -58,7 +59,8 @@ def griglia(request):
     if request.method == "POST":
         if request.POST.get("azione") == "copia":
             n = copia_settimana(request.azienda, inizio - datetime.timedelta(days=7), inizio)
-            messages.success(request, f"Copiati {n} turni dalla settimana prima (i giorni già pieni restano).")
+            messages.success(request, f"Copiati {n} turni dalla settimana prima (i giorni già pieni restano, quelli di "
+                                      "assenza restano vuoti).")
         else:
             salva(request, inizio, dipendenti, turni)
             messages.success(request, "Turni salvati.")
@@ -88,9 +90,23 @@ def salva(request, inizio, dipendenti, turni):
 
 @transaction.atomic
 def copia_settimana(azienda, da, a):
+    """I turni della settimana `da` nella settimana `a`, nei giorni ancora vuoti: solo per i dipendenti attivi (quelli
+    della griglia) e non nei giorni in cui hanno un'assenza approvata (i tipi che «È lavoro» non contano)."""
+    attivi = Dipendente.objects.filter(azienda=azienda, attivo=True)
+    fine = a + datetime.timedelta(days=6)
+    assenti = set()
+    for x in Assenza.objects.filter(dipendente__in=attivi, stato=Assenza.APPROVATA, tipo__lavoro=False, dal__lte=fine,
+                                    al__gte=a):
+        g = max(x.dal, a)
+        while g <= min(x.al, fine):
+            assenti.add((x.dipendente_id, g))
+            g += datetime.timedelta(days=1)
     n = 0
-    for x in AssegnazioneTurno.objects.filter(azienda=azienda, data__range=(da, da + datetime.timedelta(days=6))):
+    for x in AssegnazioneTurno.objects.filter(azienda=azienda, data__range=(da, da + datetime.timedelta(days=6)),
+                                              dipendente__in=attivi):
         nuovo = x.data + (a - da)
+        if (x.dipendente_id, nuovo) in assenti:
+            continue
         _, creato = AssegnazioneTurno.objects.get_or_create(dipendente_id=x.dipendente_id, data=nuovo,
                                                            defaults={"azienda": azienda, "turno_id": x.turno_id, "nota": x.nota})
         n += creato
