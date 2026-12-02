@@ -27,7 +27,9 @@ e «Registra ore»; su un compito con sottocompiti c'è invece «Le ore si regis
 sono anche tra i numeri della [Dashboard](url:core:dashboard).
 
 Se nell'ultimo mese hai registrato ore e nell'ultimo giorno lavorativo no, [Il mio riepilogo](url:riepilogo:pagina) te
-lo ricorda nella sezione «Da fare». Non contano sabato, domenica e festività, né i giorni di ferie approvate.
+lo ricorda nella sezione «Da fare». Non contano sabato, domenica e festività, né i giorni di ferie o di un'altra
+assenza approvata per tutta la giornata in Personale. Lo Smart working e gli altri tipi di assenza con «È lavoro»
+invece contano: quel giorno le ore si registrano.
 
 ## Come si fa
 

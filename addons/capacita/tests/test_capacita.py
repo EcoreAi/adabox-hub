@@ -78,6 +78,22 @@ def test_ferie_e_permessi_dal_personale(s):
     assert _date(s)["Dopo le ferie"] == (LUN + datetime.timedelta(days=2), LUN + datetime.timedelta(days=2))
 
 
+def test_lo_smart_working_e_lavoro_anche_nel_piano(s):
+    """Un'assenza approvata di un tipo che «È lavoro» (smart working, trasferta, anche a ore) toglieva alla persona le
+    ore di quei giorni, come le ferie: ora sono giorni di lavoro con tutte le loro ore."""
+    d = Dipendente.objects.create(azienda=s["az"], nome="Anna", cognome="N", utente=s["anna"])
+    smart = TipoAssenza.objects.create(nome="Smart working prova", lavoro=True)
+    trasferta = TipoAssenza.objects.create(nome="Trasferta prova", unita="ore", lavoro=True)
+    Assenza.objects.create(azienda=s["az"], dipendente=d, tipo=smart, dal=LUN, al=LUN + datetime.timedelta(days=1),
+                           stato=Assenza.APPROVATA)
+    Assenza.objects.create(azienda=s["az"], dipendente=d, tipo=trasferta, dal=LUN + datetime.timedelta(days=2),
+                           al=LUN + datetime.timedelta(days=2), ore=D(4), stato=Assenza.APPROVATA)
+    _c(s, "Da casa", 24)
+    assert _date(s)["Da casa"] == (LUN, LUN + datetime.timedelta(days=2))
+    calendario = piano.Calendario(s["az"])
+    assert [calendario.ore(s["anna"].pk, LUN + datetime.timedelta(days=i)) for i in range(3)] == [D(8)] * 3
+
+
 def test_dipendenze_e_tempo_libero_riusato(s):
     a = _c(s, "Base", 16, chi=("luca",))
     b = _c(s, "Bloccato", 8, priorita="alta")

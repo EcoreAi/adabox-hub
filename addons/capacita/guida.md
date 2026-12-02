@@ -64,7 +64,8 @@ controlla la capacità di chi lo segue» o «Aspetta un compito senza data» (un
 
 Contano le assenze approvate in [Assenze](url:personale:assenze_lista) dei dipendenti collegati a un utente (il campo
 «Utente» nella scheda del dipendente). Nei giorni di assenza la persona non ha ore per i compiti; un permesso a ore
-toglie quelle ore dalla giornata, prima della quota. Le richieste ancora «Da approvare» non contano.
+toglie quelle ore dalla giornata, prima della quota. Le richieste ancora «Da approvare» non contano, e nemmeno i tipi
+di assenza con «È lavoro», come lo Smart working: quei giorni sono di lavoro, con tutte le ore.
 
 ## Come si fa
 

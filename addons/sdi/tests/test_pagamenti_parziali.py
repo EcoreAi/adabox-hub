@@ -70,3 +70,23 @@ def test_iva_per_cassa_sui_pagamenti(s):
     RiepilogoPassiva.objects.create(fattura=s["f"], aliquota=22, imponibile=200, imposta=44, esigibilita="D")
     passive.paga(s["s"], datetime.date(2026, 11, 2), Decimal("122"))
     assert _differita_pagata(s["azienda"], 2026, [11]) == Decimal("22.00")    # metà pagata: metà dell'IVA
+
+
+def test_pagamento_parziale_dall_api_non_dice_fatto(client, s):
+    """«Pagamento parziale o abbuono» e «Vedi o annulla i pagamenti» portano alla pagina dove si completano: la API
+    rispondeva 302, come se fosse andata. Ora 409 con la pagina; il browser ci va come prima."""
+    from core.models import TokenApi
+    sc = s["s"]
+    root = User.objects.create_superuser("root", "r@x.it", "x")
+    root.profilo.aziende.set([s["azienda"]])
+    _, chiaro = TokenApi.genera(root, "t")
+    r = client.post(f"/api/v1/sdi/pagamenti/{sc.pk}/azioni/registra/", HTTP_AUTHORIZATION=f"Bearer {chiaro}")
+    assert r.status_code == 409
+    assert "«Pagamento a Grossista»" in r.json()["detail"] and f"/sdi/pagamenti/{sc.pk}/registra/" in r.json()["detail"]
+    assert not PagamentoPassivo.objects.exists()
+    passive.paga(sc)                                                  # pagata: resta «Vedi o annulla i pagamenti»
+    r = client.post(f"/api/v1/sdi/pagamenti/{sc.pk}/azioni/pagamenti/", HTTP_AUTHORIZATION=f"Bearer {chiaro}")
+    assert r.status_code == 409 and f"/sdi/pagamenti/{sc.pk}/registra/" in r.json()["detail"]
+    assert PagamentoPassivo.objects.count() == 1
+    client.force_login(root)
+    assert client.post(f"/sdi/pagamenti/{sc.pk}/bottone/pagamenti/").url == f"/sdi/pagamenti/{sc.pk}/registra/"

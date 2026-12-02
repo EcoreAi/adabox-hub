@@ -3,6 +3,7 @@ from django.shortcuts import redirect
 from django.urls import reverse
 
 from core.viste import Inline, ModelView, register
+from core.viste.azioni import da_completare
 
 from . import passive
 from .models import FatturaPassiva, NotificaSdi, RigaPassiva, ScadenzaPassiva, Trasmissione
@@ -228,7 +229,9 @@ class ScadenzaPassivaView(ModelView):
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in ammessi]
 
     def pagamenti(self, request, obj):
-        return redirect("sdi:pagamento_passivo", pk=obj.pk)
+        return da_completare("I pagamenti si vedono e si annullano dalla pagina «Pagamento a "
+                             f"{obj.fattura.fornitore}», in «Pagamenti registrati»: la scadenza resta com'è.",
+                             "sdi:pagamento_passivo", pk=obj.pk)
     pagamenti.short_description = "Vedi o annulla i pagamenti"
     pagamenti.ai = False
 
@@ -239,7 +242,9 @@ class ScadenzaPassivaView(ModelView):
     paga.short_description = "Segna pagata"
 
     def registra(self, request, obj):
-        return redirect("sdi:pagamento_passivo", pk=obj.pk)
+        return da_completare("Il pagamento parziale o l'abbuono si registra dalla pagina «Pagamento a "
+                             f"{obj.fattura.fornitore}», con tipo, importo e data: la scadenza resta com'è.",
+                             "sdi:pagamento_passivo", pk=obj.pk)
     registra.short_description = "Pagamento parziale o abbuono"
     registra.ai = False
 
