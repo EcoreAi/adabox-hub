@@ -222,3 +222,71 @@ def test_il_tablet_vede_solo_il_chiosco_e_il_banco_lavora(client, aziende):
     assert client.post(f"{URL}{v.pk}/bottone/segna_entrata/").status_code == 302
     v.refresh_from_db()
     assert v.entrata is not None
+
+
+def _alle(giorno, ore, minuti):
+    from datetime import datetime, time
+
+    from django.utils import timezone
+    return timezone.make_aware(datetime.combine(giorno, time(ore, minuti)))
+
+
+def test_la_notte_chiude_d_ufficio_le_visite_rimaste_aperte(aziende):
+    """Il lavoro di notte chiude le visite entrate in un giorno passato e mai uscite: «Uscito alle» alla fine di quel
+    giorno (ora locale) e un messaggio nella visita. Quelle entrate oggi restano aperte; poi vale la conservazione."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core import chatter
+    from reception import servizi
+    az = aziende[0]
+    ieri = timezone.localdate() - timedelta(days=1)
+    dimenticata = Visita.objects.create(azienda=az, nome="Dimenticata Ieri", entrata=_alle(ieri, 18, 0))
+    di_oggi = Visita.objects.create(azienda=az, nome="Di Oggi", entrata=timezone.now())
+    vecchia = Visita.objects.create(azienda=az, nome="Vecchia Aperta", entrata=timezone.now() - timedelta(days=400))
+    Visita.objects.filter(pk=vecchia.pk).update(creato=timezone.now() - timedelta(days=400))
+    servizi.cancella_vecchie()
+    dimenticata.refresh_from_db()
+    di_oggi.refresh_from_db()
+    uscita = timezone.localtime(dimenticata.uscita)
+    assert (uscita.date(), uscita.hour, uscita.minute) == (ieri, 23, 59)
+    assert any("chiusa d'ufficio" in m.corpo for m in chatter.messaggi_di(dimenticata))
+    assert di_oggi.uscita is None and list(servizi.presenti(az)) == [di_oggi]
+    assert not Visita.objects.filter(pk=vecchia.pk).exists()          # chiusa, e oltre la conservazione: cancellata
+    servizi.cancella_vecchie()                                         # la notte dopo non la chiude di nuovo
+    assert sum("chiusa d'ufficio" in m.corpo for m in chatter.messaggi_di(dimenticata)) == 1
+
+
+def test_giorni_di_conservazione_non_validi_valgono_365(aziende):
+    """0 o un numero negativo non svuotano il registro: valgono 365. Un numero enorme non ferma il lavoro di notte."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core import parametri
+    from reception import servizi
+    az = aziende[0]
+    for giorni in (0, -5, 10**9):
+        parametri.scrivi("reception.giorni_conservazione", giorni, az)
+        futura = Visita.objects.create(azienda=az, nome="Attesa", prevista_il=timezone.now() + timedelta(days=10))
+        chiusa = Visita.objects.create(azienda=az, nome="Chiusa", entrata=timezone.now(), uscita=timezone.now())
+        vecchia = Visita.objects.create(azienda=az, nome="Vecchia", entrata=timezone.now(), uscita=timezone.now())
+        Visita.objects.filter(pk=vecchia.pk).update(creato=timezone.now() - timedelta(days=400))
+        servizi.cancella_vecchie()
+        rimaste = set(Visita.objects.values_list("pk", flat=True))
+        assert {futura.pk, chiusa.pk} <= rimaste, giorni
+        assert (vecchia.pk in rimaste) == (giorni == 10**9), giorni
+        Visita.objects.all().delete()
+    parametri.scrivi("reception.giorni_conservazione", -5, az)
+    assert servizi.giorni_conservazione(az) == 365
+
+
+def test_l_informativa_dice_per_quanti_giorni(client, aziende):
+    from core import parametri
+    az = aziende[0]
+    client.force_login(_utente(az, "add_visita"))
+    html = client.get("/reception/chiosco/").content.decode()
+    assert "li conserviamo per 365 giorni" in html and "tempo indicato" not in html and "{giorni}" not in html
+    parametri.scrivi("reception.giorni_conservazione", 30, az)
+    assert "li conserviamo per 30 giorni" in client.get("/reception/chiosco/").content.decode()

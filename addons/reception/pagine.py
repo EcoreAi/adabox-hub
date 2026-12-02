@@ -10,7 +10,6 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from core.decoratori import post_con_accesso
-from core import parametri
 
 from . import servizi
 
@@ -55,7 +54,7 @@ def chiosco(request):
         return redirect("reception:chiosco")
     return render(request, "reception/chiosco.html", {
         "form": form, "presenti": servizi.presenti(request.azienda),
-        "informativa": parametri.leggi("reception.informativa", request.azienda)})
+        "informativa": servizi.informativa(request.azienda)})
 
 
 @post_con_accesso
