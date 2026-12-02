@@ -16,12 +16,12 @@ tiene conto di tutto il lavoro dell'azienda, perché le stesse persone lavorano 
   alto «Progetti in ritardo», «Senza ritardo», «Compiti oltre la scadenza» e «Compiti senza data». Ogni riquadro mostra
   «Prevista» (quando finisce l'ultimo compito), «Promessa» (la «Fine prevista» del progetto), «Compiti in piano» e
   «Fatto», con l'esito: «⚠ … giorni di ritardo», «✓ In tempo, … giorni di margine» o «Nessuna data promessa». Sotto, se
-  ci sono, le «Milestone» con la data prevista e quella promessa (la «Scadenza» della milestone), i «Compiti oltre la
-  scadenza» e quelli «Da sistemare per avere una data».
+  ci sono, le «Milestone» con la data prevista e quella promessa (la «Scadenza» della milestone) e quanti loro
+  compiti sono senza data, i «Compiti oltre la scadenza» e quelli «Da sistemare per avere una data».
 - [Carico](url:capacita:carico): quanto è piena, in percentuale, ognuna delle prossime otto settimane di ogni persona.
   Passando sopra una casella leggi le ore impegnate su quelle disponibili e i compiti; «—» vuol dire che quella
   settimana la persona non ha ore disponibili. Nessuno supera il 100%: il lavoro in più slitta avanti, e «Libera dal»
-  dice da che giorno la persona non ha più compiti in piano.
+  dice il primo giorno lavorativo in cui la persona non ha più compiti in piano.
 - [Gantt](url:capacita:gantt): le prossime 16 settimane, progetto per progetto, con una barra per compito da quando
   comincia a quando finisce e chi lo segue. Le barre con ⚠ finiscono oltre la «Scadenza» del compito; la linea di «Oggi»
   segna dove sei. Per spostare una barra si cambia il compito, non il Gantt.
@@ -42,18 +42,18 @@ Nella scheda di un progetto attivo con compiti aperti, la sezione «Consegna pre
   chiunque. Un compito che ha già consumato tutta la stima conta come se finisse oggi.
 - **In che ordine.** Prima i compiti con «Priorità» «Alta», poi quelli con la «Scadenza» più vicina, poi quelli senza
   scadenza; a parità, quello creato prima. Un compito con «Bloccato da» comincia il giorno dopo la fine prevista dei
-  compiti che lo bloccano, e intanto chi lo segue lavora agli altri.
+  compiti che lo bloccano (per un compito padre, dei suoi sottocompiti), e intanto chi lo segue lavora agli altri.
 - **Quanto tempo c'è.** Ogni giorno una persona dà ai compiti le sue «Ore lavorate al giorno» per la «Quota per i
   compiti (%)». Chi non ha una scheda vale 8 ore all'80%, cioè 6,4 ore, dal lunedì al venerdì. Sabato e domenica
-  contano solo per chi li ha spuntati. Non si lavora nelle festività nazionali: 1° e 6 gennaio, lunedì di Pasqua,
-  25 aprile, 1° maggio, 2 giugno, 15 agosto, 1° novembre, 8, 25 e 26 dicembre. Il piano parte da oggi.
+  contano solo per chi li ha spuntati. Non si lavora nelle festività nazionali: 1° e 6 gennaio, Pasqua e lunedì di
+  Pasqua, 25 aprile, 1° maggio, 2 giugno, 15 agosto, 1° novembre, 8, 25 e 26 dicembre. Il piano parte da oggi.
 - **Chi lo fa.** Con più «Assegnatari» le ore si dividono in parti uguali, e il compito finisce quando finisce l'ultimo.
 - **Fatto.** La parte delle ore stimate già lavorata: i compiti completati contano per intero, quelli aperti per le ore
   registrate, fino alla loro stima.
 
-Un compito resta senza data quando è «Senza stima delle ore», «Senza assegnatario» o finirebbe «Oltre due anni:
-controlla la capacità di chi lo segue». Lo trovi in «Da sistemare per avere una data», e la data del progetto non lo
-conta.
+Un compito resta senza data quando è «Senza stima delle ore», «Senza assegnatario», finirebbe «Oltre due anni:
+controlla la capacità di chi lo segue» o «Aspetta un compito senza data» (uno di quelli che lo bloccano). Lo trovi in
+«Da sistemare per avere una data», e la data del progetto non lo conta.
 
 > **Esempio.** Anna ha 8 ore al giorno e quota 75%: 6 ore al giorno per i compiti. Un compito da 30 ore previste, con
 > 6 già registrate, ne ha 24 da fare: se comincia lunedì e Anna non ha altro, finisce giovedì.
@@ -106,10 +106,10 @@ cambiata lì, da chi può modificare il progetto o la milestone.
 4. La tabella mostra i compiti che slitterebbero, dal più spostato: «Prima», «Dopo», di quanti giorni («Slitta») e la
    «Scadenza», con «⚠ Nuovo ritardo» per quelli che finirebbero oltre.
 
-Il lavoro nuovo non ha scadenza: con «Normale» viene dopo i compiti ad alta priorità e quelli con una scadenza; con
-«Alta» va prima dei compiti a priorità normale. In «Chi lo fa» ci sono le persone attive con una scheda in Capacità
-delle persone o con compiti in piano. La prova non crea nessun compito: se accetti il lavoro, aggiungilo nei
-[Compiti](url:progetti:compiti_kanban).
+Il lavoro nuovo non ha scadenza: con «Normale» viene dopo i compiti ad alta priorità, quelli con una scadenza e quelli
+già in coda; con «Alta» va prima dei compiti a priorità normale. In «Chi lo fa» ci sono le persone attive con una
+scheda in Capacità delle persone o con compiti in piano. La prova non crea nessun compito: se accetti il lavoro,
+aggiungilo nei [Compiti](url:progetti:compiti_kanban).
 
 > **Esempio.** Un cliente chiede 40 ore entro fine mese. Con Luca il lavoro sarebbe pronto dopo la fine del mese; con
 > Anna prima, ma due compiti del Portale avrebbero «⚠ Nuovo ritardo». Ora sai che cosa promettere.

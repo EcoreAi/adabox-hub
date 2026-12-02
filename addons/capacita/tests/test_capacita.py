@@ -187,3 +187,54 @@ def test_una_seconda_scheda_per_la_stessa_persona_dice_che_c_e_gia(client, s):
     r = client.post("/capacita/persone/nuovo/", dati)
     assert r.status_code == 200 and "esiste già" in r.content.decode()
     assert Capacita.objects.filter(utente=marco).count() == 1
+
+
+def test_le_date_non_sono_piu_ottimiste_del_vero(s):
+    """Un compito bloccato da uno senza stima, o da un compito padre, partiva da oggi come se fosse libero; un compito
+    finito «Oltre due anni» teneva occupate le ore che aveva già preso; nella prova di «E se…» il lavoro nuovo con
+    priorità normale passava davanti ai compiti già in coda."""
+    senza = _c(s, "Senza stima", 0)
+    aspetta = _c(s, "Aspetta", 8, chi=("luca",))
+    aspetta.bloccato_da.add(senza)
+    padre = _c(s, "Padre", 0, chi=("luca",))
+    _c(s, "Figlio", 16, chi=("luca",), padre=padre)
+    dopo_il_padre = _c(s, "Dopo il padre", 8, chi=("anna",))
+    dopo_il_padre.bloccato_da.add(padre)
+    p = piano.calcola(s["az"], LUN)
+    problemi = {v.titolo: v.problema for v in p.senza_data}
+    assert "Aspetta" in problemi and "senza data" in problemi["Aspetta"]
+    assert {v.titolo: v.inizio for v in p.voci}["Dopo il padre"] == LUN + datetime.timedelta(days=2)
+    Compito.objects.all().delete()
+    _c(s, "Enorme", 99999, priorita="alta")                             # oltre due anni: nessuna data
+    _c(s, "Normale", 8)
+    assert _date(s)["Normale"][0] == LUN                                # le ore dell'enorme non restano prese
+    Compito.objects.all().delete()
+    _c(s, "In coda", 8)
+    nuovo = piano.Voce(None, "Lavoro nuovo", s["p"].pk, [s["anna"].pk], D(8))
+    date = {v.titolo: v.inizio for v in piano.calcola(s["az"], LUN, in_piu=nuovo).voci}
+    assert date["In coda"] == LUN and date["Lavoro nuovo"] == LUN + datetime.timedelta(days=1)
+
+
+def test_milestone_festivita_libera_dal_e_carico(client, s):
+    """L'esito di una milestone non contava i compiti senza data (né i sottocompiti di un compito della milestone);
+    Pasqua non contava per chi lavora la domenica; «Libera dal» poteva cadere di sabato; il Carico mostrava anche gli
+    utenti disattivati."""
+    m = Milestone.objects.create(azienda=s["az"], progetto=s["p"], nome="Beta", scadenza=LUN + datetime.timedelta(days=20))
+    _c(s, "Stimato", 8, milestone=m)
+    _c(s, "Da stimare", 0, milestone=m)
+    padre = _c(s, "Pezzo grande", 0, milestone=m)
+    _c(s, "Sotto", 8, padre=padre)
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    html = client.get("/capacita/consegne/").content.decode()
+    assert "Beta" in html and "1 senza data" in html
+    beta = [v for v in piano.calcola(s["az"], LUN).voci if v.milestone_id == m.pk]
+    assert {v.titolo for v in beta} == {"Stimato", "Sotto"}
+    Capacita.objects.filter(utente=s["anna"]).update(domenica=True)
+    assert piano.Calendario(s["az"]).ore(s["anna"].pk, datetime.date(2026, 4, 5)) == 0      # domenica di Pasqua
+    Capacita.objects.filter(utente=s["anna"]).update(domenica=False)
+    Compito.objects.all().delete()
+    _c(s, "Fino a venerdì", 40)
+    s["luca"].is_active = False
+    s["luca"].save()
+    righe = {r["utente"].username: r for r in piano.carico(piano.calcola(s["az"], LUN))["righe"]}
+    assert righe["anna"]["libera_dal"] == LUN + datetime.timedelta(days=7) and "luca" not in righe

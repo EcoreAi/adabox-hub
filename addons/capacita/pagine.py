@@ -40,8 +40,9 @@ def consegne(request):
         scheda["milestone"] = []
         for m in Milestone.objects.filter(progetto=progetto).order_by("scadenza", "pk"):
             voci = [v for v in piano.di_progetto(progetto.pk) if v.milestone_id == m.pk]
-            if voci:
-                scheda["milestone"].append({"nome": m.nome, **motore.consegna(piano, voci, [], m.scadenza)})
+            senza = [v for v in piano.senza_data if v.progetto_id == progetto.pk and v.milestone_id == m.pk]
+            if voci or senza:                        # i compiti senza data contano: l'esito non è più «in tempo» a vuoto
+                scheda["milestone"].append({"nome": m.nome, **motore.consegna(piano, voci, senza, m.scadenza)})
         scheda["da_sistemare"] = [v for v in piano.senza_data if v.progetto_id == progetto.pk and v.pk in visibili]
         scheda["ritardi"] = [v for v in piano.di_progetto(progetto.pk) if v.in_ritardo and v.pk in visibili]
         schede.append(scheda)

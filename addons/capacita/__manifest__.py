@@ -5,7 +5,7 @@
     "author": "ICHNOBYTE S.R.L.",
     "category": "Servizi",
     "depends": ["timesheet"],
-    "min_core": "1.0",
+    "min_core": "1.21",
     "riepilogo": "capacita.riepilogo.voci",
     "application": True,
     "icon": "capacita/icon.svg",

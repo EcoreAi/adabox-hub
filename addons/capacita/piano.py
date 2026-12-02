@@ -14,6 +14,7 @@ from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.db.models import Sum
 
+from core.calendario import festivita, pasqua  # noqa: F401  (pasqua: per chi la importa da qui)
 from progetti.models import Compito, Progetto
 from timesheet.models import RigaOre
 
@@ -21,24 +22,12 @@ from .models import ORE_GIORNO, QUOTA, Capacita
 
 ORIZZONTE_GIORNI = 730
 UN_GIORNO = datetime.timedelta(days=1)
-FESTE_FISSE = {(1, 1), (1, 6), (4, 25), (5, 1), (6, 2), (8, 15), (11, 1), (12, 8), (12, 25), (12, 26)}
-
-
-def pasqua(anno):
-    a, b, c = anno % 19, anno // 100, anno % 100
-    d, e = b // 4, b % 4
-    f = (b + 8) // 25
-    g = (b - f + 1) // 3
-    h = (19 * a + b - d - g + 15) % 30
-    i, k = c // 4, c % 4
-    m = (32 + 2 * e + 2 * i - h - k) % 7
-    n = (a + 11 * h + 22 * m) // 451
-    mese, giorno = divmod(h + m - 7 * n + 114, 31)
-    return datetime.date(anno, mese, giorno + 1)
+IN_FONDO = 10 ** 12                     # un lavoro ipotetico (senza pk) va dopo i compiti già in coda, a parità
 
 
 def festivo(giorno):
-    return (giorno.month, giorno.day) in FESTE_FISSE or giorno == pasqua(giorno.year) + UN_GIORNO
+    """Le festività nazionali, dal calendario comune (con Pasqua e Pasquetta)."""
+    return giorno in festivita(giorno.year)
 
 
 @dataclass
@@ -66,7 +55,7 @@ class Voce:
         return (self.fine - self.scadenza).days if self.in_ritardo else 0
 
     def chiave(self):
-        return (0 if self.alta else 1, self.scadenza or datetime.date.max, self.pk or 0)
+        return (0 if self.alta else 1, self.scadenza or datetime.date.max, self.pk if self.pk is not None else IN_FONDO)
 
 
 class Calendario:
@@ -101,16 +90,28 @@ class Calendario:
 def _voci(azienda):
     """(da pianificare, senza data): i compiti aperti dei progetti attivi."""
     compiti = (Compito.objects.filter(azienda=azienda, fase__chiusa=False, progetto__stato=Progetto.ATTIVO)
-               .prefetch_related("assegnatari", "bloccato_da__fase").order_by("pk"))
+               .select_related("padre").prefetch_related("assegnatari", "bloccato_da__fase").order_by("pk"))
+    figli = defaultdict(set)
+    for figlio, padre in Compito.objects.filter(azienda=azienda, padre__isnull=False, fase__chiusa=False).values_list("pk", "padre_id"):
+        figli[padre].add(figlio)
     con_figli = set(Compito.objects.filter(azienda=azienda, padre__isnull=False).values_list("padre_id", flat=True))
     lavorate = dict(RigaOre.objects.filter(azienda=azienda, compito__isnull=False).values_list("compito").annotate(t=Sum("ore")))
+
+    def foglie(pk, visti=()):
+        """Un compito padre non è in piano: chi aspetta lui aspetta i suoi sottocompiti aperti."""
+        if pk not in figli or pk in visti:
+            return {pk}
+        return set().union(*(foglie(f, (*visti, pk)) for f in figli[pk]))
+
     voci, senza_data = [], []
     for c in compiti:
         if c.pk in con_figli:
             continue
         persone = sorted(u.pk for u in c.assegnatari.all())
+        bloccanti = set().union(set(), *(foglie(b.pk) for b in c.bloccato_da.all() if not b.fase.chiusa))
+        milestone = c.milestone_id or (c.padre.milestone_id if c.padre_id else None)     # anche i sottocompiti
         voce = Voce(c.pk, c.titolo, c.progetto_id, persone, max(c.ore_previste - lavorate.get(c.pk, 0), Decimal(0)), c.scadenza,
-                    c.priorita == Compito.ALTA, {b.pk for b in c.bloccato_da.all() if not b.fase.chiusa}, c.milestone_id)
+                    c.priorita == Compito.ALTA, bloccanti, milestone)
         if not c.ore_previste:
             voce.problema = "Senza stima delle ore"
         elif not persone:
@@ -154,6 +155,9 @@ def _colloca(voce, partenza, calendario, usate):
             if giorno > limite:
                 voce.problema = "Oltre due anni: controlla la capacità di chi lo segue"
                 voce.inizio = voce.fine = None
+                for chiave, ore in voce.giorni.items():          # le ore prese restano libere per gli altri
+                    usate[chiave] -= ore
+                voce.giorni = {}
                 return
             libere = calendario.ore(utente, giorno) - usate[utente, giorno]
             if libere > 0:
@@ -187,7 +191,14 @@ def calcola(azienda, oggi, in_piu=None):
         voci.append(in_piu)
     calendario, usate, fine_di = Calendario(azienda), defaultdict(Decimal), {}
     piazzate = []
+    senza_pk = {v.pk for v in senza_data}
     for voce in _ordine(voci):
+        if voce.bloccanti & senza_pk:               # aspetta un compito senza data: non ce l'ha nemmeno lui
+            voce.problema = "Aspetta un compito senza data"
+            senza_data.append(voce)
+            if voce.pk is not None:
+                senza_pk.add(voce.pk)
+            continue
         partenza = oggi
         for b in voce.bloccanti:
             if fine_di.get(b):
@@ -195,6 +206,8 @@ def calcola(azienda, oggi, in_piu=None):
         _colloca(voce, partenza, calendario, usate)
         if voce.problema:
             senza_data.append(voce)
+            if voce.pk is not None:
+                senza_pk.add(voce.pk)
             continue
         piazzate.append(voce)
         if voce.pk is not None:
@@ -223,7 +236,7 @@ def carico(piano, settimane=8):
             if v.pk is not None and v.pk not in {t[0] for t in titoli[utente, settimana]}:
                 titoli[utente, settimana].append((v.pk, v.titolo))
     righe = []
-    for utente in get_user_model().objects.filter(pk__in=persone).order_by("first_name", "username"):
+    for utente in get_user_model().objects.filter(pk__in=persone, is_active=True).order_by("first_name", "username"):
         celle = []
         for lunedi in colonne:
             giorni = [lunedi + datetime.timedelta(days=i) for i in range(7)]
@@ -231,7 +244,12 @@ def carico(piano, settimane=8):
             ore = impegni[utente.pk, lunedi]
             celle.append({"ore": ore, "disponibili": disponibili, "titoli": titoli[utente.pk, lunedi],
                           "percentuale": int(ore * 100 / disponibili) if disponibili else 0, "assente": not disponibili})
-        righe.append({"utente": utente, "celle": celle, "libera_dal": ultimo[utente.pk] + UN_GIORNO if utente.pk in ultimo else piano.oggi})
+        libera = ultimo[utente.pk] + UN_GIORNO if utente.pk in ultimo else piano.oggi
+        for _ in range(14):                              # il primo giorno in cui lavora davvero, non un sabato o una festa
+            if piano.calendario.ore(utente.pk, libera) > 0:
+                break
+            libera += UN_GIORNO
+        righe.append({"utente": utente, "celle": celle, "libera_dal": libera})
     return {"colonne": colonne, "righe": righe}
 
 
