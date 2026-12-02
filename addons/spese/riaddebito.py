@@ -28,20 +28,29 @@ def per_cliente(azienda):
     return sorted(gruppi.values(), key=lambda g: -g["totale"])
 
 
+def aliquota_riaddebito():
+    """L'aliquota delle righe di riaddebito: quella che la Fatturazione mette sulle righe senza prodotto (il 22%)."""
+    return apps.get_model("fiscale", "AliquotaIva").objects.filter(codice="22").first()
+
+
 @transaction.atomic
 def fattura(azienda, cliente, pk_righe):
-    """Fattura in bozza al cliente con le spese scelte, una riga per spesa (importo come prezzo, l'IVA predefinita
-    della riga; si correggono nella bozza). Le spese restano legate alla fattura finché vale."""
+    """Fattura in bozza al cliente con le spese scelte, una riga per spesa. L'importo di una spesa è quello della
+    ricevuta, IVA compresa: il prezzo della riga è l'importo con l'IVA scorporata (come i listini IVA inclusa), così
+    imponibile più IVA tornano all'importo e il cliente non paga l'IVA due volte. Aliquota e prezzo si correggono nella
+    bozza. Le spese restano legate alla fattura finché vale."""
     if not disponibile():
         raise ValidationError("Serve il modulo Fatturazione.")
+    from fatturazione.posizioni import scorporo
     Fattura, RigaFattura = apps.get_model("fatturazione", "Fattura"), apps.get_model("fatturazione", "RigaFattura")
     righe = list(da_riaddebitare(azienda).select_for_update(of=("self",)).filter(cliente=cliente, pk__in=pk_righe))
     if not righe:
         raise ValidationError("Scegli almeno una spesa ancora da riaddebitare.")
+    iva = aliquota_riaddebito()
     f = Fattura.objects.create(azienda=azienda, cliente=cliente, causale="Riaddebito spese")
     for r in righe:
         RigaFattura.objects.create(fattura=f, descrizione=f"Spesa del {r.data:%d/%m/%Y}: {r.descrizione} ({r.categoria})"[:250],
-                                   prezzo=r.importo, quantita=1)
+                                   prezzo=scorporo(r.importo, iva), aliquota=iva, quantita=1)
     RigaSpesa.objects.filter(pk__in=[r.pk for r in righe]).update(riaddebitata_in=f.pk)
     f.ricalcola()
     return f
@@ -86,11 +95,20 @@ def scelte_rimborso(request):
     return banca, casse
 
 
+GIORNI_MOVIMENTI = 45
+
+
+def finestra_movimenti(oggi):
+    """Il periodo in cui si cercano le uscite che possono pagare il rimborso: da 45 giorni prima a 45 dopo oggi."""
+    import datetime
+    return oggi - datetime.timedelta(days=GIORNI_MOVIMENTI), oggi + datetime.timedelta(days=GIORNI_MOVIMENTI)
+
+
 def movimenti_per(nota):
     if not banca_disponibile():
         return []
     from banca import abbina
-    return abbina.candidati_uscita(nota.azienda, nota.totale)
+    return abbina.candidati_uscita(nota.azienda, nota.totale, giorni=GIORNI_MOVIMENTI)
 
 
 def pagamento_di(nota):

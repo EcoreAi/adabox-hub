@@ -34,7 +34,8 @@ rimborso.
 
 Nella [Dashboard](url:core:dashboard) ci sono «note spese da approvare», «da rimborsare» (in euro, sulle note che
 vedi) e «tue note in bozza». [Il mio riepilogo](url:riepilogo:pagina) mostra in «Da fare» le note da approvare e in
-«Dall'ultimo accesso» le tue note rimborsate (conta la data «Rimborsata il»). In
+«Dall'ultimo accesso» le tue note rimborsate: conta quando il rimborso è stato registrato, anche se «Rimborsata il» è
+una data passata, come quella del movimento della banca. In
 [Il mio profilo](url:personale:profilo) la sezione «Note spese» mostra le tue ultime cinque note. Dal telefono, nella
 pagina «In tasca» (quella con cui di solito si apre l'app installata), «Nuova nota spese» apre subito una nota nuova.
 
@@ -45,23 +46,27 @@ pagina «In tasca» (quella con cui di solito si apre l'app installata), «Nuova
 1. In [Note spese](url:spese:note_lista) premi «Nuovo».
 2. Scrivi il «Titolo», per esempio «Trasferta Milano, fiera di ottobre», e se vuoi le «Note». Chi ha il livello
    «Responsabile» sceglie anche il «Dipendente» per cui scrive; gli altri scrivono sempre per sé.
-3. Nella tabella «Spese» metti una riga per spesa: «Data» (è proposta oggi), «Categoria», «Descrizione» e
-   «Importo (€)». Per una categoria di rimborso chilometrico scrivi invece i «Km». «Aggiungi riga» aggiunge altre
-   righe.
+3. Nella tabella «Spese» metti una riga per spesa: «Data» (è proposta oggi), «Categoria» (ci sono solo le categorie
+   attive), «Descrizione» e «Importo (€)». Per una categoria di rimborso chilometrico scrivi invece i «Km» e lascia
+   vuoto l'importo. «Aggiungi riga» aggiunge altre righe.
 4. In «Ricevuta» allega la foto dello scontrino o il PDF della fattura: dal telefono il campo apre subito la
    fotocamera.
 5. Se la spesa va rifatturata a un cliente, sceglilo in «Riaddebita a».
 6. Premi «Salva». La nota nasce in «Bozza», con il suo numero (per esempio NS/2026/0001) e il totale delle spese.
 
 Una riga non si salva se la data è nel futuro («La data è nel futuro.»), se manca l'importo («Indica l'importo.») o
-se l'importo supera il limite della categoria («Oltre il limite di … € per …»). Nel rimborso chilometrico l'importo
-lo calcola AdaBox, km per tariffa al km arrotondato al centesimo, e quello scritto a mano non conta; senza km la riga
-non si salva («Indica i chilometri.»). Nelle altre categorie i km scritti restano nella riga e nella stampa, ma non
-contano.
+se l'importo supera il limite della categoria («Oltre il limite di … € per …»). Nelle categorie che non sono di
+rimborso chilometrico i «Km» restano vuoti: scritti, la riga non si salva («I km contano solo nelle categorie di
+rimborso chilometrico: lascia vuoto il campo.»). Nel rimborso chilometrico l'importo lo calcola AdaBox, km per
+tariffa al km arrotondato al centesimo. Senza km la riga non si salva («Indica i chilometri.»), e nemmeno con un
+importo scritto a mano diverso da quel calcolo («Nel rimborso chilometrico l'importo è km × tariffa (… €): lascia
+vuoto il campo.»); correggendo i km di una riga già salvata, l'importo si ricalcola da solo. Se la categoria non ha
+la tariffa, la riga non si salva (««…» non ha la tariffa al km: chiedi a chi gestisce le categorie di scriverla.»).
 
 Finché è in bozza la nota si corregge con «Modifica» e si cancella con «Elimina»: le tue le correggi tu, quelle degli
-altri solo chi ha il livello «Responsabile». Per scrivere le tue note devi essere tra i dipendenti, collegato al tuo
-utente: se «Nuovo» non c'è, chiedilo a chi gestisce il personale.
+altri solo chi ha il livello «Responsabile». Per scrivere le tue note devi essere tra i dipendenti dell'azienda in cui
+stai lavorando, collegato al tuo utente: se «Nuovo» non c'è, chiedilo a chi gestisce il personale. In un'altra azienda
+che usi con lo stesso utente non scrivi note tue.
 
 > **Esempio.** Per la visita a Torino metti una riga «Rimborso chilometrico» con 180 nei «Km» (diventano 75,60 €) e
 > una riga «Vitto» con 28 nell'«Importo (€)» e la foto dello scontrino. Il totale della nota è 103,60 €. Una cena da
@@ -108,9 +113,9 @@ Approva il responsabile del dipendente (quello della sua scheda o, se manca, que
 livello «Lavoro» delle Note spese, e chi ha il livello «Responsabile». Con «Sola lettura» il responsabile vede le note
 dei suoi collaboratori, ma non ha i pulsanti e non le trova tra quelle da approvare. Le note dei collaboratori non le
 correggi e non le elimini: se c'è da cambiare qualcosa, rifiutala e scrivi nei messaggi che cosa. Il responsabile del
-reparto di un dipendente che ha già un responsabile diretto vede le sue note, che gli risultano anche tra quelle da
-approvare, ma non ha i pulsanti. Nessuno approva le proprie note: fa eccezione solo chi ha l'accesso tecnico completo
-(Global Admin).
+reparto di un dipendente che ha già un responsabile nella scheda vede le sue note, ma non le decide: non ha i pulsanti
+e non gli risultano tra quelle da approvare. Nessuno approva le proprie note: fa eccezione solo chi ha l'accesso
+tecnico completo (Global Admin).
 
 ### Rimborsare una nota approvata {permesso: spese.vedi_tutte_note}
 
@@ -121,9 +126,15 @@ approvare, ma non ha i pulsanti. Nessuno approva le proprie note: fa eccezione s
    apre la pagina «Rimborso di …».
 3. Nei messaggi compare «Rimborsati … € il …» e chi ha scritto la nota lo riceve per email.
 
-Per molte note insieme spunta le righe nella lista e, accanto a «Sulle righe selezionate:», premi «Segna rimborsate»:
-diventano «Rimborsata» con la data di oggi, senza movimento della banca e senza cassa. Le note scelte che non sono
-approvate restano come sono; AdaBox dice quante ne ha rimborsate («Note rimborsate: …»).
+Le tue note non le segni rimborsate tu: lo fa un altro con il livello «Responsabile», e sulla tua nota «Segna
+rimborsata» non c'è. Se nell'azienda nessun altro ha quel livello, né l'accesso tecnico completo, le segni tu e nei
+messaggi della nota resta «L'ha segnata rimborsata il dipendente della nota, perché nessun altro poteva farlo.».
+
+Per molte note insieme spunta le righe nella lista e, accanto a «Sulle righe selezionate:», premi «Segna rimborsate»
+(c'è solo con il livello «Responsabile»): diventano «Rimborsata» con la data di oggi, senza movimento della banca e
+senza cassa. AdaBox lo dice, «Note rimborsate: …, con la data di oggi, senza movimento della banca e senza cassa.», e
+dice quante ne ha saltate: «Non approvate, restano come sono: …» e «Tue, le rimborsa un altro: …». Se potresti
+scegliere il movimento della banca o la cassa, il messaggio ricorda di usare «Segna rimborsata» nella nota.
 
 #### Con il movimento della banca {app: banca}
 
@@ -132,14 +143,16 @@ Se vedi i movimenti della Banca, «Segna rimborsata» apre la pagina «Rimborso 
 1. In «Movimento bancario che lo paga» scegli l'uscita con cui hai pagato il dipendente. Ci sono fino a 10 uscite
    «Da abbinare» o «Abbinato in parte» con ancora da coprire almeno il totale della nota, da 45 giorni prima a 45
    giorni dopo oggi; prima quelle dell'importo esatto. Se la prima ha l'importo esatto è già scelta. Le uscite le
-   vedi solo se in Banca puoi anche abbinare i movimenti: se no l'elenco è vuoto.
-2. In «Rimborsata il» c'è la data di oggi. Se scegli un movimento e vuoi la sua data, svuota il campo.
+   vedi solo se in Banca puoi anche abbinare i movimenti: se no, accanto a «Nessuno» c'è «per scegliere il movimento
+   serve poter abbinare i movimenti in Banca». Se non c'è un'uscita adatta, c'è «non c'è un'uscita da abbinare che
+   copra … € tra il … e il …».
+2. Quando ci sono uscite da scegliere, «Rimborsata il» è vuoto: vale la data del movimento che scegli o, con
+   «Nessuno», oggi. Se scrivi una data, vale quella. Quando non ci sono uscite, c'è già la data di oggi.
 3. Premi «Segna rimborsata». AdaBox risponde «… rimborsata, abbinata al movimento del …» e nella sezione «Ricevute»
    compare «Rimborso pagato con il movimento del …».
 
-Con «Nessuno» la nota diventa rimborsata senza movimento. Anche se la scritta dice «lo abbino dopo», una nota già
-rimborsata non si abbina più a un movimento, né dalla nota né da Banca. Se in Banca togli l'abbinamento con «Togli»,
-la nota resta rimborsata.
+Con «Nessuno» la nota diventa rimborsata senza movimento, e dopo non si abbina più a un movimento, né dalla nota né da
+Banca: la pagina lo ricorda sotto le uscite. Se in Banca togli l'abbinamento con «Togli», la nota resta rimborsata.
 
 #### In contanti dalla cassa {app: cassa}
 
@@ -156,11 +169,13 @@ rimborsata». L'uscita si registra nella cassa come «Rimborso spese», con la n
    riquadro di quel cliente. Contano solo le spese con un importo.
 3. Lascia la spunta sulle spese da fatturare adesso e premi «Crea la fattura in bozza».
 4. Si apre la fattura in bozza, con la causale «Riaddebito spese» e una riga per spesa («Spesa del …: … (…)»), con
-   l'importo della spesa come prezzo, quantità 1 e l'IVA predefinita. AdaBox ricorda «Fattura in bozza per … creata:
-   controlla prezzi e IVA, poi emettila.».
+   quantità 1, IVA 22% e come prezzo l'importo della spesa senza l'IVA. AdaBox ricorda «Fattura in bozza per …
+   creata: i prezzi sono gli importi delle spese con l'IVA scorporata. Controlla le aliquote (se ne cambi una,
+   ricalcola il prezzo), poi emettila.».
 
-L'importo di una spesa è quello della ricevuta, di solito IVA compresa: nella fattura diventa il prezzo e l'IVA si
-aggiunge sopra. Correggi prezzi e IVA prima di emetterla (vedi
+L'importo di una spesa è quello della ricevuta, IVA compresa: il prezzo della riga è l'importo diviso per 1,22, così
+prezzo più IVA tornano all'importo e il cliente non paga l'IVA due volte. Un pranzo da 40 € diventa 32,79 € più
+7,21 € di IVA. Se una spesa vuole un'altra aliquota, cambiala e ricalcola il prezzo prima di emettere la fattura (vedi
 [la guida di Fatturazione](guida:fatturazione#emettere-la-fattura-e-mandarla-al-cliente)). Le spese in fattura non
 compaiono più tra quelle da riaddebitare; se la fattura si annulla, si elimina o si storna per intero con una nota di
 credito, tornano da riaddebitare.
@@ -169,8 +184,9 @@ credito, tornano da riaddebitare.
 
 Con l'app Analitica la scheda della nota ha la sezione «Analitica»: su quali voci, per esempio un centro di costo o
 una commessa, va ogni spesa. Una nota conta da quando è approvata: prima la sezione dice «Non conta ancora: si imputa
-quando è approvata». Chi può imputare ha il pulsante «Imputa», che apre «Imputa le righe» sulle note spese del giorno
-della prima spesa: per le spese degli altri giorni allarga il periodo. Come si fa è nella
+quando è approvata». Chi può imputare ha il pulsante «Imputa», che apre «Imputa le righe» sulle note spese dal giorno
+della prima spesa a quello dell'ultima: ci sono tutte le spese della nota, e anche quelle delle altre note di quei
+giorni. Come si fa è nella
 [guida di Analitica](guida:analitica#imputare-le-righe-a-una-voce). Le spese imputate a una voce collegata a un
 progetto entrano nei costi del progetto (vedi [la guida delle Commesse](guida:commesse#capire-se-un-progetto-rende)).
 
@@ -207,15 +223,16 @@ Ada può anche premere per te i pulsanti della nota che puoi usare («Invia per 
    non si salva.
 3. «Ricevuta obbligatoria»: senza la ricevuta, una nota con quella spesa non si invia.
 4. Per i chilometri accendi «Rimborso chilometrico» e scrivi la «Tariffa al km (€)»: chi scrive la nota indica i km e
-   l'importo è km per tariffa. Se la tariffa resta 0, le righe valgono 0 €.
+   l'importo è km per tariffa. Senza tariffa la categoria non si salva («Indica la tariffa al km: senza, le spese di
+   questa categoria valgono 0 €.»).
 5. Premi «Salva».
 
 Le categorie sono le stesse per tutte le aziende. All'installazione ci sono «Vitto» (limite 40 €), «Alloggio» (150 €),
 «Treno, aereo, bus», «Taxi e parcheggi» e «Altro», tutte con la ricevuta obbligatoria, più «Rimborso chilometrico» a
 0,42 €/km, senza ricevuta. Limite e tariffa nuovi valgono per le righe che si scrivono o si correggono da quel momento:
-le righe già salvate tengono il loro importo. La spunta «Attiva» oggi non cambia niente: anche una categoria spenta
-resta tra quelle da scegliere. Una categoria già usata in una nota non si elimina («Impossibile eliminare «…»: altri
-dati vi fanno riferimento.»).
+le righe già salvate tengono il loro importo. Per non usare più una categoria togli la spunta ad «Attiva»: non si
+sceglie più nelle spese, e le righe che la usano già la tengono. Una categoria già usata in una nota non si elimina
+(«Impossibile eliminare «…»: altri dati vi fanno riferimento.»).
 
 ### Chi approva {permesso: personale.change_dipendente}
 
@@ -223,8 +240,8 @@ Una nota la approva il «Responsabile» scritto nella scheda del dipendente, in
 [Dipendenti](url:personale:dipendenti_lista); se è vuoto, il «Responsabile» del suo reparto, in
 [Reparti](url:personale:reparti_lista). Il responsabile deve essere collegato al suo utente con il campo «Utente»
 della sua scheda di dipendente e avere almeno il livello «Lavoro» delle Note spese; anche chi scrive le proprie note
-deve essere collegato al suo utente, e deve essere un dipendente attivo. Senza nessun responsabile, approva solo chi
-ha il livello «Responsabile» delle Note spese.
+deve essere collegato al suo utente, e deve essere un dipendente attivo dell'azienda in cui scrive. Senza nessun
+responsabile, approva solo chi ha il livello «Responsabile» delle Note spese.
 
 ### Numerazione delle note spese {permesso: core.change_parametro} {permesso: core.change_sequenza}
 
@@ -244,8 +261,8 @@ gli utenti attivi ricevono il livello «Lavoro», tranne chi ha un ruolo, che pr
   bozza. Se è il responsabile di qualcuno ne approva e rifiuta le note, che vede in sola lettura: non le corregge e
   non le elimina.
 - **Responsabile**: vede tutte le note dell'azienda, le scrive anche per altri, le corregge e le elimina finché sono
-  in bozza, le invia, le approva e le rifiuta (non le proprie), le segna rimborsate (anche le proprie) e cambia le
-  categorie. È il permesso «Vede, approva e rimborsa le note spese di tutti».
+  in bozza, le invia, le approva e le rifiuta (non le proprie), le segna rimborsate (le proprie solo se nessun altro
+  può farlo) e cambia le categorie. È il permesso «Vede, approva e rimborsa le note spese di tutti».
 
 Chi approva per i suoi collaboratori ha bisogno del livello «Lavoro». Per abbinare il rimborso a un movimento della
 banca servono anche i permessi di Banca, per pagarlo dalla cassa quelli di Cassa; per rifatturare le spese da
