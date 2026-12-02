@@ -432,6 +432,9 @@ completate.
     del record e arriva al modello nel messaggio successivo;
   - nei bottoni e nelle azioni delle `ModelView`, l'attributo `rischio = "irreversibile"` (invio, emissione,
     conferma con numero, movimenti di magazzino) e `ai = False` (download, stampe) come `short_description`;
+  - un bottone che non fa l'operazione ma porta alla pagina dove si completa (il rimborso con la banca o la cassa)
+    restituisce `core.viste.azioni.da_completare(testo, "app:pagina", pk=...)`: il browser ci va, Ada e la API (409)
+    rispondono che non è fatto, con `testo` e l'indirizzo, invece di «Fatto» (kernel 1.23.2);
   - `grafico` (barre, linee, torta) e `tabella`: il modello scrive solo la specifica, i dati li calcola il
     database e il disegno lo fa il kernel in SVG. Si salvano con la stella, si riaprono con i dati di oggi in
     `/ai/artifact/<id>/` e si esportano in CSV;
