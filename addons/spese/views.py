@@ -100,11 +100,18 @@ class NotaView(ModelView):
     def has_add_permission(self, request):
         return super().has_add_permission(request) and (flusso.gestore(request.user) or self._mio(request) is not None)
 
+    def _sua_o_gestore(self, request, obj):
+        """Le note degli altri (anche dei propri collaboratori) le modifica ed elimina solo chi ha il livello
+        «Responsabile»: chi le approva le vede in sola lettura."""
+        return obj is None or obj.dipendente.utente_id == request.user.pk or flusso.gestore(request.user)
+
     def has_change_permission(self, request, obj=None):
-        return super().has_change_permission(request, obj) and (obj is None or obj.modificabile)
+        return (super().has_change_permission(request, obj) and (obj is None or obj.modificabile)
+                and self._sua_o_gestore(request, obj))
 
     def has_delete_permission(self, request, obj=None):
-        return super().has_delete_permission(request, obj) and (obj is None or obj.modificabile)
+        return (super().has_delete_permission(request, obj) and (obj is None or obj.modificabile)
+                and self._sua_o_gestore(request, obj))
 
     def save_model(self, request, obj, form, change):
         if not change and not obj.dipendente_id:
@@ -145,22 +152,22 @@ class NotaView(ModelView):
     def invia(self, request, obj):
         return self._esegui(request, obj, flusso.invia) or f"{obj} inviata per l'approvazione."
     invia.short_description = "Invia per l'approvazione"
-    invia.permission = "view"
+    invia.permission = "add"  # almeno il livello «Lavoro»: «Sola lettura» non ha add
 
     def approva(self, request, obj):
         return self._esegui(request, obj, flusso.decidi, True) or f"{obj} approvata."
     approva.short_description = "Approva"
-    approva.permission = "view"
+    approva.permission = "add"
 
     def rifiuta(self, request, obj):
         return self._esegui(request, obj, flusso.decidi, False, request.POST.get("nota", "")) or f"{obj} rifiutata."
     rifiuta.short_description = "Rifiuta"
-    rifiuta.permission = "view"
+    rifiuta.permission = "add"
 
     def riapri(self, request, obj):
         return self._esegui(request, obj, flusso.riapri) or "Nota riportata in bozza: correggi e reinvia."
     riapri.short_description = "Riporta in bozza"
-    riapri.permission = "view"
+    riapri.permission = "add"
 
     def rimborsa(self, request, obj):
         from core.viste.azioni import da_completare
