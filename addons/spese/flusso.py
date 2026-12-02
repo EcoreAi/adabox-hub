@@ -11,8 +11,14 @@ def gestore(utente):
     return utente.is_superuser or utente.has_perm("spese.vedi_tutte_note")
 
 
+def decide(utente):
+    """Ha il livello per decidere le note: «Responsabile» delle Note spese, o almeno «Lavoro» (add_notaspese). Con
+    «Sola lettura» il responsabile di un collaboratore vede le sue note ma non le decide."""
+    return gestore(utente) or utente.has_perm("spese.add_notaspese")
+
+
 def puo_decidere(utente, nota):
-    return gestore(utente) or utente in nota.dipendente.approvatori()
+    return gestore(utente) or (utente.has_perm("spese.add_notaspese") and utente in nota.dipendente.approvatori())
 
 
 def controlla(nota):

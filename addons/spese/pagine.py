@@ -29,9 +29,10 @@ def ricevuta(request, pk):
 
 
 @login_required
-@permission_required("fatturazione.add_fattura", raise_exception=True)
+@permission_required(["spese.vedi_tutte_note", "fatturazione.add_fattura"], raise_exception=True)
 def riaddebiti(request):
-    """Le spese da rifatturare, per cliente: si scelgono e diventano una fattura in bozza."""
+    """Le spese da rifatturare, per cliente: si scelgono e diventano una fattura in bozza. Mostra le spese di tutti i
+    dipendenti: serve vedere tutte le note spese (il livello «Responsabile») oltre a poter creare le fatture."""
     if not riaddebito.disponibile() or request.azienda is None:
         raise Http404
     if request.method == "POST":
