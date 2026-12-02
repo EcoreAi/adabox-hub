@@ -5,6 +5,17 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-02
 
+- **Monte ore dei contratti** — Commesse 1.1.6. Nessuna migrazione; `modulo aggiorna --tutti`, poi ricaricare
+  gunicorn (cambia un template).
+  - Le ore senza «Fatturabile» non consumano più il monte ore: non tolgono copertura alle ore che si fanno pagare,
+    non contano in «Usate» (nemmeno nel portale dell'assistenza) e non fanno partire gli avvisi dell'80% e del 100%.
+    Nella sezione «Ore sul ticket» hanno accanto «non fatturabile, fuori dal monte».
+  - Il monte si consuma nell'ordine in cui le ore sono registrate, non più per data: una registrazione con una data
+    passata arriva per ultima. Prima toglieva copertura alle ore già calcolate e, se una di queste era già fatturata
+    in parte, si fatturavano meno ore di quelle oltre il monte. Il conto dei contratti con ore già registrate può
+    cambiare: «Usate» scende se c'erano ore non fatturabili, e le ore ancora da fatturare possono spostarsi da una
+    registrazione all'altra.
+
 - **Dettagli di Magazzino, Progetti e Commesse** — Magazzino 1.15.5 (migrazioni `magazzino.0015_aiuto_ubicazione_predefinita`,
   solo un testo di aiuto, e `magazzino.0016_ripartizione_fissato_prima`), Progetti 1.2.5, Commesse 1.1.5.
   `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano template).

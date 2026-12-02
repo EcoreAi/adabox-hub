@@ -3,7 +3,7 @@
   <div class="ui-card-head"><div><div class="ui-card-title">Ore sul ticket</div>
     <div class="ui-card-sub">{{ dati.totale|floatformat:"-2" }} h{% if dati.contratto and dati.contratto.ore_incluse %} · si scalano dal monte ore di {{ dati.contratto.nome }}{% endif %}</div></div></div>
   <div class="ui-card-body">
-    {% for v in dati.voci %}<div class="ft-movimento"><span>{{ v.riga.data|date:"d/m/Y" }} · {{ v.riga.utente|default:"—" }} · {{ v.riga.descrizione }}</span><strong>{{ v.riga.ore|floatformat:"-2" }} h</strong></div>{% endfor %}
+    {% for v in dati.voci %}<div class="ft-movimento"><span>{{ v.riga.data|date:"d/m/Y" }} · {{ v.riga.utente|default:"—" }} · {{ v.riga.descrizione }}{% if dati.contratto.ore_incluse and not v.riga.fatturabile %} <span class="ui-pill ui-pill-neutral">non fatturabile, fuori dal monte</span>{% endif %}</span><strong>{{ v.riga.ore|floatformat:"-2" }} h</strong></div>{% endfor %}
     {% if dati.progetto %}
     <form method="post" action="{% url 'commesse:ore_ticket' obj.pk %}" class="cm-riga-ore">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
       <div class="ui-form-group"><label class="ui-label" for="cm-ore">Ore</label><input class="ui-input" id="cm-ore" name="ore" inputmode="decimal" required style="width:90px" placeholder="1,5"></div>
