@@ -41,7 +41,8 @@ le presenze del mese, pronte per il consulente del lavoro.
 - [Tipi di turno](url:personale:tipi-turno_lista): i turni che si assegnano nella griglia, con «Dalle», «Alle» e
   «Pausa (minuti)». Un turno con «Alle» prima di «Dalle» passa la mezzanotte.
 - [Timbrature](url:personale:timbrature_lista): ogni entrata e uscita, con «Il», «Dipendente», «Verso», «Da»
-  («Chiosco», «Web o telefono» o «Inserita a mano»), «Inserita da» e «Nota». Da qui si correggono.
+  («Chiosco», «Web o telefono» o «Inserita a mano»), «Inserita da» e «Nota». Da qui si correggono: una timbratura
+  «Inserita a mano» la scrive solo chi ha il livello «Responsabile».
 - [Chiosco](url:personale:chiosco): la pagina «Timbra» da tenere aperta su un tablet all'ingresso: ognuno passa il
   badge o scrive il suo PIN e registra l'entrata o l'uscita.
 - [Organigramma](url:personale:organigramma): l'albero delle persone in servizio, disegnato dal «Responsabile»
@@ -297,8 +298,9 @@ Dal menu con il tuo nome, «Impostazioni», scheda «Personale»:
 
 ### Il chiosco all'ingresso {permesso: auth.change_user}
 
-1. Crea un utente per il tablet del chiosco, con un ruolo che per il Personale ha il livello «Lavoro» e per le altre
-   app «Nessun accesso».
+1. Crea un utente per il tablet del chiosco, con un ruolo che per il Personale ha il livello «Solo chiosco» e per le
+   altre app «Nessun accesso». Con «Solo chiosco» il tablet apre solo la pagina del Chiosco: non vede assenze,
+   schede né timbrature e non scrive timbrature a mano.
 2. Sul tablet entra con quell'utente e apri [Chiosco](url:personale:chiosco).
 3. Dai a ogni dipendente un «Badge» nella sua scheda o un PIN con «Imposta il PIN».
 
@@ -311,7 +313,9 @@ abbia una scheda di dipendente attiva collegata al suo utente, qualunque sia il 
 - **Sola lettura**: vede in Assenze e nel Calendario le proprie assenze e quelle dei suoi collaboratori; non chiede
   assenze.
 - **Lavoro**: chiede ferie e permessi, li annulla, vede il suo profilo e, come Sola lettura, le assenze sue e dei suoi
-  collaboratori. Ha anche il Chiosco: da lì si timbra per chiunque, con il suo badge o il suo PIN.
+  collaboratori. Non ha il Chiosco.
+- **Solo chiosco**: per l'utente del tablet all'ingresso: solo la pagina del Chiosco, dove ognuno timbra con il suo
+  badge o il suo PIN.
 - **Responsabile**: può fare tutto nell'app. Vede e approva le assenze di tutti, anche le proprie (è il permesso «Vede
   e approva le assenze di tutti»), gestisce schede, contratti con la retribuzione, documenti, presenze, timbrature,
   turni e le tabelle di reparti, posizioni e tipi.
