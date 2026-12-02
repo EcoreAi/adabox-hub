@@ -59,24 +59,33 @@ def colli_suggeriti(consegna):
 @transaction.atomic
 def spedisci(consegna, utente=None):
     """DDT numerato e scarico di ogni riga (dei componenti, per i kit). Senza giacenze negative ammesse, controlla la
-    disponibilità. Se i colli sono rimasti quelli di partenza, li suggeriscono le confezioni."""
+    disponibilità. Se i colli sono rimasti quelli di partenza, li suggeriscono le confezioni. Dalla quarantena preleva
+    solo un reso (la merce respinta che torna al fornitore)."""
     if consegna.stato not in Consegna.APERTI:
         raise ValidationError("La consegna non è da spedire.")
-    righe = list(consegna.righe.select_related("prodotto"))
+    righe = list(consegna.righe.select_related("prodotto", "ubicazione"))
     if not righe:
         raise ValidationError("La consegna non ha righe.")
     parti = parti_da_scaricare(righe)
+    da_quarantena = [p for p in parti if p.ubicazione is not None and p.ubicazione.quarantena]
+    if da_quarantena and consegna.causale_trasporto != "reso":
+        raise ValidationError("Dalla quarantena esce solo un reso al fornitore: "
+                              + ", ".join(sorted({str(p.prodotto) for p in da_quarantena}))
+                              + ". Nella riga scegli un'altra ubicazione in «Preleva da», o lasciala vuota.")
     from . import qualita_merce
     mancano = qualita_merce.mancanti_per_spedire(consegna)
     if mancano:
         raise ValidationError(qualita_merce.errore_per_spedire(mancano))
     if not _negativa_ammessa(consegna.azienda):
-        bisogno = {}
+        bisogno = {}                          # (prodotto, ubicazione di quarantena o None): la merce buona e quella respinta
         for p in parti:
-            bisogno[p.prodotto] = bisogno.get(p.prodotto, Decimal(0)) + Decimal(p.quantita)
+            chiave = (p.prodotto, p.ubicazione if p in da_quarantena else None)
+            bisogno[chiave] = bisogno.get(chiave, Decimal(0)) + Decimal(p.quantita)
         from .models import in_quarantena
-        disponibile = {p: giacenza(p, consegna.magazzino) - in_quarantena(p, consegna.magazzino) for p in bisogno}
-        mancanti = [f"{prodotto} (disponibili {disponibile[prodotto]})" for prodotto, q in bisogno.items() if disponibile[prodotto] < q]
+        disponibile = {(prodotto, q): giacenza(prodotto, consegna.magazzino, q) if q else
+                       giacenza(prodotto, consegna.magazzino) - in_quarantena(prodotto, consegna.magazzino) for prodotto, q in bisogno}
+        mancanti = [f"{prodotto} (disponibili {disponibile[prodotto, q]}{' in quarantena' if q else ''})"
+                    for (prodotto, q), serve in bisogno.items() if disponibile[prodotto, q] < serve]
         if mancanti:
             raise ValidationError("Merce insufficiente: " + ", ".join(mancanti))
     ct = ContentType.objects.get_for_model(Consegna)
