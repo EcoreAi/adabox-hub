@@ -24,21 +24,24 @@ def visibili(user, prefisso=""):
     return liberi | Q(**{f"{prefisso}assegnato_a__utente_id": user.pk})
 
 
-class DeiVeicoliVisibili:
-    """Per i record di un veicolo (contratti, costi): si vedono quelli dei veicoli visibili e, per chi non li vede
-    tutti, il form propone in «Veicolo» solo quelli e rifiuta gli altri (anche da Ada, dalla API e dall'importazione,
-    che usano lo stesso form)."""
+def solo_attivi(form, campo):
+    """In `campo`, una scelta verso Dipendente, solo le schede attive più quella che il record ha già: Dipendente non
+    ha SCELTA_SOLO_ATTIVI, e così un record vecchio si salva ancora."""
+    if campo in form.fields:
+        form.fields[campo].queryset = form.fields[campo].queryset.filter(
+            Q(attivo=True) | Q(pk=getattr(form.instance, f"{campo}_id", None)))
 
-    def get_queryset(self, request):
-        return super().get_queryset(request).filter(visibili(request.user, "veicolo__"))
+
+class ConFormLimitato:
+    """Il form passa da limita_form(form, user): le scelte si restringono anche da Ada, dalla API e dall'importazione,
+    che usano lo stesso form."""
 
     def limita_form(self, form, user):
-        if "veicolo" in form.fields:
-            form.fields["veicolo"].queryset = form.fields["veicolo"].queryset.filter(visibili(user))
+        pass
 
     def get_form_class(self, request=None):
         base = super().get_form_class(request)
-        if request is None or vede_tutti(request.user):
+        if request is None:
             return base
         vista, user = self, request.user
 
@@ -49,8 +52,21 @@ class DeiVeicoliVisibili:
         return type(base)(base.__name__, (base,), {"__init__": __init__, "__module__": base.__module__})
 
 
+class DeiVeicoliVisibili(ConFormLimitato):
+    """Per i record di un veicolo (contratti, costi): si vedono quelli dei veicoli visibili e, per chi non li vede
+    tutti, il form propone in «Veicolo» solo quelli e rifiuta gli altri. I veicoli non più «In uso» non si scelgono
+    (Veicolo.SCELTA_SOLO_ATTIVI), tranne quello che il record ha già."""
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(visibili(request.user, "veicolo__"))
+
+    def limita_form(self, form, user):
+        if "veicolo" in form.fields and not vede_tutti(user):
+            form.fields["veicolo"].queryset = form.fields["veicolo"].queryset.filter(visibili(user))
+
+
 @register
-class VeicoloView(ModelView):
+class VeicoloView(ConFormLimitato, ModelView):
     model = Veicolo
     slug = "veicoli"
     company_field = "azienda"
@@ -66,6 +82,14 @@ class VeicoloView(ModelView):
 
     def get_queryset(self, request):
         return super().get_queryset(request).filter(visibili(request.user))
+
+    def limita_form(self, form, user):
+        solo_attivi(form, "assegnato_a")                   # in «Assegnato a» non chi non lavora più qui
+
+    def has_delete_permission(self, request, obj=None):
+        # con costi o contratti si porterebbero via anche loro: quando esce dal parco si toglie «In uso»
+        return super().has_delete_permission(request, obj) and (
+            obj is None or not (obj.costi.exists() or obj.contratti.exists()))
 
 
 @register
@@ -92,11 +116,17 @@ class CostoVeicoloView(DeiVeicoliVisibili, ModelView):
     ai_descrizione = "I costi dei veicoli: carburante, manutenzioni, multe, pedaggi."
 
     def limita_form(self, form, user):
-        """In più, in «Chi» solo sé stesso (o chi il costo ha già)."""
+        """In più, in «Chi» solo le schede attive e, per chi non vede tutti i veicoli, solo sé stesso (o chi il costo
+        ha già)."""
         super().limita_form(form, user)
-        if "dipendente" in form.fields:
+        solo_attivi(form, "dipendente")
+        if "dipendente" in form.fields and not vede_tutti(user):
             form.fields["dipendente"].queryset = form.fields["dipendente"].queryset.filter(
                 Q(utente_id=user.pk) | Q(pk=form.instance.dipendente_id))
+
+    def save_model(self, request, obj, form, change):
+        obj._autore = request.user          # il cambio dei km del veicolo, nei suoi messaggi, porta il suo nome
+        super().save_model(request, obj, form, change)
 
     def personalizzata(self, request):
         """Chi non vede tutti i veicoli filtra per «Targa», con le targhe dei costi che vede: il filtro «Veicolo»

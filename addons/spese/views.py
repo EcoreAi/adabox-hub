@@ -7,12 +7,7 @@ from core.viste import Inline, ModelView, register, schede
 from personale.models import Dipendente
 
 from . import flusso
-from .models import CategoriaSpesa, NotaSpese, RigaSpesa
-
-
-def euro(valore):
-    from core.viste.gruppi import numero
-    return f"{numero(valore)} €"
+from .models import CategoriaSpesa, NotaSpese, RigaSpesa, euro
 
 
 @register
@@ -84,7 +79,12 @@ class NotaView(ModelView):
                          | Q(dipendente__reparto__responsabile__utente=u))
 
     def _mio(self, request):
-        return Dipendente.objects.filter(utente=request.user, attivo=True).first()
+        """La scheda di dipendente attiva dell'utente nell'azienda in cui lavora: una nota spese è dell'azienda del
+        dipendente, e in un'altra azienda non la vedrebbe nessuno di quelli che la devono approvare e rimborsare."""
+        azienda = getattr(request, "azienda", None)
+        if azienda is None:
+            return None
+        return Dipendente.objects.filter(utente=request.user, attivo=True, azienda=azienda).first()
 
     def get_form_class(self, request=None):
         base = super().get_form_class(request)
@@ -136,7 +136,7 @@ class NotaView(ModelView):
             nomi |= {"approva", "rifiuta"}
         if obj.stato == NotaSpese.RIFIUTATA and (proprietario or flusso.gestore(u)):
             nomi.add("riapri")
-        if obj.stato == NotaSpese.APPROVATA and flusso.gestore(u):
+        if obj.stato == NotaSpese.APPROVATA and flusso.puo_rimborsare(u, obj):
             nomi.add("rimborsa")
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in nomi]
 
@@ -184,11 +184,24 @@ class NotaView(ModelView):
     rimborsa.permission = "view"
 
     def rimborsa_selezionate(self, request, queryset):
+        """Con la data di oggi, senza movimento della banca e senza cassa; dice quante ne ha saltate e perché."""
+        from . import riaddebito
         if not flusso.gestore(request.user):
             raise PermissionDenied
-        note = list(queryset.filter(stato=NotaSpese.APPROVATA).select_related("dipendente"))
+        scelte = list(queryset.select_related("dipendente", "azienda"))
+        approvate = [n for n in scelte if n.stato == NotaSpese.APPROVATA]
+        proprie = [n for n in approvate if not flusso.puo_rimborsare(request.user, n)]
+        note = [n for n in approvate if n not in proprie]
         for n in note:
             flusso.rimborsa(n, request.user)
-        return f"Note rimborsate: {len(note)}."
+        testo = f"Note rimborsate: {len(note)}, con la data di oggi, senza movimento della banca e senza cassa."
+        if len(scelte) > len(approvate):
+            testo += f" Non approvate, restano come sono: {len(scelte) - len(approvate)}."
+        if proprie:
+            testo += f" Tue, le rimborsa un altro: {len(proprie)}."
+        banca, casse = riaddebito.scelte_rimborso(request)
+        if note and (banca or casse):
+            testo += " Per abbinare il movimento della banca o pagare dalla cassa usa «Segna rimborsata» nella nota."
+        return testo
     rimborsa_selezionate.short_description = "Segna rimborsate"
-    rimborsa_selezionate.permission = "view"
+    rimborsa_selezionate.permission = "spese.vedi_tutte_note"   # solo a chi ha «Responsabile» (e al superutente)

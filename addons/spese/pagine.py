@@ -43,7 +43,9 @@ def riaddebiti(request):
         except ValidationError as e:
             messages.error(request, " ".join(e.messages))
             return redirect("spese:riaddebiti")
-        messages.success(request, f"Fattura in bozza per {cliente} creata: controlla prezzi e IVA, poi emettila.")
+        messages.success(request, f"Fattura in bozza per {cliente} creata: i prezzi sono gli importi delle spese con "
+                                  "l'IVA scorporata. Controlla le aliquote (se ne cambi una, ricalcola il prezzo), poi "
+                                  "emettila.")
         return redirect("fatturazione:fatture_dettaglio", pk=f.pk)
     gruppi = riaddebito.per_cliente(request.azienda)
     return render(request, "spese/riaddebiti.html", {"gruppi": gruppi, "totale": sum(g["totale"] for g in gruppi)})
@@ -53,14 +55,15 @@ def riaddebiti(request):
 def rimborso(request, pk):
     """Segna rimborsata una nota approvata, con la data e il movimento della banca o la cassa che l'ha pagata."""
     nota = get_object_or_404(queryset(request, NotaSpese).select_related("dipendente"), pk=pk)
-    if not flusso.gestore(request.user):
+    if not flusso.puo_rimborsare(request.user, nota):
         raise PermissionDenied
     if nota.stato != NotaSpese.APPROVATA:
         messages.error(request, "Si rimborsa solo una nota approvata.")
         return redirect("spese:note_dettaglio", pk=nota.pk)
     banca, casse = riaddebito.scelte_rimborso(request)
     # il movimento della banca lo sceglie chi in Banca può abbinare, non solo vedere i movimenti
-    movimenti = riaddebito.movimenti_per(nota) if banca and request.user.has_perm("banca.add_abbinamento") else []
+    puo_abbinare = banca and request.user.has_perm("banca.add_abbinamento")
+    movimenti = riaddebito.movimenti_per(nota) if puo_abbinare else []
     for m in movimenti:
         m.esatto = abs(m.importo) == nota.totale                 # l'importo esatto si propone già scelto
     if request.method == "POST":
@@ -90,5 +93,8 @@ def rimborso(request, pk):
         messages.success(request, f"{nota} rimborsata" + (f", abbinata al movimento del {scelto.data:%d/%m/%Y}." if scelto else
                                                            f", in contanti da {cassa}." if cassa else "."))
         return redirect("spese:note_dettaglio", pk=nota.pk)
-    return render(request, "spese/rimborso.html", {"nota": nota, "movimenti": movimenti, "oggi": timezone.localdate(),
-                                                   "banca": banca, "casse": casse})
+    oggi = timezone.localdate()
+    finestra = riaddebito.finestra_movimenti(oggi)
+    return render(request, "spese/rimborso.html", {"nota": nota, "movimenti": movimenti, "oggi": oggi, "banca": banca,
+                                                   "puo_abbinare": puo_abbinare, "casse": casse,
+                                                   "cerca_dal": finestra[0], "cerca_al": finestra[1]})

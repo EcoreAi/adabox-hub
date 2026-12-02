@@ -154,17 +154,20 @@ def test_veicoli_assegnati_nella_scheda_del_dipendente(client, scena):
 
 
 def test_canoni_e_totale_solo_a_chi_vede_i_contratti(client, scena):
-    """La sezione «Costi del …» mostra «Canoni» e «Totale» solo a chi vede i contratti; agli altri le sole spese."""
+    """La sezione «Costi del …» mostra «Canoni» e «Totale» solo a chi vede i contratti; agli altri le sole spese. I
+    canoni sono quelli caduti fino a oggi: uno al mese dal 1° gennaio."""
     v = scena.v["CC333CC"]
     ContrattoVeicolo.objects.create(azienda=scena.az, veicolo=v, dal=datetime.date(OGGI.year, 1, 1),
                                     al=datetime.date(OGGI.year, 12, 31), canone=Decimal("400"))
+    canoni = 400 * OGGI.month
     client.force_login(scena.anna)
     pagina = client.get(f"/flotta/veicoli/{v.pk}/").content.decode()
     assert "<small>Spese</small><strong>50,00 €" in pagina
-    assert "<small>Canoni</small>" not in pagina and "<small>Totale</small>" not in pagina and "4800" not in pagina
+    assert "<small>Canoni</small>" not in pagina and "<small>Totale</small>" not in pagina and f"{canoni}," not in pagina
     client.force_login(scena.capo)
     pagina = client.get(f"/flotta/veicoli/{v.pk}/").content.decode()
-    assert "<small>Canoni</small><strong>4800,00 €" in pagina and "<small>Totale</small><strong>4850,00 €" in pagina
+    assert f"<small>Canoni</small><strong>{canoni},00 €" in pagina
+    assert f"<small>Totale</small><strong>{canoni + 50},00 €" in pagina
 
 
 @pytest.mark.parametrize("chi, numero", [("anna", 2), ("lia", 2), ("ugo", 1), ("capo", 4)])

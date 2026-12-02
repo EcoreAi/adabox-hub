@@ -4,7 +4,7 @@ assicurazione, bollo, revisione e tagliando. Per ogni veicolo registri i costi (
 
 > **Esempio.** La Panda AB123CD è assegnata a Mario Rossi. Mario fa il pieno e registra 60 € di «Carburante o ricarica»
 > con «Km al momento» 10.450: i chilometri della Panda diventano 10.450. Nella scheda della Panda, la sezione «Costi del
-> 2026» somma le spese dell'anno e, per chi vede i contratti, i canoni del noleggio.
+> 2026 fino a oggi» somma le spese dell'anno e, per chi vede i contratti, i canoni del noleggio già caduti.
 
 ## Le pagine
 
@@ -22,25 +22,26 @@ Chi ha il livello «Responsabile» vede tutti i veicoli dell'azienda. Gli altri 
   «Società», «Dal», «Al», «Canone mensile (€)» e «Km compresi». La vista «Gantt» mostra ogni contratto come una barra,
   sei mesi alla volta.
 
-Nella scheda di un veicolo, sotto i suoi dati, la sezione «Costi del …» guarda l'anno in corso:
+Nella scheda di un veicolo, sotto i suoi dati, la sezione «Costi del … fino a oggi» guarda l'anno in corso, dal 1°
+gennaio a oggi:
 
-- **Spese**: i costi registrati quest'anno, divisi per tipo nella riga sotto.
-- **Canoni**: un canone mensile per ogni mese di contratto che comincia nell'anno, anche per quelli che devono ancora
-  venire. I mesi si contano da «Dal»: il canone cade ogni mese nello stesso giorno (l'ultimo del mese, nei mesi più
+- **Spese**: i costi registrati quest'anno con la data fino a oggi, divisi per tipo nella riga sotto.
+- **Canoni**: un canone mensile per ogni canone già caduto quest'anno; quelli dei mesi che devono ancora venire non
+  contano. I mesi si contano da «Dal»: il canone cade ogni mese nello stesso giorno (l'ultimo del mese, nei mesi più
   corti) finché non si supera «Al», e conta nell'anno in cui cade.
-- **Totale**: spese più canoni.
+- **Totale**: spese più canoni, tutti e due fino a oggi.
 
-«Canoni» e «Totale» li vede solo chi vede i contratti (la pagina Contratti); agli altri la sezione mostra le sole
-«Spese».
+«Canoni» e «Totale» li vede solo chi vede i contratti (la pagina Contratti), con sotto il titolo «Canoni già caduti:
+quelli dei mesi che verranno non contano»; agli altri la sezione mostra le sole «Spese».
 
 Sotto ci sono le scadenze vicine: assicurazione, bollo, revisione e tagliando entro 30 giorni o già passate (queste in
 rosso), e «Tagliando ai km» quando mancano 500 km o meno al chilometraggio del tagliando. Chi può registrare i costi
-trova anche «Registra un costo».
+trova anche «Registra un costo», se il veicolo è in uso.
 
 In [Il mio riepilogo](url:riepilogo:pagina), chi vede i veicoli trova le stesse scadenze nella sezione «Da fare», solo
 per i veicoli «In uso» che vede: per esempio «AB123CD · Assicurazione il 15/12» oppure «AB123CD · Revisione il 01/12
-(scaduta)». Nella scheda di un dipendente, in Personale, la riga «Veicoli assegnati:» elenca i suoi veicoli tra quelli
-che vedi, anche quelli non più in uso, con «(uso anche privato)» accanto a quelli che usa anche per sé.
+(scaduta)». Nella scheda di un dipendente, in Personale, la riga «Veicoli assegnati:» elenca i suoi veicoli in uso tra
+quelli che vedi, con «(uso anche privato)» accanto a quelli che usa anche per sé.
 
 ## Come si fa
 
@@ -56,9 +57,10 @@ che vedi, anche quelli non più in uso, con «(uso anche privato)» accanto a qu
    tagliando»; se il tagliando va fatto a un chilometraggio, scrivilo in «Tagliando ai km».
 6. Premi «Salva».
 
-Nella stessa azienda due veicoli non possono avere la stessa targa. In «Assegnato a» ci sono i dipendenti dell'azienda
-in cui lavori, anche quelli non più attivi. Quando con «Modifica» cambi «Assegnato a» o «Chilometri», il cambio resta
-tra i messaggi del veicolo: così sai chi l'ha avuto e quando.
+Nella stessa azienda due veicoli non possono avere la stessa targa. In «Assegnato a» ci sono i dipendenti attivi
+dell'azienda in cui lavori; un veicolo assegnato a chi non è più attivo lo tiene finché non lo cambi. Quando con
+«Modifica» cambi «Assegnato a» o «Chilometri», il cambio resta tra i messaggi del veicolo: così sai chi l'ha avuto e
+quando.
 
 Per caricare tanti veicoli insieme usa «Dati», «Importa da CSV o Excel…». Ciò che il file non dice prende i valori
 di partenza, come nel form: un veicolo nuovo senza le colonne «In uso», «Possesso» e «Chilometri» è in uso, di
@@ -81,15 +83,18 @@ AdaBox non sposta le date da solo: registrare un costo di tipo «Assicurazione»
 ### Registrare un costo {permesso: flotta.add_costoveicolo}
 
 1. Nella scheda del veicolo premi «Registra un costo»: il veicolo è già scelto. Oppure, in
-   [Costi](url:flotta:costi_lista), premi «Nuovo» e scegli il «Veicolo» tra quelli che vedi.
+   [Costi](url:flotta:costi_lista), premi «Nuovo» e scegli il «Veicolo» tra quelli in uso che vedi.
 2. Controlla la «Data» (è proposta oggi), scegli il «Tipo» e scrivi l'«Importo (€)».
 3. Se li sai, scrivi i «Km al momento» e, per carburante o ricarica, i «Litri o kWh». In «Chi» scegli il dipendente
-   (con «Lavoro» solo te stesso, se hai una scheda in Personale) e, se serve, scrivi una «Descrizione».
+   tra quelli attivi (con «Lavoro» solo te stesso, se hai una scheda in Personale) e, se serve, scrivi una
+   «Descrizione».
 4. Premi «Salva».
 
-Se i «Km al momento» sono più dei chilometri del veicolo, il veicolo prende questi. Non tornano mai indietro: se ne hai
-scritti troppi, correggere o cancellare il costo non basta, va corretto «Chilometri» nel veicolo. Questi aggiornamenti
-non finiscono tra i messaggi del veicolo.
+Se i «Km al momento» sono più dei chilometri del veicolo, il veicolo prende questi e il cambio resta tra i messaggi del
+veicolo, con «Dal costo «…» del …» e il nome di chi l'ha registrato. Se ne hai scritti troppi, chi ha il livello
+«Responsabile» corregge o cancella il costo: il veicolo torna ai chilometri che aveva prima, o a quelli più alti degli
+altri suoi costi, e anche questo resta tra i messaggi. Se nel frattempo «Chilometri» è cambiato nel veicolo, o un altro
+costo l'ha alzato di più, il veicolo resta com'è.
 
 Un costo registrato qui serve a sapere quanto costa il veicolo: non rimborsa nessuno e non va in contabilità. Se l'ha
 pagato un dipendente di tasca sua, il rimborso passa dalle note spese.
@@ -104,19 +109,25 @@ pagato un dipendente di tasca sua, il rimborso passa dalle note spese.
 
 Il canone entra nei «Canoni» della scheda del veicolo. «Km compresi» e «Riscatto (€)» sono un promemoria: AdaBox non
 confronta i chilometri fatti con quelli compresi e non conta il riscatto tra i costi. Il «Possesso» del veicolo non
-cambia da solo, e due contratti dello stesso veicolo che si sovrappongono contano tutti e due.
+cambia da solo. Due contratti dello stesso veicolo non possono avere giorni in comune: AdaBox risponde «Il veicolo ha
+già un contratto dal … al …: due contratti dello stesso veicolo non si sovrappongono.». Un rinnovo comincia il giorno
+dopo la fine del contratto di prima.
 
-> **Esempio.** Noleggio dal 15 marzo 2026 al 14 marzo 2029 a 400 € al mese: già a marzo i «Canoni» del 2026 sono
-> 4.000 €, dieci canoni dal 15 marzo al 15 dicembre. Nel 2027 e nel 2028 sono dodici, nel 2029 due, il 15 gennaio e il
-> 15 febbraio: in tutto 36 canoni per un contratto di 36 mesi.
+> **Esempio.** Noleggio dal 15 marzo 2026 al 14 marzo 2029 a 400 € al mese: il 20 marzo 2026 i «Canoni» sono 400 €, il
+> canone del 15 marzo; il 20 dicembre sono 4.000 €, dieci canoni dal 15 marzo al 15 dicembre. Nel 2027 e nel 2028
+> sono dodici, nel 2029 due, il 15 gennaio e il 15 febbraio: in tutto 36 canoni per un contratto di 36 mesi.
 
 ### Quando un veicolo esce dal parco {permesso: flotta.change_veicolo}
 
 Apri il veicolo, premi «Modifica», togli la spunta a «In uso» e premi «Salva». Il veicolo resta con i suoi costi e
-contratti, ma le sue scadenze non arrivano più nel riepilogo; per ritrovarlo, in [Veicoli](url:flotta:veicoli_lista)
-filtra «In uso» su «No».
+contratti, ma le sue scadenze non arrivano più nel riepilogo, non si sceglie più nei costi e nei contratti nuovi e non
+compare più in «Veicoli assegnati:»; per ritrovarlo, in [Veicoli](url:flotta:veicoli_lista) filtra «In uso» su «No».
+Se arriva un costo dopo, per esempio una multa, rimetti la spunta, registra il costo e toglila di nuovo.
 
-«Elimina», invece, cancella il veicolo insieme a tutti i suoi costi e contratti, e non si può annullare.
+Un veicolo con costi o contratti non si elimina: non ha «Elimina», e nella sezione «Costi del …» chi potrebbe
+eliminarlo legge «Un veicolo con costi o contratti non si elimina: quando esce dal parco togli la spunta a «In uso».».
+«Elimina» c'è solo per un veicolo senza costi né contratti, per esempio inserito per sbaglio, e non si può
+annullare.
 
 ## Chiedilo ad Ada {app: ai}
 

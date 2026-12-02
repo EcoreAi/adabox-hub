@@ -42,4 +42,5 @@ def demo(modulo):
         nota.stato, nota.inviata_il = stato, timezone.now()
         if stato == NotaSpese.RIMBORSATA:
             nota.rimborsata_il = data + datetime.timedelta(days=10)
-        nota.save(update_fields=["stato", "inviata_il", "rimborsata_il"])
+            nota.rimborso_registrato_il = timezone.now() - datetime.timedelta(days=-giorni - 10)
+        nota.save(update_fields=["stato", "inviata_il", "rimborsata_il", "rimborso_registrato_il"])
