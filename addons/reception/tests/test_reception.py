@@ -258,6 +258,21 @@ def test_la_notte_chiude_d_ufficio_le_visite_rimaste_aperte(aziende):
     assert sum("chiusa d'ufficio" in m.corpo for m in chatter.messaggi_di(dimenticata)) == 1
 
 
+def test_presenti_entrato_alle_con_la_data_se_non_e_oggi(client, aziende):
+    from datetime import timedelta
+
+    from django.utils import timezone
+    az = aziende[0]
+    ieri = timezone.localdate() - timedelta(days=1)
+    Visita.objects.create(azienda=az, nome="Entrato Ieri", entrata=_alle(ieri, 18, 5))
+    adesso = timezone.now()
+    Visita.objects.create(azienda=az, nome="Entrato Oggi", entrata=adesso)
+    client.force_login(_utente(az, "view_visita"))
+    html = client.get("/reception/presenti/").content.decode()
+    assert f"<td>{ieri:%d/%m/%Y} 18:05</td>" in html
+    assert f"<td>{timezone.localtime(adesso):%H:%M}</td>" in html
+
+
 def test_giorni_di_conservazione_non_validi_valgono_365(aziende):
     """0 o un numero negativo non svuotano il registro: valgono 365. Un numero enorme non ferma il lavoro di notte."""
     from datetime import timedelta
@@ -290,3 +305,20 @@ def test_l_informativa_dice_per_quanti_giorni(client, aziende):
     assert "li conserviamo per 365 giorni" in html and "tempo indicato" not in html and "{giorni}" not in html
     parametri.scrivi("reception.giorni_conservazione", 30, az)
     assert "li conserviamo per 30 giorni" in client.get("/reception/chiosco/").content.decode()
+
+
+def test_omonimi_sul_tablet_hanno_pulsanti_diversi(client, aziende):
+    """Due presenti con lo stesso nome e la stessa iniziale: sul pulsante anche l'ora di entrata, mai l'azienda."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+    az = aziende[0]
+    prima, dopo = timezone.now() - timedelta(hours=2), timezone.now() - timedelta(hours=1)
+    Visita.objects.create(azienda=az, nome="Mario Rossi", societa="Acme", entrata=prima)
+    Visita.objects.create(azienda=az, nome="mario  russo", societa="Beta", entrata=dopo)
+    Visita.objects.create(azienda=az, nome="Anna Bianchi", entrata=dopo)
+    client.force_login(_utente(az, "add_visita"))
+    html = client.get("/reception/chiosco/").content.decode()
+    for nome, entrata in (("Mario R.", prima), ("mario r.", dopo)):
+        assert f">{nome} ({timezone.localtime(entrata):%H:%M})</button>" in html
+    assert ">Anna B.</button>" in html and "Acme" not in html and "Beta" not in html

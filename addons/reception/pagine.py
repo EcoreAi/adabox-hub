@@ -1,6 +1,8 @@
 """Il chiosco: una pagina per il tablet all'ingresso, aperta con un utente che può solo registrare visite.
 Si entra (nome, azienda, chi si incontra, informativa) e si esce toccando il proprio nome. La lista mostra solo nome e
 iniziale del cognome. «Presenti ora» è la lista completa, da stampare per un'evacuazione."""
+from collections import Counter
+
 from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -17,6 +19,15 @@ from . import servizi
 def _colleghi(azienda):
     return (get_user_model().objects.filter(is_active=True, profilo__aziende=azienda).exclude(profilo__esterno=True)
             .order_by("first_name", "last_name", "username"))
+
+
+def _pulsanti(presenti):
+    """[(visita, etichetta)] per «Stai uscendo?»: nome e iniziale del cognome; se un altro presente ha la stessa
+    etichetta, anche l'ora di entrata, per esempio «Mario R. (09:15)». Mai l'azienda."""
+    presenti = list(presenti)
+    quanti = Counter(v.nome_breve.casefold() for v in presenti)
+    return [(v, f"{v.nome_breve} ({timezone.localtime(v.entrata):%H:%M})" if quanti[v.nome_breve.casefold()] > 1
+             else v.nome_breve) for v in presenti]
 
 
 class EntrataForm(forms.Form):
@@ -53,7 +64,7 @@ def chiosco(request):
             messages.success(request, f"{saluto} {chi} sa che sei arrivato.")
         return redirect("reception:chiosco")
     return render(request, "reception/chiosco.html", {
-        "form": form, "presenti": servizi.presenti(request.azienda),
+        "form": form, "pulsanti": _pulsanti(servizi.presenti(request.azienda)),
         "informativa": servizi.informativa(request.azienda)})
 
 
