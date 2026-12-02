@@ -35,7 +35,6 @@
         "Personale / Responsabile": ["personale.*"],
         "Personale / Chiosco": ["personale.add_timbratura"],
     },
-    "data": ["data/tipi.json"],
     "hooks": "personale.hooks",
     "settings": [
         {"chiave": "riporto_dal", "label": "Riporto del residuo dall'anno", "tipo": "intero", "default": 0, "per_azienda": True,

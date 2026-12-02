@@ -156,9 +156,12 @@ class Dipendente(AziendaMixin, ProprietaMixin):
 
 
 class TipoAssenza(models.Model):
+    """Un tipo di assenza. I tipi sono comuni a tutte le aziende dell'istanza: cambiarne uno vale per tutte."""
     UNITA = [("giorni", "Giorni"), ("ore", "Ore")]
     SALDI = [("", "Non scala"), ("ferie", "Scala dalle ferie"), ("permessi", "Scala dai permessi")]
-    nome = models.CharField("nome", max_length=80, unique=True)
+    nome = models.CharField("nome", max_length=80, unique=True,
+                            help_text="i tipi di assenza valgono per tutte le aziende dell'istanza: cambiarne uno "
+                                      "cambia saldi e presenze di tutte")
     unita = models.CharField("si chiede a", max_length=6, choices=UNITA, default="giorni")
     saldo = models.CharField("saldo", max_length=10, choices=SALDI, blank=True)
     lavoro = models.BooleanField("è lavoro", default=False,

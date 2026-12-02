@@ -1,14 +1,30 @@
 """Hook di installazione del Personale."""
 import datetime
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.auth.models import Group, User
+from django.core.management import call_command
 from django.utils import timezone
 
 from core.models import Azienda
 
+TIPI_DI_PARTENZA = Path(__file__).resolve().parent / "data" / "tipi.json"
+
+
+def tipi_di_partenza():
+    """I tipi di assenza di partenza (data/tipi.json), solo se non c'è ancora nessun tipo. Non sono tra i `data` del
+    manifest: quelli si ricaricano a ogni aggiornamento e riporterebbero ai valori di partenza i tipi che
+    l'amministratore ha cambiato. Restituisce True se li ha creati."""
+    from .models import TipoAssenza
+    if TipoAssenza.objects.exists():
+        return False
+    call_command("loaddata", str(TIPI_DI_PARTENZA), verbosity=0)
+    return True
+
 
 def post_install(modulo):
+    tipi_di_partenza()
     Group.objects.get(name="Personale / Dipendente").user_set.add(*User.objects.filter(is_active=True))
 
 

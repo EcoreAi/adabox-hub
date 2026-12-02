@@ -1,6 +1,6 @@
 """Calcoli del Personale: giorni lavorativi per persona e santo patrono, ore di un'assenza a giorni, assenze a cavallo
 d'anno, giorni di assenza nelle presenze, riporto senza limite di anni e ferie oltre i 18 mesi, assenti di oggi senza
-lo smart working."""
+lo smart working, tipi di assenza di partenza creati una volta sola e comuni a tutte le aziende."""
 import datetime
 import importlib
 from decimal import Decimal
@@ -15,7 +15,7 @@ from django.utils import timezone
 import personale
 from core import parametri
 from core.models import Azienda
-from personale import calendario_lavoro, presenze, saldi
+from personale import calendario_lavoro, hooks, presenze, saldi
 from personale.models import Assenza, Dipendente, TipoAssenza
 
 
@@ -237,3 +237,27 @@ def test_assenti_oggi_senza_i_tipi_che_sono_lavoro(rf, s):
     _assenza(s, oggi, oggi, tipo="malattia", dipendente=altro)
     assert numeri() == (1, 1)
 
+
+# ---------- tipi di assenza: di partenza una volta sola, comuni a tutte le aziende
+
+def test_aggiornare_il_modulo_non_riporta_i_tipi_ai_valori_di_partenza(s):
+    from core.management.commands.modulo_applica import carica_fixture
+    from core.registry import manifest as mf
+    manifest = mf.leggi(Path(personale.__file__).parent)
+    ferie = s["ferie"]
+    ferie.nome, ferie.colore = "Ferie annuali", "#000000"
+    ferie.save()
+    carica_fixture(manifest)                                                       # come fa «modulo aggiorna»
+    ferie.refresh_from_db()
+    assert (ferie.nome, ferie.colore) == ("Ferie annuali", "#000000")
+    assert hooks.tipi_di_partenza() is False and TipoAssenza.objects.count() == 6
+    Assenza.objects.all().delete()
+    TipoAssenza.objects.all().delete()
+    assert hooks.tipi_di_partenza() is True                                        # installazione nuova
+    assert TipoAssenza.objects.count() == 6 and TipoAssenza.objects.get(nome="Smart working").lavoro
+
+
+def test_i_tipi_valgono_per_tutte_le_aziende(client, s):
+    User.objects.create_superuser("root", "r@example.com", "x")
+    client.force_login(User.objects.get(username="root"))
+    assert "valgono per tutte le aziende dell&#x27;istanza" in client.get("/personale/tipi/nuovo/").content.decode()

@@ -3,7 +3,7 @@
 saldi e presenze finora."""
 
 import personale.models
-from django.db import migrations
+from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
@@ -17,5 +17,10 @@ class Migration(migrations.Migration):
             model_name='dipendente',
             name='giorni_lavorati',
             field=personale.models.GiorniSettimanaField(default='lun,mar,mer,gio,ven', help_text='i giorni della settimana in cui lavora: le ore di una giornata sono le ore settimanali divise per questi giorni', max_length=27, verbose_name='giorni lavorati'),
+        ),
+        migrations.AlterField(
+            model_name='tipoassenza',
+            name='nome',
+            field=models.CharField(help_text="i tipi di assenza valgono per tutte le aziende dell'istanza: cambiarne uno cambia saldi e presenze di tutte", max_length=80, unique=True, verbose_name='nome'),
         ),
     ]
