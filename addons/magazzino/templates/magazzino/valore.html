@@ -5,7 +5,7 @@
   <div><h1>Valore di magazzino</h1><div class="sub">Al {{ giorno|date:"d/m/Y" }} · {{ righe|length }} prodotti · metodo dell'azienda: {{ metodo }}</div></div>
   <div class="ui-pagehead-actions">
     {% if csv %}<a class="ui-btn ui-btn-secondary" href="?data={{ giorno|date:'Y-m-d' }}&formato=csv">Esporta CSV</a>{% endif %}
-    {% if perms.magazzino.add_movimento %}<form method="post" action="{% url 'magazzino:ricalcola' %}">{% csrf_token %}<button class="ui-btn ui-btn-secondary" type="submit" title="Riallinea i costi salvati sui movimenti, dopo un cambio di metodo o un movimento con data passata">Ricalcola i costi</button></form>{% endif %}
+    {% if perms.magazzino.change_metodocosto %}<form method="post" action="{% url 'magazzino:ricalcola' %}">{% csrf_token %}<button class="ui-btn ui-btn-secondary" type="submit" title="Riallinea i costi salvati sui movimenti, dopo un cambio di metodo o un movimento con data passata">Ricalcola i costi</button></form>{% endif %}
   </div>
 </div>
 {% if negative %}<div class="ui-alert ui-alert-warning">{{ negative|length }} prodott{{ negative|length|pluralize:"o,i" }} con giacenza negativa: il valore non è affidabile finché non si rettifica.</div>{% endif %}

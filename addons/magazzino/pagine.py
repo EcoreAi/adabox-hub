@@ -181,7 +181,7 @@ def _csv_disponibile():
 
 
 @login_required
-@permission_required("magazzino.add_movimento", raise_exception=True)
+@permission_required("magazzino.change_metodocosto", raise_exception=True)   # la valorizzazione: il Responsabile
 def ricalcola(request):
     from django.contrib import messages
     from django.shortcuts import redirect
@@ -194,7 +194,7 @@ def ricalcola(request):
 
 
 @login_required
-@permission_required("magazzino.add_movimento", raise_exception=True)
+@permission_required("magazzino.change_metodocosto", raise_exception=True)   # la valorizzazione: il Responsabile
 def metodo_prodotto(request, pk):
     from django.contrib import messages
     from django.shortcuts import get_object_or_404, redirect

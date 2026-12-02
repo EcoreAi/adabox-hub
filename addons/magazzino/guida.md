@@ -229,6 +229,6 @@ Abbassare il numero può creare doppioni.
 
 Dal menu con il tuo nome, «Utenti e ruoli». «Sola lettura» vede giacenze, documenti e report. «Lavoro» riceve, spedisce,
 sposta e rettifica la merce, conta gli inventari, gestisce resi e lotti. Solo «Responsabile» crea e approva gli
-inventari, sceglie il tracciamento dei prodotti e gestisce viaggi, controlli qualità, non conformità, costi accessori,
-scorte per magazzino, magazzini, ubicazioni, punti di controllo e imballi. All'installazione tutte le persone attive
-ricevono il livello «Lavoro».
+inventari, sceglie tracciamento e metodo di costo dei prodotti, ricalcola i costi e gestisce viaggi, controlli qualità,
+non conformità, costi accessori, scorte per magazzino, magazzini, ubicazioni, punti di controllo e imballi.
+All'installazione tutte le persone attive ricevono il livello «Lavoro».

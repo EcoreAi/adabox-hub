@@ -3,7 +3,7 @@
   <div class="ui-card-head"><div class="ui-card-title">Costo di magazzino</div><div class="spacer"></div><a class="ui-link" href="{% url 'magazzino:movimenti_lista' %}?f_prodotto={{ obj.pk }}">Movimenti</a></div>
   <div class="ui-card-body">
     <p>Giacenza <strong>{{ c.quantita|floatformat:"-3g" }}</strong> · costo unitario <strong>{{ c.costo|floatformat:"2g" }} €</strong> · valore <strong>{{ c.valore|floatformat:"2g" }} €</strong> <span class="sub">({{ c.metodo }})</span></p>
-    {% if perms.magazzino.add_movimento %}
+    {% if perms.magazzino.change_metodocosto %}
     <form class="ui-filtri" method="post" action="{% url 'magazzino:metodo_prodotto' obj.pk %}">{% csrf_token %}
       <label class="sub" for="metodo-costo">Metodo di costo</label>
       <select class="ui-input" id="metodo-costo" name="metodo">

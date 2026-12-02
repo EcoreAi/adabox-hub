@@ -148,3 +148,24 @@ def test_pagine_e_pacchetto(client, superuser, s):
         user, azienda = superuser, s["azienda"]
     file = list(inventario(R, timezone.localdate().year, None, []))
     assert file and "Monitor" in file[0][1].decode("utf-8-sig")
+
+
+def test_metodo_di_costo_e_ricalcolo_restano_al_responsabile(client, s):
+    """Decisione del 2026-12-02: «Metodo di costo» di un prodotto e «Ricalcola i costi» cambiano la valorizzazione del
+    magazzino, come il tracciamento: li fa il Responsabile, non il livello «Lavoro» (che rettifica e sposta la merce)."""
+    import magazzino
+    from django.contrib.auth.models import Group, Permission, User
+    from core.registry import manifest
+    from core.registry.groups import crea_gruppi
+    from magazzino.models import MetodoCosto
+    crea_gruppi(manifest.leggi(Path(magazzino.__file__).parent))
+    op = User.objects.create_user("op", "op@x.it", "x")
+    op.groups.add(Group.objects.get(name="Magazzino / Operatore"))
+    op.user_permissions.add(Permission.objects.get(codename="view_prodotto"))
+    op.profilo.aziende.set([s["azienda"]])
+    client.force_login(User.objects.get(pk=op.pk))
+    assert "Metodo di costo" not in client.get(f"/prodotti/prodotti/{s['p'].pk}/").content.decode()
+    assert "Ricalcola i costi" not in client.get("/magazzino/valore/").content.decode()
+    assert client.post(f"/magazzino/prodotto/{s['p'].pk}/metodo/", {"metodo": "fifo"}).status_code == 403
+    assert client.post("/magazzino/valore/ricalcola/").status_code == 403
+    assert not MetodoCosto.objects.exists()

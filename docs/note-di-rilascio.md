@@ -15,8 +15,9 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     scorte per magazzino, costi accessori), Banca (lettura automatica, regole dei movimenti), CRM (team e obiettivi
     di vendita, moduli web), Vendite (piani e regole delle provvigioni), Acquisti (regole di approvazione). I moduli
     che dichiarano il proprio gruppo di lettura (IVA, Impostazioni fiscali, Commesse) non cambiano.
-  - **Magazzino**: il livello «Lavoro» non approva più gli inventari e non sceglie il tracciamento dei prodotti; lo
-    fa il Responsabile. «Lavoro» continua a contare, rettificare a mano e gestire i lotti.
+  - **Magazzino**: il livello «Lavoro» non approva più gli inventari, non sceglie tracciamento e metodo di costo dei
+    prodotti e non ricalcola i costi; lo fa il Responsabile. «Lavoro» continua a contare, rettificare a mano e
+    gestire i lotti.
 
 ## 2026-12-01
 
