@@ -212,3 +212,14 @@ def test_global_admin_lo_assegna_solo_un_superutente(gruppi, capo, client):
     assert 'name="tecnico"' not in client.get("/utenti/ruoli/nuovo/").content.decode()
     client.force_login(User.objects.create_superuser("root", "r@example.com", "x"))
     assert "Global Admin" in client.get("/utenti/nuovo/").content.decode() and 'name="tecnico"' in client.get("/utenti/ruoli/nuovo/").content.decode()
+
+
+def test_sola_lettura_non_vede_piu_di_lavoro(gruppi):
+    """Decisione del 2026-12-02. Il gruppo «Sola lettura» costruito dal kernel prendeva tutti i permessi di vista del
+    modulo, anche quelli che il modulo dà solo al Responsabile (per esempio i piani provvigioni delle Vendite): così
+    «Sola lettura» vedeva più di «Lavoro». Ora prende le viste dei gruppi di base, quelli del livello «Lavoro»."""
+    lettura = set(Group.objects.get(name="Vendite / Lettura").permissions.values_list("codename", flat=True))
+    venditore = set(Group.objects.get(name="Vendite / Venditore").permissions.filter(codename__startswith="view_")
+                    .values_list("codename", flat=True))
+    assert lettura == venditore
+    assert "view_pianoprovvigioni" not in lettura and "view_ordinevendita" in lettura
