@@ -166,6 +166,47 @@ def test_monte_ore_non_fattura_il_compreso_e_fattura_il_resto(scena):
     assert f.imponibile == D(160) and OreFatturate.objects.get().ore == 2
 
 
+def test_le_ore_non_fatturabili_non_consumano_il_monte(scena):
+    """Le ore che non si fanno pagare non tolgono copertura a quelle che si fanno pagare, e non fanno partire avvisi."""
+    contratto = _contratto(scena, 5)
+    Supporto.objects.create(azienda=scena["azienda"], progetto=scena["progetto"], contratto=contratto)
+    t = _ticket(scena)
+    regalate = _ore(scena, scena["anna"], 4, fatturabile=False)
+    operazioni.ore_da_cronometro(None, regalate, ticket_id=t.pk)
+    assert OreTicket.objects.get(riga=regalate).contratto == contratto
+    assert not [m for m in mail.outbox if "Monte ore" in m.subject]
+    pagate = operazioni.registra_su_ticket(t, scena["anna"], D(4), data=GIORNO)
+    m = operazioni.monte_ore(contratto)
+    assert m["usate"] == 4 and m["residue"] == 1 and m["oltre"] == 0 and m["percentuale"] == 80
+    assert operazioni.ore_coperte(contratto) == {pagate.pk: D(4)}
+    assert operazioni.da_fatturare(scena["progetto"]) == []
+
+
+def test_il_ticket_dice_quali_ore_restano_fuori_dal_monte(client, superuser, scena):
+    _contratto(scena, 5)
+    t = _ticket(scena)
+    regalate = _ore(scena, scena["anna"], 1, fatturabile=False, descrizione="Cortesia")
+    operazioni.ore_da_cronometro(None, regalate, ticket_id=t.pk)
+    operazioni.registra_su_ticket(t, scena["anna"], D(2), descrizione="Analisi", data=GIORNO)
+    html = client.get(f"/helpdesk/ticket/{t.pk}/").content.decode()
+    assert html.count("non fatturabile, fuori dal monte") == 1
+
+
+def test_una_riga_retrodatata_non_toglie_copertura_alle_righe_gia_calcolate(scena):
+    """Il monte si consuma nell'ordine di registrazione: una riga con una data precedente arriva per ultima, e il
+    totale fatturato resta le ore lavorate meno quelle del monte anche dopo una fattura."""
+    _contratto(scena, 10)
+    t = _ticket(scena)
+    operazioni.registra_su_ticket(t, scena["anna"], D(8), data=GIORNO)
+    operazioni.registra_su_ticket(t, scena["anna"], D(5), data=GIORNO + datetime.timedelta(days=1))
+    fatture.emetti(operazioni.fattura_ore(scena["progetto"]))
+    assert sum(o.ore for o in OreFatturate.objects.all()) == 3
+    retrodatata = operazioni.registra_su_ticket(t, scena["anna"], D(3), data=GIORNO - datetime.timedelta(days=1))
+    assert [(v["riga"].pk, v["ore"]) for v in operazioni.da_fatturare(scena["progetto"])] == [(retrodatata.pk, D(3))]
+    fatture.emetti(operazioni.fattura_ore(scena["progetto"]))
+    assert sum(o.ore for o in OreFatturate.objects.all()) == 6                 # 16 ore lavorate, 10 nel monte
+
+
 def test_avviso_monte_una_volta_per_soglia(scena):
     contratto = _contratto(scena, 10)
     Supporto.objects.create(azienda=scena["azienda"], progetto=scena["progetto"], contratto=contratto)
