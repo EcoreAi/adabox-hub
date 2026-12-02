@@ -209,3 +209,29 @@ def test_dettagli_del_magazzino(client, scena, monkeypatch):
     monkeypatch.setattr(pagine, "_csv_disponibile", lambda: False)
     assert client.get("/magazzino/valore/?formato=csv").status_code == 200
     assert "di più" in Ubicazione._meta.get_field("predefinita").help_text
+
+
+def test_inventario_tappe_e_tracciamento(client, scena):
+    """Un inventario in conta si spostava su un altro magazzino senza rifotografare le righe; nelle tappe di un viaggio
+    si sceglievano anche consegne spedite o già su un altro viaggio; la casella «con scadenza» del tracciamento si
+    salvava ma non faceva nulla."""
+    from django.contrib.auth.models import User
+
+    from magazzino.models import Inventario, TappaViaggio, Viaggio
+    azienda, magazzino, cliente, *_ = scena
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    inv = Inventario.objects.create(azienda=azienda, magazzino=magazzino)
+    form = client.get(f"/magazzino/inventari/{inv.pk}/modifica/").context["form"]
+    assert form.fields["magazzino"].disabled
+    aperta = Consegna.objects.create(azienda=azienda, magazzino=magazzino, cliente=cliente)
+    spedita = Consegna.objects.create(azienda=azienda, magazzino=magazzino, cliente=cliente, stato="fatto")
+    altrove = Consegna.objects.create(azienda=azienda, magazzino=magazzino, cliente=cliente)
+    TappaViaggio.objects.create(viaggio=Viaggio.objects.create(azienda=azienda, magazzino=magazzino, mezzo="Furgone 1"),
+                                consegna=altrove, ordine=1)
+    v = Viaggio.objects.create(azienda=azienda, magazzino=magazzino, mezzo="Furgone 2")
+    fs = client.get(f"/magazzino/viaggi/{v.pk}/modifica/").context["formsets"][0][1]
+    scelte = set(fs.empty_form.fields["consegna"].queryset)
+    assert aperta in scelte and spedita not in scelte and altrove not in scelte
+    from prodotti.models import Prodotto
+    p = Prodotto.objects.create(azienda=azienda, nome="Latte")
+    assert "con scadenza" not in client.get(f"/prodotti/prodotti/{p.pk}/").content.decode()

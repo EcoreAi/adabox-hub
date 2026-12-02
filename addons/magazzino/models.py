@@ -556,6 +556,7 @@ class RipartizioneCosto(models.Model):
     movimento = models.ForeignKey(Movimento, on_delete=models.CASCADE, related_name="+", verbose_name="movimento")
     quota = models.DecimalField("quota (€)", max_digits=12, decimal_places=2)
     costo_prima = models.DecimalField("costo unitario di prima", max_digits=14, decimal_places=4, null=True)
+    fissato_prima = models.BooleanField("costo dato all'entrata, prima", default=True)
 
     class Meta:
         verbose_name = "ripartizione"

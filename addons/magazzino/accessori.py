@@ -47,7 +47,8 @@ def applica(originale):
         raise ValidationError("Scegli almeno un ricevimento già ricevuto.")
     prodotti = set()
     for m, _, quota in righe:
-        RipartizioneCosto.objects.create(costo=costo, movimento=m, quota=quota, costo_prima=m.costo_unitario)
+        RipartizioneCosto.objects.create(costo=costo, movimento=m, quota=quota, costo_prima=m.costo_unitario,
+                                         fissato_prima=m.costo_fissato)
         nuovo = (Decimal(m.costo_unitario or 0) + quota / Decimal(m.quantita)).quantize(Decimal("0.0001"))
         Movimento.objects.filter(pk=m.pk).update(costo_unitario=nuovo, costo_fissato=True)
         prodotti.add(m.prodotto)
@@ -66,7 +67,8 @@ def annulla(costo):
     for r in costo.ripartizioni.select_related("movimento__prodotto"):
         m = r.movimento
         nuovo = (Decimal(m.costo_unitario or 0) - r.quota / Decimal(m.quantita)).quantize(Decimal("0.0001"))
-        Movimento.objects.filter(pk=m.pk).update(costo_unitario=r.costo_prima if r.costo_prima is not None and nuovo < 0 else nuovo)
+        Movimento.objects.filter(pk=m.pk).update(costo_unitario=r.costo_prima if r.costo_prima is not None and nuovo < 0 else nuovo,
+                                                 costo_fissato=r.fissato_prima)      # di nuovo com'era prima
         prodotti.add(m.prodotto)
     costo.ripartizioni.all().delete()
     for p in prodotti:
