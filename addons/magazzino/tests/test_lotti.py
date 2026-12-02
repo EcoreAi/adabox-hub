@@ -118,3 +118,22 @@ def test_tracciabilita_e_pagine(client, superuser, s):
     client.post(reverse("magazzino:tracciamento_prodotto", args=[nuovo.pk]), {"tipo": "lotto", "scadenza": "1"})
     assert Tracciamento.objects.get(prodotto=nuovo).tipo == "lotto"
     assert "Tracciamento" in client.get(reverse("prodotti:prodotti_dettaglio", args=[nuovo.pk])).content.decode()
+
+
+def test_la_tracciabilita_distingue_ricevimenti_consegne_e_resi(client, superuser, s):
+    """«Arrivato da» elencava qualunque entrata con un interlocutore, compresi i clienti dei resi; e il link del reso
+    apriva la consegna con lo stesso numero. Ora «Arrivato da» sono i fornitori dei ricevimenti, «Consegnato a» i
+    clienti delle consegne, e ogni documento apre la sua scheda."""
+    from magazzino import resi
+    from magazzino.templatetags.magazzino import tracciabilita
+    _ricevi(s, s["latte"], 10, "L7")
+    c = _spedisci(s, s["latte"], 3, "L7:3")
+    reso = resi.da_consegna(c)
+    reso.righe.update(quantita=1, esito="magazzino", lotti="L7:1")
+    resi.autorizza(reso)
+    resi.rientra(reso)
+    l7 = Lotto.objects.get(codice="L7")
+    t = tracciabilita(l7)
+    assert t["fornitori"] == ["Caseificio Spa"] and t["clienti"] == ["Rossi Srl"]
+    pagina = client.get(reverse("magazzino:lotti_dettaglio", args=[l7.pk])).content.decode()
+    assert reverse("magazzino:resi_dettaglio", args=[reso.pk]) in pagina
