@@ -50,16 +50,16 @@ def riaddebiti(request):
 
 @login_required
 def rimborso(request, pk):
-    """Segna rimborsata una nota approvata, con la data e, se c'è Banca, il movimento che l'ha pagata."""
+    """Segna rimborsata una nota approvata, con la data e il movimento della banca o la cassa che l'ha pagata."""
     nota = get_object_or_404(queryset(request, NotaSpese).select_related("dipendente"), pk=pk)
     if not flusso.gestore(request.user):
         raise PermissionDenied
     if nota.stato != NotaSpese.APPROVATA:
         messages.error(request, "Si rimborsa solo una nota approvata.")
         return redirect("spese:note_dettaglio", pk=nota.pk)
+    banca, casse = riaddebito.scelte_rimborso(request)
     # il movimento della banca lo sceglie chi in Banca può abbinare, non solo vedere i movimenti
-    movimenti = riaddebito.movimenti_per(nota) if request.user.has_perms(("banca.view_movimentobanca", "banca.add_abbinamento")) else []
-    casse = riaddebito.casse_per(request) if request.user.has_perm("cassa.add_movimentocassa") else []
+    movimenti = riaddebito.movimenti_per(nota) if banca and request.user.has_perm("banca.add_abbinamento") else []
     for m in movimenti:
         m.esatto = abs(m.importo) == nota.totale                 # l'importo esatto si propone già scelto
     if request.method == "POST":
@@ -90,4 +90,4 @@ def rimborso(request, pk):
                                                            f", in contanti da {cassa}." if cassa else "."))
         return redirect("spese:note_dettaglio", pk=nota.pk)
     return render(request, "spese/rimborso.html", {"nota": nota, "movimenti": movimenti, "oggi": timezone.localdate(),
-                                                   "banca": riaddebito.banca_disponibile(), "casse": casse})
+                                                   "banca": banca, "casse": casse})

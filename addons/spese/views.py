@@ -158,16 +158,20 @@ class NotaView(ModelView):
     rifiuta.permission = "view"
 
     def riapri(self, request, obj):
-        obj.stato = NotaSpese.BOZZA
-        obj.save(update_fields=["stato"])
-        return "Nota riportata in bozza: correggi e reinvia."
+        return self._esegui(request, obj, flusso.riapri) or "Nota riportata in bozza: correggi e reinvia."
     riapri.short_description = "Riporta in bozza"
     riapri.permission = "view"
 
     def rimborsa(self, request, obj):
+        from core.viste.azioni import da_completare
+
         from . import riaddebito
-        if riaddebito.banca_disponibile() and request.user.has_perm("banca.view_movimentobanca"):
-            return redirect("spese:rimborso", pk=obj.pk)          # con la data e il movimento bancario che l'ha pagata
+        banca, casse = riaddebito.scelte_rimborso(request)
+        if banca or casse:                     # la data e il movimento della banca o la cassa si scelgono nella pagina
+            come = " o ".join(x for x, c in (("il movimento della banca", banca), ("la cassa", casse)) if c)
+            return da_completare(f"Il rimborso si registra dalla pagina «Rimborso di {obj.numero or obj.titolo}», dove si "
+                                 f"sceglie {come} che lo paga: la nota resta «Approvata, da rimborsare».",
+                                 "spese:rimborso", pk=obj.pk)
         return self._esegui(request, obj, flusso.rimborsa) or f"{obj} rimborsata."
     rimborsa.short_description = "Segna rimborsata"
     rimborsa.permission = "view"

@@ -1,11 +1,11 @@
 {
     "name": "Note spese",
     "summary": "Note spese dei dipendenti con ricevute, rimborsi chilometrici, approvazione e rimborso",
-    "version": "1.1.2",
+    "version": "1.1.3",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Risorse umane",
     "depends": ["personale", "contatti"],
-    "min_core": "1.0",
+    "min_core": "1.23",
     "riepilogo": "spese.riepilogo.voci",
     "application": True,
     "icon": "spese/icon.svg",

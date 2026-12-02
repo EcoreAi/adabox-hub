@@ -78,6 +78,14 @@ def banca_disponibile():
     return apps.is_installed("banca")
 
 
+def scelte_rimborso(request):
+    """(banca, casse): se offrire il movimento della banca (c'è Banca e se ne vedono i movimenti) e le casse da cui
+    pagarlo in contanti (c'è Cassa e si registrano i suoi movimenti). Senza nessuna delle due il rimborso si segna e basta."""
+    banca = banca_disponibile() and request.user.has_perm("banca.view_movimentobanca")
+    casse = casse_per(request) if request.user.has_perm("cassa.add_movimentocassa") else []
+    return banca, casse
+
+
 def movimenti_per(nota):
     if not banca_disponibile():
         return []

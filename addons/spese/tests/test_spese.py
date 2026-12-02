@@ -151,3 +151,31 @@ def test_demo_e_dashboard(rf, superuser, scena):
     richiesta = rf.get("/")
     richiesta.user, richiesta.azienda = superuser, scena["azienda"]
     assert kpi(richiesta)["kpi"][0]["valore"] == 1
+
+
+def _stampa(scena, nota):
+    from core import report
+    from core.viste import registry
+    richiesta = type("R", (), {"user": scena["hr_u"], "azienda": scena["azienda"]})()
+    return report.html(registry.per_modello(NotaSpese), richiesta, [NotaSpese.objects.get(pk=nota.pk)], 0)
+
+
+def test_stampa_con_lo_stato_vero_e_riporta_in_bozza_azzera_la_decisione(client, scena):
+    User.objects.filter(pk=scena["capo_u"].pk).update(first_name="Laura", last_name="Ferri")
+    capo = User.objects.get(pk=scena["capo_u"].pk)
+    nota = _nota_pronta(scena)
+    flusso.invia(nota, scena["mario_u"])
+    assert "Approvata da ________________" in _stampa(scena, nota)
+    flusso.decidi(NotaSpese.objects.get(pk=nota.pk), capo, False, "Manca il motivo della trasferta")
+    html = _stampa(scena, nota)
+    assert "Rifiutata da Laura Ferri" in html and "Approvata da" not in html
+    client.force_login(scena["mario_u"])
+    client.post(f"/spese/note/{nota.pk}/bottone/riapri/")
+    nota.refresh_from_db()
+    assert nota.stato == NotaSpese.BOZZA and nota.decisa_da is None and nota.nota_decisione == ""
+    assert "Nota di chi ha deciso" not in client.get(f"/spese/note/{nota.pk}/").content.decode()
+    flusso.invia(nota, scena["mario_u"])
+    html = _stampa(scena, nota)
+    assert "Approvata da ________________" in html and "Laura Ferri" not in html
+    flusso.decidi(NotaSpese.objects.get(pk=nota.pk), capo, True)
+    assert "Approvata da Laura Ferri" in _stampa(scena, nota)
