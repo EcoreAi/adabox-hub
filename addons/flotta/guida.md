@@ -21,8 +21,9 @@ assicurazione, bollo, revisione e tagliando. Per ogni veicolo registri i costi (
 Nella scheda di un veicolo, sotto i suoi dati, la sezione «Costi del …» guarda l'anno in corso:
 
 - **Spese**: i costi registrati quest'anno, divisi per tipo nella riga sotto.
-- **Canoni**: il canone mensile di ogni contratto per tutti i mesi dell'anno che il contratto tocca, anche quelli che
-  devono ancora venire. Un mese toccato anche per un solo giorno conta intero.
+- **Canoni**: un canone mensile per ogni mese di contratto che comincia nell'anno, anche per quelli che devono ancora
+  venire. I mesi si contano da «Dal»: il canone cade ogni mese nello stesso giorno (l'ultimo del mese, nei mesi più
+  corti) finché non si supera «Al», e conta nell'anno in cui cade.
 - **Totale**: spese più canoni.
 
 Sotto ci sono le scadenze vicine: assicurazione, bollo, revisione e tagliando entro 30 giorni o già passate (queste in
@@ -52,12 +53,12 @@ Nella stessa azienda due veicoli non possono avere la stessa targa. In «Assegna
 in cui lavori, anche quelli non più attivi. Quando con «Modifica» cambi «Assegnato a» o «Chilometri», il cambio resta
 tra i messaggi del veicolo: così sai chi l'ha avuto e quando.
 
-Per caricare tanti veicoli insieme usa «Dati», «Importa da CSV o Excel…». Nel file servono anche il possesso e i
-chilometri, e una colonna da collegare a «In uso» con «Sì»: senza, i veicoli nuovi arrivano non in uso e le loro
-scadenze non compaiono nel riepilogo. Con «Aggiorna i record esistenti con lo stesso targa» una riga con una targa già
-presente aggiorna quel veicolo invece di crearne uno nuovo. Scrivi le targhe come le mostra AdaBox, senza spazi e in
-maiuscolo, e ognuna una volta sola: «AB 123 CD» non viene riconosciuta come AB123CD e, come due righe con la stessa
-targa, fa fermare l'importazione con un errore anche se la «Prova a secco» è riuscita. In quel caso non si salva nulla.
+Per caricare tanti veicoli insieme usa «Dati», «Importa da CSV o Excel…». Ciò che il file non dice prende i valori
+di partenza, come nel form: un veicolo nuovo senza le colonne «In uso», «Possesso» e «Chilometri» è in uso, di
+proprietà e a 0 km. Con «Aggiorna i record esistenti con lo stesso targa» una riga con una targa già presente aggiorna
+quel veicolo invece di crearne uno nuovo; anche qui spazi e minuscole non contano, «AB 123 CD» è AB123CD. Senza quella
+spunta una targa già presente è un errore, e lo è anche una targa che compare in due righe del file: la «Prova a secco»
+li elenca con il numero della riga, e finché ci sono errori non si salva nulla.
 
 ### Tenere aggiornate le scadenze {permesso: flotta.change_veicolo}
 
@@ -99,8 +100,8 @@ confronta i chilometri fatti con quelli compresi e non conta il riscatto tra i c
 cambia da solo, e due contratti dello stesso veicolo che si sovrappongono contano tutti e due.
 
 > **Esempio.** Noleggio dal 15 marzo 2026 al 14 marzo 2029 a 400 € al mese: già a marzo i «Canoni» del 2026 sono
-> 4.000 €, dieci mesi da marzo a dicembre. Marzo 2026 e marzo 2029 contano interi anche se toccati a metà: in tutto
-> 37 canoni per un contratto di 36 mesi.
+> 4.000 €, dieci canoni dal 15 marzo al 15 dicembre. Nel 2027 e nel 2028 sono dodici, nel 2029 due, il 15 gennaio e il
+> 15 febbraio: in tutto 36 canoni per un contratto di 36 mesi.
 
 ### Quando un veicolo esce dal parco {permesso: flotta.change_veicolo}
 

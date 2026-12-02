@@ -68,6 +68,17 @@ def test_import_riuscito_e_aggiornamento(client, superuser, vista):
     assert not list((importa.cartella()).iterdir())                     # file temporaneo cancellato
 
 
+def test_record_nuovo_prende_i_predefiniti(client, superuser, vista):
+    """Ciò che il file non dice prende il valore di partenza del modello, come nel form: un'azienda importata senza
+    la colonna «Attiva» è attiva (prima nasceva disattivata). Aggiornando, i campi non mappati restano com'erano."""
+    Azienda.objects.create(nome="Spenta", partita_iva="222", attiva=False)
+    r = _carica(client, _csv("Nome;Partita IVA\nSenza colonna;111\nSpenta Srl;222\n"))
+    r = client.post(URL, {"fase": "importa", "aggiorna": "1", **_mappa(r)})
+    assert r.status_code == 302
+    assert Azienda.objects.get(partita_iva="111").attiva is True
+    assert (Azienda.objects.get(partita_iva="222").nome, Azienda.objects.get(partita_iva="222").attiva) == ("Spenta Srl", False)
+
+
 def test_senza_aggiorna_crea_doppioni(client, superuser, vista):
     Azienda.objects.create(nome="Vecchia", partita_iva="222")
     r = _carica(client, _csv("nome;partita_iva\nAltra;222\n"))

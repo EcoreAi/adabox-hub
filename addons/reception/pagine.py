@@ -45,9 +45,13 @@ def chiosco(request):
     form = EntrataForm(request.POST or None, azienda=request.azienda)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
-        v = servizi.entra(request.azienda, d["nome"], d["societa"], d["ospite"], d["motivo"])
-        chi = d["ospite"].get_full_name() or d["ospite"].username if d["ospite"] else "La reception"
-        messages.success(request, f"Benvenuto, {v.nome.split()[0]}! {chi} sa che sei arrivato.")
+        v = servizi.entra(request.azienda, d["nome"], d["societa"], d["ospite"], d["motivo"], privacy=d["privacy"])
+        saluto = f"Benvenuto, {v.nome.split()[0]}!"
+        if not v.avvisati:                               # nessuno da avvisare: niente promesse
+            messages.success(request, f"{saluto} La tua visita è registrata.")
+        else:
+            chi = (v.ospite.get_full_name() or v.ospite.username) if v.ospite else "La reception"
+            messages.success(request, f"{saluto} {chi} sa che sei arrivato.")
         return redirect("reception:chiosco")
     return render(request, "reception/chiosco.html", {
         "form": form, "presenti": servizi.presenti(request.azienda),
