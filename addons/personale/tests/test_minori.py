@@ -191,7 +191,8 @@ def chiosco(scena):
 def _dati_scheda(d, **altri):
     return {"nome": d.nome, "cognome": d.cognome, "tipo_contratto": d.tipo_contratto, "ore_settimanali": d.ore_settimanali,
             "data_assunzione": d.data_assunzione.isoformat(), "giorni_ferie_annui": d.giorni_ferie_annui,
-            "ore_permesso_annue": d.ore_permesso_annue, "attivo": "on" if d.attivo else "", **altri}
+            "ore_permesso_annue": d.ore_permesso_annue, "giorni_lavorati": d.giorni_lavorati.split(","),
+            "attivo": "on" if d.attivo else "", **altri}
 
 
 def test_il_badge_e_unico_e_non_e_il_pin_di_un_collega(client, scena):
