@@ -1,5 +1,5 @@
-"""Entrata e uscita dei visitatori, avviso a chi li riceve, conservazione limitata."""
-from datetime import timedelta
+"""Entrata e uscita dei visitatori, avviso a chi li riceve, chiusura d'ufficio e conservazione limitata."""
+from datetime import datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db.models import Q
@@ -8,6 +8,9 @@ from django.utils import timezone
 from core import chatter, parametri
 
 from .models import Visita
+
+GIORNI_DI_PARTENZA = 365
+CHIUSA_D_UFFICIO = "Visita chiusa d'ufficio: il visitatore non risultava uscito a fine giornata."
 
 
 def presenti(azienda):
@@ -84,13 +87,44 @@ def esce(visita, utente=None):
     return visita
 
 
+def giorni_conservazione(azienda):
+    """I «Giorni di conservazione delle visite» dell'azienda. Un valore mancante, zero o negativo vale 365: il kernel non
+    ha un minimo per i parametri interi, e un numero negativo sposterebbe il limite nel futuro."""
+    giorni = parametri.leggi("reception.giorni_conservazione", azienda)
+    return giorni if isinstance(giorni, int) and giorni >= 1 else GIORNI_DI_PARTENZA
+
+
+def informativa(azienda):
+    """Il testo dell'informativa per il tablet, con {giorni} al posto del numero dei giorni di conservazione."""
+    testo = parametri.leggi("reception.informativa", azienda) or ""
+    return testo.replace("{giorni}", str(giorni_conservazione(azienda)))
+
+
+def chiudi_rimaste_aperte():
+    """Le visite entrate in un giorno passato e mai uscite si chiudono d'ufficio: «Uscito alle» alla fine del giorno di
+    entrata, nell'ora locale, e un messaggio nella visita. Quelle entrate oggi restano aperte. Restituisce quante."""
+    inizio_oggi = timezone.make_aware(datetime.combine(timezone.localdate(), time.min))
+    aperte = list(Visita.objects.filter(entrata__lt=inizio_oggi, uscita__isnull=True))
+    for v in aperte:
+        giorno_dopo = timezone.localtime(v.entrata).date() + timedelta(days=1)
+        v.uscita = timezone.make_aware(datetime.combine(giorno_dopo, time.min)) - timedelta(microseconds=1)
+        v.save(update_fields=["uscita"])
+        chatter.scrivi(v, None, CHIUSA_D_UFFICIO, tipo="sistema")
+    return len(aperte)
+
+
 def cancella_vecchie():
-    """Lavoro pianificato: le visite oltre il tempo di conservazione dell'azienda si cancellano."""
+    """Lavoro pianificato di ogni notte: prima chiude d'ufficio le visite rimaste aperte nei giorni passati
+    (chiudi_rimaste_aperte), poi cancella le visite oltre il tempo di conservazione dell'azienda, contato da «Registrata
+    il», se il visitatore è uscito o non è mai entrato. Restituisce quante ne ha cancellate."""
     from core.models import Azienda
+    chiudi_rimaste_aperte()
     cancellate = 0
     for azienda in Azienda.objects.all():
-        giorni = parametri.leggi("reception.giorni_conservazione", azienda) or 365
-        limite = timezone.now() - timedelta(days=int(giorni))
+        try:
+            limite = timezone.now() - timedelta(days=giorni_conservazione(azienda))
+        except OverflowError:                       # più giorni di quanti ne conti il calendario: niente da cancellare
+            continue
         n, _ = Visita.objects.filter(azienda=azienda, creato__lt=limite).filter(Q(uscita__isnull=False) | Q(entrata__isnull=True)).delete()
         cancellate += n
     return cancellate

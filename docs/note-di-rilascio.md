@@ -34,6 +34,26 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     non riportano più ai valori di partenza i tipi che avete cambiato (sull'istanza restano come sono). I tipi sono
     comuni a tutte le aziende dell'istanza, e lo dice anche il form del tipo.
 
+- **Reception, difetti minori** — Reception 1.1.1. Nessuna migrazione; `modulo aggiorna --tutti`. **Dopo
+  l'aggiornamento** controllate in «Impostazioni», scheda «Reception», l'«Informativa privacy per i visitatori»: se
+  dice ancora che i dati si conservano «per il tempo indicato», è il testo di partenza di prima, salvato con le
+  impostazioni; sostituitelo, per esempio con quello nuovo, che usa `{giorni}`.
+  - **Visite rimaste aperte**: ogni notte, alle 3:30, il lavoro «Cancella le visite vecchie» chiude d'ufficio le
+    visite entrate in un giorno passato e mai uscite: «Uscito alle» alle 23:59 del giorno di entrata e, nei messaggi
+    della visita, «Visita chiusa d'ufficio: il visitatore non risultava uscito a fine giornata.». Escono così dai
+    presenti del tablet e dalla lista per l'evacuazione, e poi si cancellano con le visite vecchie. La prima notte
+    dopo l'aggiornamento chiude anche quelle rimaste aperte da tempo.
+  - **Presenti ora**: «Entrato alle» mostra anche la data per chi è entrato un altro giorno.
+  - **Giorni di conservazione delle visite**: 0 o un numero negativo valgono 365, e il registro non si svuota più per
+    un valore sbagliato.
+  - **Informativa**: quella di partenza dice «li conserviamo per {giorni} giorni»; nel testo dell'informativa
+    `{giorni}` diventa sul tablet il numero dei «Giorni di conservazione delle visite».
+  - **Chi incontri**: sul tablet non compaiono più l'utente del tablet (chi ha soltanto «Solo chiosco») e i
+    superutenti senza nome e cognome.
+  - **Visite**: «Uscito alle» senza «Entrato alle», o prima dell'entrata, non si salva più.
+  - **Chiosco**: due visitatori presenti con lo stesso nome e la stessa iniziale hanno sul pulsante anche l'ora di
+    entrata, per esempio «Mario R. (09:15)».
+
 - **Note spese e Parco auto, difetti minori** — Note spese 1.2.0 (migrazione `spese.0003_rimborso_registrato_il`),
   Parco auto 1.2.0 (migrazione `flotta.0003_km_veicolo_prima`, `min_core` 1.22), Analitica 1.0.8.
   `modulo aggiorna --tutti` (applica le migrazioni), poi ricaricare gunicorn (cambiano viste e template).

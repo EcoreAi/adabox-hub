@@ -1,5 +1,6 @@
 """Le visite: chi entra, da quale azienda, chi lo riceve, quando entra ed esce."""
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 from core.mixins import AziendaMixin
@@ -27,6 +28,12 @@ class Visita(AziendaMixin):
 
     def __str__(self):
         return f"{self.nome} ({self.societa})" if self.societa else self.nome
+
+    def clean(self):
+        if self.uscita and not self.entrata:
+            raise ValidationError({"uscita": "Scrivi anche «Entrato alle»: senza entrata non c'è uscita."})
+        if self.uscita and self.entrata and self.uscita < self.entrata:
+            raise ValidationError({"uscita": "«Uscito alle» viene prima di «Entrato alle»."})
 
     @property
     def stato(self):
