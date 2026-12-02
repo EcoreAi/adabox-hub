@@ -5,6 +5,31 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-02
 
+- **Permessi di Personale e Note spese** — Personale 1.6.1, Note spese 1.1.4. Nessuna migrazione;
+  `modulo aggiorna --tutti`.
+  - **Personale, assenze per sé**: senza il livello «Responsabile» (il permesso «Vede e approva le assenze di
+    tutti») «Nuovo» in Assenze e nel Calendario registra un'assenza solo per sé: nel «Dipendente» c'è soltanto la
+    propria scheda, e un altro dipendente è rifiutato anche se arriva da Ada, dalla API o da un'importazione. Chi non
+    ha una scheda di dipendente attiva nell'azienda non vede «Nuovo». Chi ha «Responsabile» sceglie chiunque.
+  - **Personale, chi decide**: «Approva» e «Rifiuta» (anche «Approva» sulle righe selezionate e con Ada) li ha il
+    responsabile di un collaboratore solo con almeno il livello «Lavoro» del Personale; con «Sola lettura» vede le
+    richieste ma non le decide, e non gli risultano tra le «richieste da approvare» della Dashboard e del riepilogo.
+    Chi ha «Responsabile», e chi ha l'accesso tecnico completo, non decide più le proprie richieste, tranne quando
+    nessun altro può: nessun responsabile nella sua scheda o nel suo reparto e nessun altro utente attivo dell'azienda
+    con «Vede e approva le assenze di tutti». In quel caso decide lui e nei messaggi della richiesta resta «L'ha decisa
+    chi l'ha chiesta, perché nessun altro poteva farlo.». Le sue richieste ora le decide il suo responsabile o un
+    collega con «Responsabile»: controllate che l'ufficio del personale abbia un responsabile nella scheda o nel
+    reparto, o che siano almeno in due ad avere il livello «Responsabile».
+  - **Note spese, chi decide**: «Invia per l'approvazione», «Approva», «Rifiuta» e «Riporta in bozza» vogliono almeno
+    il livello «Lavoro» delle Note spese; con «Sola lettura» la nota si vede senza pulsanti e non risulta tra le «note
+    spese da approvare». Chi ha «Responsabile» decide sempre, non le proprie note.
+  - **Note spese, note dei collaboratori**: chi ha «Lavoro» vede le note dei collaboratori di cui è responsabile, le
+    approva e le rifiuta, ma non le corregge né le elimina (spese e ricevute comprese): «Modifica» ed «Elimina» sulle
+    note degli altri li ha solo chi ha «Responsabile».
+  - **Note spese, «Da riaddebitare»**: la voce di menu la vede chi ha il livello «Responsabile» delle Note spese (non
+    più chi può creare le fatture); la pagina vuole tutti e due, «Responsabile» delle Note spese e poter creare le
+    fatture, perché mostra le spese di tutti i dipendenti.
+
 - **Dati di Personale e Note spese** — Kernel 1.23.3, Personale 1.6.0 (migrazione `personale.0007_tipo_lavoro`),
   Note spese 1.1.3, Assistente AI 1.73.2 (`min_core` 1.23 per Personale e Note spese). `modulo aggiorna --tutti`, poi
   riavvio di gunicorn (cambia il kernel).
