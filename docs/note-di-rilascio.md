@@ -5,6 +5,19 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-02
 
+- **Avvisi e date di Commesse, Progetti, Timesheet e Capacità** — Kernel 1.23.1, Commesse 1.1.4, Progetti 1.2.4,
+  Timesheet 1.1.5, Capacità e consegne 1.0.4 (`min_core` 1.21). Nessuna migrazione; `modulo aggiorna --tutti`, poi
+  riavvio di gunicorn (cambia il kernel).
+  - **Commesse**: l'avviso sul monte ore arriva anche quando nel supporto il contratto è vuoto (vale quello del
+    cliente) e non si segna come mandato se non c'è a chi mandarlo; il cronometro del ticket mette le ore sul compito.
+  - **Progetti**: l'avviso di budget cita il responsabile, che lo riceve, e scatta anche abbassando il budget.
+  - **Timesheet**: il promemoria delle ore salta festività e giorni di ferie approvate.
+  - **Capacità e consegne**: date meno ottimiste (compiti bloccati da uno senza data o da un compito padre, ore
+    restituite dai compiti oltre due anni, il lavoro di «E se…» dopo la coda), milestone con i compiti senza data,
+    festività dal calendario comune, «Libera dal» in un giorno di lavoro, niente utenti disattivati nel Carico.
+  - **Kernel**: `modulo aggiorna --tutti` ricostruisce i gruppi «… / Lettura» di tutti i moduli, anche senza
+    versioni nuove.
+
 - **Ruoli: «Sola lettura» e «Lavoro» del Magazzino** — Kernel 1.23.0, Magazzino 1.15.4. Nessuna migrazione;
   `modulo aggiorna --tutti` ricostruisce i gruppi «… / Lettura» e riallinea chi ha un ruolo, poi riavvio di gunicorn
   (cambia il kernel).
