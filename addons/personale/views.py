@@ -6,7 +6,7 @@ from django.shortcuts import redirect
 from core.colori import sicuro
 from core.viste import Inline, ModelView, register, schede
 
-from . import flusso
+from . import avvisi, contratti, flusso, presenze
 from .models import Assenza, Dipendente, Posizione, Reparto, Timbratura, TipoAssenza, ContrattoLavoro, VoceRetributiva, DocumentoDipendente, RichiestaModifica, AssegnazioneTurno, TurnoLavoro
 
 
@@ -46,7 +46,8 @@ class PosizioneView(ModelView):
 
 @register
 class TimbraturaView(ModelView):
-    """Le timbrature: chi corregge a mano lascia nome e motivo."""
+    """Le timbrature: chi corregge a mano lascia nome e motivo, e nei messaggi della timbratura resta che cosa c'era
+    prima; chi ne elimina una lascia una riga nei messaggi della scheda del dipendente (avvisi.timbratura_eliminata)."""
     model = Timbratura
     slug = "timbrature"
     list_display = ["il", "dipendente", "verso", "fonte", "inserita_da", "nota"]
@@ -56,6 +57,8 @@ class TimbraturaView(ModelView):
     readonly_fields = ["fonte", "inserita_da"]
     company_field = "azienda"
     list_group_by = ["dipendente", "il:giorno"]
+    chatter = True
+    tracked_fields = ["dipendente", "verso", "il", "fonte", "inserita_da", "nota"]
     ai_descrizione = "Le timbrature di entrata e uscita dei dipendenti, dal chiosco, dal web o corrette a mano."
 
     def get_form_class(self, request=None):
@@ -112,6 +115,46 @@ class DipendenteView(ModelView):
     tracked_fields = ["reparto", "posizione", "ruolo", "responsabile", "tipo_contratto", "data_cessazione"]
     api = True
 
+
+    def get_form_class(self, request=None):
+        base = super().get_form_class(request)
+
+        class Form(base):
+            def clean_badge(self):
+                """Il badge è unico tra i dipendenti dell'azienda, anche quelli non più attivi, e non è il PIN di un
+                collega attivo: al chiosco riconosce una persona sola."""
+                badge = self.cleaned_data.get("badge") or ""
+                azienda_id = self.instance.azienda_id or getattr(getattr(request, "azienda", None), "pk", None)
+                if not badge or azienda_id is None:
+                    return badge
+                altri = Dipendente.objects.filter(azienda_id=azienda_id).exclude(pk=self.instance.pk)
+                gia = altri.filter(badge=badge).first()
+                if gia is not None:
+                    raise ValidationError(f"Questo badge è già nella scheda di {gia}"
+                                          + ("." if gia.attivo else " (non attiva): toglilo prima da lì."))
+                if badge.isdigit() and altri.filter(attivo=True, pin_impronta=presenze.impronta_pin(badge)).exists():
+                    raise ValidationError("Questo codice è il PIN di un collega: scegli un altro badge.")
+                return badge
+        return Form
+
+    def save_model(self, request, obj, form, change):
+        """Riattivando una scheda, un PIN che nel frattempo è di un collega attivo si toglie: al chiosco ogni PIN
+        riconosce una persona sola."""
+        tolto = False
+        if change and obj.attivo and obj.pin_impronta:
+            prima = Dipendente.objects.filter(pk=obj.pk).values_list("attivo", flat=True).first()
+            if prima is False and Dipendente.objects.filter(azienda_id=obj.azienda_id, attivo=True,
+                                                            pin_impronta=obj.pin_impronta).exclude(pk=obj.pk).exists():
+                obj.pin_impronta, tolto = "", True
+        super().save_model(request, obj, form, change)
+        if tolto:
+            messages.warning(request, f"Il PIN di {obj} è già usato da un collega attivo ed è stato tolto: impostane "
+                                      "uno nuovo con «Imposta il PIN».", fail_silently=True)
+
+    def has_delete_permission(self, request, obj=None):
+        """Una scheda con assenze, timbrature, turni, contratti, documenti o richieste di modifica non si elimina (li
+        porterebbe via con sé): si disattiva. Lo dice l'avviso nel dettaglio (personale/_non_si_elimina.html)."""
+        return super().has_delete_permission(request, obj) and (obj is None or not obj.ha_dati())
 
     def kanban_queryset(self, qs):
         return qs.select_related("utente", "reparto")
@@ -186,6 +229,11 @@ class AssenzaView(ModelView):
     def has_change_permission(self, request, obj=None):
         return super().has_change_permission(request, obj) and (obj is None or obj.stato == Assenza.RICHIESTA)
 
+    def has_delete_permission(self, request, obj=None):
+        """Un'assenza approvata (anche già goduta) non si elimina: si annulla, e la richiesta con i suoi messaggi
+        resta."""
+        return super().has_delete_permission(request, obj) and (obj is None or obj.stato != Assenza.APPROVATA)
+
     def get_form_class(self, request=None):
         base = super().get_form_class(request)
         if request is None or flusso.gestore(request.user):
@@ -216,8 +264,7 @@ class AssenzaView(ModelView):
         nomi = set()
         if obj.stato == Assenza.RICHIESTA and flusso.puo_decidere(request.user, obj):
             nomi |= {"approva", "rifiuta"}
-        if obj.stato in (Assenza.RICHIESTA, Assenza.APPROVATA) and (
-                obj.dipendente.utente_id == request.user.pk or flusso.gestore(request.user)):
+        if flusso.puo_annullare(request.user, obj):
             nomi.add("annulla")
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in nomi]
 
@@ -278,8 +325,49 @@ class ContrattoLavoroView(ModelView):
                    ("Orario e ferie", [("ore_settimanali", "giorni_ferie_annui"), "ore_permesso_annue"]),
                    ("Retribuzione", [("retribuzione_annua", "mensilita"), "note"])]
     inlines = [Inline(VoceRetributiva, "contratto", ["nome", "importo", "tipo"], titolo="Voci retributive", extra=0)]
+    chatter = True                # l'avviso del contratto finito senza un contratto dopo (contratti.giro)
     api = False                   # dati riservati: niente API
     ai_descrizione = "I contratti di lavoro dei dipendenti, dati riservati alle risorse umane."
+
+    def get_form_class(self, request=None):
+        """Un contratto nuovo parte con tipo, orario, ferie e permessi della scheda del dipendente: da «Nuovo
+        contratto» della scheda sono già scritti; lasciati vuoti, si prendono dalla scheda. Così salvarlo senza
+        toccarli non cambia saldo e presenze."""
+        base = super().get_form_class(request)
+
+        class Form(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                if self.instance.pk:
+                    return
+                for campo in contratti.CAMPI:
+                    if campo in self.fields:
+                        self.fields[campo].required = False
+                        if campo != "tipo":
+                            self.fields[campo].help_text = "vuoto: come nella scheda del dipendente"
+                if "tipo" in self.fields:
+                    self.fields["tipo"].choices = [("", "Come nella scheda del dipendente"), *Dipendente.CONTRATTI]
+                dati_del_link = kwargs.get("initial") or {}             # es. ?dipendente=… da «Nuovo contratto»
+                scheda = self._scheda(self.initial.get("dipendente"))
+                for campo, nella_scheda in contratti.CAMPI.items():
+                    if campo not in dati_del_link:
+                        self.initial[campo] = getattr(scheda, nella_scheda) if scheda is not None else None
+
+            def _scheda(self, pk):
+                campo = self.fields.get("dipendente")
+                if campo is None or not str(pk or "").isdigit():
+                    return None
+                return campo.queryset.filter(pk=pk).first()
+
+            def clean(self):
+                dati = super().clean()
+                scheda = dati.get("dipendente") if not self.instance.pk else None
+                if scheda is not None:
+                    for campo, nella_scheda in contratti.CAMPI.items():
+                        if campo in self.fields and dati.get(campo) in (None, ""):
+                            dati[campo] = getattr(scheda, nella_scheda)
+                return dati
+        return Form
 
 
 @register
@@ -292,8 +380,15 @@ class DocumentoDipendenteView(ModelView):
     list_filter = ["tipo", "dipendente"]
     search_fields = ["titolo", "dipendente__nome", "dipendente__cognome"]
     form_layout = [("Documento", [("dipendente", "tipo"), ("titolo", "periodo"), "file"])]
+    chatter = True
     api = False
     ai_descrizione = "I documenti riservati dei dipendenti (cedolini, CU): solo i dati, mai i file."
+
+    def save_model(self, request, obj, form, change):
+        """Un documento nuovo: il dipendente (se la scheda ha un utente attivo) lo segue e riceve un messaggio."""
+        super().save_model(request, obj, form, change)
+        if not change:
+            avvisi.documento_nuovo(obj, request.user)
 
 
 @register
@@ -306,6 +401,7 @@ class RichiestaModificaView(ModelView):
     list_filter = ["stato"]
     readonly_fields = ["dipendente", "email", "telefono", "altro", "stato", "decisa_da", "decisa_il", "creata"]
     form_layout = [("Richiesta", [("dipendente", "creata"), ("email", "telefono"), "altro", ("stato", "decisa_da")])]
+    chatter = True                # la richiesta e la decisione arrivano nei messaggi (personale.avvisi)
     api = False
     ai_descrizione = "Le richieste dei dipendenti di modificare i propri dati anagrafici."
 

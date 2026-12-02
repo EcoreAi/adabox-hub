@@ -7,7 +7,7 @@
     "depends": [],
     "min_core": "1.23",
     "riepilogo": "personale.riepilogo.voci",
-    "cron": [{"nome": "Contratti che iniziano oggi", "funzione": "personale.contratti.giro", "ogni": "1d", "alle": "00:30"}],
+    "cron": [{"nome": "Contratti cominciati e finiti", "funzione": "personale.contratti.giro", "ogni": "1d", "alle": "00:30"}],
     "application": True,
     "icon": "personale/icon.svg",
     "dashboard": "personale.dashboard.kpi",

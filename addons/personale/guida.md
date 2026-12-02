@@ -14,13 +14,14 @@ le presenze del mese, pronte per il consulente del lavoro.
   ultime note spese (se c'è l'app delle note spese) e «I miei dati», da cui chiedi di correggere email, telefono o
   altro. «Chiedi ferie o permessi» apre Le mie assenze.
 - [Le mie assenze](url:personale:mie): il saldo di ferie e permessi dell'anno, il riquadro «Nuova richiesta» e «Le
-  mie richieste», le ultime 30 con il loro stato. Se sei il responsabile diretto di qualcuno che ha richieste in
-  attesa, in alto c'è «Da approvare: …».
+  mie richieste», le ultime 30 con il loro stato. Se ci sono richieste in attesa che puoi decidere, in alto c'è «Da
+  approvare: …»: lo stesso numero della Dashboard e del riepilogo.
 - [Assenze](url:personale:assenze_lista): le assenze, con «Dipendente», «Tipo», «Dal», «Al», «Durata» (giorni
   lavorativi o ore) e «Stato»: «Da approvare», «Approvata», «Rifiutata» o «Annullata». Vedi le tue e quelle delle
   persone di cui sei responsabile, direttamente o come responsabile del loro reparto; chi gestisce il personale le
   vede tutte. Ci sono anche le viste «Kanban» (per stato), «Calendario» e «Pivot». Con «Nuovo» registri un'assenza
-  solo per te: nel «Dipendente» c'è soltanto la tua scheda. Chi gestisce il personale sceglie chiunque.
+  solo per te: nel «Dipendente» c'è soltanto la tua scheda. Chi gestisce il personale sceglie chiunque. Nel «Tipo» ci
+  sono solo i tipi attivi. Un'assenza approvata, anche già passata, non si elimina: si annulla con «Annulla».
 - [Calendario](url:personale:assenze_calendario): le stesse assenze in un calendario del mese o della settimana,
   colorate per stato: ognuna compare in tutti i giorni dal «Dal» all'«Al», quindi chi è in ferie da lunedì a venerdì
   si vede in tutti e cinque. Ci sono anche quelle rifiutate e annullate: per toglierle usa il filtro «Stato».
@@ -83,9 +84,12 @@ richieste da approvare: non le puoi decidere.
 3. Premi «Invia la richiesta». AdaBox conferma con «Richiesta inviata: …» e il tuo responsabile riceve un messaggio.
 
 Approva il «Responsabile» della tua scheda; se non c'è, il responsabile del tuo reparto. Se non c'è nessuno dei due,
-o se non ha un utente collegato, AdaBox aggiunge «Nessun responsabile indicato: la vedrà l'ufficio del personale.»: in
-quel caso nessuno riceve un messaggio e la richiesta aspetta che l'ufficio la trovi tra le assenze. Se il tuo
-responsabile ha solo il livello «Sola lettura» del Personale riceve il messaggio, ma la richiesta la decide l'ufficio.
+o se non ha un utente collegato, AdaBox aggiunge «Nessun responsabile indicato: la vedrà l'ufficio del personale.». Se
+il tuo responsabile non può deciderla, perché ha solo il livello «Sola lettura» del Personale o il suo utente non è
+attivo, aggiunge «Il tuo responsabile non può deciderla: la vedrà l'ufficio del personale.» (con «Sola lettura» lui
+riceve comunque il messaggio). In questi casi seguono la richiesta e ricevono il messaggio gli utenti attivi
+dell'azienda che gestiscono il personale (il permesso «Vede e approva le assenze di tutti»); se nessuno ce l'ha, chi
+ha l'accesso tecnico completo.
 
 Le assenze a giorni contano i tuoi giorni lavorativi: i «Giorni lavorati» della tua scheda (di partenza da lunedì a
 venerdì), senza le festività nazionali (Pasqua e Pasquetta comprese) e senza il santo patrono, se l'azienda l'ha
@@ -131,9 +135,9 @@ vecchie, anche quando le godi dopo il limite; contano le assenze approvate, anch
 #### Annullare una richiesta
 
 Apri la richiesta da «Le mie richieste» e premi «Annulla»: AdaBox conferma con «… annullata.» e la richiesta non conta
-più nel saldo. Una richiesta in attesa la annulli sempre; una approvata solo finché non è cominciata. Il pulsante c'è
-anche dopo, ma premendolo AdaBox risponde «Un'assenza già iniziata la annulla solo l'ufficio del personale.». Una
-richiesta non si modifica: annullala e fanne una nuova.
+più nel saldo. Una richiesta in attesa la annulli sempre; una approvata solo finché non è cominciata: dopo il pulsante
+non c'è più e l'assenza la annulla l'ufficio del personale. Una richiesta non si modifica: annullala e fanne una
+nuova.
 
 ### Approvare o rifiutare una richiesta {permesso: personale.add_assenza}
 
@@ -174,7 +178,9 @@ Al chiosco all'ingresso:
    secondi senza scelta il chiosco torna all'inizio.
 
 Con un codice sbagliato compare «Badge o PIN non riconosciuto.»; dopo 5 codici sbagliati di fila il chiosco si ferma
-per 5 minuti. Il PIN te lo dà l'ufficio del personale.
+per 5 minuti. Il PIN te lo dà l'ufficio del personale. Se un codice vale per più di una persona (il badge di una e il
+PIN di un'altra, rimasti da prima dei controlli nella scheda) compare «Questo codice vale per più di una persona: chiedi
+all'ufficio del personale di cambiarlo.» e nessuno timbra con quel codice.
 
 Dal telefono o dal computer: nella pagina «In tasca» (quella con cui si apre l'app sul telefono) premi «Timbra», poi
 «Entrata» o «Uscita». AdaBox conferma, per esempio con «Entrata registrata alle 08:58.». Sotto vedi le timbrature di
@@ -189,13 +195,14 @@ tardi non chiude più quell'entrata: restano «manca l'uscita» e «uscita senza
 
 1. Apri [Il mio profilo](url:personale:profilo).
 2. In «Cedolini e documenti» premi il titolo per aprire il documento. Quelli che non hai ancora aperto hanno
-   «nuovo».
+   «nuovo»; quando l'ufficio ne carica uno ricevi un messaggio «Nuovo documento per te: …».
 3. Per correggere i tuoi dati, in «I miei dati» scrivi la «Nuova email», il «Nuovo telefono» o, in «Altro da
    cambiare», per esempio il nuovo indirizzo o l'IBAN, e premi «Chiedi la modifica».
 
 AdaBox conferma con «Richiesta inviata all'ufficio del personale.»; sotto il modulo vedi lo stato delle tue ultime
-richieste. Se lasci tutto vuoto, AdaBox risponde «Scrivi che cosa va cambiato.». L'ufficio non riceve un avviso: trova
-la richiesta tra le richieste di modifica.
+richieste. Se lasci tutto vuoto, AdaBox risponde «Scrivi che cosa va cambiato.». Chi decide le richieste di modifica
+riceve un messaggio con che cosa vuoi cambiare, senza i valori nuovi; quando la decide ricevi tu un messaggio con
+l'esito.
 
 ### Assumere una persona: scheda e contratto {permesso: personale.add_dipendente}
 
@@ -204,20 +211,31 @@ la richiesta tra le richieste di modifica.
    timbrare dal telefono, vedere il profilo né approvare le richieste degli altri.
 2. In «Lavoro» scegli «Reparto», «Posizione» e «Responsabile» (chi approva le sue richieste) e scrivi «Assunto il».
    «Ore settimanali», «Giorni lavorati» (di partenza da lunedì a venerdì), «Ferie annue (giorni)» e «Permessi annui
-   (ore)» decidono saldo e presenze. In «Chiosco» scrivi il «Badge», se usa un badge. Premi «Salva».
-3. Nella scheda, alla sezione «Contratti», premi «Nuovo contratto». Scegli il «Tipo», scrivi «Dal» e, per un tempo
-   determinato, «Al»; poi «CCNL», «Livello», «Mansione», l'orario, ferie e permessi annui, la «Retribuzione lorda
-   annua (€)» e le «Mensilità». In «Voci retributive» aggiungi superminimo, indennità, buoni pasto. Premi «Salva».
+   (ore)» decidono saldo e presenze. In «Chiosco» scrivi il «Badge», se usa un badge: è unico in azienda, anche tra le
+   schede non più attive, e non può essere il PIN di un collega. Premi «Salva».
+3. Nella scheda, alla sezione «Contratti», premi «Nuovo contratto»: «Tipo», «Ore settimanali», «Ferie annue
+   (giorni)» e «Permessi annui (ore)» sono già quelli della scheda. Cambia il «Tipo» se serve, scrivi «Dal» e, per un
+   tempo determinato, «Al»; poi «CCNL», «Livello», «Mansione», la «Retribuzione lorda annua (€)» e le «Mensilità».
+   In «Voci retributive» aggiungi superminimo, indennità, buoni pasto. Premi «Salva».
 4. Per il chiosco senza badge, nella sezione «Chiosco» della scheda premi «Imposta il PIN», scrivi da 4 a 8 cifre e
-   premi «Imposta il PIN». Ogni PIN è unico in azienda e AdaBox non lo mostra più: chi lo dimentica ne riceve uno
-   nuovo.
+   premi «Imposta il PIN». Ogni PIN è unico in azienda, non può essere il badge di un collega («Questo PIN è il badge
+   di un collega: scegline un altro.») e AdaBox non lo mostra più: chi lo dimentica ne riceve uno nuovo.
+
+Un contratto nuovo parte da tipo, orario, ferie e permessi della scheda: se apri «Nuovo» da
+[Contratti](url:personale:contratti_lista) i quattro campi sono vuoti, e lasciati vuoti AdaBox li prende dalla scheda
+del «Dipendente» che scegli. Così salvare il contratto senza cambiarli non cambia saldo e presenze.
 
 Il contratto in vigore porta sulla scheda «Contratto», «Ore settimanali», «Ferie annue (giorni)» e «Permessi annui
-(ore)» quando lo salvi; uno che comincia più avanti li porta la notte del suo primo giorno. Attenzione: nel contratto
-i permessi annui partono da 32 ore, nella scheda da 72: se non li cambi, salvando il contratto la scheda passa a 32.
-I contratti di una persona non si sovrappongono: prima di aggiungerne uno nuovo scrivi la fine di quello di prima.
-Se cambi orario, ferie o permessi direttamente nella scheda, il prossimo salvataggio del contratto li riporta come
-sono nel contratto.
+(ore)» quando lo salvi; uno che comincia più avanti li porta la notte del suo primo giorno o, se quella notte il lavoro
+notturno non gira, la prima notte in cui gira. I contratti di una persona non si sovrappongono: prima di aggiungerne
+uno nuovo scrivi la fine di quello di prima. Se cambi orario, ferie o permessi direttamente nella scheda, il prossimo
+salvataggio del contratto li riporta come sono nel contratto.
+
+Se elimini il contratto in vigore, la scheda torna al contratto precedente; se non ce n'è uno resta com'è. In tutti e
+due i casi nei messaggi della scheda resta «Eliminato il contratto in vigore …», con chi l'ha eliminato. Quando un
+contratto finisce senza un contratto dopo, la scheda non cambia: se è ancora attiva e senza «Cessato il», la notte dopo
+chi può modificare i contratti riceve nel contratto il messaggio «Il contratto è finito …», per scrivere «Cessato il»
+o aggiungere il rinnovo.
 
 > **Esempio.** Giulia ha un contratto a tempo determinato fino al 31 marzo. A inizio marzo
 > [Il mio riepilogo](url:riepilogo:pagina) lo segnala tra i «contratti in scadenza»: se la rinnovi, aggiungi il
@@ -225,8 +243,10 @@ sono nel contratto.
 
 Quando una persona lascia l'azienda scrivi «Cessato il» e togli la spunta ad «Attivo»: non può più chiedere assenze né
 timbrare, ed esce da turni e organigramma. Nelle presenze resta fino al mese di «Cessato il», così l'ultimo mese
-arriva al consulente; senza la data compare solo nei mesi in cui ha timbrature o assenze approvate. Non eliminare la
-scheda: con lei si cancellano le sue assenze, timbrature, contratti e documenti.
+arriva al consulente; senza la data compare solo nei mesi in cui ha timbrature o assenze approvate. Una scheda con
+assenze, timbrature, turni, contratti, documenti o richieste di modifica non si elimina: nel dettaglio non c'è
+«Elimina» e c'è l'avviso «Questa scheda non si elimina: …». Si elimina solo una scheda ancora vuota, per esempio
+creata per sbaglio.
 
 ### Preparare le presenze del mese {permesso: personale.view_timbratura}
 
@@ -264,7 +284,9 @@ con 0 ore di assenza. Se non timbra, il giorno ha «nessuna timbratura» e nella
    motivo della correzione.»).
 3. Premi «Salva». La timbratura diventa «Inserita a mano», con il tuo nome in «Inserita da».
 
-Correggendo una timbratura, l'ora di prima non resta da nessuna parte.
+Nei messaggi della timbratura resta che cosa è cambiato, con il valore di prima e quello nuovo, chi l'ha cambiato e
+quando. Se elimini una timbratura, nei messaggi della scheda del dipendente resta «Timbratura eliminata: …» con verso,
+data e ora, chi l'ha eliminata e quando.
 
 ### Organizzare i turni {permesso: personale.change_assegnazioneturno}
 
@@ -277,9 +299,10 @@ Correggendo una timbratura, l'ora di prima non resta da nessuna parte.
 4. Premi «Salva i turni». AdaBox conferma con «Turni salvati.».
 
 La colonna «Ore» somma le ore dei turni della settimana, senza le pause, e le confronta con le ore settimanali della
-persona: in rosso se le supera. «Copia dalla settimana prima» copia i turni della settimana precedente di tutta
-l'azienda nei giorni ancora vuoti, anche dove ora c'è un'assenza. Ognuno vede i suoi turni dei prossimi 14 giorni in
-«I miei turni», nel profilo.
+persona: in rosso se le supera. «Copia dalla settimana prima» copia nei giorni ancora vuoti i turni della settimana
+precedente dei dipendenti attivi, ma non nei giorni in cui la persona ha un'assenza approvata (quelle dei tipi che «È
+lavoro» non contano): AdaBox conferma con «Copiati … turni dalla settimana prima …». Ognuno vede i suoi turni dei
+prossimi 14 giorni in «I miei turni», nel profilo.
 
 Un tipo di turno non più «Attivo» non si sceglie più nelle caselle. Dove era già assegnato resta, con «(non attivo)»
 dopo il nome, e salvando la settimana non si cancella; per toglierlo scegli «—».
@@ -292,17 +315,23 @@ dopo il nome, e salvando la settimana non si cancella; per toglierlo scegli «�
    «File».
 3. Premi «Salva».
 
-Il dipendente lo trova in «Cedolini e documenti», nel suo profilo, con «nuovo» finché non lo apre; non riceve un
-avviso. Lo vedono solo lui e chi gestisce i documenti dei dipendenti.
+Il dipendente lo trova in «Cedolini e documenti», nel suo profilo, con «nuovo» finché non lo apre. Se la sua scheda è
+attiva e ha un utente, riceve il messaggio «Nuovo documento per te: …», che gli dice di aprirlo dal profilo. Lo vedono
+solo lui e chi gestisce i documenti dei dipendenti.
 
 ### Decidere una richiesta di modifica dei dati {permesso: personale.change_richiestamodifica}
 
-1. Apri la richiesta da [Richieste di modifica](url:personale:richieste_lista).
-2. Premi «Approva»: la nuova email e il nuovo telefono vanno sulla scheda del dipendente. Oppure premi «Rifiuta».
-3. Ciò che è scritto in «Altro da cambiare» non si copia: aggiornalo tu, a mano, dove serve.
+Ogni richiesta nuova arriva come messaggio a chi può deciderla, con che cosa il dipendente vuole cambiare (a chi ha
+l'accesso tecnico completo solo se non c'è nessun altro).
 
-L'email nuova cambia solo sulla scheda del dipendente, non sul suo utente di AdaBox. Il dipendente vede l'esito sotto
-«I miei dati», nel profilo.
+1. Apri la richiesta da [Richieste di modifica](url:personale:richieste_lista) o dal messaggio.
+2. Premi «Approva»: la nuova email e il nuovo telefono vanno sulla scheda del dipendente. Oppure premi «Rifiuta».
+3. Ciò che è scritto in «Altro da cambiare» non si copia: aggiornalo tu, a mano, dove serve. Se c'è, la conferma lo
+   ricorda.
+
+L'email nuova cambia solo sulla scheda del dipendente, non sul suo utente di AdaBox: se è diversa, la conferma lo
+ricorda e, se serve, la cambia in «Utenti e ruoli» chi gestisce gli utenti. Il dipendente riceve un messaggio con
+l'esito e lo vede anche sotto «I miei dati», nel profilo.
 
 ## Chiedilo ad Ada {app: ai}
 

@@ -11,18 +11,19 @@ from .models import RigaOre
 
 
 def _in_ferie(utente, giorno):
-    """Vero se quel giorno la persona era assente tutto il giorno, con un'assenza approvata (app Personale)."""
+    """Vero se quel giorno la persona era assente tutto il giorno, con un'assenza approvata (app Personale). Un tipo di
+    assenza che è lavoro (smart working, trasferta) non conta: quel giorno le ore si registrano."""
     from django.apps import apps
     if not apps.is_installed("personale"):
         return False
     from personale.models import Assenza
     return Assenza.objects.filter(dipendente__utente=utente, stato=Assenza.APPROVATA, dal__lte=giorno, al__gte=giorno,
-                                  ore__isnull=True).exists()
+                                  ore__isnull=True, tipo__lavoro=False).exists()
 
 
 def voci(request, dal, oggi):
     """Chi registra le ore di solito e nell'ultimo giorno lavorativo non l'ha fatto: un promemoria, non un rimprovero.
-    Salta sabato, domenica e festività (core.calendario) e i giorni di ferie approvate."""
+    Salta sabato, domenica e festività (core.calendario) e i giorni di assenza approvata (non lo smart working)."""
     from core.calendario import lavorativo
     mie = queryset(request, RigaOre).filter(utente=request.user)
     ieri = oggi - datetime.timedelta(days=1)
