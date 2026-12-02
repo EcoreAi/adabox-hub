@@ -97,6 +97,10 @@ def chiosco(request):
         if dipendente is None:
             messages.error(request, "Badge o PIN non riconosciuto.")
             return redirect("personale:chiosco")
+        if _codice_di_piu_persone(request.azienda, request.POST.get("codice"), dipendente):
+            messages.error(request, "Questo codice vale per più di una persona: chiedi all'ufficio del personale di "
+                                    "cambiarlo.")
+            return redirect("personale:chiosco")
         verso = request.POST.get("verso")
         if verso in (Timbratura.ENTRATA, Timbratura.USCITA):
             t = presenze.timbra(dipendente, verso, "chiosco")
@@ -105,6 +109,16 @@ def chiosco(request):
         esito = presenze.prossimo_verso(dipendente)
     return render(request, "personale/chiosco.html", {"dipendente": dipendente, "proposto": esito,
                                                       "codice": request.POST.get("codice", "") if dipendente else ""})
+
+
+def _codice_di_piu_persone(azienda, codice, riconosciuto):
+    """Il codice è anche il badge o il PIN di un'altra persona attiva, oltre a quella riconosciuta (dati di prima dei
+    controlli nella scheda e in «Imposta il PIN»): il chiosco non sceglie, nessuno è riconosciuto."""
+    from . import presenze
+    codice = str(codice or "").strip()
+    altri = Dipendente.objects.filter(azienda=azienda, attivo=True).exclude(pk=riconosciuto.pk)
+    return altri.filter(badge=codice).exists() or (
+        codice.isdigit() and altri.filter(pin_impronta=presenze.impronta_pin(codice)).exists())
 
 
 @login_required
@@ -167,6 +181,10 @@ def imposta_pin(request, pk):
     dipendente = get_object_or_404(vista.get_queryset(request), pk=pk)
     if request.method == "POST":
         try:
+            pin = str(request.POST.get("pin") or "").strip()
+            if pin.isdigit() and Dipendente.objects.filter(azienda=dipendente.azienda, badge=pin).exclude(
+                    pk=dipendente.pk).exists():         # al chiosco il codice riconoscerebbe due persone
+                raise ValueError("Questo PIN è il badge di un collega: scegline un altro.")
             presenze.imposta_pin(dipendente, request.POST.get("pin"))
         except ValueError as e:
             messages.error(request, str(e))

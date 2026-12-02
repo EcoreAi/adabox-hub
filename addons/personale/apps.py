@@ -8,6 +8,8 @@ class PersonaleConfig(AppConfig):
 
     def ready(self):
         from core.registry import hooks
+        hooks.sezione_dettaglio("personale.Dipendente", "personale/_non_si_elimina.html", order=1,
+                                permission="personale.delete_dipendente")
         hooks.sezione_dettaglio("personale.Dipendente", "personale/_saldo.html", order=10)
         hooks.sezione_dettaglio("personale.Dipendente", "personale/_contratti.html", order=11,
                                 permission="personale.view_contrattolavoro")

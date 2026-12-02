@@ -178,6 +178,67 @@ def test_correggere_ed_eliminare_una_timbratura_lascia_traccia(client, scena):
     assert nota.autore == root and "03/11/2026 08:30" in nota.corpo and "Badge dimenticato" in nota.corpo
 
 
+# ---------- 10: badge e PIN
+
+@pytest.fixture
+def chiosco(scena):
+    cache.clear()
+    u = User.objects.create_user("tablet", "t@example.com", "x")
+    u.user_permissions.add(Permission.objects.get(codename="add_timbratura"))
+    return User.objects.get(pk=u.pk)
+
+
+def _dati_scheda(d, **altri):
+    return {"nome": d.nome, "cognome": d.cognome, "tipo_contratto": d.tipo_contratto, "ore_settimanali": d.ore_settimanali,
+            "data_assunzione": d.data_assunzione.isoformat(), "giorni_ferie_annui": d.giorni_ferie_annui,
+            "ore_permesso_annue": d.ore_permesso_annue, "attivo": "on" if d.attivo else "", **altri}
+
+
+def test_il_badge_e_unico_e_non_e_il_pin_di_un_collega(client, scena):
+    s = scena
+    altro = Dipendente.objects.get(utente=s["altro_u"])
+    Dipendente.objects.filter(pk=altro.pk).update(badge="B-7", attivo=False)
+    presenze.imposta_pin(s["capo"], "4455")
+    client.force_login(_root())
+    r = client.post(f"/personale/dipendenti/{s['mario'].pk}/modifica/", _dati_scheda(s["mario"], badge="B-7"))
+    assert r.status_code == 200 and "già nella scheda di Collega Altro (non attiva)" in str(r.context["form"].errors)
+    r = client.post(f"/personale/dipendenti/{s['mario'].pk}/modifica/", _dati_scheda(s["mario"], badge="4455"))
+    assert r.status_code == 200 and "PIN di un collega" in str(r.context["form"].errors)
+    assert client.post(f"/personale/dipendenti/{s['mario'].pk}/modifica/", _dati_scheda(s["mario"], badge="B-8")).status_code == 302
+    client.post(f"/personale/dipendenti/{s['capo'].pk}/pin/", {"pin": "1111"})
+    Dipendente.objects.filter(pk=s["mario"].pk).update(badge="2222")
+    r = client.post(f"/personale/dipendenti/{s['capo'].pk}/pin/", {"pin": "2222"}, follow=True)
+    assert "badge di un collega" in r.content.decode()
+    s["capo"].refresh_from_db()
+    assert s["capo"].pin_impronta == presenze.impronta_pin("1111")
+
+
+def test_al_chiosco_un_codice_di_due_persone_non_riconosce_nessuno(client, scena, chiosco):
+    s = scena
+    presenze.imposta_pin(s["capo"], "1234")
+    Dipendente.objects.filter(pk=s["mario"].pk).update(badge="1234")           # dati di prima del controllo
+    client.force_login(chiosco)
+    r = client.post("/personale/timbra/", {"codice": "1234"}, follow=True)
+    assert "vale per più di una persona" in r.content.decode() and r.context["dipendente"] is None
+    r = client.post("/personale/timbra/", {"codice": "1234", "verso": "entrata"}, follow=True)
+    assert not Timbratura.objects.exists()
+    Dipendente.objects.filter(pk=s["mario"].pk).update(badge="M-1")
+    assert client.post("/personale/timbra/", {"codice": "1234"}).context["dipendente"] == s["capo"]
+
+
+def test_riattivare_una_scheda_con_un_pin_gia_usato_toglie_il_pin(client, scena):
+    s = scena
+    mario = s["mario"]
+    presenze.imposta_pin(mario, "5678")
+    Dipendente.objects.filter(pk=mario.pk).update(attivo=False)
+    presenze.imposta_pin(s["capo"], "5678")                 # libero tra gli attivi: lo prende un collega
+    mario.refresh_from_db()
+    client.force_login(_root())
+    r = client.post(f"/personale/dipendenti/{mario.pk}/modifica/", _dati_scheda(mario, attivo="on"), follow=True)
+    mario.refresh_from_db()
+    assert mario.attivo and mario.pin_impronta == "" and "già usato da un collega attivo" in r.content.decode()
+
+
 # ---------- 11: avvisi
 
 def test_richiesta_senza_responsabile_la_segue_l_ufficio(client, scena):
@@ -196,3 +257,35 @@ def test_richiesta_senza_responsabile_la_segue_l_ufficio(client, scena):
     from personale import flusso
     flusso.richiesta_inviata(con_capo, s["mario_u"])            # c'è il responsabile: l'ufficio no
     assert not chatter.segue(con_capo, hr) and chatter.segue(con_capo, s["capo_u"])
+
+
+# ---------- 18: tipi non attivi
+
+def test_nel_form_delle_assenze_solo_i_tipi_attivi(client, scena):
+    s = scena
+    TipoAssenza.objects.filter(pk=s["malattia"].pk).update(attivo=False)
+    vecchia = _assenza(s, s["mario"], tipo=s["malattia"])
+    client.force_login(_hr("hr", "change_assenza", "add_assenza"))
+    tipi = client.get("/personale/assenze/nuovo/").context["form"].fields["tipo"].queryset
+    assert s["ferie"] in tipi and s["malattia"] not in tipi
+    tipi = client.get(f"/personale/assenze/{vecchia.pk}/modifica/").context["form"].fields["tipo"].queryset
+    assert s["malattia"] in tipi                             # il valore già salvato resta
+
+
+# ---------- 19: eliminazioni
+
+def test_assenza_approvata_e_scheda_con_dati_non_si_eliminano(client, scena):
+    s = scena
+    approvata = _assenza(s, s["mario"], stato=Assenza.APPROVATA)
+    in_attesa = _assenza(s, s["mario"], dal=datetime.date(2099, 4, 6))
+    client.force_login(_root())
+    assert "Elimina" not in client.get(f"/personale/assenze/{approvata.pk}/").content.decode()
+    assert client.post(f"/personale/assenze/{approvata.pk}/elimina/").status_code == 403
+    assert client.post(f"/personale/assenze/{in_attesa.pk}/elimina/").status_code == 302
+    html = client.get(f"/personale/dipendenti/{s['mario'].pk}/").content.decode()
+    assert "Questa scheda non si elimina" in html and "/elimina/" not in html
+    assert client.post(f"/personale/dipendenti/{s['mario'].pk}/elimina/").status_code == 403
+    assert Assenza.objects.filter(pk=approvata.pk).exists()
+    altro = Dipendente.objects.get(utente=s["altro_u"])                      # senza dati: si elimina
+    assert "Questa scheda non si elimina" not in client.get(f"/personale/dipendenti/{altro.pk}/").content.decode()
+    assert client.post(f"/personale/dipendenti/{altro.pk}/elimina/").status_code == 302

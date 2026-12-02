@@ -115,6 +115,46 @@ class DipendenteView(ModelView):
     api = True
 
 
+    def get_form_class(self, request=None):
+        base = super().get_form_class(request)
+
+        class Form(base):
+            def clean_badge(self):
+                """Il badge è unico tra i dipendenti dell'azienda, anche quelli non più attivi, e non è il PIN di un
+                collega attivo: al chiosco riconosce una persona sola."""
+                badge = self.cleaned_data.get("badge") or ""
+                azienda_id = self.instance.azienda_id or getattr(getattr(request, "azienda", None), "pk", None)
+                if not badge or azienda_id is None:
+                    return badge
+                altri = Dipendente.objects.filter(azienda_id=azienda_id).exclude(pk=self.instance.pk)
+                gia = altri.filter(badge=badge).first()
+                if gia is not None:
+                    raise ValidationError(f"Questo badge è già nella scheda di {gia}"
+                                          + ("." if gia.attivo else " (non attiva): toglilo prima da lì."))
+                if badge.isdigit() and altri.filter(attivo=True, pin_impronta=presenze.impronta_pin(badge)).exists():
+                    raise ValidationError("Questo codice è il PIN di un collega: scegli un altro badge.")
+                return badge
+        return Form
+
+    def save_model(self, request, obj, form, change):
+        """Riattivando una scheda, un PIN che nel frattempo è di un collega attivo si toglie: al chiosco ogni PIN
+        riconosce una persona sola."""
+        tolto = False
+        if change and obj.attivo and obj.pin_impronta:
+            prima = Dipendente.objects.filter(pk=obj.pk).values_list("attivo", flat=True).first()
+            if prima is False and Dipendente.objects.filter(azienda_id=obj.azienda_id, attivo=True,
+                                                            pin_impronta=obj.pin_impronta).exclude(pk=obj.pk).exists():
+                obj.pin_impronta, tolto = "", True
+        super().save_model(request, obj, form, change)
+        if tolto:
+            messages.warning(request, f"Il PIN di {obj} è già usato da un collega attivo ed è stato tolto: impostane "
+                                      "uno nuovo con «Imposta il PIN».", fail_silently=True)
+
+    def has_delete_permission(self, request, obj=None):
+        """Una scheda con assenze, timbrature, turni, contratti, documenti o richieste di modifica non si elimina (li
+        porterebbe via con sé): si disattiva. Lo dice l'avviso nel dettaglio (personale/_non_si_elimina.html)."""
+        return super().has_delete_permission(request, obj) and (obj is None or not obj.ha_dati())
+
     def kanban_queryset(self, qs):
         return qs.select_related("utente", "reparto")
 
@@ -187,6 +227,11 @@ class AssenzaView(ModelView):
 
     def has_change_permission(self, request, obj=None):
         return super().has_change_permission(request, obj) and (obj is None or obj.stato == Assenza.RICHIESTA)
+
+    def has_delete_permission(self, request, obj=None):
+        """Un'assenza approvata (anche già goduta) non si elimina: si annulla, e la richiesta con i suoi messaggi
+        resta."""
+        return super().has_delete_permission(request, obj) and (obj is None or obj.stato != Assenza.APPROVATA)
 
     def get_form_class(self, request=None):
         base = super().get_form_class(request)
