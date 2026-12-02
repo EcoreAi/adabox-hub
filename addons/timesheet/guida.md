@@ -25,8 +25,8 @@ e «Registra ore». Nella scheda di un progetto, la sezione «Ore» mostra le or
 «Dettaglio per persona» apre le ore del progetto divise per persona. Le tue ore della settimana, di oggi e del mese
 sono anche tra i numeri della [Dashboard](url:core:dashboard).
 
-Se nell'ultimo mese hai registrato ore e nell'ultimo giorno da lunedì a venerdì no,
-[Il mio riepilogo](url:riepilogo:pagina) te lo ricorda nella sezione «Da fare».
+Se nell'ultimo mese hai registrato ore e nell'ultimo giorno lavorativo no, [Il mio riepilogo](url:riepilogo:pagina) te
+lo ricorda nella sezione «Da fare». Non contano sabato, domenica e festività, né i giorni di ferie approvate.
 
 ## Come si fa
 

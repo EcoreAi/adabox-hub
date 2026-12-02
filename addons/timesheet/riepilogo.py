@@ -10,13 +10,25 @@ from core.riepilogo import ATTENZIONE, voce
 from .models import RigaOre
 
 
+def _in_ferie(utente, giorno):
+    """Vero se quel giorno la persona era assente tutto il giorno, con un'assenza approvata (app Personale)."""
+    from django.apps import apps
+    if not apps.is_installed("personale"):
+        return False
+    from personale.models import Assenza
+    return Assenza.objects.filter(dipendente__utente=utente, stato=Assenza.APPROVATA, dal__lte=giorno, al__gte=giorno,
+                                  ore__isnull=True).exists()
+
+
 def voci(request, dal, oggi):
-    """Chi registra le ore di solito e ieri non l'ha fatto: un promemoria, non un rimprovero."""
+    """Chi registra le ore di solito e nell'ultimo giorno lavorativo non l'ha fatto: un promemoria, non un rimprovero.
+    Salta sabato, domenica e festività (core.calendario) e i giorni di ferie approvate."""
+    from core.calendario import lavorativo
     mie = queryset(request, RigaOre).filter(utente=request.user)
     ieri = oggi - datetime.timedelta(days=1)
-    while ieri.weekday() >= 5:
+    while not lavorativo(ieri):
         ieri -= datetime.timedelta(days=1)
     abituale = mie.filter(data__gte=oggi - datetime.timedelta(days=30), data__lt=ieri).exists()
-    manca = abituale and not mie.filter(data=ieri).exists()
+    manca = abituale and not mie.filter(data=ieri).exists() and not _in_ferie(request.user, ieri)
     return [voce(ATTENZIONE, int(manca), "", url=reverse("timesheet:settimana"), nome="giorno lavorativo senza ore registrate",
                  testo=f"{date_format(ieri, 'l j F').capitalize()}: non hai registrato ore")]

@@ -21,8 +21,10 @@ def monte_ore(contratto):
 @register.simple_tag
 def ore_del_ticket(ticket):
     voci = OreTicket.objects.filter(ticket=ticket).select_related("riga__utente").order_by("-riga__data")
+    assistenza = getattr(ticket, "assistenza", None)
     return {"voci": voci, "totale": voci.aggregate(t=Sum("riga__ore"))["t"] or 0, "contratto": operazioni.contratto_del_ticket(ticket),
-            "progetto": getattr(getattr(ticket, "assistenza", None), "progetto", None)}
+            "progetto": getattr(assistenza, "progetto", None),
+            "compito_id": getattr(assistenza, "compito_id", None)}          # il cronometro, come «Registra», va sul compito
 
 
 @register.simple_tag

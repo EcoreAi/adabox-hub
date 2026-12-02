@@ -106,9 +106,18 @@ class Command(BaseCommand):
             raise CommandError("indica gli slug da aggiornare oppure --tutti")
         try:
             fatti = install.aggiorna(slugs, tutti=tutti, riavvia=riavvia)
+        except install.NienteDaAggiornare:
+            if not tutti:
+                raise
+            fatti = []                                  # nessun modulo nuovo, ma il kernel può aver cambiato le regole
         finally:
             modules.sincronizza()
-        self.stdout.write(f"Aggiornati: {', '.join(fatti)}")
+        if tutti:
+            from core import ruoli
+            cambiati = ruoli.ricostruisci_letture()     # anche dei moduli senza versione nuova
+            if cambiati:
+                self.stdout.write(f"Gruppi di lettura ricostruiti: {', '.join(cambiati)}")
+        self.stdout.write(f"Aggiornati: {', '.join(fatti) or 'nessun modulo'}")
 
     def _disinstalla(self, slug, elimina_dati, riavvia, si, **_):
         if elimina_dati and not si and not self._chiedi(f"Eliminare le tabelle e i dati di {slug}?"):

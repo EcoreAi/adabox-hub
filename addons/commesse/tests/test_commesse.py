@@ -292,3 +292,31 @@ def test_sola_lettura_non_vede_i_costi_orari(db):
     assert "commesse.view_costoorario" not in m.groups["Commesse / Lettura"]
     assert "commesse.view_condizioni" in m.groups["Commesse / Lettura"]
     assert "commesse.add_oreticket" not in m.groups["Commesse / Utente"]         # non serviva: le ore le registra il Timesheet
+
+
+def test_l_avviso_sul_monte_ore_arriva_anche_con_il_contratto_del_cliente(scena):
+    """I destinatari si cercavano solo tra i supporti con il contratto scritto: con «Contratto» vuoto (vale quello del
+    cliente) le ore si scalavano ma l'email non partiva. E la soglia si segnava come avvisata anche senza destinatari,
+    quindi l'avviso non arrivava più nemmeno dopo."""
+    contratto = _contratto(scena, 10)
+    t = _ticket(scena)
+    operazioni.registra_su_ticket(t, scena["anna"], D(8), data=GIORNO)            # 80%, ancora nessun supporto
+    contratto.refresh_from_db()
+    assert contratto.monte_avvisato == 0 and not [m for m in mail.outbox if "Monte ore" in m.subject]
+    Supporto.objects.create(azienda=scena["azienda"], progetto=scena["progetto"])   # «Contratto» vuoto
+    operazioni.registra_su_ticket(t, scena["anna"], D("0.5"), data=GIORNO)
+    avvisi = [m for m in mail.outbox if "Monte ore" in m.subject]
+    assert len(avvisi) == 1 and avvisi[0].to == ["capo@example.com"]
+
+
+def test_il_cronometro_del_ticket_passa_il_compito(client, superuser, scena):
+    """«Registra» metteva le ore sul compito del ticket, il cronometro no: le ore prese col cronometro restavano senza
+    compito e non contavano nella sezione «Ore» del compito né nel piano di Capacità."""
+    import progetti
+    from progetti.models import Compito
+    call_command("loaddata", str(Path(progetti.__file__).parent / "data" / "fasi.json"), verbosity=0)
+    t = _ticket(scena)
+    compito = Compito.objects.create(azienda=scena["azienda"], progetto=scena["progetto"], titolo="Errore sul login")
+    DatiTicket.objects.filter(ticket=t).update(compito=compito)
+    html = client.get(f"/helpdesk/ticket/{t.pk}/").content.decode()
+    assert f'name="compito" value="{compito.pk}"' in html

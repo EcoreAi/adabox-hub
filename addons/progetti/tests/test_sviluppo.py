@@ -175,3 +175,22 @@ def test_avvisi_di_budget_dalle_ore(scena):
     riga.ore = Decimal("9.5")
     riga.save()
     assert note.count() == 2 and "superato" in note.order_by("pk").last().corpo
+
+
+def test_l_avviso_di_budget_arriva_al_responsabile_e_scatta_anche_abbassando_il_budget(scena):
+    """L'avviso era una nota senza autore: le note non arrivano per email ai follower, quindi nessuno lo sapeva se non
+    apriva il progetto. E si controllava solo quando cambiavano le ore: abbassare il budget sotto le ore già registrate
+    non faceva scattare niente. Ora la nota cita il responsabile, che riceve la menzione, e vale anche per il budget."""
+    from core.chatter import menzionati
+    from timesheet.models import RigaOre
+    p = scena["progetto"]
+    p.responsabile = scena["capo"]
+    p.budget_ore = Decimal("10")
+    p.save()
+    RigaOre.objects.create(azienda=scena["azienda"], utente=scena["capo"], progetto=p, ore=Decimal("8"))
+    note = Messaggio.objects.filter(object_id=p.pk, tipo=Messaggio.NOTA, corpo__startswith="Budget").order_by("pk")
+    assert scena["capo"] in menzionati(note.last().corpo)
+    p.refresh_from_db()
+    p.budget_ore = Decimal("5")                                     # 8 ore già registrate: il budget è superato
+    p.save()
+    assert note.count() == 2 and "superato" in note.last().corpo

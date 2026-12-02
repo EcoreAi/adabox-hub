@@ -19,13 +19,21 @@ def controlla_budget(progetto):
     type(progetto).objects.filter(pk=progetto.pk).update(budget_avvisato=raggiunta)
     if raggiunta > progetto.budget_avvisato:
         testo = ("Budget di ore superato" if raggiunta >= 100 else "Budget di ore quasi esaurito")
-        chatter.scrivi(progetto, None, f"{testo}: {b[1]:g} ore su {b[0]:g} ({percentuale}%).", tipo="nota")
+        # una nota non va per email ai follower: la menzione del responsabile gli fa arrivare l'avviso
+        chi = progetto.responsabile
+        menzione = f" @{chi.username}" if chi is not None and chi.is_active else ""
+        chatter.scrivi(progetto, None, f"{testo}: {b[1]:g} ore su {b[0]:g} ({percentuale}%).{menzione}", tipo="nota")
     progetto.budget_avvisato = raggiunta
 
 
 def _ore_cambiate(sender, instance, raw=False, **_):
     if not raw and instance.progetto_id:
         controlla_budget(instance.progetto)
+
+
+def _progetto_salvato(sender, instance, raw=False, **_):
+    if not raw:
+        controlla_budget(instance)              # anche abbassando il budget sotto le ore già registrate
 
 
 def collega_timesheet():
@@ -35,3 +43,4 @@ def collega_timesheet():
     RigaOre = apps.get_model("timesheet", "RigaOre")
     post_save.connect(_ore_cambiate, sender=RigaOre, dispatch_uid="progetti.budget_ore_salvate")
     post_delete.connect(_ore_cambiate, sender=RigaOre, dispatch_uid="progetti.budget_ore_eliminate")
+    post_save.connect(_progetto_salvato, sender=apps.get_model("progetti", "Progetto"), dispatch_uid="progetti.budget_cambiato")
