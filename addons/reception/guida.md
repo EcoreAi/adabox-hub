@@ -40,7 +40,8 @@ In «Chi incontri» ci sono tutti gli utenti attivi dell'azienda, tranne gli est
 riceve il messaggio per email, se ha un indirizzo, e nella posta di Discuss, se lo usate.
 
 Se il visitatore lascia «Non lo so / la reception», il messaggio, con in fondo «Non ha indicato chi incontra.», va a
-chi ha il livello «Responsabile» della Reception nell'azienda (non agli esterni) e a chi segue già la visita, e il
+chi sta in reception, cioè chi ha il livello «Lavoro» o «Responsabile» della Reception nell'azienda (non agli
+esterni né al tablet), e a chi segue già la visita, e il
 tablet dice «La reception sa che sei arrivato.». Se non c'è nessuno a cui mandarlo, il tablet dice soltanto «La tua
 visita è registrata.» e la visita compare in [Presenti ora](url:reception:presenti).
 
@@ -108,8 +109,9 @@ ancora uscite.
 ### Farle registrare una visita {funzione: ai.scritture} {permesso: reception.add_visita}
 
 Puoi chiederle anche di registrare una visita attesa, per esempio «Registra la visita di Giulia Verdi di Acme, attesa
-domani alle 10 da Laura»: Ada prepara la visita e la salva solo quando confermi. Chi ha il livello «Responsabile» può
-chiederle anche di segnare entrata o uscita: vale quello che fanno i pulsanti «Segna entrata» e «Segna uscita».
+domani alle 10 da Laura»: Ada prepara la visita e la salva solo quando confermi. Chi ha il livello «Lavoro» o
+«Responsabile» può chiederle anche di segnare entrata o uscita: vale quello che fanno i pulsanti «Segna entrata» e
+«Segna uscita».
 
 ## Per chi amministra {permesso: core.change_parametro}
 
@@ -130,23 +132,24 @@ In «Impostazioni», «Lavori pianificati», il lavoro «Cancella le visite vecc
 
 ### Preparare il tablet {permesso: auth.change_user}
 
-1. In «Utenti e ruoli» crea un utente solo per il tablet, con un ruolo che dà alla Reception il livello «Lavoro» e
-   «Nessun accesso» alle altre app.
+1. In «Utenti e ruoli» crea un utente solo per il tablet, con un ruolo che dà alla Reception il livello «Solo
+   chiosco» e «Nessun accesso» alle altre app.
 2. Nella scheda dell'utente, in «Prima pagina», scegli il Chiosco.
 3. Sul tablet entra con quell'utente e lascia aperto il Chiosco.
 
-La barra in alto resta sullo schermo: con il livello «Lavoro» dal tablet si aprono anche Presenti ora e Visite, con
-nomi, aziende, email e telefoni di tutti i visitatori. Tienine conto quando scegli dove mettere il tablet. L'utente del
-tablet compare anche tra le persone di «Chi incontri». Non dargli il livello «Responsabile»: riceverebbe anche lui il
-messaggio di chi non sa chi incontrare.
+Con «Solo chiosco» la barra in alto ha solo il Chiosco: dal tablet non si aprono Presenti ora e Visite, e nessuno
+legge nomi, email e telefoni degli altri visitatori. Non dargli «Lavoro» o «Responsabile»: vedrebbe il registro e
+riceverebbe anche lui il messaggio di chi non sa chi incontrare. L'utente del tablet compare tra le persone di «Chi
+incontri».
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 
 Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per la Reception decide che cosa si fa.
 
+- **Solo chiosco**: per l'utente del tablet: solo il Chiosco, dove i visitatori entrano ed escono.
 - **Sola lettura**: vede Presenti ora e Visite, senza il Chiosco.
-- **Lavoro**: in più usa il Chiosco, entrate e uscite comprese, e registra visite nuove, anche attese. Non modifica e
-  non cancella le visite e non ha «Segna entrata» e «Segna uscita» nella scheda: le visite dimenticate le chiude
-  toccando il nome sul Chiosco, e per scrivere il badge serve «Responsabile».
-- **Responsabile**: può fare tutto: modifica (badge compreso), cancella, segna entrata e uscita, anche su più visite
-  insieme. Riceve il messaggio dei visitatori che sul tablet lasciano «Non lo so / la reception».
+- **Lavoro**: chi sta in reception. In più usa il Chiosco e registra visite nuove, anche attese; modifica le visite,
+  scrive il badge, segna entrata e uscita dalla scheda o su più visite insieme e riceve il messaggio dei visitatori
+  che sul tablet lasciano «Non lo so / la reception». Non cancella le visite.
+- **Responsabile**: può fare tutto, anche cancellare le visite, e come «Lavoro» riceve il messaggio di chi non sa chi
+  incontrare.

@@ -1,11 +1,11 @@
 {
     "name": "Reception",
     "summary": "Registro dei visitatori: entrata e uscita dal tablet all'ingresso, avviso a chi li riceve, presenti per l'evacuazione",
-    "version": "1.0.2",
+    "version": "1.1.0",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Risorse umane",
     "depends": [],
-    "min_core": "1.0",
+    "min_core": "1.24",
     "application": True,
     "icon": "reception/icon.svg",
     "menu": [
@@ -14,7 +14,8 @@
         {"label": "Visite", "url_name": "reception:visite_lista", "permission": "reception.view_visita"},
     ],
     "groups": {
-        "Reception / Chiosco": ["reception.add_visita", "reception.view_visita"],
+        "Reception / Addetto": ["reception.view_visita", "reception.add_visita", "reception.change_visita"],
+        "Reception / Chiosco": ["reception.add_visita"],
         "Reception / Responsabile": ["reception.*"],
     },
     "settings": [

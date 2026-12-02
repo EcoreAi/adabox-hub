@@ -122,6 +122,16 @@ def test_correzione_a_mano_con_motivo(client, s):
     assert t.fonte == "manuale" and t.inserita_da == capo
 
 
+def test_il_chiosco_non_scrive_timbrature_a_mano(client, s):
+    """Il tablet del chiosco timbra con badge o PIN; scrivere una timbratura a mano, per chiunque e a qualunque ora, è
+    correggere le presenze e resta a chi corregge le timbrature."""
+    client.force_login(s["chiosco"])
+    dati = {"dipendente": s["luca"].pk, "verso": "entrata", "il": "2026-10-06 08:00", "nota": "per conto suo"}
+    assert client.get("/personale/timbrature/nuovo/").status_code == 403
+    assert client.post("/personale/timbrature/nuovo/", dati).status_code == 403
+    assert not Timbratura.objects.exists()
+
+
 def test_ratei_e_riporto(s):
     m = s["mario"]
     assert saldi.maturate(m, 2026, datetime.date(2026, 3, 15))["ferie"] == Decimal("6.50")      # 3/12 di 26

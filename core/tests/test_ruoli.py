@@ -10,6 +10,8 @@ from django.utils import timezone
 
 import fatturazione
 import fiscale
+import personale
+import reception
 import vendite
 from core import ruoli
 from core.models import Azienda, DueFattori, Ruolo
@@ -239,3 +241,57 @@ def test_aggiorna_tutti_ricostruisce_i_gruppi_di_lettura(gruppi, monkeypatch, ca
     call_command("modulo", "aggiorna", "--tutti")
     assert not vecchio.permissions.filter(codename="view_pianoprovvigioni").exists()
     assert "== FINE ok ==" in capsys.readouterr().out
+
+
+@pytest.fixture
+def chioschi(gruppi):
+    """In più i gruppi di Personale e Reception, i due moduli con un chiosco."""
+    for app in (personale, reception):
+        m = manifest.leggi(Path(app.__file__).parent)
+        crea_gruppi(m)
+        ruoli.gruppi_del_kernel(m)
+    return gruppi
+
+
+def test_il_chiosco_non_va_a_lavoro_ma_a_solo_chiosco(chioschi):
+    anna = _utente("anna", chioschi["Collaboratore"])
+    assert "Personale / Dipendente" in _nomi(anna) and "Personale / Chiosco" not in _nomi(anna)
+    assert "Reception / Addetto" in _nomi(anna) and "Reception / Chiosco" not in _nomi(anna)
+    tablet = _utente("tablet", Ruolo.objects.create(nome="Tablet", livello_base="nessuno",
+                                                     livelli={"personale": "chiosco", "reception": "chiosco", "vendite": "chiosco"}))
+    assert _nomi(tablet) == {"Personale / Chiosco", "Reception / Chiosco"}      # vendite non ha un chiosco: niente
+    assert tablet.has_perm("personale.add_timbratura") and tablet.has_perm("reception.add_visita")
+    assert not tablet.has_perm("reception.view_visita") and not tablet.has_perm("personale.add_assenza")
+    assert "Reception / Chiosco" in _nomi(_utente("capo2", chioschi["Manager"]))
+    lettore = _utente("lettore", chioschi["Lettore"])
+    assert lettore.has_perm("reception.view_visita") and not lettore.has_perm("reception.add_visita")
+    m = manifest.leggi(Path(reception.__file__).parent)
+    assert ruoli.livello_dai_gruppi({"Reception / Chiosco"}, m) == "chiosco"
+    assert ruoli.livello_dai_gruppi({"Reception / Addetto", "Reception / Chiosco"}, m) == "lavoro"
+    assert ruoli.livello_dai_gruppi({"Reception / Lettura"}, m) == "lettura"
+    assert [c for c, _ in ruoli.livelli_del_modulo(m)] == ["nessuno", "chiosco", "lettura", "lavoro", "responsabile"]
+    assert "chiosco" not in dict(ruoli.livelli_del_modulo(_vendite()))
+
+
+def test_solo_chiosco_si_sceglie_dove_c_e_un_chiosco(chioschi, capo, client):
+    def scelte(html, nome):
+        return re.search(rf'name="{nome}".*?</select>', html, re.S)[0]
+    html = client.get("/utenti/ruoli/nuovo/").content.decode()
+    assert "Solo chiosco" in scelte(html, "livello_reception") and "Solo chiosco" not in scelte(html, "livello_vendite")
+    assert "Solo chiosco" not in scelte(html, "livello_base")
+    r = client.post("/utenti/ruoli/nuovo/", {"nome": "Tablet", "livello_base": "nessuno", "ordine": 60,
+                                             "livello_reception": "chiosco", "livello_vendite": "chiosco"})
+    assert r.status_code == 302 and Ruolo.objects.get(nome="Tablet").livelli == {"reception": "chiosco"}
+    mario = _utente("mario", chioschi["Collaboratore"])
+    html = client.get(f"/utenti/{mario.pk}/").content.decode()
+    assert "Solo chiosco" in scelte(html, "livello_personale") and "Solo chiosco" not in scelte(html, "livello_vendite")
+    assert client.post(f"/utenti/{mario.pk}/livello/", {"modulo": "vendite", "livello": "chiosco"}).status_code == 400
+    r = client.post(f"/utenti/{mario.pk}/livello/", {"modulo": "reception", "livello": "chiosco"})
+    assert r.status_code == 200 and "Solo chiosco" in r.content.decode()
+    assert "Reception / Chiosco" in _nomi(mario) and "Reception / Addetto" not in _nomi(mario)
+    collaboratore = chioschi["Collaboratore"]
+    assert "Solo chiosco" in client.get("/applicazioni/reception/").content.decode()
+    assert "Solo chiosco" not in client.get("/applicazioni/vendite/").content.decode()
+    assert client.post("/applicazioni/vendite/ruolo/", {"ruolo": collaboratore.pk, "livello": "chiosco"}).status_code == 400
+    assert client.post("/applicazioni/reception/ruolo/", {"ruolo": collaboratore.pk, "livello": "chiosco"}).status_code == 302
+    assert Ruolo.objects.get(pk=collaboratore.pk).livelli == {"reception": "chiosco"}
