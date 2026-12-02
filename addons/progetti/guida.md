@@ -118,7 +118,8 @@ kanban degli sprint.
 3. Se il progetto ha un «Budget di ore», in «Pianificazione» vedi le ore registrate sul budget, in percentuale, con
    «quasi esaurito» dall'80% e «superato» dal 100%, e le ore previste nei compiti.
 4. La prima volta che le ore superano l'80% e il 100% del budget, nei messaggi del progetto compare una nota: «Budget di
-   ore quasi esaurito» o «Budget di ore superato», con le ore e la percentuale.
+   ore quasi esaurito» o «Budget di ore superato», con le ore e la percentuale. La nota cita il responsabile del
+   progetto, che così riceve l'avviso. Vale anche quando abbassi il «Budget di ore» sotto le ore già registrate.
 
 ## Chiedilo ad Ada {app: ai}
 
