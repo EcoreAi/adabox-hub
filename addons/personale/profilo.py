@@ -11,7 +11,7 @@ from django.utils import timezone
 from core.decoratori import post_con_accesso
 from core import allegati
 
-from . import contratti, saldi, turni
+from . import avvisi, contratti, saldi, turni
 from .models import Dipendente, DocumentoDipendente, RichiestaModifica
 
 
@@ -33,6 +33,7 @@ def profilo(request):
             messages.error(request, " ".join(getattr(e, "messages", [str(e)])))
         else:
             r.save()
+            avvisi.richiesta_modifica_inviata(r, request.user)
             messages.success(request, "Richiesta inviata all'ufficio del personale.")
         return redirect("personale:profilo")
     oggi = timezone.localdate()
@@ -83,10 +84,21 @@ def decidi(request, pk):
         if campi:
             r.dipendente.save(update_fields=campi)
         r.stato = RichiestaModifica.APPROVATA
-        messages.success(request, "Richiesta approvata" + (": dati aggiornati." if campi else ". Aggiorna a mano ciò che è scritto in «altro»."))
+        esito = f"Richiesta approvata: {' e '.join(campi)} aggiornat{'i' if len(campi) > 1 else 'o'} nella scheda." \
+            if campi else "Richiesta approvata."
+        al_dipendente = esito + (" «Altro» lo aggiorna a mano l'ufficio del personale." if r.altro.strip() else "")
+        if r.altro.strip():
+            esito += " Aggiorna a mano ciò che è scritto in «altro»."
+        utente = r.dipendente.utente
+        if r.email and utente is not None and utente.email.lower() != r.email.lower():
+            # l'email con cui entra in AdaBox (e riceve gli avvisi) la cambia chi gestisce gli utenti: non da sola
+            esito += " L'email del suo utente di AdaBox non cambia: se serve, aggiornala in «Utenti e ruoli»."
+        messages.success(request, esito)
     else:
         r.stato = RichiestaModifica.RIFIUTATA
+        al_dipendente = "Richiesta rifiutata."
         messages.success(request, "Richiesta rifiutata.")
     r.decisa_da, r.decisa_il = request.user, timezone.now()
     r.save(update_fields=["stato", "decisa_da", "decisa_il"])
+    avvisi.richiesta_modifica_decisa(r, request.user, al_dipendente)
     return redirect("personale:richieste_dettaglio", pk=r.pk)

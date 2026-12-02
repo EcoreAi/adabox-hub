@@ -259,6 +259,50 @@ def test_richiesta_senza_responsabile_la_segue_l_ufficio(client, scena):
     assert not chatter.segue(con_capo, hr) and chatter.segue(con_capo, s["capo_u"])
 
 
+@pytest.fixture
+def doc(settings, tmp_path):
+    settings.PRIVATE_MEDIA_ROOT = tmp_path
+
+
+def test_richiesta_di_modifica_e_documento_avvisano(client, scena, doc):
+    s = scena
+    ufficio = _utente("ufficio", "change_richiestamodifica", "view_richiestamodifica")
+    mail.outbox.clear()
+    client.force_login(s["mario_u"])
+    client.post("/personale/profilo/", {"email": "", "telefono": "333", "altro": "IBAN IT00X"})
+    r = RichiestaModifica.objects.get()
+    assert chatter.segue(r, ufficio) and [m.to for m in mail.outbox] == [[ufficio.email]]
+    assert "telefono, altro" in mail.outbox[0].body and "IT00X" not in mail.outbox[0].body
+    mail.outbox.clear()
+    client.force_login(ufficio)
+    client.post(f"/personale/richieste/{r.pk}/decidi/", {"esito": "rifiuta"})
+    assert [m.to for m in mail.outbox] == [[s["mario_u"].email]] and "Richiesta rifiutata." in mail.outbox[0].body
+    mail.outbox.clear()
+    root = _root()
+    client.force_login(root)
+    client.post("/personale/documenti/nuovo/", {"dipendente": s["mario"].pk, "tipo": "cedolino",
+                                                "titolo": "Cedolino novembre", "file": SimpleUploadedFile("c.pdf", b"%PDF-1")})
+    d = DocumentoDipendente.objects.get()
+    assert chatter.segue(d, s["mario_u"]) and [m.to for m in mail.outbox] == [[s["mario_u"].email]]
+    assert "«Il mio profilo»" in mail.outbox[0].body
+
+
+# ---------- 12: email e «altro»
+
+def test_approvare_email_e_altro_ricorda_cio_che_resta_da_fare(client, scena):
+    s = scena
+    r = RichiestaModifica.objects.create(azienda=s["azienda"], dipendente=s["mario"], email="nuova@example.com",
+                                         altro="Via Roma 1")
+    client.force_login(_root())
+    risposta = client.post(f"/personale/richieste/{r.pk}/decidi/", {"esito": "approva"}, follow=True)
+    testo = " ".join(str(m) for m in risposta.context["messages"])
+    assert "Aggiorna a mano ciò che è scritto in «altro»." in testo
+    assert "L'email del suo utente di AdaBox non cambia" in testo
+    s["mario"].refresh_from_db()
+    s["mario_u"].refresh_from_db()
+    assert s["mario"].email == "nuova@example.com" and s["mario_u"].email == "mario@example.com"
+
+
 # ---------- 18: tipi non attivi
 
 def test_nel_form_delle_assenze_solo_i_tipi_attivi(client, scena):

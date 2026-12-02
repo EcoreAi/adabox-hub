@@ -379,8 +379,15 @@ class DocumentoDipendenteView(ModelView):
     list_filter = ["tipo", "dipendente"]
     search_fields = ["titolo", "dipendente__nome", "dipendente__cognome"]
     form_layout = [("Documento", [("dipendente", "tipo"), ("titolo", "periodo"), "file"])]
+    chatter = True
     api = False
     ai_descrizione = "I documenti riservati dei dipendenti (cedolini, CU): solo i dati, mai i file."
+
+    def save_model(self, request, obj, form, change):
+        """Un documento nuovo: il dipendente (se la scheda ha un utente attivo) lo segue e riceve un messaggio."""
+        super().save_model(request, obj, form, change)
+        if not change:
+            avvisi.documento_nuovo(obj, request.user)
 
 
 @register
@@ -393,6 +400,7 @@ class RichiestaModificaView(ModelView):
     list_filter = ["stato"]
     readonly_fields = ["dipendente", "email", "telefono", "altro", "stato", "decisa_da", "decisa_il", "creata"]
     form_layout = [("Richiesta", [("dipendente", "creata"), ("email", "telefono"), "altro", ("stato", "decisa_da")])]
+    chatter = True                # la richiesta e la decisione arrivano nei messaggi (personale.avvisi)
     api = False
     ai_descrizione = "Le richieste dei dipendenti di modificare i propri dati anagrafici."
 
