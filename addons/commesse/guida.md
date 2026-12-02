@@ -12,7 +12,7 @@ ricavi con il costo delle ore e con le altre spese, e ti dice quanto rende ogni 
   «Fattura» apre la scelta delle ore. Contano solo le ore segnate come fatturabili e non ancora fatturate.
 - [Portafoglio](url:commesse:portafoglio): i progetti in una tabella, con «Fatturazione», «Ricavi», «Costi», «Margine»,
   «%» e «Budget», e in alto i totali. Di partenza vedi i progetti non chiusi; «mostra anche i chiusi» aggiunge gli
-  altri. La pagina mostra al massimo 150 progetti, in ordine di nome.
+  altri. La pagina mostra al massimo 150 progetti, in ordine di nome, e avvisa quando ce ne sono di più.
 - [Condizioni dei progetti](url:commesse:condizioni_lista): come si fattura ogni progetto: «Fatturazione» («A ore», «A
   corpo», «A tappe (milestone o SAL)» o «Non si fattura»), tariffa oraria, importo a corpo, pagamento e IVA, più le
   tariffe delle persone e le tappe.
