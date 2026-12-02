@@ -1,9 +1,11 @@
-"""Vista calendario: mese o settimana, eventi dal campo data della ModelView, resa dal server."""
+"""Vista calendario: mese o settimana, eventi dal campo data della ModelView (con `calendar_end` in tutti i giorni
+fino alla data di fine), resa dal server."""
 import datetime
 from urllib.parse import urlencode
 
 from django.core.exceptions import PermissionDenied
 from django.db import models
+from django.db.models import Q
 from django.shortcuts import render
 from django.utils import timezone
 
@@ -35,6 +37,17 @@ def periodo(request):
             ultimo + datetime.timedelta(days=6 - ultimo.weekday()), primo)
 
 
+def _lookup(campo, operatore):
+    """Il filtro sul giorno, anche per i campi con l'ora (nel fuso locale)."""
+    return f"{campo.name}__date__{operatore}" if isinstance(campo, models.DateTimeField) else f"{campo.name}__{operatore}"
+
+
+def _giorno(valore):
+    if isinstance(valore, datetime.datetime):
+        return timezone.localtime(valore).date()
+    return valore
+
+
 def _mese_spostato(primo, delta):
     m = primo.month - 1 + delta
     return primo.replace(year=primo.year + m // 12, month=m % 12 + 1, day=1)
@@ -46,10 +59,15 @@ class CalendarioView(VistaBase):
         if not vista.has_view_permission(request):
             raise PermissionDenied
         campo = vista.opts.get_field(vista.calendar_date)
+        campo_fine = vista.opts.get_field(vista.calendar_end) if vista.calendar_end else None
         con_ora = isinstance(campo, models.DateTimeField)
         modo, inizio, fine, riferimento = periodo(request)
-        lookup = f"{campo.name}__date__range" if con_ora else f"{campo.name}__range"
-        qs = filtri.applica(vista, request, vista.get_queryset(request)).filter(**{lookup: (inizio, fine)})
+        qs = filtri.applica(vista, request, vista.get_queryset(request))
+        if campo_fine is None:
+            qs = qs.filter(**{_lookup(campo, "range"): (inizio, fine)})
+        else:                       # i periodi che toccano quelli mostrati; senza fine vale solo il giorno d'inizio
+            qs = qs.filter(**{_lookup(campo, "lte"): fine}).filter(
+                Q(**{_lookup(campo_fine, "gte"): inizio}) | Q(**{f"{campo_fine.name}__isnull": True, _lookup(campo, "gte"): inizio}))
         colori = {}
         if vista.calendar_color:
             f_colore = vista.opts.get_field(vista.calendar_color)
@@ -57,10 +75,14 @@ class CalendarioView(VistaBase):
         eventi = {}
         for obj in qs.order_by(campo.name, "pk"):
             valore = getattr(obj, campo.name)
-            giorno = timezone.localtime(valore).date() if con_ora else valore
-            eventi.setdefault(giorno, []).append({
-                "obj": obj, "ora": timezone.localtime(valore).strftime("%H:%M") if con_ora else "",
-                "colore": colori.get(getattr(obj, vista.calendar_color), 0) if vista.calendar_color else 0})
+            primo = _giorno(valore)
+            ultimo = max(primo, _giorno(getattr(obj, campo_fine.name)) or primo) if campo_fine else primo
+            evento = {"obj": obj, "colore": colori.get(getattr(obj, vista.calendar_color), 0) if vista.calendar_color else 0}
+            giorno = max(primo, inizio)
+            while giorno <= min(ultimo, fine):
+                ora = timezone.localtime(valore).strftime("%H:%M") if con_ora and giorno == primo else ""
+                eventi.setdefault(giorno, []).append({**evento, "ora": ora})
+                giorno += datetime.timedelta(days=1)
         oggi = timezone.localdate()
         giorni = []
         d = inizio

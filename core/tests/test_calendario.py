@@ -59,3 +59,27 @@ def test_nuovo_con_data_precompilata(client, superuser, settings):
     # il form di Azienda (vista vera) accetta valori iniziali dalla query string
     html = client.get(reverse("core:aziende_nuovo"), {"nome": "Da calendario", "telefono": "1"}).content.decode()
     assert 'value="Da calendario"' in html
+
+
+def test_eventi_con_la_data_di_fine_in_tutti_i_giorni(client, superuser):
+    def periodo(funzione, inizio, fine):
+        lavoro = _lavoro(funzione, *inizio)
+        Lavoro.objects.filter(pk=lavoro.pk).update(finito=timezone.make_aware(datetime.datetime(*fine)) if fine else None)
+
+    periodo("a.tre_giorni", (2026, 10, 5, 10, 0), (2026, 10, 7, 9, 0))
+    periodo("a.da_settembre", (2026, 9, 10, 8, 0), (2026, 10, 2, 18, 0))
+    periodo("a.senza_fine", (2026, 10, 14, 23, 30), None)
+    periodo("a.fine_prima", (2026, 10, 20, 9, 0), (2026, 10, 19, 9, 0))         # dati sbagliati: solo il primo giorno
+    periodo("a.dopo", (2026, 11, 3, 9, 0), (2026, 11, 5, 9, 0))
+    r = client.get("/prova/periodi/calendario/", {"mese": "2026-10"})
+    giorni = _giorni(r)
+
+    def dove(funzione):
+        return [d for d, nomi in giorni.items() if funzione in nomi]
+    assert dove("a.tre_giorni") == [datetime.date(2026, 10, d) for d in (5, 6, 7)]
+    assert dove("a.da_settembre") == [datetime.date(2026, 9, 28) + datetime.timedelta(days=i) for i in range(5)]
+    assert dove("a.senza_fine") == [datetime.date(2026, 10, 14)]
+    assert dove("a.fine_prima") == [datetime.date(2026, 10, 20)] and dove("a.dopo") == []
+    html = r.content.decode()
+    assert html.count("<time>10:00</time>") == 1                                # l'ora solo il primo giorno
+    assert _giorni(client.get("/prova/lavori/calendario/", {"mese": "2026-10"}))[datetime.date(2026, 10, 6)] == []

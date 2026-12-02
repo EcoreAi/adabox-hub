@@ -163,6 +163,7 @@ segno_meno = Q(tipo="TD04")                                 # …in totali, graf
 kanban_group = "stato"                                      # colonne: scelte o FK; card trascinabili
 kanban_fields = ["numero", "scadenza", "assegnatario"]
 calendar_date = "scadenza"                                  # mese e settimana; clic su un giorno = nuovo
+calendar_end = "fine"                                       # facoltativo: l'evento in tutti i giorni fino a lì
 calendar_color = "stato"
 graph = {"tipi": ["barre", "linee", "torta"], "misure": ["count", "sum:ore"], "per": ["stato", "scadenza:mese"]}
 export_fields = None                                        # default: id + campi di list_display
