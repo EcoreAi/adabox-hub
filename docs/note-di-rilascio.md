@@ -5,6 +5,16 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-02
 
+- **Compiti assegnati, ore sui compiti padre, milestone** — Progetti 1.3.0 (migrazione `progetti.0004_assegnazione`),
+  Timesheet 1.1.6, Capacità e consegne 1.0.5, Commesse 1.1.7. `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano template).
+  - **Progetti**: gli assegnatari hanno la data di assegnazione (stessa tabella, una colonna in più; le assegnazioni
+    di prima prendono la data di creazione del compito) e il riepilogo segnala i compiti assegnati dall'ultimo
+    accesso, anche se creati prima; la scheda della milestone elenca i suoi compiti e dice quando è «Raggiunta».
+  - **Timesheet**: niente ore nuove sui compiti con sottocompiti (form, Ada, Settimana, cronometro); le righe già
+    registrate restano e si correggono; dal ticket il cronometro parte senza il compito.
+  - **Commesse**: «Registra» della scheda del ticket, se il compito del ticket ha dei sottocompiti, mette le ore sul
+    ticket e sul progetto senza compito, come il cronometro.
+
 - **Quarantena, non conformità e tappe non consegnate del Magazzino** — Magazzino 1.16.0 (migrazione
   `magazzino.0017_reso_e_consegna_da_rifare`), Acquisti 1.6.3 (solo la guida). `modulo aggiorna --tutti`, poi
   ricaricare gunicorn (cambiano template).

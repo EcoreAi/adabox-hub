@@ -297,3 +297,55 @@ def test_il_promemoria_delle_ore_salta_festivita_e_ferie(scena):
                                stato=Assenza.APPROVATA)
         voce, = riepilogo.voci(richiesta_di(ada), lunedi, lunedi)
         assert voce["numero"] == 0                           # in ferie: niente promemoria
+
+
+def test_niente_ore_su_un_compito_con_sottocompiti(client, scena):
+    """Le ore registrate su un compito padre non scalavano le stime dei sottocompiti, e Capacità non le contava: il
+    piano restava più lungo del vero. Ora si registrano sui sottocompiti, in ogni modo: form (anche di Ada),
+    Settimana, cronometro."""
+    from timesheet.models import Cronometro
+    utenti, sito, home, _ = scena
+    header = Compito.objects.create(azienda=sito.azienda, progetto=sito, titolo="Header", padre=home)
+    header.assegnatari.add(utenti["ada"])
+    with pytest.raises(ValidationError) as e:
+        RigaOre(azienda=sito.azienda, utente=utenti["ada"], progetto=sito, compito=home, ore=Decimal(1), data=LUNEDI).full_clean()
+    assert e.value.message_dict["compito"] == ["«Home» ha dei sottocompiti: registra le ore su uno di quelli."]
+    client.force_login(utenti["ada"])
+    scelte = client.get("/timesheet/ore/nuovo/").context["form"].fields["compito"].queryset
+    assert header in scelte and home not in scelte
+    r = client.post("/timesheet/ore/nuovo/", {"data": LUNEDI.isoformat(), "ore": "1", "progetto": sito.pk, "compito": home.pk})
+    assert r.status_code == 200 and not RigaOre.objects.exists()
+    righe = client.get("/timesheet/settimana/", {"data": LUNEDI.isoformat()}).context["righe"]
+    assert [r["compito"].titolo for r in righe] == ["Header"]
+    client.post("/timesheet/settimana/", {"data": LUNEDI.isoformat(), f"ore_{home.pk}_{LUNEDI.isoformat()}": "2"})
+    assert not RigaOre.objects.exists()
+    r = client.post("/timesheet/cronometro/avvia/", {"progetto": sito.pk, "compito": home.pk}, follow=True)
+    assert not Cronometro.objects.exists() and "ha dei sottocompiti" in r.content.decode()
+    html = client.get(f"/progetti/compiti/{home.pk}/").content.decode()
+    assert "Avvia il cronometro" not in html and "Registra ore" not in html and "si registrano sui sottocompiti" in html
+
+
+def test_le_ore_gia_registrate_su_un_compito_padre_restano_modificabili(client, scena):
+    """Le righe di prima restano dove sono e si possono correggere; spostarci altre righe no. Dal ticket il cronometro
+    parte lo stesso: le ore restano sul ticket e sul progetto, senza il compito."""
+    from timesheet.models import Cronometro
+    utenti, sito, home, _ = scena
+    vecchia = _riga(utenti["ada"], sito, "2", compito=home)
+    altra = _riga(utenti["ada"], sito, "1")
+    Compito.objects.create(azienda=sito.azienda, progetto=sito, titolo="Header", padre=home)
+    vecchia.ore = Decimal("3")
+    vecchia.full_clean()
+    client.force_login(utenti["ada"])
+    dati = {"data": LUNEDI.isoformat(), "ore": "2.5", "progetto": sito.pk, "compito": home.pk, "fatturabile": "on"}
+    assert client.post(f"/timesheet/ore/{vecchia.pk}/modifica/", dati).status_code == 302
+    vecchia.refresh_from_db()
+    assert vecchia.ore == Decimal("2.5")
+    altra.compito = home
+    with pytest.raises(ValidationError):
+        altra.full_clean()
+    righe = client.get("/timesheet/settimana/", {"data": LUNEDI.isoformat()}).context["righe"]
+    (cella,) = [c for c in righe[0]["celle"] if c["giorno"] == LUNEDI]
+    assert righe[0]["compito"] == home and cella["chiusa"]
+    client.post("/timesheet/cronometro/avvia/", {"progetto": sito.pk, "compito": home.pk, "ticket": "7"})
+    crono = Cronometro.objects.get(utente=utenti["ada"])
+    assert crono.compito is None and crono.ticket_id_origine == 7

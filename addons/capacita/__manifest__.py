@@ -1,7 +1,7 @@
 {
     "name": "Capacità e consegne",
     "summary": "Quando finisce ogni compito e progetto: capacità delle persone, ferie e festività, dipendenze, carico, Gantt e simulazioni",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Servizi",
     "depends": ["timesheet"],

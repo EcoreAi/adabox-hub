@@ -150,3 +150,50 @@ def test_segna_come_completato_solo_sui_compiti_aperti(client, scena):
     home.refresh_from_db()
     assert home.fase.chiusa
     assert "Segna come completato" not in client.get(f"/progetti/compiti/{home.pk}/").content.decode()
+
+
+def test_il_riepilogo_segnala_i_compiti_assegnati_da_poco_anche_se_creati_prima(scena):
+    """«Compiti nuovi assegnati a te» contava i compiti creati dall'ultimo accesso: chi riceveva un compito creato
+    tempo fa non lo sapeva mai, perché nessun altro avviso segnala le assegnazioni. Ora conta da quando il compito è
+    assegnato alla persona."""
+    import datetime
+
+    from django.utils import timezone
+
+    from core.viste.interroga import richiesta_di
+    from progetti import riepilogo
+    utenti, sito, segreto = scena
+    home = Compito.objects.get(titolo="Home")
+    Compito.objects.filter(pk=home.pk).update(creato=timezone.now() - datetime.timedelta(days=30))
+    dal = timezone.now() - datetime.timedelta(hours=1)
+    home.assegnatari.add(utenti["membro"])                         # assegnato adesso, creato un mese fa
+    nuovi = riepilogo.voci(richiesta_di(utenti["membro"]), dal, timezone.localdate())[0]
+    assert nuovi["numero"] == 1 and nuovi["dettagli"][0][0] == "Home"
+    domani = riepilogo.voci(richiesta_di(utenti["membro"]), timezone.now() + datetime.timedelta(minutes=1),
+                            timezone.localdate())[0]
+    assert domani["numero"] == 0                                    # al prossimo accesso non è più una novità
+    assert riepilogo.voci(richiesta_di(utenti["capo"]), dal, timezone.localdate())[0]["numero"] == 0
+
+
+def test_il_form_del_compito_registra_da_quando_ognuno_e_assegnato(client, scena):
+    """Dal form gli assegnatari si salvano come prima; chi c'era già tiene la sua data, chi arriva prende quella di
+    oggi."""
+    import datetime
+
+    from django.utils import timezone
+
+    from progetti.models import Assegnazione
+    utenti, sito, segreto = scena
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    dati = {"titolo": "Menu", "progetto": sito.pk, "fase": 1, "priorita": "normale", "ore_previste": "0",
+            "assegnatari": [utenti["membro"].pk]}
+    assert client.post("/progetti/compiti/nuovo/", dati).status_code == 302
+    menu = Compito.objects.get(titolo="Menu")
+    prima = timezone.now() - datetime.timedelta(days=5)
+    Assegnazione.objects.filter(compito=menu).update(dal=prima)
+    dati["assegnatari"] = [utenti["membro"].pk, utenti["capo"].pk]
+    assert client.post(f"/progetti/compiti/{menu.pk}/modifica/", dati).status_code == 302
+    date = dict(Assegnazione.objects.filter(compito=menu).values_list("utente__username", "dal"))
+    assert set(date) == {"membro", "capo"} and date["membro"] == prima
+    assert date["capo"] > timezone.now() - datetime.timedelta(minutes=1)
+    assert list(menu.assegnatari.order_by("username").values_list("username", flat=True)) == ["capo", "membro"]
