@@ -339,6 +339,16 @@ def test_chi_incontri_solo_chi_riceve_visite(aziende):
     assert not scelte & {tablet, timbra, admin, esterno}
 
 
+def test_il_form_rifiuta_uscita_senza_entrata_o_prima_dell_entrata(client, aziende):
+    client.force_login(_utente(aziende[0], "view_visita", "add_visita"))
+    for dati in ({"uscita": "2026-12-01 10:00"}, {"entrata": "2026-12-01 10:00", "uscita": "2026-12-01 09:59"}):
+        r = client.post(URL + "nuovo/", {"nome": "Pino Neri", **dati})
+        assert r.status_code == 200 and not Visita.objects.exists(), dati
+    assert client.post(URL + "nuovo/", {"nome": "Pino Neri", "entrata": "2026-12-01 10:00",
+                                         "uscita": "2026-12-01 11:00"}).status_code == 302
+    assert Visita.objects.get().stato == "uscito"
+
+
 def test_omonimi_sul_tablet_hanno_pulsanti_diversi(client, aziende):
     """Due presenti con lo stesso nome e la stessa iniziale: sul pulsante anche l'ora di entrata, mai l'azienda."""
     from datetime import timedelta
