@@ -272,3 +272,28 @@ def test_registra_ore_e_cronometro_solo_dove_si_puo_e_ada_legge_lo_stato(client,
     from core.viste import interroga
     vista = interroga.vista_per_nome("timesheet.ore", interroga.richiesta_di(utenti["ada"]))
     assert {"approvata", "bloccata"} <= {f.name for f in interroga.campi_leggibili(vista)}
+
+
+def test_il_promemoria_delle_ore_salta_festivita_e_ferie(scena):
+    """Il promemoria del riepilogo saltava solo sabato e domenica: il lunedì dopo Natale ricordava il 25 dicembre, e al
+    rientro dalle ferie segnalava un giorno senza ore."""
+    from timesheet import riepilogo
+    from core.viste.interroga import richiesta_di
+    utenti, sito, home, _ = scena
+    ada = utenti["ada"]
+    for giorno in (datetime.date(2026, 12, 10), datetime.date(2026, 12, 24)):
+        _riga(ada, sito, "4", data=giorno)
+    lunedi = datetime.date(2026, 12, 28)                     # il 25 è venerdì (Natale), il 26 sabato
+    voce, = riepilogo.voci(richiesta_di(ada), lunedi, lunedi)
+    assert voce["numero"] == 0                               # ieri lavorativo = giovedì 24, con ore
+    from django.apps import apps
+    if apps.is_installed("personale"):
+        from personale.models import Assenza, Dipendente, TipoAssenza
+        RigaOre.objects.filter(data=datetime.date(2026, 12, 24)).delete()
+        dip = Dipendente.objects.create(azienda=sito.azienda, nome="Ada", cognome="Rossi", utente=ada)
+        ferie = TipoAssenza.objects.create(nome="Ferie")
+        Assenza.objects.create(azienda=sito.azienda, dipendente=dip, tipo=ferie, dal=datetime.date(2026, 12, 21),
+                               al=datetime.date(2026, 12, 24),
+                               stato=Assenza.APPROVATA)
+        voce, = riepilogo.voci(richiesta_di(ada), lunedi, lunedi)
+        assert voce["numero"] == 0                           # in ferie: niente promemoria
