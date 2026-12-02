@@ -24,8 +24,8 @@
       <h2>Stai uscendo?</h2>
       <p class="ui-help">Tocca il tuo nome.</p>
       <div class="rc-nomi">
-      {% for v in presenti %}
-        <form method="post" action="{% url 'reception:chiosco_uscita' v.pk %}">{% csrf_token %}<button class="ui-btn ui-btn-secondary rc-grande" type="submit">{{ v.nome_breve }}</button></form>
+      {% for v, etichetta in pulsanti %}
+        <form method="post" action="{% url 'reception:chiosco_uscita' v.pk %}">{% csrf_token %}<button class="ui-btn ui-btn-secondary rc-grande" type="submit">{{ etichetta }}</button></form>
       {% empty %}<p class="ui-help">Nessun visitatore registrato in questo momento.</p>{% endfor %}
       </div>
     </div>

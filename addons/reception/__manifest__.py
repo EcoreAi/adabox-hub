@@ -1,7 +1,7 @@
 {
     "name": "Reception",
     "summary": "Registro dei visitatori: entrata e uscita dal tablet all'ingresso, avviso a chi li riceve, presenti per l'evacuazione",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Risorse umane",
     "depends": [],
@@ -21,10 +21,11 @@
     "settings": [
         {"chiave": "informativa", "label": "Informativa privacy per i visitatori", "tipo": "testo", "per_azienda": True,
          "default": "I dati che inserisci (nome, azienda, orari) servono solo a registrare la visita e a garantire la "
-                    "sicurezza delle persone presenti; li conserviamo per il tempo indicato e poi li cancelliamo.",
-         "help": "Il testo che il visitatore accetta sul tablet prima di entrare"},
+                    "sicurezza delle persone presenti; li conserviamo per {giorni} giorni e poi li cancelliamo.",
+         "help": "Il testo che il visitatore accetta sul tablet prima di entrare; {giorni} diventa il numero dei giorni "
+                 "di conservazione"},
         {"chiave": "giorni_conservazione", "label": "Giorni di conservazione delle visite", "tipo": "intero", "default": 365,
-         "per_azienda": True, "help": "Dopo, le visite si cancellano da sole"},
+         "per_azienda": True, "help": "Dopo, le visite si cancellano da sole; un numero minore di 1 vale come 365"},
     ],
     "cron": [
         {"nome": "Cancella le visite vecchie", "funzione": "reception.servizi.cancella_vecchie", "ogni": "1d", "alle": "03:30"},

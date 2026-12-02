@@ -36,8 +36,10 @@ Sul Chiosco lo fa il visitatore da solo:
 4. Il tablet saluta, per esempio «Benvenuto, Mario! Laura Bianchi sa che sei arrivato.», ed è pronto per il prossimo.
 5. Quando se ne va, il visitatore tocca il suo nome sotto «Stai uscendo?» e il tablet risponde «Arrivederci, Mario!».
 
-In «Chi incontri» ci sono tutti gli utenti attivi dell'azienda, tranne gli esterni. Chi viene scelto segue la visita e
-riceve il messaggio per email, se ha un indirizzo, e nella posta di Discuss, se lo usate.
+In «Chi incontri» ci sono gli utenti attivi dell'azienda che possono ricevere un visitatore: non gli esterni, non
+l'utente del tablet (chi ha soltanto il livello «Solo chiosco») e non i superutenti senza nome e cognome, cioè gli
+account tecnici. Chi viene scelto segue la visita e riceve il messaggio per email, se ha un indirizzo, e nella posta
+di Discuss, se lo usate.
 
 Se il visitatore lascia «Non lo so / la reception», il messaggio, con in fondo «Non ha indicato chi incontra.», va a
 chi sta in reception, cioè chi ha il livello «Lavoro» o «Responsabile» della Reception nell'azienda (non agli
@@ -45,9 +47,15 @@ esterni né al tablet), e a chi segue già la visita, e il
 tablet dice «La reception sa che sei arrivato.». Se non c'è nessuno a cui mandarlo, il tablet dice soltanto «La tua
 visita è registrata.» e la visita compare in [Presenti ora](url:reception:presenti).
 
-Chi esce senza toccare il suo nome resta tra i presenti, sul tablet e nella lista per l'evacuazione, anche nei giorni
-dopo: AdaBox non chiude le visite da solo. Se sai che se n'è andato, tocca tu il suo nome sul Chiosco. Due visitatori
-con lo stesso nome e la stessa iniziale hanno due pulsanti uguali.
+Chi esce senza toccare il suo nome resta tra i presenti, sul tablet e nella lista per l'evacuazione, fino alla notte:
+alle 3:30 il lavoro «Cancella le visite vecchie» chiude d'ufficio le visite entrate nei giorni prima e mai uscite, con
+«Uscito alle» alle 23:59 del giorno di entrata e, nei messaggi della visita, «Visita chiusa d'ufficio: il visitatore
+non risultava uscito a fine giornata.». Se sai che se n'è andato, tocca tu il suo nome sul Chiosco: l'ora di uscita è
+quella giusta e la lista per l'evacuazione è vera subito. Vale anche per chi alle 3:30 è ancora dentro, entrato il
+giorno prima: chi resta la notte va registrato di nuovo.
+
+Due visitatori presenti con lo stesso nome e la stessa iniziale hanno sul pulsante anche l'ora di entrata, per esempio
+«Mario R. (09:15)» e «Mario R. (10:40)».
 
 ### Registrare una visita attesa {permesso: reception.add_visita}
 
@@ -75,9 +83,10 @@ arriva resta «attesa» nel registro, finché non si cancella con le visite vecc
 1. Apri [Presenti ora](url:reception:presenti).
 2. Premi «Stampa per l'evacuazione»: si apre la stampa del browser.
 
-Nella lista ci sono solo i visitatori, non i dipendenti. «Entrato alle» mostra solo l'ora, anche per chi è entrato un
-altro giorno e non è mai uscito: prima di stampare fai uscire chi se n'è già andato. Chi non ha «Chi lo riceve», per
-esempio chi sul tablet ha scelto «Non lo so / la reception», ha «—» in quella colonna.
+Nella lista ci sono solo i visitatori, non i dipendenti. «Entrato alle» mostra l'ora e, per chi è entrato un altro
+giorno e non è ancora stato chiuso dal lavoro di notte, anche la data. Prima di stampare fai uscire chi se n'è già
+andato. Chi non ha «Chi lo riceve», per esempio chi sul tablet ha scelto «Non lo so / la reception», ha «—» in quella
+colonna.
 
 ### Segnare entrata e uscita dalla scheda {permesso: reception.change_visita}
 
@@ -96,6 +105,9 @@ lo riceve», «Segna entrata» non avvisa nessuno: l'entrata la stai segnando tu
 Per chiudere in una volta le visite di chi è uscito senza dirlo: in [Visite](url:reception:visite_lista) spunta le
 righe e, accanto a «Sulle righe selezionate:», premi «Segna uscita». AdaBox risponde, per esempio, «Uscite registrate:
 2.»: contano solo le visite entrate e non ancora uscite. Il badge consegnato si scrive in «Badge», con «Modifica».
+
+Con «Modifica» si correggono anche «Entrato alle» e «Uscito alle»: «Uscito alle» vuole anche «Entrato alle» e non può
+venire prima, altrimenti la visita non si salva e sotto il campo compare il motivo.
 
 ## Chiedilo ad Ada {app: ai}
 
@@ -118,17 +130,20 @@ domani alle 10 da Laura»: Ada prepara la visita e la salva solo quando confermi
 Dal menu con il tuo nome, «Impostazioni», scheda «Reception». Valgono per l'azienda in cui lavori:
 
 - **Informativa privacy per i visitatori**: il testo che il visitatore apre sul tablet prima di spuntare
-  l'informativa. Quello di partenza dice che i dati si conservano «per il tempo indicato», ma il tempo non lo indica:
-  scrivi tu per quanti giorni li tenete e chi è il titolare dei dati.
+  l'informativa. Dove scrivi `{giorni}`, sul tablet compare il numero dei «Giorni di conservazione delle visite»:
+  quello di partenza finisce con «li conserviamo per {giorni} giorni e poi li cancelliamo.», e di partenza sul tablet
+  si legge «per 365 giorni». Aggiungi chi è il titolare dei dati.
 - **Giorni di conservazione delle visite**: di partenza 365. Ogni notte, alle 3:30, il lavoro «Cancella le visite
-  vecchie» cancella le visite registrate da più giorni di così, contati da «Registrata il», se il visitatore è uscito
-  o non è mai entrato. Le visite ancora aperte non si cancellano mai, per vecchie che siano: chiudile con «Segna
-  uscita». Scrivi un numero maggiore di zero: 0 vale come 365.
+  vecchie» prima chiude d'ufficio le visite entrate nei giorni prima e mai uscite, con «Uscito alle» alle 23:59 del
+  giorno di entrata, poi cancella le visite registrate da più giorni di così, contati da «Registrata il», se il
+  visitatore è uscito o non è mai entrato. Un numero minore di 1 vale come 365: il registro non si svuota per un
+  errore di battitura.
 
 ### Il lavoro di ogni notte {permesso: core.change_pianificazione}
 
 In «Impostazioni», «Lavori pianificati», il lavoro «Cancella le visite vecchie»: «Fallo adesso» lo lancia subito;
-«Spegni» lo ferma, e le visite vecchie restano finché non lo riaccendi.
+«Spegni» lo ferma, e finché non lo riaccendi le visite vecchie restano e quelle rimaste aperte non si chiudono da
+sole.
 
 ### Preparare il tablet {permesso: auth.change_user}
 
@@ -139,8 +154,9 @@ In «Impostazioni», «Lavori pianificati», il lavoro «Cancella le visite vecc
 
 Con «Solo chiosco» la barra in alto ha solo il Chiosco: dal tablet non si aprono Presenti ora e Visite, e nessuno
 legge nomi, email e telefoni degli altri visitatori. Non dargli «Lavoro» o «Responsabile»: vedrebbe il registro e
-riceverebbe anche lui il messaggio di chi non sa chi incontrare. L'utente del tablet compare tra le persone di «Chi
-incontri».
+riceverebbe anche lui il messaggio di chi non sa chi incontrare. L'utente del tablet non compare tra le persone di
+«Chi incontri», purché il suo ruolo gli dia soltanto «Solo chiosco» (alla Reception e, se serve, al Personale) e
+«Nessun accesso» alle altre app.
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 

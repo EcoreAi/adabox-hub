@@ -222,3 +222,145 @@ def test_il_tablet_vede_solo_il_chiosco_e_il_banco_lavora(client, aziende):
     assert client.post(f"{URL}{v.pk}/bottone/segna_entrata/").status_code == 302
     v.refresh_from_db()
     assert v.entrata is not None
+
+
+def _alle(giorno, ore, minuti):
+    from datetime import datetime, time
+
+    from django.utils import timezone
+    return timezone.make_aware(datetime.combine(giorno, time(ore, minuti)))
+
+
+def test_la_notte_chiude_d_ufficio_le_visite_rimaste_aperte(aziende):
+    """Il lavoro di notte chiude le visite entrate in un giorno passato e mai uscite: «Uscito alle» alla fine di quel
+    giorno (ora locale) e un messaggio nella visita. Quelle entrate oggi restano aperte; poi vale la conservazione."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core import chatter
+    from reception import servizi
+    az = aziende[0]
+    ieri = timezone.localdate() - timedelta(days=1)
+    dimenticata = Visita.objects.create(azienda=az, nome="Dimenticata Ieri", entrata=_alle(ieri, 18, 0))
+    di_oggi = Visita.objects.create(azienda=az, nome="Di Oggi", entrata=timezone.now())
+    vecchia = Visita.objects.create(azienda=az, nome="Vecchia Aperta", entrata=timezone.now() - timedelta(days=400))
+    Visita.objects.filter(pk=vecchia.pk).update(creato=timezone.now() - timedelta(days=400))
+    servizi.cancella_vecchie()
+    dimenticata.refresh_from_db()
+    di_oggi.refresh_from_db()
+    uscita = timezone.localtime(dimenticata.uscita)
+    assert (uscita.date(), uscita.hour, uscita.minute) == (ieri, 23, 59)
+    assert any("chiusa d'ufficio" in m.corpo for m in chatter.messaggi_di(dimenticata))
+    assert di_oggi.uscita is None and list(servizi.presenti(az)) == [di_oggi]
+    assert not Visita.objects.filter(pk=vecchia.pk).exists()          # chiusa, e oltre la conservazione: cancellata
+    servizi.cancella_vecchie()                                         # la notte dopo non la chiude di nuovo
+    assert sum("chiusa d'ufficio" in m.corpo for m in chatter.messaggi_di(dimenticata)) == 1
+
+
+def test_presenti_entrato_alle_con_la_data_se_non_e_oggi(client, aziende):
+    from datetime import timedelta
+
+    from django.utils import timezone
+    az = aziende[0]
+    ieri = timezone.localdate() - timedelta(days=1)
+    Visita.objects.create(azienda=az, nome="Entrato Ieri", entrata=_alle(ieri, 18, 5))
+    adesso = timezone.now()
+    Visita.objects.create(azienda=az, nome="Entrato Oggi", entrata=adesso)
+    client.force_login(_utente(az, "view_visita"))
+    html = client.get("/reception/presenti/").content.decode()
+    assert f"<td>{ieri:%d/%m/%Y} 18:05</td>" in html
+    assert f"<td>{timezone.localtime(adesso):%H:%M}</td>" in html
+
+
+def test_giorni_di_conservazione_non_validi_valgono_365(aziende):
+    """0 o un numero negativo non svuotano il registro: valgono 365. Un numero enorme non ferma il lavoro di notte."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core import parametri
+    from reception import servizi
+    az = aziende[0]
+    for giorni in (0, -5, 10**9):
+        parametri.scrivi("reception.giorni_conservazione", giorni, az)
+        futura = Visita.objects.create(azienda=az, nome="Attesa", prevista_il=timezone.now() + timedelta(days=10))
+        chiusa = Visita.objects.create(azienda=az, nome="Chiusa", entrata=timezone.now(), uscita=timezone.now())
+        vecchia = Visita.objects.create(azienda=az, nome="Vecchia", entrata=timezone.now(), uscita=timezone.now())
+        Visita.objects.filter(pk=vecchia.pk).update(creato=timezone.now() - timedelta(days=400))
+        servizi.cancella_vecchie()
+        rimaste = set(Visita.objects.values_list("pk", flat=True))
+        assert {futura.pk, chiusa.pk} <= rimaste, giorni
+        assert (vecchia.pk in rimaste) == (giorni == 10**9), giorni
+        Visita.objects.all().delete()
+    parametri.scrivi("reception.giorni_conservazione", -5, az)
+    assert servizi.giorni_conservazione(az) == 365
+
+
+def test_l_informativa_dice_per_quanti_giorni(client, aziende):
+    from core import parametri
+    az = aziende[0]
+    client.force_login(_utente(az, "add_visita"))
+    html = client.get("/reception/chiosco/").content.decode()
+    assert "li conserviamo per 365 giorni" in html and "tempo indicato" not in html and "{giorni}" not in html
+    parametri.scrivi("reception.giorni_conservazione", 30, az)
+    assert "li conserviamo per 30 giorni" in client.get("/reception/chiosco/").content.decode()
+
+
+def test_chi_incontri_solo_chi_riceve_visite(aziende):
+    """In «Chi incontri» non ci sono l'utente del tablet (solo gruppi del chiosco), i superutenti senza nome né gli
+    esterni; ci sono i colleghi, anche senza accesso alla Reception, chi sta al banco e i superutenti con un nome."""
+    from pathlib import Path
+
+    from django.contrib.auth.models import Group
+
+    import reception
+    from core.registry import manifest
+    from core.registry.groups import crea_gruppi
+    from reception.pagine import EntrataForm
+    crea_gruppi(manifest.leggi(Path(reception.__file__).parent))
+    az = aziende[0]
+    laura = _collega(az, "laura")
+    tablet = _collega(az, "tablet")
+    tablet.groups.add(Group.objects.get(name="Reception / Chiosco"))
+    timbra = _collega(az, "timbra")
+    timbra.groups.add(Group.objects.get_or_create(name="Personale / Chiosco")[0])
+    capo = _collega(az, "capo")
+    capo.groups.add(*Group.objects.filter(name__startswith="Reception / "))   # «Responsabile»: ha anche il chiosco
+    admin = User.objects.create_superuser("admin", "admin@example.com", "x")
+    admin.profilo.aziende.set([az])
+    titolare = User.objects.create_superuser("titolare", "t@example.com", "x", first_name="Ugo", last_name="Neri")
+    titolare.profilo.aziende.set([az])
+    esterno = _collega(az, "esterno")
+    esterno.profilo.esterno = True
+    esterno.profilo.save()
+    scelte = set(EntrataForm(azienda=az).fields["ospite"].queryset)
+    assert {laura, capo, titolare} <= scelte
+    assert not scelte & {tablet, timbra, admin, esterno}
+
+
+def test_il_form_rifiuta_uscita_senza_entrata_o_prima_dell_entrata(client, aziende):
+    client.force_login(_utente(aziende[0], "view_visita", "add_visita"))
+    for dati in ({"uscita": "2026-12-01 10:00"}, {"entrata": "2026-12-01 10:00", "uscita": "2026-12-01 09:59"}):
+        r = client.post(URL + "nuovo/", {"nome": "Pino Neri", **dati})
+        assert r.status_code == 200 and not Visita.objects.exists(), dati
+    assert client.post(URL + "nuovo/", {"nome": "Pino Neri", "entrata": "2026-12-01 10:00",
+                                         "uscita": "2026-12-01 11:00"}).status_code == 302
+    assert Visita.objects.get().stato == "uscito"
+
+
+def test_omonimi_sul_tablet_hanno_pulsanti_diversi(client, aziende):
+    """Due presenti con lo stesso nome e la stessa iniziale: sul pulsante anche l'ora di entrata, mai l'azienda."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+    az = aziende[0]
+    prima, dopo = timezone.now() - timedelta(hours=2), timezone.now() - timedelta(hours=1)
+    Visita.objects.create(azienda=az, nome="Mario Rossi", societa="Acme", entrata=prima)
+    Visita.objects.create(azienda=az, nome="mario  russo", societa="Beta", entrata=dopo)
+    Visita.objects.create(azienda=az, nome="Anna Bianchi", entrata=dopo)
+    client.force_login(_utente(az, "add_visita"))
+    html = client.get("/reception/chiosco/").content.decode()
+    for nome, entrata in (("Mario R.", prima), ("mario r.", dopo)):
+        assert f">{nome} ({timezone.localtime(entrata):%H:%M})</button>" in html
+    assert ">Anna B.</button>" in html and "Acme" not in html and "Beta" not in html
