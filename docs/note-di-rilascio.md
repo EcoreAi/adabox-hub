@@ -5,6 +5,35 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-02
 
+- **Calcoli del Personale: giorni lavorati, patrono, saldi e presenze** — Personale 1.7.0, con una migrazione.
+  `modulo aggiorna --tutti` (la migrazione dà a tutti i dipendenti i «Giorni lavorati» da lunedì a venerdì, come si
+  contava finora). **Dopo l'aggiornamento**: in «Impostazioni», scheda «Personale», impostate per ogni azienda
+  «Santo patrono: giorno» e «Santo patrono: mese» (di partenza nessun patrono); nelle schede di chi lavora sei giorni
+  o con un part-time verticale correggete i «Giorni lavorati». Saldi, presenze ed Excel per il consulente si
+  ricalcolano con le regole nuove anche per i mesi e gli anni passati: un Excel di un mese già mandato, riscaricato,
+  può avere ore previste e giorni di assenza diversi, e i saldi con assenze a cavallo d'anno o con il riporto acceso
+  da più di cinque anni cambiano.
+  - **Giorni lavorati e patrono**: nella scheda del dipendente si scelgono i «Giorni lavorati»; le ore di una
+    giornata sono le ore settimanali divise per quei giorni. Le assenze a giorni scalano dal saldo solo i giorni
+    lavorati della persona, senza festività nazionali e patrono; nelle presenze le ore previste, i giorni lavorativi
+    del mese, l'anomalia «nessuna timbratura» e la colonna «Lavorativo» dell'Excel seguono la stessa regola.
+  - **Giorni di assenza**: nelle Presenze contano solo i giorni lavorativi della persona coperti da un'assenza (le
+    ferie da lunedì a domenica valgono 5, non 7).
+  - **Ore su un'assenza a giorni**: il form la rifiuta con «Questo tipo si chiede a giorni: lascia vuote le ore.»; le
+    assenze a giorni già registrate con delle ore tolgono nelle presenze la giornata intera, come nel saldo.
+  - **Assenze a cavallo d'anno**: scalano da ogni anno i giorni che vi cadono (dal 28 dicembre all'8 gennaio: i giorni
+    di dicembre dal primo anno, quelli di gennaio dal secondo), non più tutte dall'anno in cui cominciano.
+  - **Riporto**: il residuo passa tutto, anno dopo anno, dall'anno di «Riporto del residuo dall'anno»; non c'è più il
+    limite dei cinque anni. Le ferie non godute oltre 18 mesi dalla fine dell'anno in cui sono maturate (dopo il 30
+    giugno di due anni dopo) si segnalano con «Ferie non godute da oltre 18 mesi» nella scheda del dipendente e, a chi
+    gestisce il personale, nel riepilogo («dipendenti con ferie non godute da oltre 18 mesi»). Non scadono: è un
+    avviso. Si considerano godute per prime le ferie più vecchie.
+  - **Assenti oggi**: il numero della Dashboard e «colleghi assenti oggi» del riepilogo non contano più i tipi che «È
+    lavoro», come lo Smart working.
+  - **Tipi di assenza**: i tipi di partenza si creano solo all'installazione, se non ce n'è nessuno; gli aggiornamenti
+    non riportano più ai valori di partenza i tipi che avete cambiato (sull'istanza restano come sono). I tipi sono
+    comuni a tutte le aziende dell'istanza, e lo dice anche il form del tipo.
+
 - **Livello «Solo chiosco»** — Kernel 1.24.0, Personale 1.6.2, Reception 1.1.0 (`min_core` 1.24). `modulo aggiorna
   --tutti`, poi riavvio di gunicorn (cambia il kernel). **Dopo l'aggiornamento** gli utenti dei tablet (chiosco delle
   timbrature, chiosco della Reception) vanno passati, nel loro ruolo, a «Solo chiosco» per Personale e Reception: con
