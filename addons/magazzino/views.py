@@ -131,7 +131,7 @@ class ConsegnaView(ModelView):
         return qs.select_related("cliente")
 
     def kanban_scheda(self, request, obj):
-        esito = {"fatto": (*schede.FATTO, "Spedita"), "annullato": (*schede.FERMO, "Annullato"),
+        esito = {"fatto": (*schede.FATTO, "Spedita"), "annullato": (*schede.FERMO, "Annullata"),
                  "pronto": ("viola", "icon-check", "Pronta")}.get(obj.stato) or ("azzurro", "icon-calendar", "Da spedire")
         return schede.scheda(esito, sottotitolo=obj.cliente.nome, righe=[r for r in (f"Del {obj.data:%d/%m/%Y}", obj.riferimento) if r])
 

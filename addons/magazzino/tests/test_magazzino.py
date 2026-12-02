@@ -188,3 +188,24 @@ def test_annullo_ordine_acquisto_e_ricevimenti(client, superuser, scena):
     _annulla(client, "acquisti/ordini", secondo)
     ricevuto.refresh_from_db()
     assert secondo.stato == OrdineAcquisto.CONFERMATO and ricevuto.stato == Ricevimento.FATTO
+
+
+def test_dettagli_del_magazzino(client, scena, monkeypatch):
+    """Più magazzini potevano essere «Predefinito» (i documenti andavano al primo creato); il kanban delle consegne
+    diceva «Annullato» per una consegna annullata; il CSV del valore dava errore 500 senza la Fatturazione; l'aiuto di
+    «Predefinita» diceva che le uscite partono da lì, mentre partono da dove ce n'è di più."""
+    from django.contrib.auth.models import User
+
+    from magazzino import pagine
+    from magazzino.models import Magazzino, Ubicazione
+    from magazzino.views import ConsegnaView
+    azienda, magazzino, cliente, *_ = scena
+    Magazzino.objects.filter(pk=magazzino.pk).update(predefinito=True)
+    secondo = Magazzino.objects.create(azienda=azienda, nome="Secondo", predefinito=True)
+    assert list(Magazzino.objects.filter(azienda=azienda, predefinito=True)) == [secondo]
+    c = Consegna.objects.create(azienda=azienda, magazzino=magazzino, cliente=cliente, stato="annullato")
+    assert "Annullata" in str(ConsegnaView.kanban_scheda(None, None, c))
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    monkeypatch.setattr(pagine, "_csv_disponibile", lambda: False)
+    assert client.get("/magazzino/valore/?formato=csv").status_code == 200
+    assert "di più" in Ubicazione._meta.get_field("predefinita").help_text

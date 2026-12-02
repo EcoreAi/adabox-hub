@@ -160,7 +160,7 @@ def valore(request):
     for r in righe:
         r["nome_metodo"] = dict(costi.METODI)[r["metodo"]]
     totale = sum((r["valore"] for r in righe), 0)
-    if request.GET.get("formato") == "csv":
+    if request.GET.get("formato") == "csv" and _csv_disponibile():         # senza Fatturazione niente CSV, non un 500
         from fatturazione.commercialista import foglio
         risposta = HttpResponse(foglio(["Codice", "Prodotto", "Metodo", "Quantità", "Costo unitario", "Valore"],
                                        [[r["prodotto"].codice, r["prodotto"].nome, dict(costi.METODI)[r["metodo"]],
