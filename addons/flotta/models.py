@@ -1,4 +1,5 @@
 """Parco auto: veicoli con assegnatario, scadenze e chilometri; contratti di noleggio o leasing; costi."""
+import calendar
 import datetime
 from decimal import Decimal
 
@@ -105,16 +106,28 @@ class CostoVeicolo(AziendaMixin):
             Veicolo.objects.filter(pk=self.veicolo_id).update(km=self.km)
 
 
+def _mesi_dopo(data, mesi):
+    """La stessa data `mesi` mesi dopo; nei mesi più corti l'ultimo giorno (31/01 + 1 → 28/02, + 2 → 31/03)."""
+    anno, mese = divmod(data.month - 1 + mesi, 12)
+    anno, mese = data.year + anno, mese + 1
+    return data.replace(year=anno, month=mese, day=min(data.day, calendar.monthrange(anno, mese)[1]))
+
+
+def canoni_nell_anno(contratto, anno):
+    """Quanti canoni del contratto cadono nell'anno. I mesi si contano da «dal»: il canone cade ogni mese nello stesso
+    giorno finché non supera «al», e va nell'anno in cui cade. Dal 15/12/2025 al 14/12/2026 sono 12 canoni, uno nel
+    2025 e undici nel 2026 (contare ogni mese toccato ne dava 13)."""
+    dal, al = contratto.dal, contratto.al
+    primo = max(0, (anno - dal.year) * 12 - (dal.month - 1))          # il primo mese di contratto che cade nell'anno
+    ultimo = (anno - dal.year) * 12 + 12 - dal.month                   # quello di dicembre
+    return sum(1 for k in range(primo, ultimo + 1) if _mesi_dopo(dal, k) <= al)
+
+
 def riepilogo_costi(veicolo, anno=None):
     anno = anno or timezone.localdate().year
     costi = veicolo.costi.filter(data__year=anno)
     totale = costi.aggregate(t=Sum("importo"))["t"] or Decimal(0)
-    canoni = Decimal(0)
-    for c in veicolo.contratti.all():
-        inizio, fine = max(c.dal, datetime.date(anno, 1, 1)), min(c.al, datetime.date(anno, 12, 31))
-        if fine >= inizio:
-            mesi = (fine.year - inizio.year) * 12 + fine.month - inizio.month + 1
-            canoni += c.canone * mesi
+    canoni = sum((c.canone * canoni_nell_anno(c, anno) for c in veicolo.contratti.all()), Decimal(0))
     per_tipo = {r["tipo"]: r["t"] for r in costi.values("tipo").annotate(t=Sum("importo"))}
     return {"anno": anno, "costi": totale, "canoni": canoni, "totale": totale + canoni,
             "per_tipo": [(dict(CostoVeicolo.TIPI)[k], v) for k, v in sorted(per_tipo.items(), key=lambda x: -x[1])]}

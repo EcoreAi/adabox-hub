@@ -44,3 +44,19 @@ def test_pagine(client, s):
     from flotta.riepilogo import voci
     richiesta = type("R", (), {"user": User.objects.get(username="root"), "azienda": s["azienda"]})()
     assert voci(richiesta, OGGI, OGGI)[0]["numero"] == 3
+
+
+def test_canoni_un_mese_per_canone_dalla_data_di_inizio(s):
+    """Un contratto di 12 mesi che parte il 15 conta 12 canoni, non 13: il canone cade ogni mese nel giorno
+    d'inizio (l'ultimo giorno nei mesi più corti) e va nell'anno in cui cade."""
+    v, az = s["v"], s["azienda"]
+    ContrattoVeicolo.objects.create(azienda=az, veicolo=v, dal=datetime.date(2025, 12, 15), al=datetime.date(2026, 12, 14),
+                                    canone=Decimal("100"))
+    assert riepilogo_costi(v, 2025)["canoni"] == Decimal("100")
+    assert riepilogo_costi(v, 2026)["canoni"] == Decimal("1100")
+    ContrattoVeicolo.objects.create(azienda=az, veicolo=v, dal=datetime.date(2027, 1, 31), al=datetime.date(2027, 3, 30),
+                                    canone=Decimal("10"))
+    assert riepilogo_costi(v, 2027)["canoni"] == Decimal("20")          # 31/01 e 28/02; il 31/03 è dopo la fine
+    ContrattoVeicolo.objects.create(azienda=az, veicolo=v, dal=datetime.date(2028, 1, 1), al=datetime.date(2028, 3, 15),
+                                    canone=Decimal("1"))
+    assert riepilogo_costi(v, 2028)["canoni"] == Decimal("3")           # marzo comincia nel contratto: conta
