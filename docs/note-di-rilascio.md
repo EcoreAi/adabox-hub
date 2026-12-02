@@ -25,6 +25,42 @@ commit; qui solo ciò che si vede o che chiede un intervento.
   - **Chiosco**: due visitatori presenti con lo stesso nome e la stessa iniziale hanno sul pulsante anche l'ora di
     entrata, per esempio «Mario R. (09:15)».
 
+- **Note spese e Parco auto, difetti minori** — Note spese 1.2.0 (migrazione `spese.0003_rimborso_registrato_il`),
+  Parco auto 1.2.0 (migrazione `flotta.0003_km_veicolo_prima`, `min_core` 1.22), Analitica 1.0.8.
+  `modulo aggiorna --tutti` (applica le migrazioni), poi ricaricare gunicorn (cambiano viste e template).
+  - **Note spese, rimborso**: le proprie note non le segna rimborsate chi ha «Responsabile», salvo che nessun altro
+    nell'azienda possa farlo; in quel caso nei messaggi della nota resta «L'ha segnata rimborsata il dipendente della
+    nota, perché nessun altro poteva farlo.». «Segna rimborsate» sulle righe selezionate compare solo a chi ha
+    «Responsabile» e dice quante note ha rimborsato (con la data di oggi, senza banca né cassa) e quante ha saltato,
+    non approvate o proprie. Nella pagina «Rimborso di …» «Nessuno» non promette più un abbinamento dopo; quando
+    l'elenco delle uscite è vuoto la pagina dice il motivo vero (serve poter abbinare in Banca, oppure nessuna uscita
+    che copra il totale tra 45 giorni prima e 45 dopo oggi); con delle uscite da scegliere «Rimborsata il» parte vuoto,
+    così vale la data del movimento scelto.
+  - **Note spese, riepilogo e conteggi**: le «tue note spese rimborsate» di «Il mio riepilogo» contano da quando il
+    rimborso è registrato, non dalla data «Rimborsata il» (le note rimborsate prima dell'aggiornamento non compaiono
+    più tra le novità). Le «note spese da approvare» della Dashboard e del riepilogo contano solo quelle che si possono
+    decidere: il responsabile di un reparto non conta più le note di chi ha un responsabile nella scheda.
+  - **Note spese, spese e categorie**: una categoria con «Attiva» spenta non si sceglie più nelle spese (le righe che
+    la usano la tengono). Una categoria di rimborso chilometrico vuole la «Tariffa al km (€)». I «Km» in una categoria
+    non chilometrica e, nel rimborso chilometrico, un importo scritto a mano diverso da km × tariffa sono un errore
+    invece di restare senza contare o sparire; la stampa mostra i km solo nelle righe chilometriche. Importi nei
+    messaggi, nelle email e negli errori alla italiana («1.050,00 €»).
+  - **Note spese, azienda**: una nota si scrive solo nell'azienda della propria scheda di dipendente: in un'altra
+    azienda usata con lo stesso utente «Nuovo» non c'è.
+  - **Note spese, riaddebito**: nella fattura in bozza di «Da riaddebitare» il prezzo di ogni riga è l'importo della
+    spesa con l'IVA scorporata (IVA 22%, si corregge nella bozza): imponibile più IVA tornano all'importo della
+    ricevuta, il cliente non paga l'IVA due volte.
+  - **Analitica**: «Imputa» dalla scheda di una nota spese apre «Imputa le righe» dal giorno della prima spesa a quello
+    dell'ultima, non solo sul primo.
+  - **Parco auto**: la sezione della scheda diventa «Costi del … fino a oggi»: spese e canoni caduti dal 1° gennaio a
+    oggi, non più i canoni dei mesi che verranno. Due contratti dello stesso veicolo non possono più avere giorni in
+    comune («Il veicolo ha già un contratto dal … al …»). I km di un costo che alzano il veicolo finiscono tra i
+    messaggi del veicolo, e correggendo o cancellando quel costo il veicolo torna ai km di prima (vale per i costi
+    registrati da qui in poi). In «Assegnato a» e in «Chi» solo i dipendenti attivi, in «Veicolo» di costi e contratti
+    solo i veicoli in uso (un record tiene il valore che ha); «Veicoli assegnati:» nella scheda del dipendente mostra
+    solo quelli in uso. Un veicolo con costi o contratti non si elimina più (prima si cancellavano con lui): quando
+    esce dal parco si toglie «In uso».
+
 - **Personale, difetti minori** — Personale 1.6.3. Nessuna migrazione; `modulo aggiorna --tutti` (cambia anche il
   nome del lavoro notturno dei contratti, ora «Contratti cominciati e finiti»).
   - **«Da approvare»**: Le mie assenze, la Dashboard e il riepilogo contano le stesse richieste, quelle che la persona

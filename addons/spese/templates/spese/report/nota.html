@@ -12,7 +12,7 @@
 <table class="righe">
   <thead><tr><th>Data</th><th>Categoria</th><th>Descrizione</th><th class="num">Km</th><th class="num">Importo</th><th>Ricevuta</th></tr></thead>
   <tbody>{% for r in obj.righe.all %}<tr><td>{{ r.data|date:"d/m/Y" }}</td><td>{{ r.categoria }}</td><td>{{ r.descrizione }}</td>
-    <td class="num">{% if r.km %}{{ r.km|floatformat:"-1" }}{% endif %}</td><td class="num">{{ r.importo|floatformat:2 }} €</td><td>{% if r.ricevuta %}sì{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+    <td class="num">{% if r.km and r.categoria.chilometrica %}{{ r.km|floatformat:"-1" }}{% endif %}</td><td class="num">{{ r.importo|floatformat:2 }} €</td><td>{% if r.ricevuta %}sì{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
 </table>
 <p class="num" style="font-size:12pt;"><strong>Totale {{ obj.totale|floatformat:2 }} €</strong></p>
 {% with chi=obj.decisa_da %}<div class="firme"><span>Il dipendente</span>
