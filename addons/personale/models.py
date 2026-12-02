@@ -110,8 +110,15 @@ class Dipendente(AziendaMixin, ProprietaMixin):
         capo = self.responsabile or (self.reparto.responsabile if self.reparto_id else None)
         return [capo.utente] if capo is not None and capo.utente_id and capo.pk != self.pk else []
 
+    def ha_dati(self):
+        """Ha assenze, timbrature, turni, contratti, documenti o richieste di modifica: la scheda non si elimina (li
+        porterebbe via con sé), si disattiva."""
+        return self.pk is not None and any(getattr(self, rel).exists() for rel in (
+            "assenze", "timbrature", "turni", "contratti", "documenti", "richieste_modifica"))
+
 
 class TipoAssenza(models.Model):
+    SCELTA_SOLO_ATTIVI = "attivo"           # nei form si scelgono solo i tipi attivi (core.viste.base)
     UNITA = [("giorni", "Giorni"), ("ore", "Ore")]
     SALDI = [("", "Non scala"), ("ferie", "Scala dalle ferie"), ("permessi", "Scala dai permessi")]
     nome = models.CharField("nome", max_length=80, unique=True)
