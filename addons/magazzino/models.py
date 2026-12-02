@@ -633,6 +633,8 @@ class NonConformita(AziendaMixin):
     descrizione = models.TextField("che cosa non va")
     stato = models.CharField("stato", max_length=8, choices=[(APERTA, "Aperta"), (CHIUSA, "Chiusa")], default=APERTA)
     soluzione = models.TextField("come si è chiusa", blank=True, help_text="es. resa al fornitore, nota di credito, scartata")
+    consegna_reso = models.ForeignKey(Consegna, on_delete=models.SET_NULL, null=True, blank=True, editable=False, related_name="+",
+                                      verbose_name="documento di reso")
     creata = models.DateTimeField("aperta il", auto_now_add=True)
 
     class Meta(AziendaMixin.Meta):
@@ -705,6 +707,8 @@ class TappaViaggio(models.Model):
                              choices=[(DA_FARE, "Da fare"), (CONSEGNATA, "Consegnata"), (NON_CONSEGNATA, "Non consegnata")])
     nota = models.CharField("nota", max_length=200, blank=True)
     alle = models.DateTimeField("alle", null=True, blank=True, editable=False)
+    da_rifare = models.ForeignKey(Consegna, on_delete=models.SET_NULL, null=True, blank=True, editable=False, related_name="+",
+                                  verbose_name="consegna da rifare", help_text="nata quando la tappa non è stata consegnata")
 
     class Meta:
         verbose_name = "tappa"

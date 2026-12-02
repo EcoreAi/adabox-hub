@@ -5,6 +5,18 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-02
 
+- **Quarantena, non conformità e tappe non consegnate del Magazzino** — Magazzino 1.16.0 (migrazione
+  `magazzino.0017_reso_e_consegna_da_rifare`), Acquisti 1.6.3 (solo la guida). `modulo aggiorna --tutti`, poi
+  ricaricare gunicorn (cambiano template).
+  - **Non conformità**: tre pulsanti per la merce respinta, ognuno chiude la non conformità. «Rendi al fornitore» crea
+    il documento di reso che preleva dalla quarantena, anche con le giacenze negative spente, senza toccare la merce
+    buona; se la merce viene da un ordine d'acquisto, il reso conta nel suo riscontro. «Scarta» la scarica dalla
+    quarantena, «Accetta comunque» la passa in giacenza.
+  - **Quarantena**: ne esce solo un reso al fornitore, e il reso non aspetta i controlli prima della spedizione. Una
+    consegna di vendita con «Preleva da» sulla quarantena non si spedisce più, nemmeno con le giacenze negative ammesse.
+  - **Viaggi**: con «Non consegnata» la merce rientra in magazzino (la consegna si storna e il DDT resta, annullato) e
+    nasce la consegna da rifare, collegata alla tappa. L'esito di una tappa si registra una volta sola.
+
 - **Monte ore dei contratti** — Commesse 1.1.6. Nessuna migrazione; `modulo aggiorna --tutti`, poi ricaricare
   gunicorn (cambia un template).
   - Le ore senza «Fatturabile» non consumano più il monte ore: non tolgono copertura alle ore che si fanno pagare,
