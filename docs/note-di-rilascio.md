@@ -5,6 +5,29 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-02
 
+- **Dati di Personale e Note spese** — Kernel 1.23.2, Personale 1.6.0 (migrazione `personale.0007_tipo_lavoro`),
+  Note spese 1.1.3, Assistente AI 1.73.2 (`min_core` 1.23 per Personale e Note spese). `modulo aggiorna --tutti`, poi
+  riavvio di gunicorn (cambia il kernel).
+  - **Personale**: il Calendario delle assenze le mostra in tutti i giorni dal «Dal» all'«Al», non solo nel primo.
+    Un turno che passa la mezzanotte conta nel giorno dell'entrata: l'entrata rimasta aperta si chiude con la
+    timbratura dopo, se è un'uscita entro 14 ore, e al chiosco quell'uscita è proposta come «Uscita». Presenze e
+    l'Excel per il consulente contano chi era in forza nel mese («Assunto il», «Cessato il»), anche se oggi la scheda
+    non è attiva; chi è disattivato senza «Cessato il» compare nei mesi con timbrature o assenze approvate. Un tipo di
+    turno spento non cancella più, salvando la settimana, i turni già assegnati: restano, con «(non attivo)».
+  - **Personale, «È lavoro»**: opzione nuova dei tipi di assenza (smart working, trasferte): le ore previste restano
+    e il giorno non conta tra i «Giorni di assenza» né come conflitto nei turni; un tipo così non scala dal saldo. La
+    migrazione la accende sullo Smart working dei dati iniziali e sui tipi che si chiamano smart working, lavoro agile
+    o telelavoro e non scalano dal saldo. Le presenze dei mesi passati, riscaricate, cambiano: nei giorni di smart
+    working le ore previste ci sono e un giorno senza timbrature ha «nessuna timbratura».
+  - **Note spese**: con la Cassa ma senza la Banca (o senza i suoi permessi) «Segna rimborsata» apre la pagina del
+    rimborso con «Pagata in contanti», così la cassa si muove. Chiesto ad Ada o dalla API, quando serve quella pagina
+    il rimborso non risulta più fatto: Ada risponde che va completato lì (proposta «Non riuscita», con l'indirizzo),
+    la API con l'errore 409. La stampa dice «Approvata da» o «Rifiutata da» con il nome della persona, e lascia la
+    riga vuota finché la nota non è decisa; «Riporta in bozza» e un nuovo invio tolgono chi aveva deciso e la nota.
+  - **Kernel**: la vista calendario accetta `calendar_end`, la data di fine (l'evento compare in tutti i giorni fino
+    a lì); un bottone che porta alla pagina in cui l'operazione si completa restituisce
+    `core.viste.azioni.da_completare(...)`, e Ada e la API dicono che non è fatto invece di «Fatto».
+
 - **Le guide di Personale, Note spese, Parco auto e Reception** — Personale 1.5.2, Note spese 1.1.2, Parco auto
   1.0.2, Reception 1.0.1 (nessuna migrazione). Nella pagina «Guida» e per Ada, a chi vede le app;
   `modulo aggiorna --tutti` aggiorna le versioni, poi ricaricare gunicorn perché le guide nuove compaiano.
