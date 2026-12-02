@@ -4,9 +4,10 @@
   <div class="ui-card-head"><div><div class="ui-card-title">Ore</div>
     <div class="ui-card-sub">{{ totale|floatformat:2 }} h registrate{% if obj.ore_previste %} su {{ obj.ore_previste|floatformat:2 }} h previste{% endif %}</div></div>
     <div class="spacer"></div>
+    {% if obj.sottocompiti.exists %}<span class="ui-help">Le ore si registrano sui sottocompiti.</span>{% else %}
     {% if perms.timesheet.add_rigaore and crono.compito_id != obj.pk and obj.progetto.stato == "attivo" %}<form method="post" action="{% url 'timesheet:cronometro_avvia' %}">{% csrf_token %}
       <input type="hidden" name="progetto" value="{{ obj.progetto_id }}"><input type="hidden" name="compito" value="{{ obj.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
       <button class="ui-btn ui-btn-secondary ui-btn-sm" type="submit">▶ Avvia il cronometro</button></form>{% endif %}
-    {% if perms.timesheet.add_rigaore and obj.progetto.stato == "attivo" %}<a class="ui-btn ui-btn-ghost ui-btn-sm" href="{% url 'timesheet:ore_nuovo' %}?progetto={{ obj.progetto_id }}&compito={{ obj.pk }}">Registra ore</a>{% endif %}</div>
+    {% if perms.timesheet.add_rigaore and obj.progetto.stato == "attivo" %}<a class="ui-btn ui-btn-ghost ui-btn-sm" href="{% url 'timesheet:ore_nuovo' %}?progetto={{ obj.progetto_id }}&compito={{ obj.pk }}">Registra ore</a>{% endif %}{% endif %}</div>
   {% if obj.ore_previste %}<div class="ui-card-body"><div class="ui-avanzamento"><span style="width: {{ totale|percentuale:obj.ore_previste }}%"></span></div></div>{% endif %}
 </section>

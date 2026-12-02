@@ -10,9 +10,10 @@ fattura.
 
 - [Settimana](url:timesheet:settimana): «La mia settimana», una griglia con i tuoi compiti sulle righe e i giorni, da
   lunedì a domenica, sulle colonne. Ci sono i compiti aperti assegnati a te nei progetti attivi, anche in quelli di
-  cui non sei membro, e quelli su cui hai già ore in quella settimana. «‹ Precedente», «Questa settimana» e
-  «Successiva ›» cambiano settimana. «Totale del giorno» e il totale in alto contano tutte le tue ore, anche quelle
-  registrate senza compito.
+  cui non sei membro, e quelli su cui hai già ore in quella settimana. I compiti con sottocompiti non ci sono, perché
+  le ore vanno sui sottocompiti; se uno ha già ore tue in quella settimana compare con le caselle bloccate.
+  «‹ Precedente», «Questa settimana» e «Successiva ›» cambiano settimana. «Totale del giorno» e il totale in alto
+  contano tutte le tue ore, anche quelle registrate senza compito.
 - [Ore](url:timesheet:ore_lista): le righe di ore, con «Data», «Utente», «Progetto», «Compito», «Descrizione», «Ore»,
   «Fatturabile» e «Stato»: «Da approvare», «Approvata» o «Fatturata». In fondo c'è il totale delle ore. Se non hai il
   permesso di vedere le ore di tutti, vedi solo le tue, sui progetti che vedi. «Raggruppa per» le divide per progetto,
@@ -21,7 +22,7 @@ fattura.
   mese. Misura la somma delle ore o il numero di righe.
 
 Nella scheda di un compito, la sezione «Ore» mostra le ore registrate su quelle previste, con «▶ Avvia il cronometro»
-e «Registra ore». Nella scheda di un progetto, la sezione «Ore» mostra le ore registrate e quelle fatturabili;
+e «Registra ore»; su un compito con sottocompiti c'è invece «Le ore si registrano sui sottocompiti». Nella scheda di un progetto, la sezione «Ore» mostra le ore registrate e quelle fatturabili;
 «Dettaglio per persona» apre le ore del progetto divise per persona. Le tue ore della settimana, di oggi e del mese
 sono anche tra i numeri della [Dashboard](url:core:dashboard).
 
@@ -57,7 +58,8 @@ Se la griglia è vuota non hai compiti aperti assegnati nei progetti attivi: le 
    «Registrate … ore su …».
 
 Gira un cronometro alla volta: se ne avvii un altro, quello di prima si ferma e salva le sue ore. Se con quelle ore il
-giorno supererebbe 24, AdaBox avvisa con «Ore non salvate: …», il cronometro si azzera e le ore vanno inserite a mano.
+giorno supererebbe 24, o se intanto il compito ha avuto dei sottocompiti, AdaBox avvisa con «Ore non salvate (… h):
+…», il cronometro si azzera e le ore vanno inserite a mano.
 
 > **Esempio.** Avvii il cronometro alle 9:00 e lo fermi alle 9:50: con l'arrotondamento al quarto d'ora si registra
 > 1 ora.
@@ -65,7 +67,8 @@ giorno supererebbe 24, AdaBox avvisa con «Ore non salvate: …», il cronometro
 #### Dal ticket {app: commesse}
 
 Nella scheda di un ticket collegato a un progetto, la sezione «Ore sul ticket» ha anche «▶ Avvia il cronometro»: le
-ore, quando lo fermi, finiscono sul ticket con descrizione «Ticket …». Lì puoi anche scrivere le ore a mano, in «Ore» e
+ore, quando lo fermi, finiscono sul ticket con descrizione «Ticket …» (se il compito del ticket ha dei sottocompiti,
+restano sul ticket e sul progetto senza compito). Lì puoi anche scrivere le ore a mano, in «Ore» e
 «Cosa hai fatto», e premere «Registra». Come si scalano dal monte ore del contratto lo spiega la
 [guida delle Commesse](guida:commesse#registrare-le-ore-su-un-ticket).
 
@@ -75,7 +78,9 @@ ore, quando lo fermi, finiscono sul ticket con descrizione «Ticket …». Lì p
    compito sono già scelti.
 2. Scegli la «Data» (è proposta oggi), le «Ore» (da 0,01 a 24), il «Progetto» e, se vuoi, il «Compito». Nel «Progetto»
    ci sono i progetti attivi che vedi, più quelli dove hai compiti assegnati (lì solo su quei compiti), e il compito
-   deve essere di quel progetto.
+   deve essere di quel progetto. Nel «Compito» non ci sono i compiti con sottocompiti: le ore vanno su uno di quelli
+   («… ha dei sottocompiti: registra le ore su uno di quelli»). Una riga registrata prima su un compito che poi ha
+   avuto dei sottocompiti resta dov'è e si può ancora correggere.
 3. Scrivi la «Descrizione» e togli la spunta a «Fatturabile» se quelle ore non vanno fatturate al cliente.
 4. Premi «Salva».
 

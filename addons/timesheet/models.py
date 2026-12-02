@@ -10,6 +10,11 @@ from django.utils import timezone
 from core.mixins import AziendaMixin
 
 
+def sottocompiti(compito):
+    """Le ore di un compito padre non scalano le stime dei sottocompiti né contano in Capacità: si registrano su quelli."""
+    return f"«{compito}» ha dei sottocompiti: registra le ore su uno di quelli."
+
+
 class RigaOre(AziendaMixin):
     data = models.DateField("data", default=timezone.localdate)
     utente = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
@@ -43,10 +48,16 @@ class RigaOre(AziendaMixin):
     def modificabile(self):
         return not (self.approvata or self.bloccata)
 
+    def _compito_nuovo(self):
+        """Vero per una riga nuova o spostata su un altro compito: le righe di prima restano sul compito che hanno."""
+        return self.pk is None or not RigaOre.objects.filter(pk=self.pk, compito_id=self.compito_id).exists()
+
     def clean(self):
         errori = {}
         if self.compito_id and self.progetto_id and self.compito.progetto_id != self.progetto_id:
             errori["compito"] = "Il compito non appartiene al progetto scelto."
+        elif self.compito_id and self._compito_nuovo() and self.compito.sottocompiti.exists():
+            errori["compito"] = sottocompiti(self.compito)
         if self.utente_id and self.data and self.ore:
             altre = (RigaOre.objects.filter(utente_id=self.utente_id, data=self.data).exclude(pk=self.pk)
                      .aggregate(t=Sum("ore"))["t"] or 0)

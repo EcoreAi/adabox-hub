@@ -82,8 +82,11 @@ class RigaOreView(ModelView):
                 form.fields["progetto"].queryset = form.fields["progetto"].queryset.filter(
                     Q(pk__in=progetti) | Q(pk__in=assegnati.values("progetto")))
             if "compito" in form.fields:
+                # niente compiti padre (le ore vanno sui sottocompiti), tranne quello che la riga ha già
+                padri = Compito.objects.filter(padre__isnull=False).values("padre")
                 form.fields["compito"].queryset = Compito.objects.filter(
-                    Q(progetto__in=progetti) | Q(pk__in=assegnati.values("pk")), azienda=request.azienda)
+                    Q(progetto__in=progetti) | Q(pk__in=assegnati.values("pk")), azienda=request.azienda).filter(
+                    ~Q(pk__in=padri) | Q(pk=form.instance.compito_id))
             if not vede_tutte(user):
                 form.fields.pop("utente", None)            # si registra solo per sé
 

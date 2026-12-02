@@ -39,7 +39,9 @@ Nella scheda di un progetto attivo con compiti aperti, la sezione «Consegna pre
 - **Quali compiti.** Quelli non ancora completati dei progetti con stato «Attivo». Un compito con sottocompiti non conta
   da solo: contano i suoi sottocompiti.
 - **Quante ore restano.** Le «Ore previste» del compito meno le ore già registrate nel Timesheet su quel compito, da
-  chiunque. Un compito che ha già consumato tutta la stima conta come se finisse oggi.
+  chiunque. Un compito che ha già consumato tutta la stima conta come se finisse oggi. Su un compito con sottocompiti
+  il Timesheet non accetta ore: vanno sui sottocompiti, così scalano le loro stime. Le ore registrate prima su un
+  compito padre non scalano nessuna stima.
 - **In che ordine.** Prima i compiti con «Priorità» «Alta», poi quelli con la «Scadenza» più vicina, poi quelli senza
   scadenza; a parità, quello creato prima. Un compito con «Bloccato da» comincia il giorno dopo la fine prevista dei
   compiti che lo bloccano (per un compito padre, dei suoi sottocompiti), e intanto chi lo segue lavora agli altri.

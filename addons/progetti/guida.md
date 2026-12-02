@@ -60,8 +60,8 @@ Progetti (progetti attivi, compiti aperti, in ritardo e tuoi) e il grafico «Com
 2. Scrivi il «Titolo» e scegli «Progetto» e «Tipo». La «Fase» parte dalla prima, «Da fare».
 3. Indica «Scadenza», «Priorità» («Normale» o «Alta»), «Ore previste» e, in «Assegnatari», chi lo fa.
 4. Nella sezione «Pianificazione», se serve, scegli «Sprint», «Milestone» e «Rilascio» dello stesso progetto e la stima
-   in «Punti (stima)». Con «Compito padre» ne fai un pezzo di un compito più grande; in «Bloccato da» metti i compiti
-   da finire prima.
+   in «Punti (stima)». Con «Compito padre» ne fai un pezzo di un compito più grande (da quel momento le ore si
+   registrano sui pezzi, non sul compito grande); in «Bloccato da» metti i compiti da finire prima.
 5. Premi «Salva».
 
 > **Esempio.** «Pubblicare il sito» è bloccato da «Testi della home» e «Foto dei prodotti»: finché questi due non sono
@@ -115,7 +115,8 @@ kanban degli sprint.
 
 1. Nella scheda del compito, la sezione «Ore» mostra le ore registrate rispetto alle «Ore previste». Premi «Avvia il
    cronometro» mentre lavori, oppure «Registra ore» per scriverle a mano. I compiti aperti assegnati a te nei progetti
-   attivi li trovi anche in [Settimana](url:timesheet:settimana).
+   attivi li trovi anche in [Settimana](url:timesheet:settimana). Un compito con sottocompiti non ha questi pulsanti:
+   le ore si registrano sui sottocompiti.
 2. Nella scheda del progetto, la sezione «Ore» mostra le ore registrate e quelle fatturabili; «Dettaglio per persona»
    le divide per chi le ha fatte.
 3. Se il progetto ha un «Budget di ore», in «Pianificazione» vedi le ore registrate sul budget, in percentuale, con
