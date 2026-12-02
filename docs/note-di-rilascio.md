@@ -5,6 +5,26 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-02
 
+- **Reception, difetti minori** — Reception 1.1.1. Nessuna migrazione; `modulo aggiorna --tutti`. **Dopo
+  l'aggiornamento** controllate in «Impostazioni», scheda «Reception», l'«Informativa privacy per i visitatori»: se
+  dice ancora che i dati si conservano «per il tempo indicato», è il testo di partenza di prima, salvato con le
+  impostazioni; sostituitelo, per esempio con quello nuovo, che usa `{giorni}`.
+  - **Visite rimaste aperte**: ogni notte, alle 3:30, il lavoro «Cancella le visite vecchie» chiude d'ufficio le
+    visite entrate in un giorno passato e mai uscite: «Uscito alle» alle 23:59 del giorno di entrata e, nei messaggi
+    della visita, «Visita chiusa d'ufficio: il visitatore non risultava uscito a fine giornata.». Escono così dai
+    presenti del tablet e dalla lista per l'evacuazione, e poi si cancellano con le visite vecchie. La prima notte
+    dopo l'aggiornamento chiude anche quelle rimaste aperte da tempo.
+  - **Presenti ora**: «Entrato alle» mostra anche la data per chi è entrato un altro giorno.
+  - **Giorni di conservazione delle visite**: 0 o un numero negativo valgono 365, e il registro non si svuota più per
+    un valore sbagliato.
+  - **Informativa**: quella di partenza dice «li conserviamo per {giorni} giorni»; nel testo dell'informativa
+    `{giorni}` diventa sul tablet il numero dei «Giorni di conservazione delle visite».
+  - **Chi incontri**: sul tablet non compaiono più l'utente del tablet (chi ha soltanto «Solo chiosco») e i
+    superutenti senza nome e cognome.
+  - **Visite**: «Uscito alle» senza «Entrato alle», o prima dell'entrata, non si salva più.
+  - **Chiosco**: due visitatori presenti con lo stesso nome e la stessa iniziale hanno sul pulsante anche l'ora di
+    entrata, per esempio «Mario R. (09:15)».
+
 - **Livello «Solo chiosco»** — Kernel 1.24.0, Personale 1.6.2, Reception 1.1.0 (`min_core` 1.24). `modulo aggiorna
   --tutti`, poi riavvio di gunicorn (cambia il kernel). **Dopo l'aggiornamento** gli utenti dei tablet (chiosco delle
   timbrature, chiosco della Reception) vanno passati, nel loro ruolo, a «Solo chiosco» per Personale e Reception: con
