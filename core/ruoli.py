@@ -4,7 +4,8 @@ Un ruolo ha un livello di partenza (nessuno, lettura, lavoro, responsabile) e pu
 persona ha un ruolo e, se serve, le sue eccezioni. Un ruolo «tecnico» rende superutente (Global Admin), uno che
 «amministra» dà dal front utenti, ruoli, applicazioni e impostazioni (Admin). Da questi si ricavano i gruppi: «lavoro» sono i gruppi di base del
 modulo (Utente, Operatore, Venditore…), «responsabile» tutti i suoi gruppi, «lettura» un gruppo con i soli permessi di
-vista che il kernel crea per lui. Chi non ha un ruolo resta com'era: i suoi gruppi non si toccano.
+vista dei gruppi di base, che il kernel crea per lui se il modulo non lo dichiara (viste_di_lettura): non vede più di
+«lavoro». Chi non ha un ruolo resta com'era: i suoi gruppi non si toccano.
 I dipartimenti restringono: in un'app fuori dai dipartimenti della persona il livello diventa «nessuno», salvo
 un'eccezione per lei (vedi core.dipartimenti)."""
 from django.contrib.auth import get_user_model
@@ -35,16 +36,28 @@ def nome_lettura(manifest):
     return proprio[0] if proprio else f"{manifest.name} / Lettura"
 
 
+def viste_di_lettura(manifest):
+    """I permessi di vista del gruppo «Lettura» che costruisce il kernel: quelli che danno i gruppi di base del modulo
+    (il livello «Lavoro»), così «Sola lettura» non vede più di «Lavoro»; ciò che il modulo dà solo ai gruppi alti
+    (Responsabile, Amministratore, Gestore) resta loro. Un modulo con i soli gruppi alti dà tutte le viste dei suoi
+    modelli e dei suoi gruppi, come prima del 2026-12-02."""
+    base = [n for n in manifest.groups if not n.endswith(ALTI)]
+    codici = set()
+    for nome in base or list(manifest.groups):
+        for perm in manifest.groups[nome]:
+            codici |= {c for c in groups.espandi(perm) if c.split(".", 1)[1].startswith("view_")}
+    if not base:
+        codici |= {f"{p.content_type.app_label}.{p.codename}" for p in Permission.objects.filter(
+            content_type__app_label=manifest.slug, codename__startswith="view_").select_related("content_type")}
+    return codici
+
+
 def gruppi_del_kernel(manifest):
-    """Il gruppo «Lettura» del modulo, se non lo dichiara lui: i permessi di vista dei suoi modelli e quelli di vista che
-    i suoi gruppi danno su altre app. [nome del gruppo] o [] se non c'è niente da vedere."""
+    """Il gruppo «Lettura» del modulo, se non lo dichiara lui (vedi viste_di_lettura). [nome del gruppo] o [] se non c'è
+    niente da vedere."""
     if any(n.endswith("/ Lettura") for n in manifest.groups):
         return []
-    codici = {f"{p.content_type.app_label}.{p.codename}"
-              for p in Permission.objects.filter(content_type__app_label=manifest.slug, codename__startswith="view_").select_related("content_type")}
-    for perms in manifest.groups.values():
-        for perm in perms:
-            codici |= {c for c in groups.espandi(perm) if c.split(".", 1)[1].startswith("view_")}
+    codici = viste_di_lettura(manifest)
     if not codici:
         return []
     gruppo, _ = Group.objects.get_or_create(name=nome_lettura(manifest))

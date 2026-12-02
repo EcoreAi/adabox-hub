@@ -135,3 +135,31 @@ def test_l_import_del_contato_vuole_il_permesso_di_scrivere(client, s):
     csv = SimpleUploadedFile("conta.csv", b"8000000000024;7\n")
     client.post(f"/magazzino/inventari/{inv.pk}/conta/", {"azione": "importa", "file": csv})
     assert not inv.righe.filter(contato__isnull=False).exists()
+
+
+def test_lavoro_conta_ma_approvazione_e_tracciamento_restano_al_responsabile(client, s):
+    """Decisione del 2026-12-02: il livello «Lavoro» (Magazzino / Operatore) conta, riceve, spedisce e rettifica, ma non
+    approva gli inventari (le differenze diventano rettifiche) e non cambia il tracciamento dei prodotti."""
+    from pathlib import Path
+
+    from django.contrib.auth.models import Group, Permission
+
+    import magazzino
+    from core.registry import manifest
+    from core.registry.groups import crea_gruppi
+    from magazzino.models import Tracciamento
+    crea_gruppi(manifest.leggi(Path(magazzino.__file__).parent))
+    inv = Inventario.objects.create(azienda=s["azienda"], magazzino=s["magazzino"])
+    inventari.fotografa(inv)
+    op = User.objects.create_user("op", "op@x.it", "x")
+    op.groups.add(Group.objects.get(name="Magazzino / Operatore"))
+    op.user_permissions.add(Permission.objects.get(codename="view_prodotto"))
+    op.profilo.aziende.set([s["azienda"]])
+    client.force_login(User.objects.get(pk=op.pk))
+    pagina = client.get(f"/magazzino/inventari/{inv.pk}/conta/").content.decode()
+    assert "Salva il contato" in pagina and "Approva e rettifica" not in pagina
+    client.post(f"/magazzino/inventari/{inv.pk}/conta/", {"azione": "approva"})
+    inv.refresh_from_db()
+    assert inv.stato == Inventario.CONTA
+    client.post(f"/magazzino/prodotto/{s['cavo'].pk}/tracciamento/", {"tipo": "lotto"})
+    assert not Tracciamento.objects.filter(prodotto=s["cavo"], tipo="lotto").exists()

@@ -3,6 +3,22 @@
 Ciò che chi aggiorna un'istanza deve sapere: cambi di comportamento, azioni da fare, migrazioni. Il dettaglio è nei
 commit; qui solo ciò che si vede o che chiede un intervento.
 
+## 2026-12-02
+
+- **Ruoli: «Sola lettura» e «Lavoro» del Magazzino** — Kernel 1.23.0, Magazzino 1.15.4. Nessuna migrazione;
+  `modulo aggiorna --tutti` ricostruisce i gruppi «… / Lettura» e riallinea chi ha un ruolo, poi riavvio di gunicorn
+  (cambia il kernel).
+  - **«Sola lettura» in tutti i moduli**: il gruppo che il kernel costruisce prende le viste dei gruppi di base (il
+    livello «Lavoro»), non più tutte quelle del modulo. Chi ha «Sola lettura» smette di vedere ciò che il modulo dà
+    solo al Responsabile. I casi più rilevanti: Personale (dipendenti, contratti, voci retributive, timbrature),
+    Assistente AI (fornitori, modelli, licenze, server MCP), Magazzino (viaggi, controlli qualità, non conformità,
+    scorte per magazzino, costi accessori), Banca (lettura automatica, regole dei movimenti), CRM (team e obiettivi
+    di vendita, moduli web), Vendite (piani e regole delle provvigioni), Acquisti (regole di approvazione). I moduli
+    che dichiarano il proprio gruppo di lettura (IVA, Impostazioni fiscali, Commesse) non cambiano.
+  - **Magazzino**: il livello «Lavoro» non approva più gli inventari, non sceglie tracciamento e metodo di costo dei
+    prodotti e non ricalcola i costi; lo fa il Responsabile. «Lavoro» continua a contare, rettificare a mano e
+    gestire i lotti.
+
 ## 2026-12-01
 
 - **Permessi e visibilità di Magazzino, Commesse, Progetti e Timesheet** — Magazzino 1.15.3, Commesse 1.1.3, Progetti

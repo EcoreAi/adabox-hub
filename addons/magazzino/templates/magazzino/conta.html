@@ -14,7 +14,7 @@
     <td class="ui-num"><input class="ui-input" name="c_{{ r.pk }}" value="{% if r.contato is not None %}{{ r.contato|floatformat:'-3' }}{% endif %}" inputmode="decimal" style="max-width:110px;text-align:right" aria-label="Contato di {{ r.prodotto }}"{% if not puo_scrivere %} disabled{% endif %}></td></tr>{% endfor %}</tbody></table></div>
   {% if puo_scrivere %}<div class="ui-card-body" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
     <button class="ui-btn ui-btn-secondary" type="submit" name="azione" value="salva">Salva il contato</button>
-    {% if perms.magazzino.add_movimento %}<label class="ut-check"><input type="checkbox" name="zero" value="1"> Ciò che non ho contato non c'è (va a zero)</label>
+    {% if perms.magazzino.add_movimento and perms.magazzino.add_inventario %}<label class="ut-check"><input type="checkbox" name="zero" value="1"> Ciò che non ho contato non c'è (va a zero)</label>
     <button class="ui-btn ui-btn-primary" type="submit" name="azione" value="approva" onclick="return confirm('Approvare? Le differenze diventano rettifiche di magazzino.')">Approva e rettifica</button>{% endif %}
   </div>{% endif %}
 </form>

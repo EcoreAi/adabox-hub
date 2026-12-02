@@ -18,8 +18,9 @@ def conta(request, pk):
         azione = request.POST.get("azione", "salva")
         try:
             if azione == "approva":
-                if not request.user.has_perm("magazzino.add_movimento"):
-                    raise ValidationError("Per approvare serve il permesso di rettificare il magazzino.")
+                # chi crea gli inventari li approva (il Responsabile): chi conta non trasforma da sé le differenze
+                if not (request.user.has_perm("magazzino.add_inventario") and request.user.has_perm("magazzino.add_movimento")):
+                    raise ValidationError("L'inventario lo approva chi crea gli inventari.")
                 inventari.scrivi(inv, _valori(request))
                 inventari.approva(inv, request.user, request.POST.get("zero") == "1")
                 messages.success(request, "Inventario approvato: le differenze sono diventate rettifiche.")
