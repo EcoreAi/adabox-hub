@@ -108,8 +108,9 @@ sono nella [guida della Fatturazione](guida:fatturazione#da-piu-consegne-spedite
    influenzare («Mostra il teorico» lo mostra). «Salva il contato» salva, e puoi riprendere dopo.
 3. Oppure usa «Conta con il lettore» (i pezzi letti si sommano al contato) o «Importa il contato da un CSV», con codice
    o codice a barre e quantità (sostituisce il contato di quei prodotti). Un prodotto con più lotti si conta per lotto.
-4. Chi può rettificare il magazzino preme «Approva e rettifica»: ogni riga contata diversa dalla giacenza diventa una
-   rettifica. Le non contate restano come sono, a meno di spuntare «Ciò che non ho contato non c'è (va a zero)».
+4. Chi crea gli inventari (il livello «Responsabile») preme «Approva e rettifica»: ogni riga contata diversa dalla
+   giacenza diventa una rettifica. Le non contate restano come sono, a meno di spuntare «Ciò che non ho contato non
+   c'è (va a zero)».
 
 > **Esempio.** All'inizio le viti M6 sono 50. Durante la conta ne spediscono 5 e tu ne conti 44: la rettifica è −1,
 > perché il contato si confronta con la giacenza al momento dell'approvazione, non con il teorico.
@@ -227,6 +228,7 @@ Abbassare il numero può creare doppioni.
 ### Chi può fare che cosa {permesso: auth.change_user}
 
 Dal menu con il tuo nome, «Utenti e ruoli». «Sola lettura» vede giacenze, documenti e report. «Lavoro» riceve, spedisce,
-sposta e rettifica la merce, conta e approva gli inventari, gestisce resi e lotti. Solo «Responsabile» crea gli
-inventari e gestisce viaggi, controlli qualità, non conformità, costi accessori, scorte per magazzino, magazzini,
-ubicazioni, punti di controllo e imballi. All'installazione tutte le persone attive ricevono il livello «Lavoro».
+sposta e rettifica la merce, conta gli inventari, gestisce resi e lotti. Solo «Responsabile» crea e approva gli
+inventari, sceglie il tracciamento dei prodotti e gestisce viaggi, controlli qualità, non conformità, costi accessori,
+scorte per magazzino, magazzini, ubicazioni, punti di controllo e imballi. All'installazione tutte le persone attive
+ricevono il livello «Lavoro».

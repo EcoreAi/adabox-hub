@@ -15,7 +15,7 @@
       <button class="ui-btn ui-btn-secondary ui-btn-sm" type="submit">Salva</button>
     </form>{% endif %}
     {% tracciamento_prodotto obj as tr %}
-    {% if perms.magazzino.change_lotto %}
+    {% if perms.magazzino.change_tracciamento %}
     <form class="ui-filtri" method="post" action="{% url 'magazzino:tracciamento_prodotto' obj.pk %}">{% csrf_token %}
       <label class="sub" for="tracciamento">Tracciamento</label>
       <select class="ui-input" id="tracciamento" name="tipo">
