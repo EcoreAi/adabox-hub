@@ -303,6 +303,29 @@ def test_approvare_email_e_altro_ricorda_cio_che_resta_da_fare(client, scena):
     assert s["mario"].email == "nuova@example.com" and s["mario_u"].email == "mario@example.com"
 
 
+# ---------- 14: copia dei turni
+
+def test_copia_solo_attivi_e_non_nei_giorni_di_assenza(scena):
+    s = scena
+    lun = turni.lunedi()
+    dopo = lun + datetime.timedelta(days=7)
+    giornata = TurnoLavoro.objects.create(azienda=s["azienda"], nome="Giornata", inizio=datetime.time(8), fine=datetime.time(17))
+    altro = Dipendente.objects.get(utente=s["altro_u"])
+    for d in (s["mario"], s["capo"], altro):
+        for i in range(3):
+            AssegnazioneTurno.objects.create(azienda=s["azienda"], dipendente=d, data=lun + datetime.timedelta(days=i),
+                                             turno=giornata)
+    Dipendente.objects.filter(pk=altro.pk).update(attivo=False)
+    _assenza(s, s["mario"], dal=dopo, stato=Assenza.APPROVATA)                        # ferie lunedì
+    smart = TipoAssenza.objects.get(lavoro=True)
+    _assenza(s, s["capo"], dal=dopo, al=dopo + datetime.timedelta(days=1), stato=Assenza.APPROVATA, tipo=smart)
+    assert turni.copia_settimana(s["azienda"], lun, dopo) == 5
+    copiati = set(AssegnazioneTurno.objects.filter(data__gte=dopo).values_list("dipendente_id", "data"))
+    assert (s["mario"].pk, dopo) not in copiati and (s["mario"].pk, dopo + datetime.timedelta(days=1)) in copiati
+    assert (s["capo"].pk, dopo) in copiati                                            # lo smart working è lavoro
+    assert not any(d == altro.pk for d, _ in copiati)
+
+
 # ---------- 18: tipi non attivi
 
 def test_nel_form_delle_assenze_solo_i_tipi_attivi(client, scena):
