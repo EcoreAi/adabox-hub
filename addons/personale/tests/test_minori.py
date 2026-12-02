@@ -73,6 +73,111 @@ def test_annulla_non_compare_al_dipendente_su_un_assenza_approvata_gia_cominciat
     assert "bottone/annulla/" in client.get(f"/personale/assenze/{cominciata.pk}/").content.decode()
 
 
+# ---------- 7: il contratto nuovo parte dalla scheda
+
+def test_il_primo_contratto_parte_dai_valori_della_scheda(client, scena):
+    s = scena
+    mario = s["mario"]
+    Dipendente.objects.filter(pk=mario.pk).update(ore_settimanali=Decimal(30), giorni_ferie_annui=Decimal(22),
+                                                  tipo_contratto="determinato")
+    client.force_login(_root())
+    form = client.get(f"/personale/contratti/nuovo/?dipendente={mario.pk}").context["form"]
+    assert form["ore_permesso_annue"].value() == Decimal(72) and form["ore_settimanali"].value() == Decimal(30)
+    assert form["giorni_ferie_annui"].value() == Decimal(22) and form["tipo"].value() == "determinato"
+    assert form["dipendente"].value() == str(mario.pk)
+    r = client.post("/personale/contratti/nuovo/", {"dipendente": mario.pk, "tipo": "", "dal": OGGI.isoformat(),
+                                                    "al": (OGGI + datetime.timedelta(days=90)).isoformat(),
+                                                    "ore_settimanali": "", "giorni_ferie_annui": "",
+                                                    "ore_permesso_annue": "", "mensilita": 13,
+                                                    "righe0-TOTAL_FORMS": "0", "righe0-INITIAL_FORMS": "0"})
+    assert r.status_code == 302, r.context["form"].errors
+    c = ContrattoLavoro.objects.get()
+    assert (c.tipo, c.ore_settimanali, c.giorni_ferie_annui, c.ore_permesso_annue) == (
+        "determinato", Decimal(30), Decimal(22), Decimal(72))
+    mario.refresh_from_db()
+    assert mario.ore_permesso_annue == Decimal(72) and mario.ore_settimanali == Decimal(30)    # il saldo non cambia
+    vuoto = client.get("/personale/contratti/nuovo/").context["form"]                    # dipendente da scegliere
+    assert vuoto["ore_permesso_annue"].value() is None and "come nella scheda" in vuoto.fields["ore_permesso_annue"].help_text
+
+
+# ---------- 8: la scheda segue il contratto
+
+def _contratto(s, dipendente, dal, al=None, ore=Decimal(40), permessi=Decimal(72)):
+    return ContrattoLavoro.objects.create(azienda=s["azienda"], dipendente=dipendente, dal=dal, al=al,
+                                          tipo="determinato" if al else "indeterminato", ore_settimanali=ore,
+                                          ore_permesso_annue=permessi)
+
+
+def test_eliminare_il_contratto_in_vigore_riporta_la_scheda_al_precedente(client, scena):
+    s = scena
+    mario = s["mario"]
+    _contratto(s, mario, OGGI - datetime.timedelta(days=400), OGGI - datetime.timedelta(days=31), ore=Decimal(20))
+    nuovo = _contratto(s, mario, OGGI - datetime.timedelta(days=30), ore=Decimal(38))
+    mario.refresh_from_db()
+    assert mario.ore_settimanali == 38 and mario.tipo_contratto == "indeterminato"
+    root = _root()
+    client.force_login(root)
+    assert client.post(f"/personale/contratti/{nuovo.pk}/elimina/").status_code == 302
+    mario.refresh_from_db()
+    assert mario.ore_settimanali == 20 and mario.tipo_contratto == "determinato"
+    nota = chatter.messaggi_di(mario).get(corpo__startswith="Eliminato il contratto in vigore")
+    assert nota.autore == root and "contratto precedente" in nota.corpo
+
+
+def test_il_giro_recupera_i_giorni_in_cui_non_e_girato(scena):
+    s = scena
+    mario, altro = s["mario"], Dipendente.objects.get(utente=s["altro_u"])
+    c = _contratto(s, mario, OGGI + datetime.timedelta(days=10), ore=Decimal(30))     # salvato prima di cominciare
+    ContrattoLavoro.objects.filter(pk=c.pk).update(dal=OGGI - datetime.timedelta(days=3))
+    vecchio = _contratto(s, altro, OGGI + datetime.timedelta(days=10), ore=Decimal(25))
+    ContrattoLavoro.objects.filter(pk=vecchio.pk).update(dal=OGGI - datetime.timedelta(days=10))
+    Lavoro.objects.create(funzione="personale.contratti.giro", stato=Lavoro.FATTO,
+                          finito=timezone.now() - datetime.timedelta(days=5))       # l'ultimo giro: 5 giorni fa
+    assert contratti.giro() == 1
+    mario.refresh_from_db()
+    altro.refresh_from_db()
+    assert mario.ore_settimanali == 30                      # cominciato 3 giorni fa: recuperato
+    assert altro.ore_settimanali == 40                      # cominciato prima dell'ultimo giro: non si tocca
+
+
+def test_contratto_finito_senza_un_altro_avvisa_l_ufficio_e_non_cambia_la_scheda(scena):
+    s = scena
+    mario = s["mario"]
+    c = _contratto(s, mario, OGGI - datetime.timedelta(days=100), OGGI + datetime.timedelta(days=1), ore=Decimal(30))
+    ContrattoLavoro.objects.filter(pk=c.pk).update(al=OGGI - datetime.timedelta(days=1))    # finito ieri
+    ufficio = _utente("ufficio", "change_contrattolavoro")
+    mail.outbox.clear()
+    contratti.giro()
+    mario.refresh_from_db()
+    assert mario.ore_settimanali == 30 and mario.tipo_contratto == "determinato"
+    avviso = chatter.messaggi_di(c).get(corpo__startswith="Il contratto è finito")
+    assert chatter.segue(c, ufficio) and ufficio.email in [m.to[0] for m in mail.outbox]
+    assert "«Cessato il»" in avviso.corpo
+    contratti.giro()                                        # una volta sola
+    assert chatter.messaggi_di(c).filter(corpo__startswith="Il contratto è finito").count() == 1
+
+
+# ---------- 9: timbrature corrette ed eliminate
+
+def test_correggere_ed_eliminare_una_timbratura_lascia_traccia(client, scena):
+    s = scena
+    il = timezone.make_aware(datetime.datetime(2026, 11, 3, 8, 58))
+    t = Timbratura.objects.create(azienda=s["azienda"], dipendente=s["mario"], verso="entrata", il=il)
+    root = _root()
+    client.force_login(root)
+    r = client.post(f"/personale/timbrature/{t.pk}/modifica/", {"dipendente": s["mario"].pk, "verso": "entrata",
+                                                               "il": "2026-11-03 08:30", "nota": "Badge dimenticato"})
+    assert r.status_code == 302
+    traccia = chatter.messaggi_di(t).get(tipo=Messaggio.TRACCIAMENTO)
+    modifiche = {m["campo"]: (m["prima"], m["dopo"]) for m in traccia.modifiche}
+    assert modifiche["il"] == ("03/11/2026 08:58", "03/11/2026 08:30") and traccia.autore == root
+    assert modifiche["fonte"] == ("Chiosco", "Inserita a mano")
+    client.post(f"/personale/timbrature/{t.pk}/elimina/")
+    assert not Timbratura.objects.exists()
+    nota = chatter.messaggi_di(s["mario"]).get(corpo__startswith="Timbratura eliminata")
+    assert nota.autore == root and "03/11/2026 08:30" in nota.corpo and "Badge dimenticato" in nota.corpo
+
+
 # ---------- 11: avvisi
 
 def test_richiesta_senza_responsabile_la_segue_l_ufficio(client, scena):

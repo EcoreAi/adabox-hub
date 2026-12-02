@@ -6,7 +6,7 @@ from django.shortcuts import redirect
 from core.colori import sicuro
 from core.viste import Inline, ModelView, register, schede
 
-from . import flusso
+from . import avvisi, contratti, flusso, presenze
 from .models import Assenza, Dipendente, Posizione, Reparto, Timbratura, TipoAssenza, ContrattoLavoro, VoceRetributiva, DocumentoDipendente, RichiestaModifica, AssegnazioneTurno, TurnoLavoro
 
 
@@ -46,7 +46,8 @@ class PosizioneView(ModelView):
 
 @register
 class TimbraturaView(ModelView):
-    """Le timbrature: chi corregge a mano lascia nome e motivo."""
+    """Le timbrature: chi corregge a mano lascia nome e motivo, e nei messaggi della timbratura resta che cosa c'era
+    prima; chi ne elimina una lascia una riga nei messaggi della scheda del dipendente (avvisi.timbratura_eliminata)."""
     model = Timbratura
     slug = "timbrature"
     list_display = ["il", "dipendente", "verso", "fonte", "inserita_da", "nota"]
@@ -56,6 +57,8 @@ class TimbraturaView(ModelView):
     readonly_fields = ["fonte", "inserita_da"]
     company_field = "azienda"
     list_group_by = ["dipendente", "il:giorno"]
+    chatter = True
+    tracked_fields = ["dipendente", "verso", "il", "fonte", "inserita_da", "nota"]
     ai_descrizione = "Le timbrature di entrata e uscita dei dipendenti, dal chiosco, dal web o corrette a mano."
 
     def get_form_class(self, request=None):
@@ -276,8 +279,49 @@ class ContrattoLavoroView(ModelView):
                    ("Orario e ferie", [("ore_settimanali", "giorni_ferie_annui"), "ore_permesso_annue"]),
                    ("Retribuzione", [("retribuzione_annua", "mensilita"), "note"])]
     inlines = [Inline(VoceRetributiva, "contratto", ["nome", "importo", "tipo"], titolo="Voci retributive", extra=0)]
+    chatter = True                # l'avviso del contratto finito senza un contratto dopo (contratti.giro)
     api = False                   # dati riservati: niente API
     ai_descrizione = "I contratti di lavoro dei dipendenti, dati riservati alle risorse umane."
+
+    def get_form_class(self, request=None):
+        """Un contratto nuovo parte con tipo, orario, ferie e permessi della scheda del dipendente: da «Nuovo
+        contratto» della scheda sono già scritti; lasciati vuoti, si prendono dalla scheda. Così salvarlo senza
+        toccarli non cambia saldo e presenze."""
+        base = super().get_form_class(request)
+
+        class Form(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                if self.instance.pk:
+                    return
+                for campo in contratti.CAMPI:
+                    if campo in self.fields:
+                        self.fields[campo].required = False
+                        if campo != "tipo":
+                            self.fields[campo].help_text = "vuoto: come nella scheda del dipendente"
+                if "tipo" in self.fields:
+                    self.fields["tipo"].choices = [("", "Come nella scheda del dipendente"), *Dipendente.CONTRATTI]
+                dati_del_link = kwargs.get("initial") or {}             # es. ?dipendente=… da «Nuovo contratto»
+                scheda = self._scheda(self.initial.get("dipendente"))
+                for campo, nella_scheda in contratti.CAMPI.items():
+                    if campo not in dati_del_link:
+                        self.initial[campo] = getattr(scheda, nella_scheda) if scheda is not None else None
+
+            def _scheda(self, pk):
+                campo = self.fields.get("dipendente")
+                if campo is None or not str(pk or "").isdigit():
+                    return None
+                return campo.queryset.filter(pk=pk).first()
+
+            def clean(self):
+                dati = super().clean()
+                scheda = dati.get("dipendente") if not self.instance.pk else None
+                if scheda is not None:
+                    for campo, nella_scheda in contratti.CAMPI.items():
+                        if campo in self.fields and dati.get(campo) in (None, ""):
+                            dati[campo] = getattr(scheda, nella_scheda)
+                return dati
+        return Form
 
 
 @register
