@@ -11,7 +11,7 @@
       <button class="ui-btn ui-btn-secondary" type="submit"><svg><use href="#icon-plus"/></svg> Registra</button>
     </form>
     {% if crono.ticket_id_origine != obj.pk %}<form method="post" action="{% url 'timesheet:cronometro_avvia' %}" style="margin-top:8px">{% csrf_token %}
-      <input type="hidden" name="progetto" value="{{ dati.progetto.pk }}"><input type="hidden" name="ticket" value="{{ obj.pk }}"><input type="hidden" name="descrizione" value="Ticket {{ obj.numero }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <input type="hidden" name="progetto" value="{{ dati.progetto.pk }}">{% if dati.compito_id %}<input type="hidden" name="compito" value="{{ dati.compito_id }}">{% endif %}<input type="hidden" name="ticket" value="{{ obj.pk }}"><input type="hidden" name="descrizione" value="Ticket {{ obj.numero }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
       <button class="ui-btn ui-btn-ghost ui-btn-sm" type="submit">▶ Avvia il cronometro</button></form>{% endif %}
     {% else %}<p class="ui-help">Collega il ticket a un progetto per registrare le ore.</p>{% endif %}
   </div>

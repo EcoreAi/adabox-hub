@@ -307,3 +307,16 @@ def test_l_avviso_sul_monte_ore_arriva_anche_con_il_contratto_del_cliente(scena)
     operazioni.registra_su_ticket(t, scena["anna"], D("0.5"), data=GIORNO)
     avvisi = [m for m in mail.outbox if "Monte ore" in m.subject]
     assert len(avvisi) == 1 and avvisi[0].to == ["capo@example.com"]
+
+
+def test_il_cronometro_del_ticket_passa_il_compito(client, superuser, scena):
+    """«Registra» metteva le ore sul compito del ticket, il cronometro no: le ore prese col cronometro restavano senza
+    compito e non contavano nella sezione «Ore» del compito né nel piano di Capacità."""
+    import progetti
+    from progetti.models import Compito
+    call_command("loaddata", str(Path(progetti.__file__).parent / "data" / "fasi.json"), verbosity=0)
+    t = _ticket(scena)
+    compito = Compito.objects.create(azienda=scena["azienda"], progetto=scena["progetto"], titolo="Errore sul login")
+    DatiTicket.objects.filter(ticket=t).update(compito=compito)
+    html = client.get(f"/helpdesk/ticket/{t.pk}/").content.decode()
+    assert f'name="compito" value="{compito.pk}"' in html
