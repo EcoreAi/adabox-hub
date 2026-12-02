@@ -1,6 +1,7 @@
 from django.shortcuts import redirect
 
 from core.viste import ModelView, register
+from core.viste.azioni import da_completare
 
 from .models import Cassa, ChiusuraCassa, MovimentoCassa
 
@@ -24,7 +25,8 @@ class CassaView(ModelView):
     col_saldo.short_description = "Saldo"
 
     def chiudi(self, request, obj):
-        return redirect("cassa:chiudi", pk=obj.pk)
+        return da_completare("La cassa si chiude dalla pagina «Chiudi la cassa», scrivendo i contanti contati: "
+                             f"«{obj}» resta senza chiusura.", "cassa:chiudi", pk=obj.pk)
     chiudi.short_description = "Chiudi la cassa"
     chiudi.permission = "cassa.add_chiusuracassa"
     chiudi.ai = False

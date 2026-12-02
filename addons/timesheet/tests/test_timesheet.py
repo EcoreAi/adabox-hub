@@ -299,6 +299,27 @@ def test_il_promemoria_delle_ore_salta_festivita_e_ferie(scena):
         assert voce["numero"] == 0                           # in ferie: niente promemoria
 
 
+def test_il_promemoria_delle_ore_conta_lo_smart_working(scena):
+    """Un giorno di smart working (un tipo di assenza che «È lavoro») è un giorno in cui le ore si registrano: il
+    promemoria lo saltava come un giorno di ferie."""
+    from django.apps import apps
+    if not apps.is_installed("personale"):
+        pytest.skip("serve Personale")
+    from personale.models import Assenza, Dipendente, TipoAssenza
+    from timesheet import riepilogo
+    from core.viste.interroga import richiesta_di
+    utenti, sito, _, _ = scena
+    ada = utenti["ada"]
+    _riga(ada, sito, "4", data=datetime.date(2026, 12, 10))
+    dip = Dipendente.objects.create(azienda=sito.azienda, nome="Ada", cognome="Rossi", utente=ada)
+    smart = TipoAssenza.objects.create(nome="Smart working prova", lavoro=True)
+    Assenza.objects.create(azienda=sito.azienda, dipendente=dip, tipo=smart, dal=datetime.date(2026, 12, 24),
+                           al=datetime.date(2026, 12, 24), stato=Assenza.APPROVATA)
+    lunedi = datetime.date(2026, 12, 28)                     # ieri lavorativo = giovedì 24, in smart working
+    voce, = riepilogo.voci(richiesta_di(ada), lunedi, lunedi)
+    assert voce["numero"] == 1
+
+
 def test_niente_ore_su_un_compito_con_sottocompiti(client, scena):
     """Le ore registrate su un compito padre non scalavano le stime dei sottocompiti, e Capacità non le contava: il
     piano restava più lungo del vero. Ora si registrano sui sottocompiti, in ogni modo: form (anche di Ada),
