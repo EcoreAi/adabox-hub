@@ -1,9 +1,9 @@
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.shortcuts import redirect
 from django.utils import timezone
 
 from core.viste import ModelView, register
+from core.viste.azioni import da_completare
 
 from . import piano
 from .models import Finanziamento, RataFinanziamento
@@ -65,7 +65,9 @@ class FinanziamentoView(ModelView):
     annulla_estinzione.short_description = "Annulla l'estinzione"
 
     def estingui(self, request, obj):
-        return redirect("finanziamenti:estingui", pk=obj.pk)
+        return da_completare(f"L'estinzione anticipata si prepara dalla pagina «Estinzione anticipata di {obj}», "
+                             "con la data e la penale: il piano delle rate resta com'è.", "finanziamenti:estingui",
+                             pk=obj.pk)
     estingui.short_description = "Estinzione anticipata"
     estingui.ai = False
 
@@ -100,7 +102,8 @@ class RataView(ModelView):
         return [b for b in super().get_buttons(request, obj) if b[0] == scelto]
 
     def paga(self, request, obj):
-        return redirect("finanziamenti:paga", pk=obj.pk)
+        return da_completare(f"La rata si segna pagata dalla pagina «Rata {obj.numero} di {obj.finanziamento}», con la "
+                             "data del pagamento: la rata resta da pagare.", "finanziamenti:paga", pk=obj.pk)
     paga.short_description = "Paga"
     paga.ai = False
 
