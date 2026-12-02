@@ -1,0 +1,312 @@
+Con il Personale tieni le schede dei dipendenti, i loro contratti e l'organigramma. Ognuno chiede ferie e permessi da
+sé, il suo responsabile li approva e il saldo si aggiorna da solo; le timbrature del chiosco o del telefono diventano
+le presenze del mese, pronte per il consulente del lavoro.
+
+> **Esempio.** Marco chiede le ferie da lunedì 21 a venerdì 25 dicembre 2026 in «Le mie assenze»: valgono 4 giorni,
+> perché il 25 è Natale. Laura, la sua responsabile, riceve un messaggio e preme «Approva»: nel saldo di Marco i 4
+> giorni passano da «Da approvare» a «Godute».
+
+## Le pagine
+
+- [Il mio profilo](url:personale:profilo): la tua pagina di dipendente, con i tuoi dati e basta. In alto le ferie e i
+  permessi che ti restano quest'anno e il tipo di contratto (con il Timesheet anche le ore registrate questo mese).
+  Sotto: «I miei turni» dei prossimi 14 giorni, «Il mio contratto», «Cedolini e documenti», le ultime assenze, le
+  ultime note spese (se c'è l'app delle note spese) e «I miei dati», da cui chiedi di correggere email, telefono o
+  altro. «Chiedi ferie o permessi» apre Le mie assenze.
+- [Le mie assenze](url:personale:mie): il saldo di ferie e permessi dell'anno, il riquadro «Nuova richiesta» e «Le
+  mie richieste», le ultime 30 con il loro stato. Se sei il responsabile diretto di qualcuno che ha richieste in
+  attesa, in alto c'è «Da approvare: …».
+- [Assenze](url:personale:assenze_lista): le assenze, con «Dipendente», «Tipo», «Dal», «Al», «Durata» (giorni
+  lavorativi o ore) e «Stato»: «Da approvare», «Approvata», «Rifiutata» o «Annullata». Vedi le tue e quelle delle
+  persone di cui sei responsabile, direttamente o come responsabile del loro reparto; chi gestisce il personale le
+  vede tutte. Ci sono anche le viste «Kanban» (per stato), «Calendario» e «Pivot».
+- [Calendario](url:personale:assenze_calendario): le stesse assenze in un calendario del mese o della settimana,
+  colorate per stato. Attenzione: ogni assenza compare solo nel suo primo giorno, quindi chi è in ferie da lunedì a
+  venerdì si vede solo il lunedì. Ci sono anche quelle rifiutate e annullate: per toglierle usa il filtro «Stato».
+- [Dipendenti](url:personale:dipendenti_lista): le schede delle persone, con «Reparto», «Ruolo», «Responsabile»,
+  «Contratto» e «Attivo», e la vista «Kanban» per reparto. Nella scheda ci sono anche il saldo di ferie e permessi
+  dell'anno con le ultime assenze, i contratti (a chi li può vedere) e la sezione «Chiosco» con badge e PIN (a chi
+  può modificare la scheda). Da «Dati» importi le persone da un file: chi ha lo stesso codice fiscale si aggiorna.
+- [Contratti](url:personale:contratti_lista): i contratti di lavoro, con «Tipo», «CCNL», «Livello», «Dal», «Al» e
+  «Ore settimanali»; la vista «Gantt» li mette in fila nel tempo. Contengono la retribuzione: sono dati riservati.
+- [Documenti dei dipendenti](url:personale:documenti_lista): cedolini, CU e altri documenti caricati per i
+  dipendenti. «Letto il» dice quando il dipendente l'ha aperto; vuoto vuol dire che non l'ha ancora aperto.
+- [Richieste di modifica](url:personale:richieste_lista): le richieste dei dipendenti di correggere i propri dati,
+  con «Chiesta il», «Nuova email», «Nuovo telefono» e «Stato»: «In attesa», «Approvata» o «Rifiutata».
+- [Presenze](url:personale:presenze): le presenze del mese. Per ogni dipendente attivo: ore «Lavorate» (dalle
+  timbrature), «Previste», «Differenza», «Giorni di assenza» e «Anomalie». Il nome apre il dettaglio giorno per
+  giorno. «← Mese prima» e «Mese dopo →» cambiano mese; «Excel per il consulente» scarica il file del mese.
+- [Turni](url:personale:turni): la griglia della settimana, una riga per persona e una colonna per giorno, con le
+  assenze approvate e le ore confrontate con quelle del contratto.
+- [Tipi di turno](url:personale:tipi-turno_lista): i turni che si assegnano nella griglia, con «Dalle», «Alle» e
+  «Pausa (minuti)». Un turno con «Alle» prima di «Dalle» passa la mezzanotte.
+- [Timbrature](url:personale:timbrature_lista): ogni entrata e uscita, con «Il», «Dipendente», «Verso», «Da»
+  («Chiosco», «Web o telefono» o «Inserita a mano»), «Inserita da» e «Nota». Da qui si correggono.
+- [Chiosco](url:personale:chiosco): la pagina «Timbra» da tenere aperta su un tablet all'ingresso: ognuno passa il
+  badge o scrive il suo PIN e registra l'entrata o l'uscita.
+- [Organigramma](url:personale:organigramma): l'albero delle persone in servizio, disegnato dal «Responsabile»
+  scritto in ogni scheda; il numero su una persona dice quante ne ha sotto, a tutti i livelli. Si può guardare un
+  reparto solo. A lato, «Posizioni da coprire»: quelle con meno persone del previsto.
+- [Posizioni](url:personale:posizioni_lista): i ruoli dell'organico, con «Reparto», «Organico previsto», «In
+  servizio» (le persone attive in quella posizione) e «Da coprire». Se nella scheda di un dipendente il «Ruolo» è
+  vuoto, prende il nome della posizione.
+- [Reparti](url:personale:reparti_lista): i reparti, con il loro «Responsabile». Il responsabile del reparto approva
+  le richieste di chi non ha un responsabile nella scheda.
+- [Tipi di assenza](url:personale:tipi_lista): i tipi che si possono chiedere. «Si chiede a» dice se si chiede a
+  «Giorni» o a «Ore»; «Saldo» se scala dalle ferie, dai permessi o da nessuno dei due («Non scala»). Di partenza ci
+  sono Ferie, Permesso (ROL), Malattia, Congedo parentale, Permesso retribuito e Smart working. Un tipo non «Attivo»
+  non si chiede più. I tipi valgono per tutte le aziende dell'istanza.
+
+Tra i numeri della [Dashboard](url:core:dashboard) ci sono gli assenti di oggi, le richieste da approvare dei tuoi
+collaboratori (di tutti, per chi gestisce il personale) e le tue ferie residue. [Il mio riepilogo](url:riepilogo:pagina)
+ti dice nella sezione «Da fare» le richieste da approvare e i contratti che finiscono nei prossimi 30 giorni senza un
+contratto dopo; ti dice anche chi è assente oggi e quali tue richieste sono state decise.
+
+## Come si fa
+
+### Chiedere ferie o un permesso {permesso: personale.add_assenza}
+
+1. Apri [Le mie assenze](url:personale:mie). In alto vedi il saldo dell'anno.
+2. In «Nuova richiesta» scegli il «Tipo» e le date «Dal» e «Al». Per un permesso a ore metti lo stesso giorno in
+   «Dal» e in «Al» e scrivi le «Ore». Se vuoi, scrivi il «Motivo».
+3. Premi «Invia la richiesta». AdaBox conferma con «Richiesta inviata: …» e il tuo responsabile riceve un messaggio.
+
+Approva il «Responsabile» della tua scheda; se non c'è, il responsabile del tuo reparto. Se non c'è nessuno dei due,
+o se non ha un utente collegato, AdaBox aggiunge «Nessun responsabile indicato: la vedrà l'ufficio del personale.»: in
+quel caso nessuno riceve un messaggio e la richiesta aspetta che l'ufficio la trovi tra le assenze.
+
+Le assenze a giorni contano i giorni lavorativi: da lunedì a venerdì, senza le festività nazionali (Pasqua e
+Pasquetta comprese). Il santo patrono non è escluso. Un periodo senza giorni lavorativi non si chiede, e due assenze a
+giorni non si sovrappongono («C'è già un'assenza in questo periodo.»); un permesso a ore invece può cadere anche in un
+giorno con un'altra assenza. Puoi chiedere anche se il saldo non basta: nei messaggi della richiesta c'è il residuo
+dopo la richiesta e l'avviso «Attenzione: il saldo va in negativo.».
+
+Se il tuo utente non è collegato a una scheda di dipendente, la pagina lo dice: chiedi all'ufficio del personale di
+collegarlo.
+
+#### Come si legge il saldo
+
+- **Spettanti**: le ferie annue (in giorni) e i permessi annui (in ore) della tua scheda, in proporzione ai giorni
+  dell'anno in cui sei in servizio.
+- **Maturate a oggi**: un dodicesimo delle spettanze per ogni mese, da gennaio (o dal mese dell'assunzione) a quello
+  in corso. È solo un'informazione: le residue non ne tengono conto.
+- **Dall'anno prima**: il residuo dell'anno prima, se l'azienda ha acceso il riporto; se no è 0.
+- **Godute**: le assenze approvate dell'anno, anche quelle che devono ancora venire. **Da approvare**: quelle in
+  attesa.
+- **Residue**: dall'anno prima più spettanti, meno godute e da approvare.
+
+Scalano solo i tipi che scalano dalle ferie o dai permessi. Un permesso a ore che scala dalle ferie vale in giorni le
+sue ore divise per le ore di una giornata (le ore settimanali della scheda divise per 5); un'assenza a giorni che scala
+dai permessi vale i suoi giorni per le ore di una giornata. Un'assenza conta tutta nell'anno in cui comincia, anche se
+finisce in quello dopo.
+
+#### Annullare una richiesta
+
+Apri la richiesta da «Le mie richieste» e premi «Annulla»: AdaBox conferma con «… annullata.» e la richiesta non conta
+più nel saldo. Una richiesta in attesa la annulli sempre; una approvata solo finché non è cominciata. Il pulsante c'è
+anche dopo, ma premendolo AdaBox risponde «Un'assenza già iniziata la annulla solo l'ufficio del personale.». Una
+richiesta non si modifica: annullala e fanne una nuova.
+
+### Approvare o rifiutare una richiesta {permesso: personale.view_assenza}
+
+Puoi decidere le richieste delle persone di cui sei il «Responsabile» nella scheda, o di cui guidi il reparto se nella
+loro scheda il responsabile manca. Il tuo utente deve essere collegato alla tua scheda.
+
+1. Trova le richieste: il messaggio che ricevi, «Da approvare: …» in [Le mie assenze](url:personale:mie), il numero
+   «richieste da approvare» della [Dashboard](url:core:dashboard), oppure [Assenze](url:personale:assenze_lista) con
+   il filtro «Stato» su «Da approvare».
+2. Apri la richiesta. Nei messaggi in fondo c'è «Nuova richiesta: …» con il residuo dopo la richiesta.
+3. Premi «Approva» o «Rifiuta». AdaBox conferma, per esempio con «… approvata.», e il dipendente riceve un messaggio.
+
+Per approvarne tante insieme, in [Assenze](url:personale:assenze_lista) spunta le righe e, accanto a «Sulle righe
+selezionate:», premi «Approva»: AdaBox approva solo quelle che puoi decidere e dice «Richieste approvate: …». Una
+richiesta decisa non torna indietro e non si modifica più. «Approva» e «Rifiuta» non chiedono un motivo: se vuoi
+spiegare un rifiuto, scrivi prima un «Messaggio» nella scheda della richiesta.
+
+#### Registrare un'assenza per un collega {permesso: personale.vedi_tutte_assenze}
+
+Per una malattia o un'assenza che il dipendente non ha chiesto da sé: in [Assenze](url:personale:assenze_lista) premi
+«Nuovo», scegli il «Dipendente» e compila come sopra. L'assenza nasce «Da approvare»: approvala tu. Finché è in
+attesa puoi correggerla con «Modifica»; puoi annullare anche un'assenza approvata già cominciata.
+
+### Timbrare l'entrata e l'uscita
+
+Al chiosco all'ingresso:
+
+1. Passa il badge sul lettore o scrivi il tuo PIN, e premi «Avanti».
+2. Compare «Ciao» con il tuo nome: premi «Entrata» o «Uscita». AdaBox propone, colorato, «Uscita» se la tua ultima
+   timbratura di oggi è un'entrata, se no «Entrata».
+3. AdaBox saluta, per esempio con «Buongiorno, Marco: entrata alle 08:58.». Se non sei tu premi «Non sono io»; dopo 30
+   secondi senza scelta il chiosco torna all'inizio.
+
+Con un codice sbagliato compare «Badge o PIN non riconosciuto.»; dopo 5 codici sbagliati di fila il chiosco si ferma
+per 5 minuti. Il PIN te lo dà l'ufficio del personale.
+
+Dal telefono o dal computer: nella pagina «In tasca» (quella con cui si apre l'app sul telefono) premi «Timbra», poi
+«Entrata» o «Uscita». AdaBox conferma, per esempio con «Entrata registrata alle 08:58.». Sotto vedi le timbrature di
+oggi e le «Ore lavorate finora». La voce compare se il tuo utente è collegato a una scheda di dipendente.
+
+Le ore si contano giorno per giorno: un turno che passa la mezzanotte (entrata alle 22, uscita alle 6) diventa
+un'entrata senza uscita e un'uscita senza entrata, e quelle ore non risultano lavorate.
+
+### Usare il tuo profilo {permesso: personale.add_assenza}
+
+1. Apri [Il mio profilo](url:personale:profilo).
+2. In «Cedolini e documenti» premi il titolo per aprire il documento. Quelli che non hai ancora aperto hanno
+   «nuovo».
+3. Per correggere i tuoi dati, in «I miei dati» scrivi la «Nuova email», il «Nuovo telefono» o, in «Altro da
+   cambiare», per esempio il nuovo indirizzo o l'IBAN, e premi «Chiedi la modifica».
+
+AdaBox conferma con «Richiesta inviata all'ufficio del personale.»; sotto il modulo vedi lo stato delle tue ultime
+richieste. Se lasci tutto vuoto, AdaBox risponde «Scrivi che cosa va cambiato.». L'ufficio non riceve un avviso: trova
+la richiesta tra le richieste di modifica.
+
+### Assumere una persona: scheda e contratto {permesso: personale.add_dipendente}
+
+1. In [Dipendenti](url:personale:dipendenti_lista) premi «Nuovo». In «Anagrafica» scrivi «Nome», «Cognome», «Codice
+   fiscale», «Email» e «Telefono» e, in «Utente», scegli il suo utente di AdaBox: senza, non può chiedere assenze,
+   timbrare dal telefono, vedere il profilo né approvare le richieste degli altri.
+2. In «Lavoro» scegli «Reparto», «Posizione» e «Responsabile» (chi approva le sue richieste) e scrivi «Assunto il».
+   «Ore settimanali», «Ferie annue (giorni)» e «Permessi annui (ore)» decidono saldo e presenze. In «Chiosco» scrivi
+   il «Badge», se usa un badge. Premi «Salva».
+3. Nella scheda, alla sezione «Contratti», premi «Nuovo contratto». Scegli il «Tipo», scrivi «Dal» e, per un tempo
+   determinato, «Al»; poi «CCNL», «Livello», «Mansione», l'orario, ferie e permessi annui, la «Retribuzione lorda
+   annua (€)» e le «Mensilità». In «Voci retributive» aggiungi superminimo, indennità, buoni pasto. Premi «Salva».
+4. Per il chiosco senza badge, nella sezione «Chiosco» della scheda premi «Imposta il PIN», scrivi da 4 a 8 cifre e
+   premi «Imposta il PIN». Ogni PIN è unico in azienda e AdaBox non lo mostra più: chi lo dimentica ne riceve uno
+   nuovo.
+
+Il contratto in vigore porta sulla scheda «Contratto», «Ore settimanali», «Ferie annue (giorni)» e «Permessi annui
+(ore)» quando lo salvi; uno che comincia più avanti li porta la notte del suo primo giorno. Attenzione: nel contratto
+i permessi annui partono da 32 ore, nella scheda da 72: se non li cambi, salvando il contratto la scheda passa a 32.
+I contratti di una persona non si sovrappongono: prima di aggiungerne uno nuovo scrivi la fine di quello di prima.
+Se cambi orario, ferie o permessi direttamente nella scheda, il prossimo salvataggio del contratto li riporta come
+sono nel contratto.
+
+> **Esempio.** Giulia ha un contratto a tempo determinato fino al 31 marzo. A inizio marzo
+> [Il mio riepilogo](url:riepilogo:pagina) lo segnala tra i «contratti in scadenza»: se la rinnovi, aggiungi il
+> nuovo contratto dal 1° aprile e l'avviso sparisce.
+
+Quando una persona lascia l'azienda scrivi «Cessato il» e togli la spunta ad «Attivo»: non può più chiedere assenze né
+timbrare, ed esce da presenze, turni e organigramma. Non eliminare la scheda: con lei si cancellano le sue assenze,
+timbrature, contratti e documenti.
+
+### Preparare le presenze del mese {permesso: personale.view_timbratura}
+
+1. Apri [Presenze](url:personale:presenze) e con «← Mese prima» vai al mese da chiudere.
+2. Guarda la colonna «Anomalie» e premi il nome di chi ne ha: il dettaglio mostra ogni giorno con timbrature, ore e
+   anomalie. Le anomalie sono «manca l'uscita», «uscita senza entrata», «due entrate di seguito» e «nessuna
+   timbratura» (un giorno lavorativo passato senza timbrature né assenze approvate).
+3. Correggi le timbrature (vedi sotto).
+4. Premi «Excel per il consulente»: il file ha una riga per persona e giorno, con ore lavorate, previste, assenza,
+   differenza, anomalie e le timbrature.
+
+«Previste» sono le ore settimanali della scheda divise per 5 nei giorni lavorativi, 0 il sabato, la domenica e nelle
+festività, meno le ore di un'assenza approvata: le «Ore» scritte nell'assenza o, se sono vuote, la giornata intera. I
+turni non contano. «Differenza» è lavorate meno previste. Ci sono solo i dipendenti attivi: chi è stato disattivato
+non compare più, nemmeno nei mesi in cui lavorava. I mesi passati si ricalcolano con le ore settimanali di oggi.
+
+> **Esempio.** Sara ha 40 ore settimanali, cioè 8 al giorno. Martedì ha un permesso approvato di 2 ore e timbra dalle
+> 9:00 alle 15:00: lavorate 6, previste 6, differenza 0.
+
+Lo Smart working è un tipo di assenza: in quel giorno le ore previste sono 0, e se la persona timbra dal telefono
+tutte le sue ore risultano in più nella «Differenza».
+
+#### Correggere una timbratura {permesso: personale.change_timbratura}
+
+1. In [Timbrature](url:personale:timbrature_lista) premi «Nuovo» per una timbratura mancante (nel dettaglio di
+   Presenze c'è anche «Aggiungi una timbratura a mano»), oppure apri quella sbagliata e premi «Modifica».
+2. Scegli «Dipendente» e «Verso», scrivi data e ora in «Il» e, in «Nota», il motivo: è obbligatorio («Scrivi il
+   motivo della correzione.»).
+3. Premi «Salva». La timbratura diventa «Inserita a mano», con il tuo nome in «Inserita da».
+
+Correggendo una timbratura, l'ora di prima non resta da nessuna parte.
+
+### Organizzare i turni {permesso: personale.change_assegnazioneturno}
+
+1. Se non l'hai ancora fatto, crea i turni in [Tipi di turno](url:personale:tipi-turno_lista): «Nome» (per esempio
+   Mattina), «Dalle», «Alle», «Pausa (minuti)» e «Colore».
+2. Apri [Turni](url:personale:turni) e scegli la settimana con «‹ Settimana prima» e «Settimana dopo ›».
+3. In ogni casella scegli il turno della persona per quel giorno; «—» vuol dire nessun turno. Una casella grigia con
+   il nome di un'assenza è un'assenza approvata; rossa con «in turno!» vuol dire un turno in un giorno di assenza.
+4. Premi «Salva i turni». AdaBox conferma con «Turni salvati.».
+
+La colonna «Ore» somma le ore dei turni della settimana, senza le pause, e le confronta con le ore settimanali della
+persona: in rosso se le supera. «Copia dalla settimana prima» copia i turni della settimana precedente di tutta
+l'azienda nei giorni ancora vuoti, anche dove ora c'è un'assenza. Ognuno vede i suoi turni dei prossimi 14 giorni in
+«I miei turni», nel profilo.
+
+Un tipo di turno non più «Attivo» non compare nelle caselle: se salvi una settimana in cui era assegnato, quelle
+assegnazioni si cancellano.
+
+### Pubblicare cedolini e documenti {permesso: personale.add_documentodipendente}
+
+1. In [Documenti dei dipendenti](url:personale:documenti_lista) premi «Nuovo».
+2. Scegli il «Dipendente» e il «Tipo» («Cedolino», «Certificazione Unica», «Contratto», «Comunicazione» o «Altro»),
+   scrivi il «Titolo» (per esempio Cedolino novembre 2026), scegli un giorno del mese in «Periodo» e carica il
+   «File».
+3. Premi «Salva».
+
+Il dipendente lo trova in «Cedolini e documenti», nel suo profilo, con «nuovo» finché non lo apre; non riceve un
+avviso. Lo vedono solo lui e chi gestisce i documenti dei dipendenti.
+
+### Decidere una richiesta di modifica dei dati {permesso: personale.change_richiestamodifica}
+
+1. Apri la richiesta da [Richieste di modifica](url:personale:richieste_lista).
+2. Premi «Approva»: la nuova email e il nuovo telefono vanno sulla scheda del dipendente. Oppure premi «Rifiuta».
+3. Ciò che è scritto in «Altro da cambiare» non si copia: aggiornalo tu, a mano, dove serve.
+
+L'email nuova cambia solo sulla scheda del dipendente, non sul suo utente di AdaBox. Il dipendente vede l'esito sotto
+«I miei dati», nel profilo.
+
+## Chiedilo ad Ada {app: ai}
+
+Ada legge le assenze che vedi tu (le tue e quelle dei tuoi collaboratori, o tutte se gestisci il personale), con tipo,
+date, ore, motivo, stato e chi le ha decise, e i tipi di assenza. A chi gestisce il personale legge anche dipendenti,
+reparti, posizioni, timbrature, tipi di turno e turni assegnati, le richieste di modifica, i contratti con la
+retribuzione (aprendo un contratto anche le voci retributive) e i dati dei documenti dei dipendenti, mai il file. Il
+saldo di ferie e permessi e le ore di Presenze non li legge: li trovi in [Le mie assenze](url:personale:mie) e in
+[Presenze](url:personale:presenze).
+
+> **Esempio.** «Chi è in ferie la prossima settimana?» · «Quante richieste di assenza sono da approvare?» · «Chi è il
+> responsabile del reparto Tecnico?» · «Quali contratti a tempo determinato scadono entro marzo?»
+
+### Farle chiedere un'assenza {funzione: ai.scritture} {permesso: personale.add_assenza}
+
+Puoi chiederle di preparare una richiesta, per esempio «Chiedi un permesso di 2 ore per venerdì»: Ada la prepara e la
+invia solo quando confermi. Se sei responsabile, può anche approvare o rifiutare le richieste che puoi decidere.
+
+## Per chi amministra {permesso: core.change_parametro}
+
+Dal menu con il tuo nome, «Impostazioni», scheda «Personale»:
+
+- **Riporto del residuo dall'anno**: da quell'anno il residuo di ferie e permessi, anche negativo, passa all'anno dopo
+  nella colonna «Dall'anno prima». Di partenza è 0: il residuo non passa mai e ogni anno si riparte dalle spettanze.
+  Mettilo all'anno da cui tutte le assenze sono registrate in AdaBox: con 2025, il residuo del 2025 entra nel saldo del
+  2026. Per chi è stato assunto dopo, conta dall'anno dell'assunzione; il riporto risale al massimo a cinque anni
+  prima. Gli anni passati si ricalcolano con le ferie e i permessi annui di oggi della scheda: se il contratto cambia,
+  cambia anche il residuo che passa. Vale per l'azienda in cui lavori.
+
+### Il chiosco all'ingresso {permesso: auth.change_user}
+
+1. Crea un utente per il tablet del chiosco, con un ruolo che per il Personale ha il livello «Lavoro» e per le altre
+   app «Nessun accesso».
+2. Sul tablet entra con quell'utente e apri [Chiosco](url:personale:chiosco).
+3. Dai a ogni dipendente un «Badge» nella sua scheda o un PIN con «Imposta il PIN».
+
+### Chi può fare che cosa {permesso: auth.change_user}
+
+Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per il Personale decide che cosa si fa.
+All'installazione tutti gli utenti attivi possono chiedere ferie e permessi. La timbratura dal telefono è di chiunque
+abbia una scheda di dipendente attiva collegata al suo utente, qualunque sia il livello.
+
+- **Sola lettura**: vede in Assenze e nel Calendario le proprie assenze e quelle dei suoi collaboratori; non chiede
+  assenze.
+- **Lavoro**: chiede ferie e permessi, li annulla, vede il suo profilo e, come Sola lettura, le assenze sue e dei suoi
+  collaboratori. Ha anche il Chiosco: da lì si timbra per chiunque, con il suo badge o il suo PIN.
+- **Responsabile**: può fare tutto nell'app. Vede e approva le assenze di tutti, anche le proprie (è il permesso «Vede
+  e approva le assenze di tutti»), gestisce schede, contratti con la retribuzione, documenti, presenze, timbrature,
+  turni e le tabelle di reparti, posizioni e tipi.
+
+Approvare le richieste non dipende dal livello: lo fa chi è il responsabile nella scheda del dipendente, o del suo
+reparto, anche con il livello «Sola lettura».

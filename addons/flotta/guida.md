@@ -1,0 +1,144 @@
+Con il Parco auto tieni l'elenco dei veicoli aziendali: a chi sono assegnati, quanti chilometri hanno e quando scadono
+assicurazione, bollo, revisione e tagliando. Per ogni veicolo registri i costi (carburante, manutenzioni, multe…) e, se
+è a noleggio o in leasing, il contratto con il canone mensile.
+
+> **Esempio.** La Panda AB123CD è assegnata a Mario Rossi. Mario fa il pieno e registra 60 € di «Carburante o ricarica»
+> con «Km al momento» 10.450: i chilometri della Panda diventano 10.450. Nella scheda della Panda, la sezione «Costi del
+> 2026» somma le spese dell'anno e i canoni del noleggio.
+
+## Le pagine
+
+- [Veicoli](url:flotta:veicoli_lista): i veicoli con «Targa», «Marca e modello», «Assegnato a», «Possesso»,
+  «Chilometri», «Assicurazione fino al», «Prossima revisione» e «In uso». Si filtrano per possesso, alimentazione e
+  «In uso»; la ricerca trova la targa, il modello e il cognome di chi ha il veicolo.
+- [Costi](url:flotta:costi_lista): i costi dei veicoli con «Data», «Veicolo», «Tipo», «Importo (€)», «Km al momento» e
+  «Chi», e in fondo il totale degli importi. Si filtrano per tipo e per veicolo; «Raggruppa per» li divide per tipo,
+  per veicolo o per mese, e c'è anche la vista «Pivot».
+- [Contratti](url:flotta:contratti_lista): i contratti di noleggio a lungo termine e di leasing, con «Veicolo»,
+  «Società», «Dal», «Al», «Canone mensile (€)» e «Km compresi». La vista «Gantt» mostra ogni contratto come una barra,
+  sei mesi alla volta.
+
+Nella scheda di un veicolo, sotto i suoi dati, la sezione «Costi del …» guarda l'anno in corso:
+
+- **Spese**: i costi registrati quest'anno, divisi per tipo nella riga sotto.
+- **Canoni**: il canone mensile di ogni contratto per tutti i mesi dell'anno che il contratto tocca, anche quelli che
+  devono ancora venire. Un mese toccato anche per un solo giorno conta intero.
+- **Totale**: spese più canoni.
+
+Sotto ci sono le scadenze vicine: assicurazione, bollo, revisione e tagliando entro 30 giorni o già passate (queste in
+rosso), e «Tagliando ai km» quando mancano 500 km o meno al chilometraggio del tagliando. Chi può registrare i costi
+trova anche «Registra un costo».
+
+In [Il mio riepilogo](url:riepilogo:pagina), chi vede i veicoli trova le stesse scadenze nella sezione «Da fare», solo
+per i veicoli «In uso»: per esempio «AB123CD · Assicurazione il 15/12» oppure «AB123CD · Revisione il 01/12
+(scaduta)». Nella scheda di un dipendente, in Personale, la riga «Veicoli assegnati:» elenca i suoi veicoli, anche
+quelli non più in uso, con «(uso anche privato)» accanto a quelli che usa anche per sé.
+
+## Come si fa
+
+### Aggiungere un veicolo {permesso: flotta.add_veicolo}
+
+1. Apri [Veicoli](url:flotta:veicoli_lista) e premi «Nuovo».
+2. Scrivi la «Targa»: spazi e minuscole non contano, «ab 123 cd» diventa «AB123CD». Poi «Marca e modello», e scegli
+   «Possesso» («Di proprietà», «Noleggio a lungo termine» o «Leasing») e «Alimentazione».
+3. In «Assegnato a» scegli il dipendente che lo usa. Spunta «Uso anche privato» se lo usa anche per sé: è un fringe
+   benefit in busta paga, da comunicare al consulente.
+4. Scrivi i «Chilometri» di oggi e, se la sai, la data in «Immatricolato il».
+5. In «Scadenze» metti le date di «Assicurazione fino al», «Bollo fino al», «Prossima revisione» e «Prossimo
+   tagliando»; se il tagliando va fatto a un chilometraggio, scrivilo in «Tagliando ai km».
+6. Premi «Salva».
+
+Nella stessa azienda due veicoli non possono avere la stessa targa. In «Assegnato a» ci sono i dipendenti dell'azienda
+in cui lavori, anche quelli non più attivi. Quando con «Modifica» cambi «Assegnato a» o «Chilometri», il cambio resta
+tra i messaggi del veicolo: così sai chi l'ha avuto e quando.
+
+Per caricare tanti veicoli insieme usa «Dati», «Importa da CSV o Excel…». Nel file servono anche il possesso e i
+chilometri, e una colonna da collegare a «In uso» con «Sì»: senza, i veicoli nuovi arrivano non in uso e le loro
+scadenze non compaiono nel riepilogo. Con «Aggiorna i record esistenti con lo stesso targa» una riga con una targa già
+presente aggiorna quel veicolo invece di crearne uno nuovo. Scrivi le targhe come le mostra AdaBox, senza spazi e in
+maiuscolo, e ognuna una volta sola: «AB 123 CD» non viene riconosciuta come AB123CD e, come due righe con la stessa
+targa, fa fermare l'importazione con un errore anche se la «Prova a secco» è riuscita. In quel caso non si salva nulla.
+
+### Tenere aggiornate le scadenze {permesso: flotta.change_veicolo}
+
+AdaBox non sposta le date da solo: registrare un costo di tipo «Assicurazione» o «Bollo» non cambia la scadenza.
+
+1. Quando rinnovi l'assicurazione, paghi il bollo o fai revisione e tagliando, apri il veicolo e premi «Modifica».
+2. In «Scadenze» scrivi la data nuova. Dopo un tagliando a chilometri, scrivi in «Tagliando ai km» quello successivo.
+3. Premi «Salva». La scadenza sparisce dalla scheda e dal riepilogo quando la data nuova è a più di 30 giorni.
+
+> **Esempio.** L'assicurazione della Panda scade il 15 dicembre: dal 15 novembre la scheda mostra «Assicurazione
+> 15/12/2026». Rinnovata la polizza, scrivi 15/12/2027 in «Assicurazione fino al» e l'avviso sparisce.
+
+### Registrare un costo {permesso: flotta.add_costoveicolo}
+
+1. Nella scheda del veicolo premi «Registra un costo»: il veicolo è già scelto. Oppure, in
+   [Costi](url:flotta:costi_lista), premi «Nuovo» e scegli il «Veicolo».
+2. Controlla la «Data» (è proposta oggi), scegli il «Tipo» e scrivi l'«Importo (€)».
+3. Se li sai, scrivi i «Km al momento» e, per carburante o ricarica, i «Litri o kWh». In «Chi» scegli il dipendente e,
+   se serve, scrivi una «Descrizione».
+4. Premi «Salva».
+
+Se i «Km al momento» sono più dei chilometri del veicolo, il veicolo prende questi. Non tornano mai indietro: se ne hai
+scritti troppi, correggere o cancellare il costo non basta, va corretto «Chilometri» nel veicolo. Questi aggiornamenti
+non finiscono tra i messaggi del veicolo.
+
+Un costo registrato qui serve a sapere quanto costa il veicolo: non rimborsa nessuno e non va in contabilità. Se l'ha
+pagato un dipendente di tasca sua, il rimborso passa dalle note spese.
+
+### Registrare un contratto di noleggio o leasing {permesso: flotta.add_contrattoveicolo}
+
+1. Apri [Contratti](url:flotta:contratti_lista) e premi «Nuovo».
+2. Scegli il «Veicolo» e, in «Società», il contatto della società di noleggio o di leasing.
+3. Scrivi «Dal» e «Al» (se la fine viene prima dell'inizio AdaBox risponde «La fine viene dopo l'inizio.»), il
+   «Canone mensile (€)» e, se ci sono, «Km compresi» e «Riscatto (€)».
+4. Premi «Salva».
+
+Il canone entra nei «Canoni» della scheda del veicolo. «Km compresi» e «Riscatto (€)» sono un promemoria: AdaBox non
+confronta i chilometri fatti con quelli compresi e non conta il riscatto tra i costi. Il «Possesso» del veicolo non
+cambia da solo, e due contratti dello stesso veicolo che si sovrappongono contano tutti e due.
+
+> **Esempio.** Noleggio dal 15 marzo 2026 al 14 marzo 2029 a 400 € al mese: già a marzo i «Canoni» del 2026 sono
+> 4.000 €, dieci mesi da marzo a dicembre. Marzo 2026 e marzo 2029 contano interi anche se toccati a metà: in tutto
+> 37 canoni per un contratto di 36 mesi.
+
+### Quando un veicolo esce dal parco {permesso: flotta.change_veicolo}
+
+Apri il veicolo, premi «Modifica», togli la spunta a «In uso» e premi «Salva». Il veicolo resta con i suoi costi e
+contratti, ma le sue scadenze non arrivano più nel riepilogo; per ritrovarlo, in [Veicoli](url:flotta:veicoli_lista)
+filtra «In uso» su «No».
+
+«Elimina», invece, cancella il veicolo insieme a tutti i suoi costi e contratti, e non si può annullare.
+
+## Chiedilo ad Ada {app: ai}
+
+Ada legge i veicoli e i costi che puoi vedere, e i contratti se hai la pagina Contratti: targa, modello, a chi è
+assegnato, chilometri, date delle scadenze, tipo e importo di ogni costo. Conta, somma e raggruppa i costi per
+veicolo, tipo o mese. Non calcola la sezione «Costi del …» con i canoni e non legge gli avvisi del riepilogo: le
+scadenze le trova cercando tra le date.
+
+> **Esempio.** «Quali veicoli hanno l'assicurazione in scadenza entro gennaio?» · «Quanto abbiamo speso di carburante
+> quest'anno, per veicolo?» · «A chi è assegnata la AB123CD?» · «Quali veicoli sono a uso anche privato?»
+
+### Farle registrare un costo {funzione: ai.scritture} {permesso: flotta.add_costoveicolo}
+
+Puoi chiederle anche di registrare un costo, per esempio «Registra 60 € di carburante di oggi sulla AB123CD, a 10.450
+km»: Ada prepara il costo e lo salva solo quando confermi. I chilometri del veicolo si aggiornano come dal form.
+
+## Per chi amministra {permesso: auth.change_user}
+
+Il Parco auto non ha impostazioni sue: che cosa può fare ognuno lo decide il ruolo.
+
+### Chi può fare che cosa {permesso: auth.change_user}
+
+Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per il Parco auto decide che cosa si fa.
+
+- **Sola lettura**: vede Veicoli e Costi, con la sezione «Costi del …» della scheda, canoni compresi. Non ha la pagina
+  Contratti e non registra nulla.
+- **Lavoro**: in più registra i costi, su qualunque veicolo dell'azienda. Non li corregge e non li cancella: un costo
+  sbagliato lo sistema chi ha il livello «Responsabile». Non cambia i veicoli.
+- **Responsabile**: può fare tutto: veicoli, scadenze, contratti, costi e importazione.
+
+Con «Sola lettura» e «Lavoro» si vedono tutti i veicoli e tutti i costi dell'azienda, non solo i propri: anche le multe
+dei colleghi. La riga «Veicoli assegnati:» nella scheda di un dipendente la vede chi vede sia i veicoli sia quella
+scheda in Personale.

@@ -5,6 +5,10 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-02
 
+- **Le guide di Personale, Note spese, Parco auto e Reception** — Personale 1.5.2, Note spese 1.1.2, Parco auto
+  1.0.2, Reception 1.0.1 (nessuna migrazione). Nella pagina «Guida» e per Ada, a chi vede le app;
+  `modulo aggiorna --tutti` aggiorna le versioni, poi ricaricare gunicorn perché le guide nuove compaiano.
+
 - **Compiti assegnati, ore sui compiti padre, milestone** — Progetti 1.3.0 (migrazione `progetti.0004_assegnazione`),
   Timesheet 1.1.6, Capacità e consegne 1.0.5, Commesse 1.1.7. `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano template).
   - **Progetti**: gli assegnatari hanno la data di assegnazione (stessa tabella, una colonna in più; le assegnazioni
