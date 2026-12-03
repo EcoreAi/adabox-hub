@@ -109,7 +109,8 @@ class RigaRicambio(models.Model):
     def _controlla_modificabile(self):
         stato = Riparazione.objects.filter(pk=self.riparazione_id).values_list("stato", flat=True).first()
         if stato in (Riparazione.PRONTA, Riparazione.RICONSEGNATA):
-            raise ValidationError("Dopo «Pronta» i ricambi si leggono soltanto: per cambiarli premi «Riporta in lavorazione».")
+            raise ValidationError("Dopo «Pronta» i ricambi si leggono soltanto: per cambiarli, con la riparazione «Pronta», "
+                                  "premi «Riporta in lavorazione».")
 
     def clean(self):
         if self.riparazione_id:
