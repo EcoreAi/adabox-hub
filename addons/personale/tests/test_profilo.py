@@ -56,3 +56,27 @@ def test_richiesta_di_modifica(client, s):
 def test_senza_scheda(client, db):
     client.force_login(User.objects.create_user("ospite"))
     assert "non è collegato" in client.get("/personale/profilo/").content.decode()
+
+
+def test_il_link_della_notifica_porta_il_dipendente_al_profilo(client, s):
+    """Il dipendente avvisato di un documento o dell'esito della sua richiesta non ha l'elenco di quei record: il link
+    al dettaglio (notifica, email) lo porta a «Il mio profilo» invece che a una pagina 403. Per i record degli altri
+    resta il 403."""
+    from core.generici import url_record
+    r = RichiestaModifica.objects.create(azienda=s["mario"].azienda, dipendente=s["mario"], email="nuova@x.it")
+    client.force_login(s["u"])
+    for record in (s["mio"], r):
+        risposta = client.get(url_record(record))
+        assert risposta.status_code == 302 and risposta["Location"] == "/personale/profilo/"
+    assert client.get(url_record(s["suo"])).status_code == 403
+    assert client.get("/personale/documenti/999999/").status_code == 404
+
+
+def test_timbra_in_tasca_solo_con_una_scheda_attiva(client, s):
+    """«Timbra» in «In tasca» compare a chi ha una scheda di dipendente attiva: con la scheda non più attiva la pagina
+    direbbe che l'utente non è collegato a una scheda."""
+    client.force_login(s["u"])
+    assert "Timbra" in client.get("/tasca/").content.decode()
+    s["mario"].attivo = False
+    s["mario"].save()
+    assert "Timbra" not in client.get("/tasca/").content.decode()

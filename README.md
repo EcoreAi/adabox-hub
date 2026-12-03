@@ -54,17 +54,26 @@ Un'app minima non scrive né viste né template: bastano modello, `ModelView` e 
        "name": "To-Do", "summary": "Attività con scadenze", "version": "1.0.0", "min_core": "1.0",
        "depends": [], "application": True, "icon": "todo/icon.svg",
        "menu": [{"label": "Attività", "url_name": "todo:attivita_lista", "permission": "todo.view_attivita"}],
+       # una voce può avere anche "condizione": "todo.menu.puo" (todo.menu.puo(user, azienda) -> bool, kernel 1.26)
        "groups": {"To-Do / Utente": ["todo.view_attivita", "todo.add_attivita"], "To-Do / Responsabile": ["todo.*"]},
        "data": ["data/tag.json"], "demo": ["data/demo.json"], "hooks": "todo.hooks",
    }
    ```
    Lo slug (`^[a-z][a-z0-9_]{1,30}$`) è il nome della cartella e del pacchetto. Chiavi
    sconosciute sono un errore. `python manage.py modulo verifica addons/<slug>` lo valida.
+   Una voce di `menu` compare a chi ha il suo `permission` (il superutente le vede tutte) e, se c'è, quando la sua
+   `condizione` è vera, anche per il superutente: per le pagine che vogliono un'altra app o più di un permesso
+   (es. `"condizione": "spese.riaddebito.voce_visibile"`). Una condizione che va in errore nasconde la voce.
    Le parti che un piano può comprendere o no si dichiarano in `"funzioni"` (vedi «Funzioni attivabili dei moduli»).
 2. **Pacchetto Django** — `__init__.py`, `apps.py`, `models.py`, `migrations/`. I modelli
    per azienda ereditano `core.mixins.AziendaMixin`; quelli condivisi (tag, tipi) no. Un modello che si può
    disattivare dichiara `SCELTA_SOLO_ATTIVI = "attivo"` (il nome del suo campo booleano): nei form delle
    `ModelView`, righe comprese, si sceglie solo se attivo, e il valore che un record ha già resta tra le scelte.
+   Dal kernel 1.26 le scelte dei campi collegati (FK e M2M, nei form, nelle righe, nell'API e nell'importazione) sono
+   anche limitate a ciò che chi compila vede: i record che la `ModelView` del modello collegato gli mostra
+   (`get_queryset`, con le regole del modulo e dei ruoli, anche se la lista non la apre) e, per gli utenti, quelli
+   attivi, non esterni, dell'azienda corrente (non nelle viste `tra_aziende`). Il valore che un record salvato ha già
+   resta tra le scelte; quello proposto dall'indirizzo di un record nuovo no (`core.viste.scelte`).
    Le migrazioni si generano con `ADDONS_FORCE=<slug> python manage.py makemigrations <slug>`
    (la variabile carica il modulo anche se non è ancora installato).
 3. **Viste** — in `views.py`:
@@ -84,6 +93,9 @@ Un'app minima non scrive né viste né template: bastano modello, `ModelView` e 
        api = True                         # /api/v1/<slug>/<vista>/
 
        def col_stato(self, obj): ...      # resa personalizzata di una colonna
+
+       def url_altrove(self, request, pk): # chi apre il dettaglio (da una notifica) e non vede il record: dove lo trova
+           ...                            # (es. «Il mio profilo» per i propri cedolini), o None per 404/403
    ```
    Il kernel genera sotto `/<slug>/` lista (ricerca, filtri, ordinamento, paginazione con
    HTMX), nuovo, dettaglio, modifica, elimina (modale), azioni e bottoni, con nomi URL
@@ -108,7 +120,10 @@ Un'app minima non scrive né viste né template: bastano modello, `ModelView` e 
    Per la pagina «In tasca» del telefono: `hooks.voce_tasca("Scansiona documento", "mia_app:scansiona", icona="search",
    permission="mia_app.add_documento", sotto="DDT e fatture", scorciatoia=True)`: la voce compare per chi ha il
    permesso, con l'app accesa e attiva per la sua azienda; con `scorciatoia=True` anche tra le scorciatoie dell'icona
-   dell'app installata. `conta` è una funzione che riceve la richiesta e dà il numero del bollino.
+   dell'app installata. `conta` è una funzione che riceve la richiesta e dà il numero del bollino. Dal kernel 1.26
+   la voce compare solo a chi la pagina la può usare davvero: per una pagina di una `ModelView` (lista, nuovo…)
+   valgono anche `has_view_permission`/`has_add_permission` della vista, e `condizione=funzione(request)` aggiunge
+   un controllo del modulo (le voci del kernel, come «Timbra» e «Nuova nota spese», seguono le stesse regole).
    Per una pagina che deve aprirsi anche senza rete (uno scanner che tiene le foto nel telefono):
    `hooks.pagina_senza_rete("mia_app:scansiona", statici=["mia_app/scansiona.js", "mia_app/scansiona.css"])`. Il service
    worker ne tiene l'ultima copia sul dispositivo di chi l'ha aperta con la rete e la mostra quando la rete manca o
@@ -131,7 +146,7 @@ Un'app li usa dichiarando attributi o chiamando una funzione: niente viste né t
 | **Attività** | Nel pannello: "Pianifica un'attività" (tipo, scadenza, assegnatario). Fatta → voce del chatter. `/attivita/` elenca le proprie; promemoria ogni mattina alle 07:00. Da codice: `core.attivita.pianifica(obj, tipo, utente, scadenza)`. |
 | **Allegati** | Nel pannello, o `core.allegati.salva(obj, file, utente)`. File in `private/`, mai pubblici: si scaricano da `/allegati/<pk>/` solo con il permesso di vedere il record. |
 | **Sequenze** | Manifest `"sequences": [{"codice": "todo.attivita", "formato": "ATT/{anno}/{numero:04d}", "azzera": "anno"}]` e `ModelView.sequence_field = ("numero", "todo.attivita")`; da codice `core.sequenze.prossimo(codice, azienda)`. |
-| **Impostazioni** | Manifest `"settings": [{"chiave": "giorni_preavviso", "label": ..., "tipo": "intero", "default": 2, "per_azienda": True}]`: pagina `/impostazioni/` generata; si leggono con `core.parametri.leggi("todo.giorni_preavviso", azienda)`. Tipi: `testo`, `intero`, `decimale`, `booleano`, `scelta`, `data` e `segreto` (password, indirizzi con le credenziali: cifrato nel database, non si rilegge nella pagina, vuoto tiene quello salvato; serve il kernel 1.20). |
+| **Impostazioni** | Manifest `"settings": [{"chiave": "giorni_preavviso", "label": ..., "tipo": "intero", "default": 2, "per_azienda": True}]`: pagina `/impostazioni/` generata; si leggono con `core.parametri.leggi("todo.giorni_preavviso", azienda)`. Tipi: `testo`, `testo_lungo` (su più righe, con un'area di testo: informative e simili; kernel 1.26), `intero`, `decimale`, `booleano`, `scelta`, `data` e `segreto` (password, indirizzi con le credenziali: cifrato nel database, non si rilegge nella pagina, vuoto tiene quello salvato; serve il kernel 1.20). Interi e decimali accettano `"min"` e `"max"`, controllati dalla pagina (kernel 1.26). Salvando la pagina si scrivono solo le voci cambiate: quelle non toccate seguono il `default` del manifest anche quando una versione nuova lo cambia, e una voce che ha (o a cui si rimette) il valore che varrebbe senza, globale o di partenza, perde il valore salvato. |
 | **Lavori** | `core.lavori.accoda("app.modulo.funzione", ritardo=0, **argomenti_json)`: eseguito dal worker, con tre tentativi (1, 5, 30 minuti). `/core/lavoro/` per il superuser. |
 | **Pianificazioni** | Manifest `"cron": [{"nome": ..., "funzione": "todo.lavori.promemoria_scadenze", "ogni": "1d", "alle": "07:30"}]` (`ogni`: `15m`, `2h`, `1d`). Si attivano e disattivano dall'admin. |
 
@@ -156,7 +171,7 @@ da solo e Docker lo riavvia con il codice nuovo.
 Si dichiarano sulla `ModelView`; un selettore nella testata passa dall'una all'altra conservando ricerca e filtri.
 
 ```python
-list_group_by = ["stato", "assegnatario", "scadenza:mese"]   # "Raggruppa per" nella lista, con conteggi
+list_group_by = ["stato", "assegnatario", "scadenza:mese"]   # "Raggruppa per", con conteggi; date: :giorno :mese :anno
 list_sum = ["ore"]                                          # totali per gruppo e in fondo (campi numerici)
 campi_con_segno = ("imponibile", "totale")                  # importi che si sottraggono sulle righe di segno_meno…
 segno_meno = Q(tipo="TD04")                                 # …in totali, grafici, pivot e risposte di Ada
@@ -171,6 +186,12 @@ import_key = "numero"                                       # l'import aggiorna 
                                                             # una tupla, es. ("progetto", "titolo"): tutti uguali
 ```
 
+- **Filtri** (`list_filter`): per una relazione le opzioni sono i record collegati alle righe che chi guarda vede
+  nella lista (come per i campi semplici), mai quelli di righe che non vede o di un'altra azienda; per un campo
+  personalizzato «utente», gli utenti dell'azienda (kernel 1.26).
+- **Raggruppa per**: `"campo:giorno"`, `"campo:mese"` e `"campo:anno"` per le date e le date con l'ora (il giorno nel
+  fuso orario locale, scritto per esteso: «mercoledì 2 dicembre 2026»; `:giorno` dal kernel 1.26). Una parte
+  sconosciuta non si offre.
 - **Kanban**: spostare una card cambia il campo (permesso `change`) e lo traccia nel chatter; senza JavaScript
   ogni card ha un "Sposta".
 - **Grafico**: aggregato nel DB e disegnato in SVG dal server, con la tabella dei dati sotto.

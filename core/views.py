@@ -1144,20 +1144,18 @@ def tasca(request):
     from core import approvazioni
     voci = [{"etichetta": v["etichetta"], "url": v["url"], "icona": v["icona"], "conta": v["conta"], "sotto": v["sotto"]} for v in dei_moduli]
 
-    def voce(etichetta, url_name, icona, permesso=None, conta=None, sotto=""):
-        if permesso and not request.user.has_perm(permesso):
-            return
-        try:
-            url = reverse(url_name)
-        except NoReverseMatch:
-            return
-        voci.append({"etichetta": etichetta, "url": url, "icona": icona, "conta": conta, "sotto": sotto})
+    def voce(etichetta, url_name, icona, permesso=None, conta=None, sotto="", condizione=None):
+        # solo le pagine che la persona può davvero usare: app accesa e per la sua azienda, permesso, condizione e,
+        # per le pagine di una ModelView, i permessi della vista (hooks.in_tasca_per)
+        if (url := hooks.in_tasca_per(request, url_name, permesso, condizione)) is not None:
+            voci.append({"etichetta": etichetta, "url": url, "icona": icona, "conta": conta, "sotto": sotto})
     da_fare = attivita_servizio.da_fare_oggi(request.user)
     voce("Le mie attività", "core:attivita", "check", conta=da_fare or None, sotto="da fare oggi" if da_fare else "")
     n = len(approvazioni.da_decidere(request.user))
     voce("Da approvare", "core:da_approvare", "shield", conta=n or None)
-    if apps.is_installed("personale") and getattr(request.user, "dipendente", None) is not None:
-        voce("Timbra", "personale:timbra_io", "check", sotto="entrata e uscita")
+    if apps.is_installed("personale"):                       # la pagina vuole una scheda di dipendente attiva
+        voce("Timbra", "personale:timbra_io", "check", sotto="entrata e uscita",
+             condizione=lambda r: getattr(getattr(r.user, "dipendente", None), "attivo", False))
     voce("Nuova nota spese", "spese:note_nuovo", "plus", "spese.add_notaspese", sotto="con la foto dello scontrino")
     voce("Giacenze", "magazzino:giacenze", "search", "magazzino.view_movimento")
     voce("Reception", "reception:chiosco", "users", "reception.add_visita")

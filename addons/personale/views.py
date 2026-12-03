@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.shortcuts import redirect
+from django.urls import reverse
 
 from core.colori import sicuro
 from core.viste import Inline, ModelView, register, schede
@@ -370,6 +371,14 @@ class ContrattoLavoroView(ModelView):
         return Form
 
 
+def _al_profilo_se_suo(request, modello, pk):
+    """Il dipendente avvisato di un suo documento o dell'esito della sua richiesta non ha l'elenco di quei record: il
+    link «Apri» della notifica o dell'email lo porta a «Il mio profilo», dove li trova. Solo per i record suoi."""
+    if modello.objects.filter(pk=pk, dipendente__utente_id=request.user.pk).exists():
+        return reverse("personale:profilo")
+    return None
+
+
 @register
 class DocumentoDipendenteView(ModelView):
     """Cedolini e documenti riservati: li carica l'ufficio, il dipendente li vede nel suo profilo."""
@@ -383,6 +392,9 @@ class DocumentoDipendenteView(ModelView):
     chatter = True
     api = False
     ai_descrizione = "I documenti riservati dei dipendenti (cedolini, CU): solo i dati, mai i file."
+
+    def url_altrove(self, request, pk):
+        return _al_profilo_se_suo(request, DocumentoDipendente, pk)
 
     def save_model(self, request, obj, form, change):
         """Un documento nuovo: il dipendente (se la scheda ha un utente attivo) lo segue e riceve un messaggio."""
@@ -404,6 +416,9 @@ class RichiestaModificaView(ModelView):
     chatter = True                # la richiesta e la decisione arrivano nei messaggi (personale.avvisi)
     api = False
     ai_descrizione = "Le richieste dei dipendenti di modificare i propri dati anagrafici."
+
+    def url_altrove(self, request, pk):
+        return _al_profilo_se_suo(request, RichiestaModifica, pk)
 
     def has_add_permission(self, request):
         return False

@@ -1,11 +1,11 @@
 {
     "name": "Personale",
     "summary": "Dipendenti e reparti, richieste di ferie e permessi con approvazione, saldi e calendario delle assenze",
-    "version": "1.7.0",
+    "version": "1.7.1",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Risorse umane",
     "depends": [],
-    "min_core": "1.23",
+    "min_core": "1.26",
     "riepilogo": "personale.riepilogo.voci",
     "cron": [{"nome": "Contratti cominciati e finiti", "funzione": "personale.contratti.giro", "ogni": "1d", "alle": "00:30"}],
     "application": True,

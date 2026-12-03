@@ -16,9 +16,9 @@ in caso di evacuazione.
   entrate. «Stampa per l'evacuazione» stampa la pagina.
 - [Visite](url:reception:visite_lista): il registro di tutte le visite, con «Nome e cognome», «Azienda del visitatore»,
   «Chi lo riceve», «Entrata», «Uscito alle» e «Motivo». Una visita attesa ha in «Entrata» la parola «attesa» con
-  giorno e ora previsti. Si filtra per chi riceve e per date di entrata o previste; la ricerca trova nome, azienda,
-  email, motivo e badge. «Raggruppa per» divide per chi riceve o per azienda del visitatore; «Entrato alle» oggi fa un
-  gruppo per ogni visita, non per giorno.
+  giorno e ora previsti. Si filtra per chi riceve (tra le persone delle visite che vedi) e per date di entrata o
+  previste; la ricerca trova nome, azienda, email, motivo e badge. «Raggruppa per» divide per chi riceve, per giorno di
+  entrata («Entrato alle (giorno)», per esempio «mercoledì 2 dicembre 2026») o per azienda del visitatore.
 
 La visita non è collegata ai Contatti né al Calendario: l'azienda del visitatore è un testo, e le visite attese non
 compaiono nel calendario di chi le riceve.
@@ -62,7 +62,8 @@ Due visitatori presenti con lo stesso nome e la stessa iniziale hanno sul pulsan
 1. Apri [Visite](url:reception:visite_lista) e premi «Nuovo».
 2. In «Visitatore» scrivi «Nome e cognome» come lo scriverà il visitatore sul tablet e, se li hai, «Azienda del
    visitatore», «Email» e «Telefono».
-3. In «Visita» scegli «Chi lo riceve», scrivi il «Motivo» e in «Prevista il» giorno e ora.
+3. In «Visita» scegli «Chi lo riceve» (le persone attive dell'azienda, non gli esterni), scrivi il «Motivo» e in
+   «Prevista il» giorno e ora.
 4. Lascia vuoti «Entrato alle» e «Uscito alle» e premi «Salva».
 
 Il giorno previsto la visita compare in [Presenti ora](url:reception:presenti) sotto «Attesi oggi». Quando il
@@ -130,14 +131,16 @@ domani alle 10 da Laura»: Ada prepara la visita e la salva solo quando confermi
 Dal menu con il tuo nome, «Impostazioni», scheda «Reception». Valgono per l'azienda in cui lavori:
 
 - **Informativa privacy per i visitatori**: il testo che il visitatore apre sul tablet prima di spuntare
-  l'informativa. Dove scrivi `{giorni}`, sul tablet compare il numero dei «Giorni di conservazione delle visite»:
-  quello di partenza finisce con «li conserviamo per {giorni} giorni e poi li cancelliamo.», e di partenza sul tablet
-  si legge «per 365 giorni». Aggiungi chi è il titolare dei dati.
+  l'informativa, anche su più righe: gli a capo restano sul tablet. Dove scrivi `{giorni}`, sul tablet compare il
+  numero dei «Giorni di conservazione delle visite»: quello di partenza finisce con «li conserviamo per {giorni} giorni
+  e poi li cancelliamo.», e di partenza sul tablet si legge «per 365 giorni». Aggiungi chi è il titolare dei dati.
+  Finché non lo cambi resta quello di partenza, anche se salvi la scheda per cambiare un'altra impostazione: se una
+  versione nuova della Reception lo corregge, la correzione arriva anche a te.
 - **Giorni di conservazione delle visite**: di partenza 365. Ogni notte, alle 3:30, il lavoro «Cancella le visite
   vecchie» prima chiude d'ufficio le visite entrate nei giorni prima e mai uscite, con «Uscito alle» alle 23:59 del
   giorno di entrata, poi cancella le visite registrate da più giorni di così, contati da «Registrata il», se il
-  visitatore è uscito o non è mai entrato. Un numero minore di 1 vale come 365: il registro non si svuota per un
-  errore di battitura.
+  visitatore è uscito o non è mai entrato. Si scrive un numero da 1 a 3650: fuori da lì la scheda non si salva e
+  sotto il campo compare l'errore, così il registro non si svuota per un errore di battitura.
 
 ### Il lavoro di ogni notte {permesso: core.change_pianificazione}
 

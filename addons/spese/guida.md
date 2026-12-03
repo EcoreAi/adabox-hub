@@ -18,7 +18,8 @@ serve, rifattura le spese al cliente.
 - [Da riaddebitare](url:spese:riaddebiti): con l'app Fatturazione, le «Spese da riaddebitare»: le spese con un
   cliente in «Riaddebita a», di note approvate o rimborsate, non ancora in una fattura. Sono divise per cliente, prima
   chi ha il totale più alto, e da qui diventano una fattura in bozza. La pagina mostra le spese di tutti i dipendenti
-  dell'azienda: la apre chi ha il livello «Responsabile» delle Note spese e può anche creare le fatture.
+  dell'azienda: la apre chi ha il livello «Responsabile» delle Note spese e può anche creare le fatture, e solo a
+  lui compare la voce nel menu (senza Fatturazione non compare a nessuno).
 - [Categorie](url:spese:categorie_lista): i tipi di spesa, con il limite per spesa, se la ricevuta è obbligatoria, se
   è un rimborso chilometrico e la tariffa al km.
 
@@ -37,7 +38,8 @@ vedi) e «tue note in bozza». [Il mio riepilogo](url:riepilogo:pagina) mostra i
 «Dall'ultimo accesso» le tue note rimborsate: conta quando il rimborso è stato registrato, anche se «Rimborsata il» è
 una data passata, come quella del movimento della banca. In
 [Il mio profilo](url:personale:profilo) la sezione «Note spese» mostra le tue ultime cinque note. Dal telefono, nella
-pagina «In tasca» (quella con cui di solito si apre l'app installata), «Nuova nota spese» apre subito una nota nuova.
+pagina «In tasca» (quella con cui di solito si apre l'app installata), «Nuova nota spese» apre subito una nota nuova:
+la voce compare a chi ha una scheda di dipendente attiva nell'azienda in cui lavora, o il livello «Responsabile».
 
 ## Come si fa
 

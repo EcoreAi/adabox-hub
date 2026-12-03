@@ -361,7 +361,8 @@ def _predefiniti(form_class):
 def _valida_con_righe(vista, request, righe, mappa, aggiorna):
     form_class = vista.get_form_class(request)
     inline = vista.inlines[0]
-    riga_class = inline.form_class(getattr(getattr(request, "azienda", None), "pk", None))
+    from core.viste import scelte                   # le righe scelgono come nel form: azienda e ciò che si vede
+    riga_class = scelte.limita(inline.form_class(getattr(getattr(request, "azienda", None), "pk", None)), request, vista)
     converti, converti_riga = Convertitore(form_class), Convertitore(riga_class)
     predefiniti_riga = _predefiniti(riga_class)
     testata = [(i, nome) for i, nome in enumerate(mappa) if nome and not nome.startswith(RIGA)]

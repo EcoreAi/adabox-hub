@@ -88,8 +88,9 @@ def esce(visita, utente=None):
 
 
 def giorni_conservazione(azienda):
-    """I «Giorni di conservazione delle visite» dell'azienda. Un valore mancante, zero o negativo vale 365: il kernel non
-    ha un minimo per i parametri interi, e un numero negativo sposterebbe il limite nel futuro."""
+    """I «Giorni di conservazione delle visite» dell'azienda. La pagina delle impostazioni accetta da 1 a 3650 (min e max
+    nel manifest); un valore mancante, zero o negativo scritto da altre parti (o salvato prima) vale 365: un numero
+    negativo sposterebbe il limite nel futuro."""
     giorni = parametri.leggi("reception.giorni_conservazione", azienda)
     return giorni if isinstance(giorni, int) and giorni >= 1 else GIORNI_DI_PARTENZA
 

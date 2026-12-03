@@ -364,3 +364,79 @@ def test_omonimi_sul_tablet_hanno_pulsanti_diversi(client, aziende):
     for nome, entrata in (("Mario R.", prima), ("mario r.", dopo)):
         assert f">{nome} ({timezone.localtime(entrata):%H:%M})</button>" in html
     assert ">Anna B.</button>" in html and "Acme" not in html and "Beta" not in html
+
+
+def test_chi_lo_riceve_nel_form_e_nel_filtro_solo_le_persone_giuste(client, aziende):
+    """Reception 24: nel form di Visite «Chi lo riceve» propone le persone attive e interne dell'azienda (non di altre
+    aziende, non disattivate, non i clienti del portale); il filtro solo le persone delle visite che si vedono."""
+    mia, altra = aziende
+    laura = _collega(mia, "laura")
+    carlo = _collega(mia, "carlo")
+    spento = _collega(mia, "spento")
+    spento.is_active = False
+    spento.save()
+    fuori = _collega(altra, "fuori")
+    esterno = _collega(mia, "esterno")
+    esterno.profilo.esterno = True
+    esterno.profilo.save()
+    Visita.objects.create(azienda=mia, nome="Mario Rossi", ospite=laura)
+    Visita.objects.create(azienda=altra, nome="Altrove", ospite=fuori)
+    client.force_login(_utente(mia, "view_visita", "add_visita", "change_visita"))
+    scelte = set(client.get(URL + "nuovo/").context["form"].fields["ospite"].queryset)
+    assert {laura, carlo} <= scelte and not scelte & {spento, fuori, esterno}
+    filtri = {f["campo"]: dict(f["opzioni"]) for f in client.get(URL).context["filtri"]}
+    assert set(filtri["ospite"]) == {str(laura.pk)}
+    vecchia = Visita.objects.create(azienda=mia, nome="Ospite di uno che non c'è più", ospite=spento)
+    form = client.get(f"{URL}{vecchia.pk}/modifica/").context["form"]           # il valore che ha già resta
+    assert spento in set(form.fields["ospite"].queryset)
+
+
+def test_raggruppa_le_visite_per_giorno(client, aziende):
+    """Reception 18: «Raggruppa per» «Entrato alle (giorno)» fa un gruppo per giorno, con il giorno per esteso."""
+    from datetime import datetime
+
+    from django.utils import timezone
+    az = aziende[0]
+    for ora in (9, 15):
+        Visita.objects.create(azienda=az, nome=f"Visita delle {ora}", entrata=timezone.make_aware(datetime(2026, 12, 2, ora)))
+    Visita.objects.create(azienda=az, nome="Il giorno dopo", entrata=timezone.make_aware(datetime(2026, 12, 3, 10)))
+    client.force_login(_utente(az, "view_visita"))
+    r = client.get(URL, {"g": "entrata:giorno"})
+    assert [(b["etichetta"], b["n"]) for b in r.context["blocchi"]] == [("mercoledì 2 dicembre 2026", 2),
+                                                                        ("giovedì 3 dicembre 2026", 1)]
+    assert "Entrato alle (giorno)" in r.content.decode()
+
+
+def test_impostazioni_giorni_da_1_a_3650_e_informativa_su_piu_righe(client, aziende):
+    from django.contrib.auth.models import Permission
+
+    from core.models import Parametro
+    az = aziende[0]
+    amministratore = _utente(az)
+    amministratore.user_permissions.add(Permission.objects.get(content_type__app_label="core", codename="change_parametro"))
+    client.force_login(User.objects.get(pk=amministratore.pk))
+    html = client.get("/impostazioni/").content.decode()
+    assert '<textarea name="informativa"' in html
+    from core import parametri
+    testo = parametri.leggi("reception.informativa", az).replace("\n", "\r\n")
+    for giorni in ("0", "-5", "999999999"):
+        r = client.post("/impostazioni/", {"modulo": "reception", "giorni_conservazione": giorni, "informativa": testo})
+        assert r.status_code == 200 and "ui-field-error" in r.content.decode()
+    r = client.post("/impostazioni/", {"modulo": "reception", "giorni_conservazione": "30", "informativa": testo})
+    assert r.status_code == 302
+    # l'informativa non toccata non si salva: resta quella di partenza, anche quando una versione nuova la cambia
+    assert list(Parametro.objects.values_list("chiave", flat=True)) == ["reception.giorni_conservazione"]
+
+
+def test_aggiornando_l_informativa_di_partenza_vecchia_salvata_si_toglie(aziende):
+    """Chi aveva salvato la scheda con il kernel di prima teneva l'informativa di partenza di allora: aggiornando la
+    Reception si toglie (vale quella di adesso); un testo scritto dall'azienda resta."""
+    from core import parametri
+    from core.models import Parametro
+    from reception import hooks
+    mia, altra = aziende
+    Parametro.objects.create(chiave="reception.informativa", azienda=mia, valore=hooks.INFORMATIVE_DI_PARTENZA_VECCHIE[0])
+    Parametro.objects.create(chiave="reception.informativa", azienda=altra, valore="Il nostro testo.")
+    hooks.post_upgrade(None, "1.1.1")
+    assert "{giorni}" in parametri.leggi("reception.informativa", mia)
+    assert parametri.leggi("reception.informativa", altra) == "Il nostro testo."

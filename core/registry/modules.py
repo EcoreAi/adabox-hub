@@ -218,6 +218,21 @@ def _voce_visibile(user, voce):
     return user.is_superuser or not voce.get("permission") or user.has_perm(voce["permission"])
 
 
+def _condizione_vera(slug, voce, user, azienda):
+    """La `condizione` di una voce di menu (`modulo.funzione(user, azienda)`, kernel 1.26): la voce compare solo se è
+    vera, anche al superutente (es. la pagina ha bisogno di un'altra app, o di due permessi). Senza, vera; un errore
+    nasconde la voce, come una pagina che non si potrebbe aprire."""
+    funzione = voce.get("condizione")
+    if not funzione:
+        return True
+    from django.utils.module_loading import import_string
+    try:
+        return bool(import_string(funzione)(user, azienda))
+    except Exception:
+        log.warning("%s: condizione %r della voce di menu non riuscita", slug, funzione, exc_info=True)
+        return False
+
+
 def voci_cambiate(user):
     """{(app, url_name): VoceMenu} che valgono per l'utente: quelle del suo ruolo vincono su quelle per tutti."""
     from django.db import DatabaseError
@@ -298,7 +313,7 @@ def app_visibili(user, azienda=_DALL_UTENTE):
         menu = []
         comprese = funzioni.comprese(slug) if any(v.get("funzione") for v in m.menu) else None
         for posizione, voce in enumerate(m.menu):
-            if not _voce_visibile(user, voce):
+            if not _voce_visibile(user, voce) or not _condizione_vera(slug, voce, user, azienda):
                 continue
             if comprese is not None and voce.get("funzione") and voce["funzione"] not in comprese:
                 continue                                   # funzione non compresa nella licenza

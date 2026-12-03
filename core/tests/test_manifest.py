@@ -73,6 +73,13 @@ def test_menu_permesso_con_asterisco(addons_tmp):
     assert "permission" in msg
 
 
+def test_menu_con_condizione(addons_tmp):
+    """`condizione` (kernel 1.26): modulo.funzione(user, azienda), la voce solo se è vera."""
+    m = manifest.leggi(addons_tmp.crea("alfa", menu=[{"label": "A", "url_name": "alfa:x", "condizione": "alfa.menu.puo"}]))
+    assert m.menu[0]["condizione"] == "alfa.menu.puo"
+    assert "condizione" in _errori(addons_tmp, "beta", menu=[{"label": "A", "url_name": "beta:x", "condizione": "puo"}])
+
+
 def test_data_file_assente(addons_tmp):
     assert "data/x.json" in _errori(addons_tmp, data=["data/x.json"])
 
@@ -121,7 +128,10 @@ def test_cron_settings_sequences_validi(addons_tmp):
         cron=[{"nome": "Promemoria", "funzione": "alfa.lavori.promemoria", "ogni": "1d", "alle": "07:00"},
               {"nome": "Pulizia", "funzione": "alfa.lavori.pulisci", "ogni": "15m"}],
         settings=[{"chiave": "giorni", "label": "Giorni", "tipo": "intero", "default": 2, "per_azienda": True},
-                  {"chiave": "modo", "label": "Modo", "tipo": "scelta", "scelte": [["a", "A"], ["b", "B"]]}],
+                  {"chiave": "modo", "label": "Modo", "tipo": "scelta", "scelte": [["a", "A"], ["b", "B"]]},
+                  {"chiave": "conserva", "label": "Conserva", "tipo": "intero", "default": 30, "min": 1, "max": 3650},
+                  {"chiave": "soglia", "label": "Soglia", "tipo": "decimale", "min": 0.5},
+                  {"chiave": "testo", "label": "Informativa", "tipo": "testo_lungo", "default": "Riga\nriga"}],
         sequences=[{"codice": "alfa.ordine", "formato": "ORD/{anno}/{numero:05d}", "azzera": "anno"}]))
     assert len(m.cron) == 2 and m.settings[0]["chiave"] == "giorni" and m.sequences[0]["codice"] == "alfa.ordine"
 
@@ -149,6 +159,10 @@ def test_cron_nomi_ripetuti(addons_tmp):
     ({"chiave": "g", "label": "G", "tipo": "scelta"}, "scelte"),
     ({"chiave": "g", "tipo": "testo"}, "label"),
     ({"chiave": "g", "label": "G", "tipo": "testo", "per_azienda": "si"}, "per_azienda"),
+    ({"chiave": "g", "label": "G", "tipo": "testo", "min": 1}, "intero e decimale"),
+    ({"chiave": "g", "label": "G", "tipo": "intero", "min": "1"}, "numero"),
+    ({"chiave": "g", "label": "G", "tipo": "intero", "max": 1.5}, "numero"),
+    ({"chiave": "g", "label": "G", "tipo": "intero", "min": 10, "max": 1}, "maggiore"),
 ])
 def test_settings_non_validi(addons_tmp, voce, atteso):
     assert atteso in _errori(addons_tmp, settings=[voce])
