@@ -403,3 +403,16 @@ def test_un_contratto_scaduto_nel_supporto_non_consuma_il_suo_monte(scena):
     assert operazioni.monte_ore(scaduto)["usate"] == 0 and operazioni.monte_ore(in_corso)["usate"] == 8
     avvisi = [m for m in mail.outbox if "Monte ore" in m.subject]
     assert len(avvisi) == 1 and avvisi[0].to == ["capo@example.com"]
+
+
+def test_le_ore_di_un_giorno_passato_vanno_sul_contratto_di_quel_giorno(scena):
+    """Il contratto delle ore è quello valido nel giorno delle ore, non quello di oggi."""
+    vecchio = Contratto.objects.create(azienda=scena["azienda"], nome="Base 2025", cliente=scena["cliente"],
+                                       ore_incluse=D(20), politica=PoliticaSLA.objects.create(nome="P2025"),
+                                       inizio=datetime.date(2025, 1, 1), fine=datetime.date(2025, 12, 31))
+    in_corso = _contratto(scena, 10)                                           # dal 2026-01-01
+    t = _ticket(scena)
+    passata = operazioni.registra_su_ticket(t, scena["anna"], D(3), data=datetime.date(2025, 12, 15))
+    recente = operazioni.registra_su_ticket(t, scena["anna"], D(2), data=GIORNO)
+    assert OreTicket.objects.get(riga=passata).contratto == vecchio
+    assert OreTicket.objects.get(riga=recente).contratto == in_corso

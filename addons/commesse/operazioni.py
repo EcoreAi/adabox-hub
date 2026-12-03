@@ -49,13 +49,15 @@ def _costo(costi, utente_id, giorno):
 
 # ---------- monte ore
 
-def contratto_del_ticket(ticket):
+def contratto_del_ticket(ticket, giorno=None):
+    """Il contratto delle ore del ticket nel `giorno` delle ore (di partenza oggi): un'ora registrata con una data
+    passata va sul contratto valido quel giorno, non su quello di oggi."""
     dati = DatiTicket.objects.filter(ticket=ticket).select_related("progetto").first()
     if dati and dati.progetto_id:
         supporto = Supporto.objects.filter(progetto=dati.progetto).first()
         if supporto:
-            return supporto.contratto_valido()
-    return Contratto.valido_per(ticket.contatto)
+            return supporto.contratto_valido(giorno)
+    return Contratto.valido_per(ticket.contatto, giorno)
 
 
 def _ore_nel_monte(contratto):
@@ -112,7 +114,8 @@ def _avvisa_monte(contratto):
 # ---------- ore sui ticket
 
 def _collega_al_ticket(riga, ticket):
-    voce, _ = OreTicket.objects.update_or_create(riga=riga, defaults={"ticket": ticket, "contratto": contratto_del_ticket(ticket)})
+    voce, _ = OreTicket.objects.update_or_create(riga=riga, defaults={
+        "ticket": ticket, "contratto": contratto_del_ticket(ticket, riga.data)})
     _avvisa_monte(voce.contratto)
     return voce
 
