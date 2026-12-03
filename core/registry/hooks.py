@@ -1,7 +1,10 @@
 """Punti di aggancio tra moduli: sezioni aggiunte al dettaglio di un modello altrui, voci della testata, sezioni in
 testa alla dashboard, voci nella pagina «In tasca» e azioni che un modulo aggiunge a un punto preciso di un template
 altrui."""
+import logging
 from collections import defaultdict
+
+log = logging.getLogger(__name__)
 
 _sezioni = defaultdict(list)   # "app.model" -> [dict(template, order, permission)]
 _testata = []                  # [dict(template, order, permission)] voci della barra in alto
@@ -67,7 +70,8 @@ def _visibili(voci, request):
                    and v["template"].split("/", 1)[0] not in spenti], key=lambda v: v["order"])
 
 
-def voce_tasca(etichetta, url_name, icona="zap", permission=None, sotto="", conta=None, order=100, scorciatoia=False, modulo=None):
+def voce_tasca(etichetta, url_name, icona="zap", permission=None, sotto="", conta=None, order=100, scorciatoia=False, modulo=None,
+               condizione=None):
     """Da chiamare nel ready() dell'app: una voce nella pagina «In tasca» (quella del telefono), per esempio
     «Scansiona documento» a un tocco dall'avvio. La vede chi ha `permission`, se l'app è accesa, è attiva per l'azienda
     corrente ed è tra quelle dei suoi dipartimenti.
@@ -76,35 +80,62 @@ def voce_tasca(etichetta, url_name, icona="zap", permission=None, sotto="", cont
     - `icona`: il nome di un'icona del tema (#icon-<nome>); `sotto`: la riga piccola sotto l'etichetta;
     - `conta`: una funzione che riceve la richiesta e dà il numero da mostrare nel bollino (None o 0 = niente);
     - `scorciatoia`: la voce va anche tra le scorciatoie dell'icona dell'app installata (poche: il telefono ne mostra
-      tre o quattro). Si apre da `/tasca/?apri=<url_name>`, che controlla gli stessi permessi."""
+      tre o quattro). Si apre da `/tasca/?apri=<url_name>`, che controlla gli stessi permessi;
+    - `condizione`: una funzione che riceve la richiesta e dice se la persona può davvero usare la pagina (kernel 1.26),
+      oltre al permesso. Per le pagine di una ModelView (lista, nuovo…) il kernel guarda già i permessi della vista."""
     voce = {"etichetta": etichetta, "url_name": url_name, "icona": icona, "permission": permission, "sotto": sotto, "conta": conta,
-            "order": order, "scorciatoia": scorciatoia, "modulo": modulo or url_name.split(":", 1)[0]}
+            "order": order, "scorciatoia": scorciatoia, "modulo": modulo or url_name.split(":", 1)[0], "condizione": condizione}
     if not any(v["url_name"] == url_name for v in _tasca):
         _tasca.append(voce)
+
+
+def in_tasca_per(request, url_name, permission=None, condizione=None, modulo=None, spenti=None):
+    """L'indirizzo della pagina `url_name` se questa persona la può davvero usare, altrimenti None: l'app è accesa,
+    vale per la sua azienda ed è tra quelle dei suoi dipartimenti, ha il permesso, la `condizione(request)` è vera e,
+    per una pagina di una ModelView, la vista gliela apre (core.viste.registry.puo_aprire). Lo usano le voci di
+    «In tasca», dei moduli e del kernel."""
+    from django.urls import NoReverseMatch, reverse
+
+    from core import dipartimenti
+    from core.viste.registry import puo_aprire
+
+    from .modules import disattivati, per_azienda
+    user = request.user
+    modulo = modulo or url_name.split(":", 1)[0]
+    if modulo != "core":
+        spenti = disattivati() if spenti is None else spenti
+        if modulo in spenti or not per_azienda(modulo, getattr(request, "azienda", None), user):
+            return None
+        if not user.is_superuser and not dipartimenti.ammessa(user, modulo):
+            return None
+    if permission and not user.has_perm(permission):
+        return None
+    try:
+        url = reverse(url_name)
+    except NoReverseMatch:
+        return None
+    if puo_aprire(request, url_name) is False:
+        return None
+    try:
+        if condizione is not None and not condizione(request):
+            return None
+    except Exception:                                      # noqa: BLE001 - una condizione rotta nasconde la voce
+        log.warning("condizione della voce di «In tasca» %r non riuscita", url_name, exc_info=True)
+        return None
+    return url
 
 
 def voci_tasca(request):
     """Le voci dei moduli per «In tasca» che questa persona può usare, già risolte: [{etichetta, url, url_name, icona,
     sotto, conta}]."""
-    from django.urls import NoReverseMatch, reverse
-
-    from core import dipartimenti
-
-    from .modules import disattivati, per_azienda
+    from .modules import disattivati
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
         return []
-    spenti, azienda, voci = disattivati(), getattr(request, "azienda", None), []
+    spenti, voci = disattivati(), []
     for v in sorted(_tasca, key=lambda v: v["order"]):
-        if v["modulo"] in spenti or not per_azienda(v["modulo"], azienda, user):
-            continue
-        if not user.is_superuser and not dipartimenti.ammessa(user, v["modulo"]):
-            continue
-        if v["permission"] and not user.has_perm(v["permission"]):
-            continue
-        try:
-            url = reverse(v["url_name"])
-        except NoReverseMatch:
+        url = in_tasca_per(request, v["url_name"], v["permission"], v.get("condizione"), v["modulo"], spenti)
+        if url is None:
             continue
         conta = None
         if v["conta"] is not None:

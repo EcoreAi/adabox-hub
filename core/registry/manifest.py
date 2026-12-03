@@ -19,7 +19,7 @@ CHIAVI = {"su_misura", "name", "summary", "version", "author", "category", "depe
           "icon", "nav_label", "menu", "groups", "data", "demo", "hooks", "ai", "settings_url", "cron", "settings", "sequences",
           "dashboard", "home", "menu_profilo", "email", "riepilogo", "funzioni", "misure", "dipendenze"}
 OBBLIGATORIE = {"name", "version", "min_core"}
-CHIAVI_MENU = {"label", "url_name", "permission", "funzione"}
+CHIAVI_MENU = {"label", "url_name", "permission", "funzione", "condizione"}
 CHIAVI_MENU_PROFILO = {"label", "url_name", "permission", "icon", "conteggio"}
 ICONA_RE = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 CHIAVI_CRON = {"nome", "funzione", "ogni", "alle"}
@@ -317,6 +317,10 @@ def valida(dati, slug, cartella):
                 p = voce["permission"]
                 if not isinstance(p, str) or not PERM_RE.match(p) or p.endswith("*"):
                     errori.append(f"menu: permission {p!r} non valido (atteso app.codename, senza *)")
+            if "condizione" in voce:            # modulo.funzione(user, azienda) -> bool: la voce solo se vera (kernel 1.26)
+                c = voce["condizione"]
+                if not (isinstance(c, str) and DOTTED_RE.match(c) and "." in c):
+                    errori.append(f"menu: condizione {c!r} non valida (atteso modulo.funzione)")
 
     _menu_profilo(errori, dati.get("menu_profilo", []))
 
