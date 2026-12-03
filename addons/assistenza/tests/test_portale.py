@@ -182,3 +182,15 @@ def test_chi_scrive_dal_portale_riceve_i_messaggi_come_il_cliente(client, scena,
         email = per[(indirizzo,)]
         assert [a[0] for a in email.attachments] == ["analisi.txt"]       # con i file, come chi è esterno
         assert "/helpdesk/ticket/" not in email.body                      # senza link alle pagine interne
+
+
+def test_progetti_chiusi_in_fondo(client, scena):
+    """Restano visibili (l'assistenza può continuare dopo la consegna) ma dopo quelli in corso, anche nella home."""
+    from assistenza.portale import riepilogo_progetti
+    Progetto.objects.create(azienda=scena["azienda"], nome="Archivio Rossi", cliente=scena["rossi"],
+                            stato=Progetto.CHIUSO)
+    Progetto.objects.create(azienda=scena["azienda"], nome="Sito Rossi", cliente=scena["rossi"], stato=Progetto.SOSPESO)
+    accesso = _entra(client, scena)
+    html = client.get("/assistenza/portale/progetti/").content.decode()
+    assert html.index("Gestionale Rossi") < html.index("Sito Rossi") < html.index("Archivio Rossi")
+    assert [v[0] for v in riepilogo_progetti(accesso)["voci"]] == ["Gestionale Rossi", "Sito Rossi", "Archivio Rossi"]

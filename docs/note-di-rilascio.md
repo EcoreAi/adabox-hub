@@ -5,6 +5,10 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-03
 
+- **Portale clienti: progetti chiusi in fondo** — Assistenza clienti 1.3.4, nessuna migrazione; `modulo aggiorna
+  --tutti`. In «Progetti» e nel riquadro della pagina iniziale del portale i progetti «Chiuso» vengono dopo quelli
+  attivi e sospesi. Restano visibili: l'assistenza su un progetto può continuare dopo la consegna.
+
 - **Ricerca di Ada per periodo, cliente e cartella** — Assistente AI 1.75.0, migrazione
   `ai.0049_frammento_campi_strutturati`. `modulo aggiorna --tutti`, poi ricaricare gunicorn. I filtri valgono dopo il
   primo giro dell'indicizzazione programmata (o subito con `python manage.py ai_indicizza`), che compila data, cliente
