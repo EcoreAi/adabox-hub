@@ -76,7 +76,8 @@ class ModelView:
     chatter = False               # pannello messaggi/note/allegati/attività nel dettaglio
     tracked_fields = ()           # campi le cui modifiche finiscono nel chatter
     actions = ()                  # nomi di metodi (self, request, queryset) -> str|None
-    buttons = ()                  # nomi di metodi (self, request, obj) -> HttpResponse|str|None
+    buttons = ()                  # nomi di metodi (self, request, obj) -> HttpResponse|str|None; se non riesce:
+                                  # raise core.viste.azioni.NonRiuscito(motivo) o ValidationError
     per_assistente = True         # False: la vista non compare tra quelle che l'assistente legge
     # viste ("app.slug") che questa sostituisce per l'assistente, es. ["vendite.ordini"] per una vista che estende gli
     # ordini: quando questa è attiva e accessibile, quelle spariscono dall'elenco di Ada (pagine e API restano)
@@ -236,6 +237,13 @@ class ModelView:
 
     def has_delete_permission(self, request, obj=None):
         return self._perm(request, "delete")
+
+    def motivo_non_eliminabile(self, request, obj):
+        """Perché questo record non si elimina adesso, anche se il ruolo lo permetterebbe: una frase intera, che dica
+        anche che cosa fare (es. «Questo caso è in 2 collaudi: per non usarlo più togli la spunta ad «Attivo».»), o
+        None. La leggono la pagina di eliminazione (che la mostra al posto della conferma), la API (409) e Ada (kernel
+        1.27). Per i record che non si eliminano mai, o per un ruolo, resta has_delete_permission."""
+        return None
 
     def permesso_metodo(self, request, metodo):
         """Permesso di un'azione o di un bottone: attributo `permission` del metodo ('change' di default,

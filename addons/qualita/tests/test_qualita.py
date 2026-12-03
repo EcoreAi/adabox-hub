@@ -3,7 +3,6 @@ from pathlib import Path
 import pytest
 from django.apps import apps
 from django.contrib.auth.models import Group, User
-from django.core.exceptions import PermissionDenied
 from django.core.management import call_command
 
 import progetti
@@ -122,11 +121,17 @@ def test_caso_usato_in_un_collaudo_non_si_elimina(client, scena):
     login = scena["login"]
     html = client.get(f"/qualita/casi/{login.pk}/").content.decode()
     assert "Questo caso non si elimina: è in 1 collaudo" in html and "togli la spunta ad «Attivo»" in html
-    assert f"/qualita/casi/{login.pk}/elimina/" not in html
-    assert client.get(f"/qualita/casi/{login.pk}/elimina/").status_code == 403
-    assert client.post(f"/qualita/casi/{login.pk}/elimina/").status_code == 403
+    motivo = ("Questo caso non si elimina: è in 1 collaudo, e i suoi esiti se ne andrebbero con lui. Per non usarlo nei "
+              "collaudi nuovi, con «Modifica» togli la spunta ad «Attivo».")
+    # «Elimina» c'è e dice perché non si può (prima: permesso negato, senza motivo, anche dalla API e da Ada)
+    finestra = client.get(f"/qualita/casi/{login.pk}/elimina/", HTTP_HX_REQUEST="true").content.decode()
+    assert motivo in finestra and "hx-post" not in finestra
+    r = client.post(f"/qualita/casi/{login.pk}/elimina/", follow=True)
+    assert r.redirect_chain == [(f"/qualita/casi/{login.pk}/", 302)]
+    assert [(m.level_tag, str(m)) for m in r.context["messages"]] == [("error", motivo)]
     _, token = TokenApi.genera(root, "t")
-    assert client.delete(f"/api/v1/qualita/casi/{login.pk}/", HTTP_AUTHORIZATION=f"Bearer {token}").status_code == 403
+    r = client.delete(f"/api/v1/qualita/casi/{login.pk}/", HTTP_AUTHORIZATION=f"Bearer {token}")
+    assert r.status_code == 409 and r.json() == {"detail": motivo}
     with pytest.raises(RestrictedError):                       # anche fuori dalle pagine: il database lo impedisce
         login.delete()
     assert CasoTest.objects.filter(pk=login.pk).exists() and c.esito() == "superato" and c.riepilogo()["totale"] == 2
@@ -143,9 +148,9 @@ def test_ada_non_elimina_un_caso_usato(scena):
     _collaudo_con_esiti(scena)
     contesto = strumenti.Contesto(utente=User.objects.create_superuser("root", "r@example.com", "x"),
                                   azienda=scena["azienda"])
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(strumenti.ErroreStrumento, match="togli la spunta ad «Attivo»"):
         scritture.anteprima_elimina(contesto, "qualita.casi", scena["login"].pk)
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(strumenti.ErroreStrumento, match="è in 1 collaudo"):
         scritture.elimina_record(contesto, "qualita.casi", scena["login"].pk)
     assert CasoTest.objects.filter(pk=scena["login"].pk).exists()
     assert "si toglie «attivo»" in registry.per_modello(CasoTest).ai_descrizione

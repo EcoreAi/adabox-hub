@@ -5,6 +5,30 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-03
 
+- **Pulsanti che non riescono, «Rifiuta» con il motivo, perché un record non si elimina** — kernel 1.27.0; Acquisti
+  1.6.4, Assistente AI 1.73.3, Cassa 1.0.6, Contratti ricorrenti 1.0.7, Fatturazione 1.7.5, Finanziamenti 1.0.6, Note
+  spese 1.2.2, Personale 1.7.2, Prodotti 1.7.2, Qualità 1.1.2, SDI 1.5.8, Vendite 1.11.4. Nessuna migrazione;
+  `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano kernel e template). Chi usa l'API per premere i
+  pulsanti controlli come tratta le risposte 400 e 409 (sotto).
+  - **Un pulsante che non riesce lo dice in rosso**: per esempio «Invia per email» di una fattura, di un preventivo
+    o di un ordine d'acquisto quando manca l'indirizzo, «Conferma l'ordine» oltre il fido, «Registra» di una fattura
+    passiva che non torna con l'ordine. Prima il motivo compariva in verde, come se fosse andata; ora è un messaggio
+    rosso e si torna alla scheda, senza che l'operazione sia fatta. Vale per i pulsanti di Acquisti, Cassa, Contratti
+    ricorrenti, Fatturazione, Finanziamenti, Prodotti, SDI e Vendite. «Emetti» e «Fattura elettronica (XML)» della
+    Fatturazione, Note spese e Personale davano già il messaggio rosso: per loro cambiano l'API e Ada.
+  - **API**: un pulsante che non riesce risponde 400 con il motivo in `detail` (prima 200 con il motivo in `esito`,
+    oppure 302 verso la scheda, come se fosse andata). Eliminare un record che altri dati usano risponde 409 con il
+    motivo (prima 500).
+  - **Ada**: una proposta su un pulsante che non riesce risulta «Non riuscita» con il motivo (prima «Eseguita», con
+    la nota «Tramite l'assistente AI» nei messaggi del record).
+  - **«Rifiuta» con il motivo** (Personale, richieste di assenza; Note spese): il pulsante apre una finestra con
+    «Motivo del rifiuto (facoltativo)». Il motivo va nella «Nota» della richiesta o in «Nota di chi ha deciso» della
+    nota spese, e nel messaggio ai follower. Prima dalla scheda il motivo restava sempre vuoto. Si può dare anche
+    dall'API e chiedendolo ad Ada.
+  - **Casi di test usati in un collaudo** (Qualità): nella scheda torna «Elimina», che invece della conferma spiega
+    «Questo caso non si elimina: è in … collaudi …» e suggerisce di togliere la spunta ad «Attivo». Ada e l'API
+    ricevono lo stesso motivo (l'API con 409) invece di un permesso negato. Il caso resta, come prima.
+
 - **Helpdesk e Assistenza clienti: avvisi, valutazioni, guida online, prima risposta, festività e widget** — Helpdesk
   1.3.0 (migrazione `helpdesk.0004_ticket_avviso_sla_scaduto`), Assistenza clienti 1.3.3, Commesse 1.1.9,
   Automazioni 1.1.1. `modulo aggiorna --tutti` (applica la migrazione), poi ricaricare gunicorn (cambiano viste e

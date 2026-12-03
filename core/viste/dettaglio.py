@@ -6,6 +6,7 @@ from core import proprieta as proprieta_srv
 from core import registro
 from core.registry import hooks
 
+from .azioni import chiede_testo
 from .chatter import contesto_chatter
 from .lista import VistaBase, urls_di
 
@@ -48,10 +49,12 @@ class DettaglioView(VistaBase):
             sezioni.append((titolo, [r for r in righe_dati if r]))
         if proprieta and not collocate:
             sezioni.append(("Altre informazioni", [[p] for p in proprieta]))
+        bottoni = vista.get_buttons(request, obj)
         return render(request, vista.template_dettaglio, {
             "vista": vista, "urls": urls_di(vista), "obj": obj, "sezioni": sezioni,
             "bottoni": [(nome, etichetta, vista.url("bottone", pk=obj.pk, nome=nome))
-                        for nome, etichetta in vista.get_buttons(request, obj)],
+                        for nome, etichetta in bottoni],
+            "bottoni_con_testo": {nome for nome, _ in bottoni if chiede_testo(getattr(vista, nome))},   # finestra prima
             "puo_modificare": vista.has_change_permission(request, obj),
             "puo_eliminare": vista.has_delete_permission(request, obj),
             "url_modifica": vista.url("modifica", pk=obj.pk), "url_elimina": vista.url("elimina", pk=obj.pk),

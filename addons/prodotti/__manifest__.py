@@ -1,11 +1,11 @@
 {
     "name": "Prodotti",
     "summary": "Catalogo di beni e servizi con immagini, varianti, prezzi, costi, IVA, listini, confezioni e kit",
-    "version": "1.7.1",
+    "version": "1.7.2",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Vendite",
     "depends": ["fiscale", "contatti"],
-    "min_core": "1.0",
+    "min_core": "1.27",
     "application": True,
     "icon": "prodotti/icon.svg",
     "dashboard": "prodotti.dashboard.kpi",

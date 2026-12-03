@@ -41,6 +41,11 @@ Con una `ModelView` non serve altro: Ada elenca, cerca, legge e aggrega i dati, 
 - **`ai_descrizione` è da scrivere davvero.** Di ogni vista Ada riceve solo il nome e questa frase, e con molti moduli installati sceglie da lì. Nella prova su un'istanza con 93 viste, «quante bolle abbiamo?» finiva sui ricevimenti di Magazzino finché la vista non ha detto di contenere le bolle. Esempio: `ai_descrizione = "Le bolle di accompagnamento lette con l'OCR: numero, fornitore, data, totale. Gli utenti dicono bolla o DDT."`
 - `list_display` e `search_fields` decidono cosa trova.
 - I bottoni sono azioni per Ada: `ai = False` li nasconde (download, stampe), `rischio = "irreversibile"` li segnala.
+  Un bottone che non può fare l'operazione solleva `core.viste.azioni.NonRiuscito("motivo")` o lascia passare il
+  `ValidationError`: la proposta di Ada risulta «Non riuscita» (e la API dà 400), mentre un motivo restituito come
+  testo passerebbe per «Fatto». Con `chiede_testo = "Motivo del rifiuto (facoltativo)"` Ada passa il testo nel
+  parametro `testo`, e la vista lo legge con `core.viste.azioni.testo(request)`. Per un record che non si elimina
+  adesso, `motivo_non_eliminabile(request, obj)` dà ad Ada il motivo da riferire.
 - **Una vista che ne estende un'altra** (un'offerta che è un ordine di Vendite con dati in più) lo dichiara con
   `ai_al_posto_di = ["vendite.ordini"]`: quando la tua vista è attiva e l'utente la vede, Ada non vede più gli ordini e
   i link dei record aprono le tue pagine. Pagine, ricerca e API degli ordini non cambiano; per chi non vede la tua

@@ -89,7 +89,7 @@ Un'app minima non scrive né viste né template: bastano modello, `ModelView` e 
        form_layout = [("Generale", ["titolo", ("scadenza", "stato")])]   # tupla = campi affiancati
        company_field = "azienda"          # filtro e assegnazione automatica dell'azienda corrente
        actions = ["archivia"]             # metodi (self, request, queryset) -> messaggio
-       buttons = ["segna_fatta"]          # metodi (self, request, obj) -> messaggio o HttpResponse
+       buttons = ["segna_fatta"]          # metodi (self, request, obj) -> messaggio o HttpResponse; NonRiuscito
        api = True                         # /api/v1/<slug>/<vista>/
 
        def col_stato(self, obj): ...      # resa personalizzata di una colonna
@@ -100,7 +100,20 @@ Un'app minima non scrive né viste né template: bastano modello, `ModelView` e 
    Il kernel genera sotto `/<slug>/` lista (ricerca, filtri, ordinamento, paginazione con
    HTMX), nuovo, dettaglio, modifica, elimina (modale), azioni e bottoni, con nomi URL
    `<slug>:<vista>_lista|_nuovo|_dettaglio|_modifica|_elimina|_azione|_bottone` e i permessi
-   Django del modello. Pagine proprie: `urls.py` del modulo (montato sotto lo stesso prefisso)
+   Django del modello.
+   Un bottone (o un'azione) che non può fare l'operazione solleva `core.viste.azioni.NonRiuscito("motivo")` oppure
+   lascia passare il `ValidationError` dei servizi, prima di scrivere o dentro una transazione sua (il kernel non ne
+   apre una: il bottone può chiamare la rete): la pagina mostra il motivo in rosso e torna alla scheda, la API
+   risponde 400 con il motivo e Ada riceve un errore (la proposta è «Non riuscita»). Un motivo restituito come testo
+   comparirebbe come messaggio di successo, in verde. Con
+   `metodo.chiede_testo = "Motivo del rifiuto (facoltativo)"` il bottone, prima di partire, apre una finestra con un
+   campo di testo facoltativo; la vista lo legge con `core.viste.azioni.testo(request)`, che vale anche per la API
+   (`{"testo": "..."}`) e per Ada (parametro `testo` di `esegui_bottone`). Un record che il ruolo potrebbe eliminare ma
+   che adesso non si elimina (è usato altrove) lo dice `motivo_non_eliminabile(request, obj)` della vista: una frase
+   con il motivo e che cosa fare, che «Elimina» mostra al posto della conferma, la API dà con 409 e Ada come errore. I
+   riferimenti PROTECT e RESTRICT del database danno «altri dati vi fanno riferimento», anche dalla API (409, kernel
+   1.27).
+   Pagine proprie: `urls.py` del modulo (montato sotto lo stesso prefisso)
    e template che estendono `core/base_app.html`. Dal kernel 1.2 `urls.py` può dichiarare anche
    `urlpatterns_radice`: indirizzi fuori dal prefisso, per i casi in cui il percorso lo fissa uno
    standard (`/.well-known/…`). Stanno alla radice senza namespace: nomi unici, e la vista controlla
@@ -449,7 +462,8 @@ completate.
     `cerca_record`, `leggi_record`, `aggrega_record`. Usano le `ModelView` con l'utente e l'azienda di chi chiede,
     comprese le personalizzazioni di Studio; i campi sensibili (password, chiavi, token, segreti) sono esclusi;
   - scritture: `crea_record` (anche con le righe del documento), `modifica_record`, `elimina_record`,
-    `esegui_bottone`, `esegui_azione`, `pianifica_attivita`. Non eseguono nulla: preparano una **proposta**
+    `esegui_bottone` (con `testo` per i bottoni che lo chiedono, es. il motivo di un rifiuto), `esegui_azione`,
+    `pianifica_attivita`. Non eseguono nulla: preparano una **proposta**
     validata con lo stesso form del browser, mostrata sotto la risposta con «Conferma» / «Annulla». Alla conferma
     si esegue l'operazione salvata, con i permessi ricontrollati; si rifiuta se è passato più di un giorno o se
     il record è cambiato nel frattempo. Le irreversibili chiedono anche una spunta. L'esito finisce nel chatter
@@ -459,6 +473,9 @@ completate.
   - un bottone che non fa l'operazione ma porta alla pagina dove si completa (il rimborso con la banca o la cassa)
     restituisce `core.viste.azioni.da_completare(testo, "app:pagina", pk=...)`: il browser ci va, Ada e la API (409)
     rispondono che non è fatto, con `testo` e l'indirizzo, invece di «Fatto» (kernel 1.23.3);
+  - un bottone o un'azione che non riesce (`NonRiuscito` o `ValidationError`) dà un errore dello strumento: la
+    proposta è «Non riuscita» con il motivo, niente resta scritto e nel chatter non compare la nota dell'assistente.
+    `elimina_record` dà il motivo di `motivo_non_eliminabile` invece di proporre l'eliminazione (kernel 1.27);
   - `grafico` (barre, linee, torta) e `tabella`: il modello scrive solo la specifica, i dati li calcola il
     database e il disegno lo fa il kernel in SVG. Si salvano con la stella, si riaprono con i dati di oggi in
     `/ai/artifact/<id>/` e si esportano in CSV;
@@ -846,7 +863,10 @@ sessione (stesso dominio, con CSRF) o `Authorization: Bearer <token>`; i token s
 profilo e si vedono in chiaro una volta sola. Per ogni `ModelView` con `api = True`:
 `GET` lista (`q`, `f_<campo>`, `o`, `p`, `per_page` fino a 200), `POST`, `GET/PATCH/DELETE
 /<pk>/`, con gli stessi permessi e filtri della vista; errori di validazione come `422
-{"errori": {...}}`. Fissi: `GET /api/v1/me/`, `GET /api/v1/moduli/` (superuser).
+{"errori": {...}}`. I bottoni della scheda sono `POST /<pk>/azioni/<nome>/` (corpo facoltativo `{"testo": "..."}` per
+quelli che chiedono un testo): 200 con `esito` e `dati`, 400 `{"detail": motivo}` se non riesce, 409
+se l'operazione si completa in una pagina. `DELETE` risponde 409 `{"detail": motivo}` per un record che non si elimina.
+Fissi: `GET /api/v1/me/`, `GET /api/v1/moduli/` (superuser).
 
 ## Backup e ripristino
 

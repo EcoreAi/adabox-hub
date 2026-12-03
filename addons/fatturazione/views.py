@@ -1,12 +1,11 @@
 from django.contrib import messages
-from django.core.exceptions import ValidationError
 from django.db.models import Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import redirect
 
 from core import chatter, lavori
 from core import azienda as azienda_corrente
-from core.viste import Inline, ModelView, register, schede
+from core.viste import Inline, ModelView, azioni, register, schede
 
 from . import fatturapa, operazioni
 from .models import CassaPrevidenziale, CreditoCliente, DatiFiscali, DichiarazioneIntento, PosizioneFiscale, RegolaPosizione, Fattura, Incasso, RigaFattura, RiferimentoDDT, Ritenuta, Scadenza
@@ -119,26 +118,19 @@ class FatturaView(ModelView):
             ammessi.discard("nota_di_credito")
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in ammessi]
 
+    # Quando l'operazione non si può fare, il ValidationError di `operazioni` (o un NonRiuscito) arriva come errore:
+    # in rosso nella pagina, 400 dalla API, errore dello strumento per Ada.
+
     def emetti(self, request, obj):
         vecchi = chatter.valori(obj, self.tracked_fields)
-        try:
-            operazioni.emetti(obj)
-        except ValidationError as e:
-            for m in e.messages:
-                messages.error(request, m)
-            return redirect(self.url("dettaglio", pk=obj.pk))
+        operazioni.emetti(obj)
         chatter.traccia(obj, vecchi, request.user)
         return f"{obj} emessa."
     emetti.short_description = "Emetti"
     emetti.rischio = "irreversibile"
 
     def xml(self, request, obj):
-        try:
-            nome, contenuto = fatturapa.genera(obj)
-        except ValidationError as e:
-            for m in e.messages:
-                messages.error(request, m)
-            return redirect(self.url("dettaglio", pk=obj.pk))
+        nome, contenuto = fatturapa.genera(obj)
         risposta = HttpResponse(contenuto, content_type="application/xml")
         risposta["Content-Disposition"] = f'attachment; filename="{nome}"'
         return risposta
@@ -148,17 +140,14 @@ class FatturaView(ModelView):
 
     def invia(self, request, obj):
         if not obj.cliente.email:
-            return f"Il cliente {obj.cliente} non ha un indirizzo email."
+            raise azioni.NonRiuscito(f"Il cliente {obj.cliente} non ha un indirizzo email.")
         lavori.accoda("fatturazione.lavori.invia", fattura_id=obj.pk, utente_id=request.user.pk)
         return f"{obj} inviata a {obj.cliente.email}."
     invia.short_description = "Invia per email"
     invia.rischio = "irreversibile"
 
     def nota_di_credito(self, request, obj):
-        try:
-            nota = operazioni.nota_di_credito(obj)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        nota = operazioni.nota_di_credito(obj)
         messages.success(request, f"Nota di credito in bozza per {obj}: correggi le righe ed emettila.")
         return redirect(self.url("dettaglio", pk=nota.pk))
     nota_di_credito.short_description = "Nota di credito"
@@ -166,7 +155,7 @@ class FatturaView(ModelView):
 
     def annulla(self, request, obj):
         if obj.stato != Fattura.BOZZA:
-            return "Si annulla solo una bozza: una fattura emessa si storna con una nota di credito."
+            raise azioni.NonRiuscito("Si annulla solo una bozza: una fattura emessa si storna con una nota di credito.")
         vecchi = chatter.valori(obj, self.tracked_fields)
         obj.stato = Fattura.ANNULLATA
         obj.save(update_fields=["stato"])
@@ -221,7 +210,7 @@ class ScadenzaView(ModelView):
 
     def incassa(self, request, obj):
         if obj.pagata:
-            return "Scadenza già incassata."
+            raise azioni.NonRiuscito("Scadenza già incassata.")
         residuo = obj.residuo
         operazioni.incassa(obj)
         return f"Incassati {euro(residuo)} di {obj.fattura}."

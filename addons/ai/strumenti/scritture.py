@@ -19,6 +19,8 @@ from django.forms.models import model_to_dict
 from django.http import HttpResponse
 from django.utils import timezone
 
+from core.viste import azioni
+
 from . import richiesta
 from .registro import ErroreStrumento, Strumento, registra
 from .viste import VISTA, _ammesso, _decodifica, _url, campi_leggibili, oggetto, valore, vista_per
@@ -252,6 +254,9 @@ def _da_eliminare(contesto, vista, id):
     obj = oggetto(v, request, id)
     if not v.has_delete_permission(request, obj):
         raise PermissionDenied
+    motivo = v.motivo_non_eliminabile(request, obj)          # es. un caso di test usato: si toglie «attivo»
+    if motivo:
+        raise ErroreStrumento(str(motivo))
     return v, obj
 
 
@@ -308,11 +313,25 @@ def _bottone(contesto, vista, id, bottone):
     return v, request, obj, getattr(v, bottone), str(disponibili[bottone])
 
 
-def anteprima_bottone(contesto, vista, id, bottone):
+def _testo_bottone(metodo, bottone, testo):
+    """Il testo per un bottone con `chiede_testo` (es. il motivo del rifiuto); a un bottone che non lo chiede, niente."""
+    if testo in (None, ""):
+        return ""
+    if not isinstance(testo, str):
+        raise ErroreStrumento("«testo» è un testo.")
+    if not azioni.chiede_testo(metodo):
+        raise ErroreStrumento(f"Il bottone «{bottone}» non chiede un testo: toglilo.")
+    return testo.strip()[:azioni.MASSIMO_TESTO]
+
+
+def anteprima_bottone(contesto, vista, id, bottone, testo=""):
     v, _, obj, metodo, etichetta = _bottone(contesto, vista, id, bottone)
+    testo = _testo_bottone(metodo, bottone, testo)
     rischio = getattr(metodo, "rischio", "scrittura")
     a = {"titolo": f"{etichetta}: {v.verbose_name} «{obj}»", "rischio": rischio, "impronta": impronta_record(obj),
          "url": _url(v, obj)}
+    if testo:
+        a["dettagli"] = [{"campo": azioni.chiede_testo(metodo), "dopo": testo}]
     if rischio == "irreversibile":
         a["riepilogo"] = f"«{etichetta}» su {v.verbose_name} «{obj}» non si può annullare."
     return a
@@ -331,9 +350,20 @@ def _esito(risultato, request, url):
     return " ".join(testi) or "Fatto.", url
 
 
-def esegui_bottone(contesto, vista, id, bottone):
+def _esegui(metodo, request, argomento):
+    """Il bottone o l'azione come dalla pagina; se non riesce, un errore dello strumento con il motivo."""
+    try:
+        return azioni.esegui(metodo, request, argomento)
+    except azioni.NonRiuscito as e:
+        raise ErroreStrumento(f"Non riuscito: {e}") from e
+
+
+def esegui_bottone(contesto, vista, id, bottone, testo=""):
     v, request, obj, metodo, _ = _bottone(contesto, vista, id, bottone)
-    esito, url = _esito(metodo(request, obj), request, _url(v, obj))
+    testo = _testo_bottone(metodo, bottone, testo)
+    if azioni.chiede_testo(metodo):
+        request = azioni.con_testo(request, testo)
+    esito, url = _esito(_esegui(metodo, request, obj), request, _url(v, obj))
     obj.refresh_from_db()
     return {"esito": esito, "url": url, "record": obj}
 
@@ -375,7 +405,7 @@ def anteprima_azione(contesto, vista, azione, ids):
 
 def esegui_azione(contesto, vista, azione, ids):
     v, request, qs, _, metodo, _ = _azione(contesto, vista, azione, ids)
-    esito, url = _esito(metodo(request, qs), request, _url_lista(v))
+    esito, url = _esito(_esegui(metodo, request, qs), request, _url_lista(v))
     return {"esito": esito, "url": url}
 
 
@@ -446,9 +476,12 @@ registra(Strumento(
     elimina_record, rischio="irreversibile", concorrente=False, anteprima=anteprima_elimina))
 registra(Strumento(
     "esegui_bottone", "Preme un bottone del record (es. conferma, invia, segna fatta): i bottoni disponibili sono in "
-                      "leggi_record." + DOPO,
+                      "leggi_record. Un bottone con «chiede_testo» (es. il motivo di un rifiuto) prende quel testo in "
+                      "«testo», facoltativo: mettilo se l'utente l'ha detto." + DOPO,
     {"type": "object", "properties": {"vista": VISTA, "id": ID, "bottone": {"type": "string",
-                                                                           "description": "nome del bottone"}},
+                                                                           "description": "nome del bottone"},
+                                      "testo": {"type": "string",
+                                                "description": "solo per i bottoni con chiede_testo: il testo chiesto"}},
      "required": ["vista", "id", "bottone"]}, esegui_bottone, rischio="scrittura", concorrente=False,
     anteprima=anteprima_bottone))
 registra(Strumento(

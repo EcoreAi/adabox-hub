@@ -107,9 +107,10 @@ Le note che aspettano te le trovi nella [Dashboard](url:core:dashboard) («note 
 
 1. Apri la nota e controlla le spese. Nella sezione «Ricevute» un clic sul nome di una spesa apre la sua ricevuta.
 2. Premi «Approva»: la nota diventa «Approvata, da rimborsare» e nei messaggi compare «Nota spese approvata: sarà
-   rimborsata.». Oppure premi «Rifiuta»: la nota diventa «Rifiutata».
-3. «Rifiuta» non chiede il motivo: scrivilo tu come «Messaggio» in «Messaggi e attività», così arriva per email a chi
-   ha scritto la nota.
+   rimborsata.». Oppure premi «Rifiuta»: si apre una finestra dove puoi scrivere il motivo in
+   «Motivo del rifiuto (facoltativo)»; poi premi di nuovo «Rifiuta» e la nota diventa «Rifiutata».
+3. Il motivo va nei messaggi dopo «Nota spese rifiutata.», così arriva per email a chi ha scritto la nota, e resta
+   sulla nota come «Nota di chi ha deciso» finché la nota non torna in bozza.
 
 Approva il responsabile del dipendente (quello della sua scheda o, se manca, quello del suo reparto), se ha almeno il
 livello «Lavoro» delle Note spese, e chi ha il livello «Responsabile». Con «Sola lettura» il responsabile vede le note
@@ -212,9 +213,11 @@ di oggi e un pranzo da 28 €»: Ada la prepara e la salva solo quando confermi.
 allegano: aggiungile con «Modifica» prima di inviare la nota.
 
 Ada può anche premere per te i pulsanti della nota che puoi usare («Invia per l'approvazione», «Approva», «Rifiuta»,
-«Riporta in bozza», «Segna rimborsata»), sempre dopo la tua conferma. Quando per te «Segna rimborsata» apre la pagina
-«Rimborso di …» (per scegliere il movimento della banca o la cassa), Ada non rimborsa e lo dice: la proposta risulta
-«Non riuscita», la nota resta «Approvata, da rimborsare» e la finisci tu da quella pagina.
+«Riporta in bozza», «Segna rimborsata»), sempre dopo la tua conferma; a «Rifiuta» dà il motivo, se glielo dici. Se il
+pulsante non riesce (per esempio una nota senza spese da inviare), la proposta risulta «Non riuscita», con il motivo.
+Quando per te «Segna rimborsata» apre la pagina «Rimborso di …» (per scegliere il movimento della banca o la cassa),
+Ada non rimborsa e lo dice: la proposta risulta «Non riuscita», la nota resta «Approvata, da rimborsare» e la finisci
+tu da quella pagina.
 
 ## Per chi amministra {permesso: spese.change_categoriaspesa}
 

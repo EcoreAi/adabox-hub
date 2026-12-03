@@ -32,10 +32,15 @@ class CasoTestView(DelProgettoVisibile):
     ai_descrizione = ("I casi di test dei collaudi: titolo, area, passi, risultato atteso, priorità, attivo. Un caso già "
                       "usato in un collaudo non si elimina: per non usarlo nei collaudi nuovi si toglie «attivo».")
 
-    def has_delete_permission(self, request, obj=None):
-        """Un caso già in un collaudo non si elimina: i suoi esiti se ne andrebbero, anche dai collaudi conclusi. Lo
-        dice l'avviso nella scheda (qualita/_caso_non_si_elimina.html): si toglie «attivo»."""
-        return super().has_delete_permission(request, obj) and (obj is None or not obj.esecuzioni.exists())
+    def motivo_non_eliminabile(self, request, obj):
+        """Un caso già in un collaudo non si elimina: i suoi esiti se ne andrebbero, anche dai collaudi conclusi (e il
+        database lo impedisce, RESTRICT). Il motivo lo leggono la pagina «Elimina», la API e Ada; lo dice anche
+        l'avviso nella scheda (qualita/_caso_non_si_elimina.html)."""
+        n = obj.collaudi_usati()
+        if not n:
+            return None
+        return (f"Questo caso non si elimina: è in {n} collaud{'o' if n == 1 else 'i'}, e i suoi esiti se ne andrebbero "
+                "con lui. Per non usarlo nei collaudi nuovi, con «Modifica» togli la spunta ad «Attivo».")
 
 
 @register

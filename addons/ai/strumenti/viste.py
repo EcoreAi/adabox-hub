@@ -61,6 +61,15 @@ def vista_per(contesto, nome):
     return vista
 
 
+def _bottone(vista, nome, etichetta, **altro):
+    """Un bottone per Ada: nome, etichetta e, se chiede un testo prima di partire, che cosa chiede."""
+    from core.viste.azioni import chiede_testo
+    voce = {"nome": nome, "etichetta": str(etichetta), **altro}
+    if chiede := chiede_testo(getattr(vista, nome)):
+        voce["chiede_testo"] = chiede
+    return voce
+
+
 def _ammesso(metodo):
     """I bottoni e le azioni con `ai = False` (download, stampe...) non li vede l'assistente."""
     return getattr(metodo, "ai", True) is not False
@@ -188,8 +197,7 @@ def descrivi(vista, request):
         "campi_sommabili": list(vista.list_sum),
         "permessi": {"crea": vista.has_add_permission(request), "modifica": vista.has_change_permission(request),
                      "elimina": vista.has_delete_permission(request)},
-        "bottoni_del_record": [{"nome": n, "etichetta": str(e),
-                                "rischio": getattr(getattr(vista, n), "rischio", "scrittura")}
+        "bottoni_del_record": [_bottone(vista, n, e, rischio=getattr(getattr(vista, n), "rischio", "scrittura"))
                                for n, e in ((n, vista.etichetta_metodo(n)) for n in vista.buttons)
                                if vista.permesso_metodo(request, getattr(vista, n)) and _ammesso(getattr(vista, n))],
         "azioni_su_piu_record": [{"nome": n, "etichetta": str(e)} for n, e in vista.get_actions(request)
@@ -255,7 +263,7 @@ def leggi_record(contesto, vista, id):
     if totali := v.totali(obj):
         risultato["totali"] = {str(e): str(val) for e, val in totali}
     if bottoni := [(n, e) for n, e in v.get_buttons(request, obj) if _ammesso(getattr(v, n))]:
-        risultato["bottoni_disponibili"] = [{"nome": n, "etichetta": str(e)} for n, e in bottoni]
+        risultato["bottoni_disponibili"] = [_bottone(v, n, e) for n, e in bottoni]
     return risultato
 
 

@@ -1,5 +1,12 @@
 <div class="ui-modal" role="dialog" aria-modal="true" aria-labelledby="modale-titolo">
   <div class="ui-modal-box">
+    {% if motivo %}
+    <h2 id="modale-titolo">«{{ obj }}» non si elimina</h2>
+    <p>{{ motivo }}</p>
+    <div class="ui-modal-actions">
+      <a class="ui-btn ui-btn-ghost" href="{{ url_annulla }}" onclick="if (this.closest('#modale')) { this.closest('.ui-modal').remove(); return false; }">Chiudi</a>
+    </div>
+    {% else %}
     <h2 id="modale-titolo">Eliminare «{{ obj }}»?</h2>
     <p>L'operazione non si può annullare.</p>
     <form method="post" action="{{ url_elimina }}" hx-post="{{ url_elimina }}" class="ui-modal-actions">
@@ -7,5 +14,6 @@
       <a class="ui-btn ui-btn-ghost" href="{{ url_annulla }}" onclick="if (this.closest('#modale')) { this.closest('.ui-modal').remove(); return false; }">Annulla</a>
       <button type="submit" class="ui-btn ui-btn-danger"><svg><use href="#icon-trash"/></svg> Elimina</button>
     </form>
+    {% endif %}
   </div>
 </div>

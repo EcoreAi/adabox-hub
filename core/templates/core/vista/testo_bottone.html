@@ -1,0 +1,10 @@
+{% extends 'core/base_app.html' %}
+{% block title %}{{ etichetta }} · {{ obj }} · {{ theme.brand }}{% endblock %}
+{% block app_content %}
+<div class="ui-pagehead"><div><h1>{{ etichetta }}: «{{ obj }}»</h1><div class="sub"><a class="ui-link" href="{{ urls.lista }}">{{ vista.verbose_name_plural|capfirst }}</a></div></div></div>
+<div class="ui-card is-revealed" style="max-width:560px;">
+  <div class="ui-card-body">
+    {% include "core/vista/_form_testo_bottone.html" %}
+  </div>
+</div>
+{% endblock %}

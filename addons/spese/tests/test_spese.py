@@ -98,7 +98,7 @@ def test_flusso_completo(client, scena):
     assert client.get(f"/spese/note/{nota.pk}/modifica/").status_code == 403
     assert client.post(f"/spese/note/{nota.pk}/bottone/approva/").status_code == 403    # non si approva da sé
     client.force_login(scena["capo_u"])
-    client.post(f"/spese/note/{nota.pk}/bottone/rifiuta/", {"nota": "Manca il motivo della trasferta"})
+    client.post(f"/spese/note/{nota.pk}/bottone/rifiuta/", {"testo": "Manca il motivo della trasferta"})
     nota.refresh_from_db()
     assert nota.stato == "rifiutata" and "motivo" in nota.nota_decisione
     client.force_login(scena["mario_u"])

@@ -4,12 +4,14 @@ import json
 import re
 
 from django.conf import settings
+from django.db.models import ProtectedError, RestrictedError
 from django.forms.models import model_to_dict
 from django.http.response import HttpResponseBase
 from ninja import Router
 from ninja.errors import HttpError
 
-from core.viste import filtri, registry
+from core.viste import azioni, filtri, registry
+from core.viste.elimina import riferito
 
 from . import api
 from .auth import azienda_per, controlla_token
@@ -144,6 +146,15 @@ def _router_per(vista):
                 "responses": {201: {"description": "Creato", **_json(record)}, 422: {"description": "Dati non validi", **errori}}}
     doc_modifica = {"requestBody": {"required": True, **_json({**corpo, "required": []})},
                     "responses": {200: {"description": "Modificato", **_json(record)}, 422: {"description": "Dati non validi", **errori}}}
+    motivo = _json({"type": "object", "properties": {"detail": {"type": "string"}}})
+    doc_azione = {"requestBody": {"required": False, **_json({"type": "object", "properties": {"testo": {
+                      "type": "string", "description": "il testo che il bottone chiede, se lo chiede (es. il motivo del rifiuto)"}}})},
+                  "responses": {200: {"description": "Fatto", **_json({"type": "object", "properties": {
+                      "esito": {"type": "string"}, "dati": record}})},
+                      400: {"description": "Non riuscito: il motivo in «detail»", **motivo},
+                      409: {"description": "Si completa in una pagina: il testo e l'indirizzo in «detail»", **motivo}}}
+    doc_elimina = {"responses": {204: {"description": "Eliminato"},
+                                 409: {"description": "Non si elimina: il motivo in «detail»", **motivo}}}
 
     def oggetto(request, pk, permesso, scrittura=True):
         controlla_token(request, vista.modulo, scrittura)
@@ -199,22 +210,41 @@ def _router_per(vista):
             return _errori(request, form)
         return salva(request, form, change=True)
 
-    @router.post("/{int:pk}/azioni/{nome}/", operation_id=f"{op}_azione", summary=f"Bottone su {vista.verbose_name}")
+    @router.post("/{int:pk}/azioni/{nome}/", operation_id=f"{op}_azione", summary=f"Bottone su {vista.verbose_name}",
+                 openapi_extra=doc_azione)
     def azione(request, pk: int, nome: str):
-        """Lo stesso bottone della pagina di dettaglio, con gli stessi permessi e controlli di stato."""
+        """Lo stesso bottone della pagina di dettaglio, con gli stessi permessi e controlli di stato. Se non riesce, 400
+        con il motivo; il testo che alcuni bottoni chiedono (es. il motivo di un rifiuto) va in `{"testo": "..."}`."""
         obj = oggetto(request, pk, vista.has_view_permission)
         if nome not in {n for n, _ in vista.get_buttons(request, obj)}:
             raise HttpError(404, "azione non disponibile")
-        esito = getattr(vista, nome)(request, obj)
+        metodo = getattr(vista, nome)
+        testo = _corpo(request).get("testo") if request.content_type == "application/json" and request.body else None
+        if testo is not None and not isinstance(testo, str):
+            raise HttpError(400, "«testo» è una stringa")
+        if azioni.chiede_testo(metodo):
+            request = azioni.con_testo(request, testo)
+        try:
+            esito = azioni.esegui(metodo, request, obj)
+        except azioni.NonRiuscito as e:
+            raise HttpError(400, str(e))
         if getattr(esito, "da_completare", ""):            # si completa in una pagina: qui non è fatto
             raise HttpError(409, f"{esito.da_completare} La pagina è {esito['Location']}.")
         if isinstance(esito, HttpResponseBase):            # una stampa, un file
             return esito
         return {"esito": str(esito) if esito else "", "dati": serializza(vista, vista.get_object(request, pk), request)}
 
-    @router.delete("/{int:pk}/", operation_id=f"{op}_elimina", summary=f"Elimina {vista.verbose_name}")
+    @router.delete("/{int:pk}/", operation_id=f"{op}_elimina", summary=f"Elimina {vista.verbose_name}",
+                   openapi_extra=doc_elimina)
     def elimina(request, pk: int):
-        oggetto(request, pk, vista.has_delete_permission).delete()
+        obj = oggetto(request, pk, vista.has_delete_permission)
+        motivo = vista.motivo_non_eliminabile(request, obj)
+        if motivo:
+            raise HttpError(409, str(motivo))
+        try:
+            obj.delete()
+        except (ProtectedError, RestrictedError):
+            raise HttpError(409, riferito(obj))
         return api.create_response(request, None, status=204)
 
     return router

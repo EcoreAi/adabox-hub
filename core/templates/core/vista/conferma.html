@@ -1,6 +1,15 @@
 {% extends 'core/base_app.html' %}
 {% block title %}Elimina {{ obj }} · {{ theme.brand }}{% endblock %}
 {% block app_content %}
+{% if motivo %}
+<div class="ui-pagehead"><div><h1>«{{ obj }}» non si elimina</h1><div class="sub"><a class="ui-link" href="{{ urls.lista }}">{{ vista.verbose_name_plural|capfirst }}</a></div></div></div>
+<div class="ui-card is-revealed" style="max-width:560px;">
+  <div class="ui-card-body">
+    <p>{{ motivo }}</p>
+    <div class="ui-modal-actions"><a class="ui-btn ui-btn-ghost" href="{{ url_annulla }}">Torna alla scheda</a></div>
+  </div>
+</div>
+{% else %}
 <div class="ui-pagehead"><div><h1>Eliminare «{{ obj }}»?</h1><div class="sub"><a class="ui-link" href="{{ urls.lista }}">{{ vista.verbose_name_plural|capfirst }}</a></div></div></div>
 <div class="ui-card is-revealed" style="max-width:560px;">
   <div class="ui-card-body">
@@ -12,4 +21,5 @@
     </form>
   </div>
 </div>
+{% endif %}
 {% endblock %}

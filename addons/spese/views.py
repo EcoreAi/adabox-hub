@@ -1,9 +1,7 @@
-from django.contrib import messages
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q, Sum
-from django.shortcuts import redirect
 
-from core.viste import Inline, ModelView, register, schede
+from core.viste import Inline, ModelView, azioni, register, schede
 from personale.models import Dipendente
 
 from . import flusso
@@ -140,32 +138,31 @@ class NotaView(ModelView):
             nomi.add("rimborsa")
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in nomi]
 
-    def _esegui(self, request, obj, funzione, *args):
-        try:
-            funzione(obj, request.user, *args)
-        except ValidationError as e:
-            for m in e.messages:
-                messages.error(request, m)
-            return redirect(self.url("dettaglio", pk=obj.pk))
-        return None
+    # Se il flusso non lo permette (nota senza spese, già decisa...) il suo ValidationError arriva come errore: in
+    # rosso nella pagina, 400 dalla API, errore dello strumento per Ada.
 
     def invia(self, request, obj):
-        return self._esegui(request, obj, flusso.invia) or f"{obj} inviata per l'approvazione."
+        flusso.invia(obj, request.user)
+        return f"{obj} inviata per l'approvazione."
     invia.short_description = "Invia per l'approvazione"
     invia.permission = "add"  # almeno il livello «Lavoro»: «Sola lettura» non ha add
 
     def approva(self, request, obj):
-        return self._esegui(request, obj, flusso.decidi, True) or f"{obj} approvata."
+        flusso.decidi(obj, request.user, True)
+        return f"{obj} approvata."
     approva.short_description = "Approva"
     approva.permission = "add"
 
     def rifiuta(self, request, obj):
-        return self._esegui(request, obj, flusso.decidi, False, request.POST.get("nota", "")) or f"{obj} rifiutata."
+        flusso.decidi(obj, request.user, False, azioni.testo(request))
+        return f"{obj} rifiutata."
     rifiuta.short_description = "Rifiuta"
     rifiuta.permission = "add"
+    rifiuta.chiede_testo = "Motivo del rifiuto (facoltativo)"     # va in «Nota di chi ha deciso» e nei messaggi
 
     def riapri(self, request, obj):
-        return self._esegui(request, obj, flusso.riapri) or "Nota riportata in bozza: correggi e reinvia."
+        flusso.riapri(obj, request.user)
+        return "Nota riportata in bozza: correggi e reinvia."
     riapri.short_description = "Riporta in bozza"
     riapri.permission = "add"
 
@@ -179,7 +176,8 @@ class NotaView(ModelView):
             return da_completare(f"Il rimborso si registra dalla pagina «Rimborso di {obj.numero or obj.titolo}», dove si "
                                  f"sceglie {come} che lo paga: la nota resta «Approvata, da rimborsare».",
                                  "spese:rimborso", pk=obj.pk)
-        return self._esegui(request, obj, flusso.rimborsa) or f"{obj} rimborsata."
+        flusso.rimborsa(obj, request.user)
+        return f"{obj} rimborsata."
     rimborsa.short_description = "Segna rimborsata"
     rimborsa.permission = "view"
 
