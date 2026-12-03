@@ -118,7 +118,10 @@ def _chiude(entrata, uscita):
 def giornata(dipendente, giorno, timbrature=None, assenze=None):
     """{giorno, lavorativo, lavorate, previste, assenza, assente, ore_assenza, differenza, anomalia, timbrature}.
     `timbrature`: in ordine di ora, quelle del giorno e attorno (vedi _timbrature_attorno); `assenze`: quelle approvate
-    del giorno. Un tipo di assenza che è lavoro (smart working) non toglie ore previste e non rende il giorno assente."""
+    del giorno. Lavorativo è un giorno della settimana in cui la persona lavora (scheda), non festivo e non il patrono
+    dell'azienda; le previste sono le ore di una sua giornata. Un tipo di assenza che è lavoro (smart working) non toglie
+    ore previste e non rende il giorno assente; un'assenza a giorni toglie la giornata intera, anche con delle ore
+    scritte."""
     if timbrature is None:
         timbrature = _timbrature_attorno(dipendente, giorno, giorno)
     if assenze is None:
@@ -144,7 +147,7 @@ def giornata(dipendente, giorno, timbrature=None, assenze=None):
             lavorate += _ore(aperta.il, dopo.il)
         elif giorno < timezone.localdate() and not _entro_un_turno(aperta.il, timezone.now()):
             anomalie.append("manca l'uscita")
-    lavorativo = calendario_lavoro.lavorativo(giorno)
+    lavorativo = calendario_lavoro.lavorativo(giorno, dipendente)       # i giorni della persona, festività e patrono
     previste = dipendente.ore_al_giorno if lavorativo else Decimal(0)
     ore_assenza = Decimal(0)
     nomi, assente = [], False
@@ -152,7 +155,7 @@ def giornata(dipendente, giorno, timbrature=None, assenze=None):
         nomi.append(str(a.tipo))
         if not a.tipo.lavoro:
             assente = True
-            ore_assenza += a.ore if a.ore else previste
+            ore_assenza += a.ore if a.tipo.unita == "ore" and a.ore else previste      # a giorni: la giornata intera
     previste_nette = max(previste - ore_assenza, Decimal(0))
     if lavorativo and not del_giorno and not assente and giorno < timezone.localdate():
         anomalie.append("nessuna timbratura")
@@ -191,7 +194,8 @@ def in_forza(azienda, primo, ultimo):
 
 def riepilogo(azienda, anno, numero):
     """[{dipendente, lavorate, previste, differenza, giorni_assenza, anomalie, giorni}] dei dipendenti in forza nel
-    mese (vedi in_forza), anche se oggi la loro scheda non è più attiva."""
+    mese (vedi in_forza), anche se oggi la loro scheda non è più attiva. I giorni di assenza sono i giorni lavorativi
+    della persona coperti da un'assenza che non è lavoro."""
     primo = datetime.date(anno, numero, 1)
     ultimo = (primo + datetime.timedelta(days=32)).replace(day=1) - datetime.timedelta(days=1)
     righe = []
@@ -201,7 +205,7 @@ def riepilogo(azienda, anno, numero):
                       "lavorate": sum((g["lavorate"] for g in giorni), Decimal(0)),
                       "previste": sum((g["previste"] for g in giorni), Decimal(0)),
                       "differenza": sum((g["differenza"] for g in giorni), Decimal(0)),
-                      "giorni_assenza": sum(1 for g in giorni if g["assente"]),
+                      "giorni_assenza": sum(1 for g in giorni if g["assente"] and g["lavorativo"]),
                       "anomalie": sum(1 for g in giorni if g["anomalia"])})
     return righe
 

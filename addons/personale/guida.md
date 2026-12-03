@@ -27,8 +27,9 @@ le presenze del mese, pronte per il consulente del lavoro.
   si vede in tutti e cinque. Ci sono anche quelle rifiutate e annullate: per toglierle usa il filtro «Stato».
 - [Dipendenti](url:personale:dipendenti_lista): le schede delle persone, con «Reparto», «Ruolo», «Responsabile»,
   «Contratto» e «Attivo», e la vista «Kanban» per reparto. Nella scheda ci sono anche il saldo di ferie e permessi
-  dell'anno con le ultime assenze, i contratti (a chi li può vedere) e la sezione «Chiosco» con badge e PIN (a chi
-  può modificare la scheda). Da «Dati» importi le persone da un file: chi ha lo stesso codice fiscale si aggiorna.
+  dell'anno con le ultime assenze (e l'avviso «Ferie non godute da oltre 18 mesi», se ce ne sono), i contratti (a chi
+  li può vedere) e la sezione «Chiosco» con badge e PIN (a chi può modificare la scheda). Da «Dati» importi le
+  persone da un file: chi ha lo stesso codice fiscale si aggiorna.
 - [Contratti](url:personale:contratti_lista): i contratti di lavoro, con «Tipo», «CCNL», «Livello», «Dal», «Al» e
   «Ore settimanali»; la vista «Gantt» li mette in fila nel tempo. Contengono la retribuzione: sono dati riservati.
 - [Documenti dei dipendenti](url:personale:documenti_lista): cedolini, CU e altri documenti caricati per i
@@ -36,8 +37,9 @@ le presenze del mese, pronte per il consulente del lavoro.
 - [Richieste di modifica](url:personale:richieste_lista): le richieste dei dipendenti di correggere i propri dati,
   con «Chiesta il», «Nuova email», «Nuovo telefono» e «Stato»: «In attesa», «Approvata» o «Rifiutata».
 - [Presenze](url:personale:presenze): le presenze del mese. Per ogni dipendente in forza: ore «Lavorate» (dalle
-  timbrature), «Previste», «Differenza», «Giorni di assenza» e «Anomalie». Il nome apre il dettaglio giorno per
-  giorno. «← Mese prima» e «Mese dopo →» cambiano mese; «Excel per il consulente» scarica il file del mese.
+  timbrature), «Previste», «Differenza», «Giorni di assenza» (i suoi giorni lavorativi coperti da un'assenza) e
+  «Anomalie». Il nome apre il dettaglio giorno per giorno. «← Mese prima» e «Mese dopo →» cambiano mese; «Excel per
+  il consulente» scarica il file del mese.
 - [Turni](url:personale:turni): la griglia della settimana, una riga per persona e una colonna per giorno, con le
   assenze approvate e le ore confrontate con quelle del contratto.
 - [Tipi di turno](url:personale:tipi-turno_lista): i turni che si assegnano nella griglia, con «Dalle», «Alle» e
@@ -58,15 +60,19 @@ le presenze del mese, pronte per il consulente del lavoro.
 - [Tipi di assenza](url:personale:tipi_lista): i tipi che si possono chiedere. «Si chiede a» dice se si chiede a
   «Giorni» o a «Ore»; «Saldo» se scala dalle ferie, dai permessi o da nessuno dei due («Non scala»). «È lavoro» vuol
   dire che in quei giorni si lavora (lo Smart working, una trasferta): nelle presenze le ore previste restano e il
-  giorno non è un'assenza; un tipo così non scala dalle ferie né dai permessi. Di partenza ci sono Ferie, Permesso
-  (ROL), Malattia, Congedo parentale, Permesso retribuito e Smart working, l'unico con «È lavoro». Un tipo non «Attivo»
-  non si chiede più. I tipi valgono per tutte le aziende dell'istanza.
+  giorno non è un'assenza; un tipo così non scala dalle ferie né dai permessi. Di partenza, all'installazione, ci sono
+  Ferie, Permesso (ROL), Malattia, Congedo parentale, Permesso retribuito e Smart working, l'unico con «È lavoro»: gli
+  aggiornamenti dell'app non li cambiano più, le tue modifiche restano. Un tipo non «Attivo» non si chiede più. I tipi
+  valgono per tutte le aziende dell'istanza, e lo ricorda anche il form del tipo: cambiarne uno cambia saldi e
+  presenze di tutte.
 
-Tra i numeri della [Dashboard](url:core:dashboard) ci sono gli assenti di oggi, le richieste da approvare dei tuoi
-collaboratori (di tutti, per chi gestisce il personale, senza le tue se qualcun altro può deciderle) e le tue ferie
-residue. [Il mio riepilogo](url:riepilogo:pagina) ti dice nella sezione «Da fare» le richieste da approvare e i
-contratti che finiscono nei prossimi 30 giorni senza un contratto dopo; ti dice anche chi è assente oggi e quali tue
-richieste sono state decise. Con il livello «Sola lettura» non ci sono richieste da approvare: non le puoi decidere.
+Tra i numeri della [Dashboard](url:core:dashboard) ci sono gli assenti di oggi (senza chi è in un tipo che «È lavoro»,
+come lo Smart working), le richieste da approvare dei tuoi collaboratori (di tutti, per chi gestisce il personale, senza
+le tue se qualcun altro può deciderle) e le tue ferie residue. [Il mio riepilogo](url:riepilogo:pagina) ti dice nella
+sezione «Da fare» le richieste da approvare e i contratti che finiscono nei prossimi 30 giorni senza un contratto dopo;
+a chi gestisce il personale anche i «dipendenti con ferie non godute da oltre 18 mesi». Ti dice poi chi è assente oggi,
+anche qui senza lo Smart working, e quali tue richieste sono state decise. Con il livello «Sola lettura» non ci sono
+richieste da approvare: non le puoi decidere.
 
 ## Come si fa
 
@@ -85,11 +91,14 @@ riceve comunque il messaggio). In questi casi seguono la richiesta e ricevono il
 dell'azienda che gestiscono il personale (il permesso «Vede e approva le assenze di tutti»); se nessuno ce l'ha, chi
 ha l'accesso tecnico completo.
 
-Le assenze a giorni contano i giorni lavorativi: da lunedì a venerdì, senza le festività nazionali (Pasqua e
-Pasquetta comprese). Il santo patrono non è escluso. Un periodo senza giorni lavorativi non si chiede, e due assenze a
-giorni non si sovrappongono («C'è già un'assenza in questo periodo.»); un permesso a ore invece può cadere anche in un
-giorno con un'altra assenza. Puoi chiedere anche se il saldo non basta: nei messaggi della richiesta c'è il residuo
-dopo la richiesta e l'avviso «Attenzione: il saldo va in negativo.».
+Le assenze a giorni contano i tuoi giorni lavorativi: i «Giorni lavorati» della tua scheda (di partenza da lunedì a
+venerdì), senza le festività nazionali (Pasqua e Pasquetta comprese) e senza il santo patrono, se l'azienda l'ha
+impostato. Con i giorni lavorati lunedì, mercoledì e venerdì, una settimana di ferie vale 3 giorni. Un periodo senza
+giorni lavorativi non si chiede («Nel periodo non ci sono giorni lavorativi.»), e due assenze a giorni non si
+sovrappongono («C'è già un'assenza in questo periodo.»); un permesso a ore invece può cadere anche in un giorno con
+un'altra assenza. Le «Ore» si scrivono solo per i tipi che si chiedono a ore: con un tipo a giorni AdaBox risponde
+«Questo tipo si chiede a giorni: lascia vuote le ore.». Puoi chiedere anche se il saldo non basta: nei messaggi della
+richiesta c'è il residuo dopo la richiesta e l'avviso «Attenzione: il saldo va in negativo.».
 
 Se il tuo utente non è collegato a una scheda di dipendente, la pagina lo dice: chiedi all'ufficio del personale di
 collegarlo.
@@ -100,15 +109,28 @@ collegarlo.
   dell'anno in cui sei in servizio.
 - **Maturate a oggi**: un dodicesimo delle spettanze per ogni mese, da gennaio (o dal mese dell'assunzione) a quello
   in corso. È solo un'informazione: le residue non ne tengono conto.
-- **Dall'anno prima**: il residuo dell'anno prima, se l'azienda ha acceso il riporto; se no è 0.
+- **Dall'anno prima**: il residuo dell'anno prima, se l'azienda ha acceso il riporto; se no è 0. Nel residuo che
+  passa c'è anche quello degli anni prima ancora, fino all'anno da cui il riporto è acceso.
 - **Godute**: le assenze approvate dell'anno, anche quelle che devono ancora venire. **Da approvare**: quelle in
   attesa.
 - **Residue**: dall'anno prima più spettanti, meno godute e da approvare.
 
 Scalano solo i tipi che scalano dalle ferie o dai permessi. Un permesso a ore che scala dalle ferie vale in giorni le
-sue ore divise per le ore di una giornata (le ore settimanali della scheda divise per 5); un'assenza a giorni che scala
-dai permessi vale i suoi giorni per le ore di una giornata. Un'assenza conta tutta nell'anno in cui comincia, anche se
-finisce in quello dopo.
+sue ore divise per le ore di una giornata (le ore settimanali della scheda divise per il numero dei «Giorni
+lavorati»); un'assenza a giorni che scala dai permessi vale i suoi giorni per le ore di una giornata. Un'assenza a
+cavallo d'anno scala da ogni anno i giorni che vi cadono: con le ferie dal 28 dicembre all'8 gennaio, i giorni di
+dicembre dal saldo del primo anno e quelli di gennaio dal saldo del secondo.
+
+Le ferie maturate in un anno vanno godute entro 18 mesi dalla sua fine, cioè entro il 30 giugno di due anni dopo.
+Con il riporto acceso, nella scheda del dipendente, sotto il saldo, compare «Ferie non godute da oltre 18 mesi» con i
+giorni e l'anno da cui vengono; chi gestisce il personale le trova anche nel suo riepilogo. Le ferie non scadono e
+restano nel residuo: è solo un avviso. Per sapere quali ferie sono rimaste, AdaBox considera godute per prime le più
+vecchie, anche quando le godi dopo il limite; contano le assenze approvate, anche quelle che devono ancora venire.
+
+> **Esempio.** Il riporto è acceso dal 2023 e Marco ha 26 giorni l'anno. Nel 2024 gode 10 giorni, nel 2025 26 e nel
+> 2026, fino a dicembre, 5. Le 26 del 2023 se ne vanno con i 10 giorni del 2024 e 16 del 2025; quelle del 2024 con
+> gli altri 10 del 2025 e i 5 del 2026. A dicembre 2026 restano 11 giorni del 2024, oltre il 30 giugno 2026: nella
+> scheda compare l'avviso. Le ferie del 2025 hanno tempo fino al 30 giugno 2027.
 
 #### Annullare una richiesta
 
@@ -188,9 +210,9 @@ l'esito.
    fiscale», «Email» e «Telefono» e, in «Utente», scegli il suo utente di AdaBox: senza, non può chiedere assenze,
    timbrare dal telefono, vedere il profilo né approvare le richieste degli altri.
 2. In «Lavoro» scegli «Reparto», «Posizione» e «Responsabile» (chi approva le sue richieste) e scrivi «Assunto il».
-   «Ore settimanali», «Ferie annue (giorni)» e «Permessi annui (ore)» decidono saldo e presenze. In «Chiosco» scrivi
-   il «Badge», se usa un badge: è unico in azienda, anche tra le schede non più attive, e non può essere il PIN di un
-   collega. Premi «Salva».
+   «Ore settimanali», «Giorni lavorati» (di partenza da lunedì a venerdì), «Ferie annue (giorni)» e «Permessi annui
+   (ore)» decidono saldo e presenze. In «Chiosco» scrivi il «Badge», se usa un badge: è unico in azienda, anche tra le
+   schede non più attive, e non può essere il PIN di un collega. Premi «Salva».
 3. Nella scheda, alla sezione «Contratti», premi «Nuovo contratto»: «Tipo», «Ore settimanali», «Ferie annue
    (giorni)» e «Permessi annui (ore)» sono già quelli della scheda. Cambia il «Tipo» se serve, scrivi «Dal» e, per un
    tempo determinato, «Al»; poi «CCNL», «Livello», «Mansione», la «Retribuzione lorda annua (€)» e le «Mensilità».
@@ -237,13 +259,18 @@ creata per sbaglio.
 4. Premi «Excel per il consulente»: il file ha una riga per persona e giorno, con ore lavorate, previste, assenza,
    differenza, anomalie e le timbrature.
 
-«Previste» sono le ore settimanali della scheda divise per 5 nei giorni lavorativi, 0 il sabato, la domenica e nelle
-festività, meno le ore di un'assenza approvata: le «Ore» scritte nell'assenza o, se sono vuote, la giornata intera. I
-turni non contano. «Differenza» è lavorate meno previste. Ci sono i dipendenti in forza nel mese, da «Assunto il» a
-«Cessato il», anche se oggi la scheda non è più attiva. I mesi passati si ricalcolano con le ore settimanali di oggi.
+«Previste» sono le ore di una giornata (le ore settimanali della scheda divise per il numero dei «Giorni lavorati»)
+nei giorni lavorativi della persona: i suoi giorni lavorati, tolte le festività nazionali e il santo patrono
+dell'azienda. Negli altri giorni sono 0. Dalle previste si tolgono le ore di un'assenza approvata: le «Ore» di un
+permesso a ore, la giornata intera per un'assenza a giorni. I turni non contano. «Differenza» è lavorate meno
+previste. «Giorni di assenza» conta solo i giorni lavorativi della persona coperti da un'assenza: le ferie da lunedì
+a domenica, per chi lavora da lunedì a venerdì, valgono 5. Nell'Excel la colonna «Lavorativo» segue la stessa regola.
+Ci sono i dipendenti in forza nel mese, da «Assunto il» a «Cessato il», anche se oggi la scheda non è più attiva. I
+mesi passati si ricalcolano con le ore settimanali, i giorni lavorati e il patrono di oggi.
 
-> **Esempio.** Sara ha 40 ore settimanali, cioè 8 al giorno. Martedì ha un permesso approvato di 2 ore e timbra dalle
-> 9:00 alle 15:00: lavorate 6, previste 6, differenza 0.
+> **Esempio.** Sara ha 40 ore settimanali su cinque giorni, cioè 8 al giorno. Martedì ha un permesso approvato di 2
+> ore e timbra dalle 9:00 alle 15:00: lavorate 6, previste 6, differenza 0. Paolo ha 24 ore su lunedì, mercoledì e
+> venerdì: 8 previste in quei giorni, 0 il martedì e il giovedì.
 
 Lo Smart working è un tipo di assenza che «È lavoro»: in quel giorno le ore previste restano, la persona timbra dal
 telefono e il giorno non conta tra i «Giorni di assenza»; nel dettaglio e nell'Excel il suo nome resta in «Assenza»,
@@ -330,9 +357,13 @@ Dal menu con il tuo nome, «Impostazioni», scheda «Personale»:
 - **Riporto del residuo dall'anno**: da quell'anno il residuo di ferie e permessi, anche negativo, passa all'anno dopo
   nella colonna «Dall'anno prima». Di partenza è 0: il residuo non passa mai e ogni anno si riparte dalle spettanze.
   Mettilo all'anno da cui tutte le assenze sono registrate in AdaBox: con 2025, il residuo del 2025 entra nel saldo del
-  2026. Per chi è stato assunto dopo, conta dall'anno dell'assunzione; il riporto risale al massimo a cinque anni
-  prima. Gli anni passati si ricalcolano con le ferie e i permessi annui di oggi della scheda: se il contratto cambia,
-  cambia anche il residuo che passa. Vale per l'azienda in cui lavori.
+  2026, e quello del 2026, che lo comprende, nel saldo del 2027. Il residuo passa tutto, senza limiti di anni; per chi
+  è stato assunto dopo, conta dall'anno dell'assunzione. Con il riporto acceso compare anche l'avviso delle ferie non
+  godute da oltre 18 mesi. Gli anni passati si ricalcolano con le ferie e i permessi annui di oggi della scheda: se il
+  contratto cambia, cambia anche il residuo che passa. Vale per l'azienda in cui lavori.
+- **Santo patrono: giorno** e **Santo patrono: mese**: il giorno della festa del patrono del comune in cui si lavora.
+  Quel giorno non è lavorativo: non conta nelle assenze a giorni e nelle presenze ha 0 ore previste. Di partenza il
+  mese è «Nessuno», cioè nessun patrono. Vale per l'azienda in cui lavori.
 
 ### Il chiosco all'ingresso {permesso: auth.change_user}
 

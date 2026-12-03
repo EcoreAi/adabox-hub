@@ -1,14 +1,53 @@
 from decimal import Decimal
 
+from django import forms
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
+from django.utils.text import capfirst
 
 from core.mixins import AziendaMixin, ProprietaMixin
 from core.storage import StoragePrivato
 
 from . import calendario_lavoro
+
+
+class GiorniSettimana(forms.MultipleChoiceField):
+    """Le caselle dei giorni della settimana. Il valore pulito è il testo del campo del modello («lun,mar,…», in ordine
+    di settimana); accetta anche un testo così, come arriva da un'importazione o dalla API."""
+    widget = forms.CheckboxSelectMultiple
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault("choices", calendario_lavoro.GIORNI_SETTIMANA)
+        super().__init__(**kwargs)
+        self.error_messages["required"] = "Scegli almeno un giorno della settimana."
+
+    def prepare_value(self, value):
+        return calendario_lavoro.sigle(value) if isinstance(value, str) else value
+
+    def to_python(self, value):
+        return super().to_python(calendario_lavoro.parole(value) if isinstance(value, str) else value)
+
+    def clean(self, value):
+        return ",".join(calendario_lavoro.sigle(super().clean(value)))
+
+    def has_changed(self, initial, data):
+        return set(calendario_lavoro.sigle(initial or "")) != set(calendario_lavoro.sigle(data or ""))
+
+
+class GiorniSettimanaField(models.CharField):
+    """I giorni della settimana come testo «lun,mar,mer,gio,ven»; nel form sono caselle."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("max_length", 27)
+        super().__init__(*args, **kwargs)
+
+    def formfield(self, **kwargs):
+        opzioni = {"required": not self.blank, "label": capfirst(self.verbose_name), "help_text": self.help_text,
+                   "initial": self.get_default()}
+        opzioni.update({k: v for k, v in kwargs.items() if k in ("required", "label", "help_text", "initial", "disabled")})
+        return GiorniSettimana(**opzioni)
 
 
 class Reparto(AziendaMixin):
@@ -70,6 +109,9 @@ class Dipendente(AziendaMixin, ProprietaMixin):
     data_assunzione = models.DateField("assunto il", default=timezone.localdate)
     data_cessazione = models.DateField("cessato il", null=True, blank=True)
     ore_settimanali = models.DecimalField("ore settimanali", max_digits=4, decimal_places=1, default=Decimal(40))
+    giorni_lavorati = GiorniSettimanaField("giorni lavorati", default=calendario_lavoro.DA_LUNEDI_A_VENERDI,
+                                           help_text="i giorni della settimana in cui lavora: le ore di una giornata "
+                                                     "sono le ore settimanali divise per questi giorni")
     giorni_ferie_annui = models.DecimalField("ferie annue (giorni)", max_digits=5, decimal_places=2,
                                              default=Decimal(26))
     ore_permesso_annue = models.DecimalField("permessi annui (ore)", max_digits=6, decimal_places=2,
@@ -103,7 +145,9 @@ class Dipendente(AziendaMixin, ProprietaMixin):
 
     @property
     def ore_al_giorno(self):
-        return (self.ore_settimanali / 5) if self.ore_settimanali else Decimal(8)
+        """Le ore di una giornata: le ore settimanali divise per i giorni lavorati (8 senza ore settimanali)."""
+        giorni = len(calendario_lavoro.sigle(self.giorni_lavorati))
+        return (self.ore_settimanali / giorni) if self.ore_settimanali and giorni else Decimal(8)
 
     def approvatori(self):
         """Gli utenti che approvano le sue richieste: il responsabile (o quello del reparto)."""
@@ -118,10 +162,13 @@ class Dipendente(AziendaMixin, ProprietaMixin):
 
 
 class TipoAssenza(models.Model):
+    """Un tipo di assenza. I tipi sono comuni a tutte le aziende dell'istanza: cambiarne uno vale per tutte."""
     SCELTA_SOLO_ATTIVI = "attivo"           # nei form si scelgono solo i tipi attivi (core.viste.base)
     UNITA = [("giorni", "Giorni"), ("ore", "Ore")]
     SALDI = [("", "Non scala"), ("ferie", "Scala dalle ferie"), ("permessi", "Scala dai permessi")]
-    nome = models.CharField("nome", max_length=80, unique=True)
+    nome = models.CharField("nome", max_length=80, unique=True,
+                            help_text="i tipi di assenza valgono per tutte le aziende dell'istanza: cambiarne uno "
+                                      "cambia saldi e presenze di tutte")
     unita = models.CharField("si chiede a", max_length=6, choices=UNITA, default="giorni")
     saldo = models.CharField("saldo", max_length=10, choices=SALDI, blank=True)
     lavoro = models.BooleanField("è lavoro", default=False,
@@ -170,12 +217,15 @@ class Assenza(AziendaMixin):
         periodo = f"{self.dal:%d/%m/%Y}" if self.dal == self.al else f"{self.dal:%d/%m} – {self.al:%d/%m/%Y}"
         return f"{self.tipo} di {self.dipendente} · {periodo}"
 
+    def _dipendente(self):
+        return self.dipendente if self.dipendente_id else None
+
     @property
     def quantita(self):
-        """Giorni lavorativi (o ore) che l'assenza vale."""
+        """Giorni lavorativi del dipendente (o ore) che l'assenza vale."""
         if self.tipo_id and self.tipo.unita == "ore":
             return self.ore or Decimal(0)
-        return Decimal(calendario_lavoro.giorni_lavorativi(self.dal, self.al))
+        return Decimal(calendario_lavoro.giorni_lavorativi(self.dal, self.al, self._dipendente()))
 
     def clean(self):
         errori = {}
@@ -186,8 +236,10 @@ class Assenza(AziendaMixin):
                 errori["ore"] = "Indica quante ore."
             elif self.dal and self.al and self.dal != self.al:
                 errori["al"] = "Un permesso a ore vale per un giorno solo."
+        elif self.tipo_id and self.ore:
+            errori["ore"] = "Questo tipo si chiede a giorni: lascia vuote le ore."
         if self.dal and self.al and not errori and self.tipo_id and self.tipo.unita == "giorni" \
-                and calendario_lavoro.giorni_lavorativi(self.dal, self.al) == 0:
+                and calendario_lavoro.giorni_lavorativi(self.dal, self.al, self._dipendente()) == 0:
             errori["dal"] = "Nel periodo non ci sono giorni lavorativi."
         if self.dipendente_id and self.dal and self.al and not errori:
             sovrapposte = (Assenza.objects.filter(dipendente_id=self.dipendente_id, dal__lte=self.al, al__gte=self.dal)
