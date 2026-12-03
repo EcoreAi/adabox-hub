@@ -1,5 +1,3 @@
-import copy
-
 from django.db.models import Q
 
 from core.viste import ModelView, register
@@ -127,14 +125,3 @@ class CostoVeicoloView(DeiVeicoliVisibili, ModelView):
     def save_model(self, request, obj, form, change):
         obj._autore = request.user          # il cambio dei km del veicolo, nei suoi messaggi, porta il suo nome
         super().save_model(request, obj, form, change)
-
-    def personalizzata(self, request):
-        """Chi non vede tutti i veicoli filtra per «Targa», con le targhe dei costi che vede: il filtro «Veicolo»
-        proporrebbe tutti i veicoli dell'azienda."""
-        vista = super().personalizzata(request)
-        if vede_tutti(request.user) or "veicolo" not in vista.list_filter:
-            return vista
-        copia = copy.copy(vista)
-        copia.list_filter = ["veicolo__targa" if c == "veicolo" else c for c in vista.list_filter]
-        copia.originale = getattr(vista, "originale", vista)
-        return copia
