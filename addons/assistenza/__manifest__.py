@@ -25,7 +25,7 @@
         {"codice": "assistenza.ricevuta", "nome": "Conferma di ricezione dal widget", "gruppo": "Assistenza",
          "oggetto": "Segnalazione ricevuta: {{ numero }}",
          "corpo": "Abbiamo ricevuto la tua segnalazione «{{ oggetto_ticket }}» con il numero {{ numero }}.\nTi scriveremo a questo indirizzo.\n\nSe hai l'accesso al portale clienti e vuoi seguirla da lì, conferma che l'indirizzo è tuo:\n{{ link }}\n",
-         "campi": {"numero": ["Numero del ticket", "HD/2026/0042"], "oggetto_ticket": ["Oggetto", "Il pulsante non funziona"],
+         "campi": {"numero": ["Numero del ticket", "TK/2026/00042"], "oggetto_ticket": ["Oggetto", "Il pulsante non funziona"],
                     "link": ["Link per confermare l'indirizzo", "https://hub.example.it/assistenza/widget/conferma/abc/"]},
          "obbligatori": ["link"]},
     ],

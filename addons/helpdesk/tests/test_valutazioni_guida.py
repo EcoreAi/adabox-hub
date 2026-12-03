@@ -85,7 +85,7 @@ def test_media_nel_team_e_nel_ticket(client, superuser, scena):
     team = Team.objects.create(nome="Supporto")
     t = _chiuso(azienda, chiusa, team=team)
     Valutazione.objects.create(ticket=t, voto=4)
-    assert "4.0 ★" in client.get("/helpdesk/team/").content.decode()
+    assert "4,0 ★" in client.get("/helpdesk/team/").content.decode()               # con la virgola
     assert "Giudizio del cliente" in client.get(f"/helpdesk/ticket/{t.pk}/").content.decode()
     assert client.get("/helpdesk/valutazioni/").status_code == 200
     assert client.get(f"/helpdesk/valutazioni/{t.valutazione.pk}/modifica/").status_code in (403, 404)
@@ -139,3 +139,13 @@ def test_gestione_articoli(client, superuser, scena):
     assert client.get("/helpdesk/articoli/").status_code == 200
     r = client.post("/helpdesk/articoli/nuovo/", {"titolo": "Nuovo", "corpo": "Testo", "pubblicato": "on"})
     assert r.status_code == 302 and Articolo.objects.get().autore == superuser
+
+
+def test_gradimento_con_la_virgola_nella_dashboard(rf, superuser, scena):
+    from helpdesk.dashboard import kpi
+    azienda, chiusa = scena
+    for voto in (4, 5):
+        Valutazione.objects.create(ticket=_chiuso(azienda, chiusa), voto=voto)
+    request = rf.get("/")
+    request.user, request.azienda = superuser, azienda
+    assert {k["etichetta"]: k["valore"] for k in kpi(request)["kpi"]}["gradimento"] == "4,5 ★"

@@ -48,7 +48,8 @@ class Ticket(AziendaMixin, ProprietaMixin):
     contatto = models.ForeignKey("contatti.Contatto", on_delete=models.SET_NULL, null=True, blank=True,
                                  related_name="ticket", verbose_name="cliente")
     email_cliente = models.EmailField("email del cliente", blank=True,
-                                      help_text="riceve i messaggi del ticket e può rispondere per email")
+                                      help_text="riceve i messaggi del ticket e può rispondere per email; vuota, si "
+                                                "copia dal cliente; se cambi il cliente, segue quello nuovo")
     team = models.ForeignKey(Team, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="team")
     assegnatario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                      related_name="ticket_assegnati", verbose_name="assegnatario")
@@ -56,7 +57,8 @@ class Ticket(AziendaMixin, ProprietaMixin):
     priorita = models.CharField("priorità", max_length=8, choices=PRIORITA, default=MEDIA)
     creato = models.DateTimeField("aperto il", auto_now_add=True)
     scadenza_sla = models.DateTimeField("scadenza SLA", null=True, blank=True, editable=False)
-    sla_avvisato = models.BooleanField(default=False, editable=False)
+    sla_avvisato = models.BooleanField(default=False, editable=False)               # «sta per superare» mandato
+    sla_scaduto_avvisato = models.BooleanField(default=False, editable=False)       # «ha superato» mandato
     chiuso_il = models.DateTimeField("chiuso il", null=True, blank=True, editable=False)
     riaperto_il = models.DateTimeField("riaperto il", null=True, blank=True, editable=False,
                                        help_text="l'ultima volta che il ticket è tornato aperto: lo SLA conta da qui")
@@ -106,9 +108,10 @@ class Ticket(AziendaMixin, ProprietaMixin):
             self.riaperto_il = timezone.now()
             extra.add("riaperto_il")
         if self.pk is None or self.priorita != self._priorita_caricata or riaperto:
-            # riaperto: lo SLA riparte da adesso e l'avviso si potrà mandare di nuovo
-            self.scadenza_sla, self.sla_avvisato = self.partenza_sla + timedelta(hours=self.ore_sla()), False
-            extra |= {"scadenza_sla", "sla_avvisato"}
+            # riaperto: lo SLA riparte da adesso e gli avvisi si potranno mandare di nuovo
+            self.scadenza_sla = self.partenza_sla + timedelta(hours=self.ore_sla())
+            self.sla_avvisato = self.sla_scaduto_avvisato = False
+            extra |= {"scadenza_sla", "sla_avvisato", "sla_scaduto_avvisato"}
         self._riaperto = riaperto                         # per chi ascolta post_save (es. gli SLA dell'assistenza)
         if kwargs.get("update_fields") is not None:
             kwargs["update_fields"] = set(kwargs["update_fields"]) | extra | {"chiuso_il"}

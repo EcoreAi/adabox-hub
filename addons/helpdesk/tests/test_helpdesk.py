@@ -245,3 +245,85 @@ def test_indirizzo_salvato_prima_vale_per_tutte_le_aziende(dati):
     parametri.scrivi("helpdesk.indirizzo_helpdesk", "", azienda=alfa)             # Alfa lo spegne: resta a Beta
     entrata.ricevi(_email_nuova("assistenza@example.com", "<c3@ignoto>", da="nuovo@ignoto.it"))
     assert Ticket.objects.get(oggetto="Richiesta <c3@ignoto>").azienda == beta
+
+
+def _modifica(client, t, **campi):
+    dati = {"oggetto": t.oggetto, "contatto": t.contatto_id or "", "email_cliente": t.email_cliente,
+            "team": t.team_id or "", "assegnatario": t.assegnatario_id or "", "priorita": t.priorita,
+            "fase": t.fase_id, **campi}
+    return client.post(f"/helpdesk/ticket/{t.pk}/modifica/", dati)
+
+
+def test_cambiando_il_cliente_l_email_lo_segue(client, operatore):
+    azienda = Azienda.objects.get(pk=1)
+    rossi = Contatto.objects.create(azienda=azienda, nome="Rossi", email="it@rossi.it")
+    bianchi = Contatto.objects.create(azienda=azienda, nome="Bianchi", email="info@bianchi.it")
+    verdi = Contatto.objects.create(azienda=azienda, nome="Verdi")                      # senza email
+    t = _ticket(contatto=rossi, email_cliente="IT@rossi.it")
+    assert _modifica(client, t, contatto=bianchi.pk).status_code == 302
+    t.refresh_from_db()
+    assert t.email_cliente == "info@bianchi.it"                       # era quella di Rossi: segue Bianchi
+    voce = chatter.messaggi_di(t).filter(tipo="tracciamento").first()
+    assert {m["campo"] for m in voce.modifiche} >= {"contatto", "email_cliente"}
+    _modifica(client, t, contatto=verdi.pk)
+    t.refresh_from_db()
+    assert t.email_cliente == ""                                      # al cliente di prima non arriva più nulla
+    scritta = _ticket(contatto=rossi, email_cliente="ufficio@rossi.it")
+    _modifica(client, scritta, contatto=bianchi.pk)
+    scritta.refresh_from_db()
+    assert scritta.email_cliente == "ufficio@rossi.it"                # scritta a mano: resta
+
+
+def test_cambiando_il_team_i_nuovi_membri_seguono(client, operatore):
+    bea = User.objects.create_user("bea", "bea@example.com", "x")
+    secondo = Team.objects.create(nome="Secondo livello")
+    secondo.membri.add(bea)
+    t = _ticket(team=Team.objects.get(pk=1))
+    assert _modifica(client, t, team=secondo.pk).status_code == 302
+    assert chatter.segue(t, bea)
+
+
+def test_avvisi_sla_al_team_e_alla_scadenza(dati):
+    aldo = User.objects.create_user("aldo", "aldo@example.com", "x")
+    User.objects.create_user("spento", "spento@example.com", "x", is_active=False)
+    team = Team.objects.get(pk=1)
+    team.membri.add(aldo, User.objects.get(username="spento"))
+    t = _ticket(team=team)                                            # senza assegnatario: avvisa il team
+    Ticket.objects.filter(pk=t.pk).update(scadenza_sla=timezone.now() + datetime.timedelta(minutes=30))
+    assert lavori.avvisi_sla() == 1 and lavori.avvisi_sla() == 0
+    assert mail.outbox[-1].to == ["aldo@example.com"] and "in scadenza" in mail.outbox[-1].subject
+    Ticket.objects.filter(pk=t.pk).update(scadenza_sla=timezone.now() - datetime.timedelta(minutes=1))
+    assert lavori.avvisi_sla() == 1 and lavori.avvisi_sla() == 0       # e di nuovo quando scade davvero
+    assert "scaduto" in mail.outbox[-1].subject
+    nessuno = _ticket()
+    Ticket.objects.filter(pk=nessuno.pk).update(scadenza_sla=timezone.now() - datetime.timedelta(minutes=1))
+    assert lavori.avvisi_sla() == 0
+    nessuno.refresh_from_db()
+    assert not nessuno.sla_scaduto_avvisato                           # resta da avvisare: parte quando c'è qualcuno
+
+
+def test_fasi_e_categorie_nel_menu(dati):
+    voci = {v["url_name"]: v["permission"] for v in manifest.leggi(CARTELLA).menu}
+    assert voci["helpdesk:fasi_lista"] == "helpdesk.change_faseticket"
+    assert voci["helpdesk:categorie-guida_lista"] == "helpdesk.change_categoriaarticolo"
+
+
+def test_prendi_in_carico_e_risolvi_solo_sui_ticket_aperti(client, operatore):
+    t = _ticket()
+    t.fase = FaseTicket.objects.get(chiusa=True)
+    t.save()
+    assert "/bottone/prendi_in_carico/" not in client.get(f"/helpdesk/ticket/{t.pk}/").content.decode()
+    client.post(f"/helpdesk/ticket/{t.pk}/bottone/prendi_in_carico/")
+    t.refresh_from_db()
+    assert t.assegnatario is None and t.fase.chiusa
+
+
+def test_esempi_dei_modelli_email_con_il_numero_vero(dati):
+    from automazioni import catalogo
+    numero = f"TK/{timezone.localdate().year}/00001"
+    assert _ticket().numero == numero                                 # lo stesso formato degli esempi
+    import assistenza
+    for cartella in (CARTELLA, Path(assistenza.__file__).parent):
+        for modello in manifest.leggi(cartella).email:
+            assert "HD/" not in str(modello["campi"]), modello["codice"]
+    assert "HD/" not in Path(catalogo.__file__).read_text()
