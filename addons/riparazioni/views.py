@@ -82,7 +82,8 @@ class RiparazioneView(ModelView):
     chatter = True
     tracked_fields = ["stato", "in_garanzia", "ore", "tariffa"]
     buttons = ["preventivo", "approva", "rifiuta", "avvia", "pronta", "riapri", "riconsegna", "fattura"]
-    ai_descrizione = "Le riparazioni dei beni dei clienti: stato, garanzia, ricambi, ore e costo."
+    ai_descrizione = ("Le riparazioni dei beni dei clienti: stato, garanzia, ricambi, ore e costo. Una riparazione «Pronta» "
+                      "o «Riconsegnata», con una fattura o con i ricambi già usciti dal magazzino non si elimina.")
 
     def get_form_class(self, request=None):
         """Nel form di una riparazione nuova la «Tariffa oraria (€)» parte da quella delle impostazioni dell'azienda e «In
@@ -152,6 +153,11 @@ class RiparazioneView(ModelView):
             modifiche.append({"campo": "totale", "label": "Al cliente", "prima": f"{totale_prima:.2f} €",
                               "dopo": f"{obj.totale:.2f} €"})
         chatter.scrivi(obj, request.user, tipo=Messaggio.TRACCIAMENTO, modifiche=modifiche)
+
+    def has_delete_permission(self, request, obj=None):
+        """Non si elimina una riparazione «Pronta» o «Riconsegnata», con una fattura o con movimenti di magazzino dei
+        ricambi: lo dice l'avviso nella scheda (Riparazione.perche_non_si_elimina)."""
+        return super().has_delete_permission(request, obj) and (obj is None or not obj.perche_non_si_elimina)
 
     def kanban_queryset(self, qs):
         return qs.select_related("cliente", "prodotto")

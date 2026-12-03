@@ -1,7 +1,8 @@
 """Garanzie e riparazioni: garanzia dal seriale consegnato, riparazione in garanzia senza preventivo né fattura,
 riparazione a pagamento con preventivo, ricambi scaricati e fattura, verifica garanzia. «In garanzia» come lo lascia
 il form, ricambi con seriali e lotti, scarico come la spedizione, ricambi bloccati dopo «Pronta» e «Riporta in
-lavorazione», fattura annullata o eliminata, IVA della manodopera."""
+lavorazione», fattura annullata o eliminata, IVA della manodopera. Minori: garanzia alla data di ricevuta e ricalcolata,
+seriale del prodotto scelto, preventivo e storico, tariffa di partenza, pagamento, menu, eliminazione, pulsanti doppi."""
 import datetime
 from decimal import Decimal
 
@@ -472,6 +473,28 @@ def test_garanzie_dei_prodotti_nel_menu_di_lavoro_e_sola_lettura(s):
         assert "Garanzie dei prodotti" in voci, utente
 
 
+# ---------- minori: una riparazione «Pronta» o fatturata non si elimina ----------
+
+def test_non_si_elimina_dopo_pronta_con_fattura_o_con_ricambi_scaricati(client, s):
+    """Dopo «Pronta» i movimenti dei ricambi resterebbero senza la riparazione e si perderebbe il legame con la fattura:
+    non si elimina, e la scheda dice perché. Prima di «Pronta», senza movimenti, sì."""
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    nuova = _in_lavorazione(s)
+    assert client.get(f"/riparazioni/riparazioni/{nuova.pk}/").context["puo_eliminare"]
+    r = _in_lavorazione(s)
+    RigaRicambio.objects.create(riparazione=r, prodotto=s["scheda"], quantita=1)
+    servizi.pronta(r)
+    pagina = client.get(f"/riparazioni/riparazioni/{r.pk}/")
+    assert not pagina.context["puo_eliminare"] and "Questa riparazione non si elimina: è «Pronta»" in pagina.content.decode()
+    assert client.post(f"/riparazioni/riparazioni/{r.pk}/elimina/").status_code == 403
+    servizi.riapri(r)                                                          # di nuovo in lavorazione, ma i movimenti ci sono
+    assert "i suoi ricambi sono già usciti dal magazzino" in client.get(f"/riparazioni/riparazioni/{r.pk}/").content.decode()
+    assert client.post(f"/riparazioni/riparazioni/{r.pk}/elimina/").status_code == 403
+    assert Riparazione.objects.filter(pk=r.pk).exists()
+    client.post(f"/riparazioni/riparazioni/{nuova.pk}/elimina/")
+    assert not Riparazione.objects.filter(pk=nuova.pk).exists()
+
+
 # ---------- difetti nuovi: link alla fattura, fattura eliminata, due «Pronta» insieme ----------
 
 def test_link_alla_fattura_solo_a_chi_vede_le_fatture(client, s):
@@ -494,3 +517,19 @@ def test_la_fattura_eliminata_si_scollega_dalla_riparazione(s):
     servizi.fattura(r).delete()
     r.refresh_from_db()
     assert r.fattura_id is None
+
+
+def test_due_pulsanti_premuti_insieme_non_passano_tutti_e_due(s):
+    """Due pagine aperte sulla stessa riparazione: il secondo «Pronta» (o «Crea la fattura») rilegge la riparazione e si
+    ferma. Prima passava il controllo con lo stato vecchio, riscriveva la nota e poteva fare una seconda fattura."""
+    r = _in_lavorazione(s)
+    RigaRicambio.objects.create(riparazione=r, prodotto=s["scheda"], quantita=1)
+    vecchia = Riparazione.objects.get(pk=r.pk)
+    servizi.pronta(r)
+    with pytest.raises(ValidationError, match="Prima avvia la lavorazione"):
+        servizi.pronta(vecchia)
+    assert giacenza(s["scheda"]) == 4
+    vecchia = Riparazione.objects.get(pk=r.pk)
+    servizi.fattura(r)
+    with pytest.raises(ValidationError, match="già fatturata"):
+        servizi.fattura(vecchia)

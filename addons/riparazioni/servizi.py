@@ -84,7 +84,15 @@ def ricambi_in_breve(r):
     return "; ".join(voci) or "nessuno"
 
 
+def _blocca(r):
+    """Rilegge la riparazione bloccandone la riga fino alla fine della transazione: due pulsanti premuti insieme (due
+    «Pronta», due «Crea la fattura») non passano tutti e due il controllo dello stato."""
+    r.refresh_from_db(from_queryset=Riparazione.objects.select_for_update())
+
+
+@transaction.atomic
 def _passa(r, da, a, utente, testo):
+    _blocca(r)
     if r.stato not in da:
         raise ValidationError(f"Non si può: la riparazione è «{r.get_stato_display().lower()}».")
     r.stato = a
@@ -92,9 +100,11 @@ def _passa(r, da, a, utente, testo):
     chatter.scrivi(r, utente, testo() if callable(testo) else testo, tipo="nota")
 
 
+@transaction.atomic
 def preventivo(r, utente=None):
     """Da «Ricevuta»: in garanzia direttamente «Approvata», se no «Preventivo inviato» con l'importo nella nota. AdaBox
     non manda e non stampa nulla: il preventivo lo comunica chi lavora."""
+    _blocca(r)
     if r.in_garanzia:
         return _passa(r, [Riparazione.RICEVUTA], Riparazione.APPROVATA, utente, "In garanzia: nessun preventivo, si ripara.")
     _passa(r, [Riparazione.RICEVUTA], Riparazione.PREVENTIVO, utente,
@@ -122,6 +132,7 @@ def pronta(r, utente=None):
     nei loro componenti, lotti e seriali scritti sulla riga, niente merce in quarantena, giacenze negative solo se il
     Magazzino le consente. Da qui i ricambi si leggono soltanto."""
     from magazzino import operazioni
+    _blocca(r)
     if r.stato != Riparazione.LAVORAZIONE:
         raise ValidationError("Prima avvia la lavorazione.")
     righe = list(r.righe.select_related("prodotto").filter(scaricato=False))
@@ -145,6 +156,7 @@ def riapri(r, utente=None):
     """Da «Pronta» di nuovo «In lavorazione», per cambiare i ricambi: quelli scaricati rientrano in magazzino (un carico
     per ogni scarico, al costo a cui sono usciti) e al prossimo «Pronta» escono di nuovo. Non con una fattura valida."""
     from magazzino import operazioni
+    _blocca(r)
     if r.stato != Riparazione.PRONTA:
         raise ValidationError(f"Non si può: la riparazione è «{r.get_stato_display().lower()}». Si riporta in lavorazione "
                               "una riparazione pronta.")
@@ -159,7 +171,9 @@ def riapri(r, utente=None):
     _passa(r, [Riparazione.PRONTA], Riparazione.LAVORAZIONE, utente, testo)
 
 
+@transaction.atomic
 def riconsegna(r, utente=None):
+    _blocca(r)
     if r.stato not in (Riparazione.PRONTA, Riparazione.RIFIUTATA):
         raise ValidationError("Si riconsegna una riparazione pronta o con il preventivo rifiutato.")
     r.stato, r.riconsegnata_il = Riparazione.RICONSEGNATA, timezone.localdate()
@@ -180,6 +194,7 @@ def pagamento_del_cliente(r):
 @transaction.atomic
 def fattura(r, utente=None):
     from fatturazione.models import Fattura, RigaFattura
+    _blocca(r)
     if r.in_garanzia:
         raise ValidationError("In garanzia: non si fattura.")
     if r.stato not in (Riparazione.PRONTA, Riparazione.RICONSEGNATA):

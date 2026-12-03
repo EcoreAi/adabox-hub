@@ -18,4 +18,6 @@ class RiparazioniConfig(AppConfig):
 
         from core.registry import hooks
         hooks.sezione_dettaglio("riparazioni.Riparazione", "riparazioni/_riparazione.html", order=1)
+        hooks.sezione_dettaglio("riparazioni.Riparazione", "riparazioni/_non_si_elimina.html", order=2,
+                                permission="riparazioni.delete_riparazione")
         post_delete.connect(_fattura_eliminata, sender="fatturazione.Fattura", dispatch_uid="riparazioni.fattura_eliminata")
