@@ -202,3 +202,141 @@ def test_progetto_del_collaudo_non_si_cambia_se_ha_esiti(client, scena):
     assert client.post(f"/qualita/collaudi/{c.pk}/modifica/", {"nome": c.nome, "progetto": altro.pk}).status_code == 302
     c.refresh_from_db()
     assert c.progetto == altro and list(c.esecuzioni.values_list("caso", flat=True)) == [nuovo_caso.pk]
+
+
+# ---------- minori: pulsanti secondo il livello, conferma e riapertura, saltati, difetti, import
+
+def _lettore(scena):
+    """Un utente con il livello «Sola lettura» di Qualità e Progetti, membro del progetto."""
+    from core import ruoli
+    for app in (progetti, qualita):
+        ruoli.gruppi_del_kernel(manifest.leggi(Path(app.__file__).parent))
+    lettore = User.objects.create_user("lia", "lia@example.com", "x")
+    lettore.groups.add(Group.objects.get(name="Qualità / Lettura"), Group.objects.get(name="Progetti / Lettura"))
+    scena["progetto"].membri.add(lettore)
+    return User.objects.get(pk=lettore.pk)
+
+
+def test_pulsanti_solo_a_chi_li_puo_usare(client, scena):
+    """«Nuovo collaudo» solo a chi crea collaudi; «Esegui i test» e il link ai casi solo a chi segna esiti e scrive
+    casi: gli altri ricevevano un 403 o una pagina di sola lettura."""
+    vuoto = Collaudo.objects.create(azienda=scena["azienda"], progetto=Progetto.objects.create(
+        azienda=scena["azienda"], nome="Nuovo"), nome="Senza casi")
+    vuoto.progetto.membri.add(scena["tester"])
+    c = Collaudo.objects.create(azienda=scena["azienda"], progetto=scena["progetto"], nome="Collaudo 2.4.0")
+    rilascio = f"/progetti/rilasci/{scena['rilascio'].pk}/"
+    client.force_login(scena["tester"])                                       # livello «Lavoro»
+    assert "Nuovo collaudo" not in client.get(rilascio).content.decode()
+    assert "Esegui i test" in client.get(f"/qualita/collaudi/{c.pk}/").content.decode()
+    html = client.get(f"/qualita/collaudi/{vuoto.pk}/").content.decode()
+    assert "/qualita/casi/nuovo/" in html and "Aggiungi i casi nuovi" not in html
+    lettore = _lettore(scena)
+    vuoto.progetto.membri.add(lettore)
+    client.force_login(lettore)
+    html = client.get(f"/qualita/collaudi/{c.pk}/").content.decode()
+    assert "Vedi gli esiti" in html and "Esegui i test" not in html
+    assert "/qualita/casi/nuovo/" not in client.get(f"/qualita/collaudi/{vuoto.pk}/").content.decode()
+    client.force_login(User.objects.create_superuser("root", "r@example.com", "x"))
+    assert "Nuovo collaudo" in client.get(rilascio).content.decode()
+    html = client.get(f"/qualita/collaudi/{vuoto.pk}/").content.decode()
+    assert "/qualita/casi/nuovo/" in html and "poi «Aggiungi i casi nuovi»" in html
+
+
+def test_concludi_chiede_conferma_e_il_responsabile_riapre(client, scena):
+    from core.chatter import messaggi_di
+    c = Collaudo.objects.create(azienda=scena["azienda"], progetto=scena["progetto"], nome="Collaudo 2.4.0")
+    c.esecuzioni.filter(caso=scena["login"]).update(esito=Esecuzione.SUPERATO)
+    root = User.objects.create_superuser("root", "r@example.com", "x")
+    client.force_login(root)
+    html = client.get(f"/qualita/collaudi/{c.pk}/").content.decode()
+    assert f'data-conferma-bottone="/qualita/collaudi/{c.pk}/bottone/concludi/"' in html
+    assert "1 caso è ancora «Da fare» e resta non eseguito." in html and "qualita/conferma.js" in html
+    assert "Riapri il collaudo" not in html
+    assert client.post(f"/qualita/collaudi/{c.pk}/bottone/riapri/").status_code == 403    # aperto: niente da riaprire
+    client.post(f"/qualita/collaudi/{c.pk}/bottone/concludi/")
+    c.refresh_from_db()
+    assert c.stato == Collaudo.CONCLUSO
+    html = client.get(f"/qualita/collaudi/{c.pk}/").content.decode()
+    assert "Riapri il collaudo" in html and "Concludi il collaudo" not in html and "data-conferma-bottone" not in html
+    client.force_login(scena["tester"])                                        # «Lavoro» non riapre
+    assert client.post(f"/qualita/collaudi/{c.pk}/bottone/riapri/").status_code == 403
+    client.force_login(root)
+    r = client.post(f"/qualita/collaudi/{c.pk}/bottone/riapri/", follow=True)
+    assert "Collaudo riaperto: gli esiti si possono di nuovo cambiare." in r.content.decode()
+    c.refresh_from_db()
+    assert c.stato == Collaudo.APERTO
+    assert messaggi_di(c).filter(corpo__startswith="Collaudo riaperto. Alla riapertura: 1 superati").exists()
+    e = c.esecuzioni.get(caso=scena["stampa"])
+    client.post(f"/qualita/collaudi/{c.pk}/esegui/", {"esecuzione": e.pk, "esito": "superato"})
+    e.refresh_from_db()
+    assert e.esito == Esecuzione.SUPERATO                                      # gli esiti si cambiano di nuovo
+
+
+def test_saltati_fuori_dal_conto(client, scena):
+    """Un collaudo con soli casi saltati risultava «superato» al 100%, e la riga di riepilogo non li mostrava."""
+    c = Collaudo.objects.create(azienda=scena["azienda"], progetto=scena["progetto"], nome="Collaudo 2.4.0")
+    c.esecuzioni.update(esito=Esecuzione.SALTATO)
+    r = c.riepilogo()
+    assert c.esito() == "non eseguito" and r["percentuale"] == 0 and r["nel_conto"] == 0 and r["totale"] == 2
+    client.force_login(User.objects.create_superuser("root", "r@example.com", "x"))
+    html = client.get(f"/qualita/collaudi/{c.pk}/").content.decode()
+    assert "0 da fare su 0 · 2 saltati, fuori dal conto" in html and "(0% eseguito)" in html
+    c.esecuzioni.filter(caso=scena["login"]).update(esito=Esecuzione.SUPERATO)
+    assert c.esito() == "superato" and c.riepilogo()["percentuale"] == 100
+    assert "1 superati · 0 falliti · 0 bloccati · 0 da fare su 1 · 1 saltato, fuori dal conto" in client.get(
+        f"/qualita/collaudi/{c.pk}/").content.decode()
+    c.esecuzioni.filter(caso=scena["login"]).update(esito=Esecuzione.DA_FARE)
+    assert c.esito() == "in corso" and c.riepilogo()["percentuale"] == 0
+
+
+def test_difetto_con_l_esito_di_oggi_e_senza_tipo(client, scena):
+    """«Trovato dal collaudo» mostrava l'esito sempre in rosso; senza un tipo «È un difetto» il compito nasceva senza
+    tipo e senza avviso, e senza «Record creato» né chi lo segue."""
+    from core.chatter import follower_di, messaggi_di
+    from progetti.models import TipoCompito
+    c = Collaudo.objects.create(azienda=scena["azienda"], progetto=scena["progetto"], nome="Collaudo 2.4.0")
+    stampa = c.esecuzioni.get(caso=scena["stampa"])
+    client.force_login(scena["tester"])
+    client.post(f"/qualita/collaudi/{c.pk}/esegui/", {"esecuzione": stampa.pk, "esito": "fallito"})
+    r = client.post(f"/qualita/collaudi/{c.pk}/esecuzione/{stampa.pk}/difetto/", follow=True)
+    assert "Il compito è senza tipo" not in r.content.decode()
+    difetto = Compito.objects.get()
+    assert '<span class="ui-pill ui-pill-danger">Fallito</span>' in client.get(
+        f"/progetti/compiti/{difetto.pk}/").content.decode()
+    assert messaggi_di(difetto).filter(corpo="Record creato.").exists()
+    assert scena["tester"] in follower_di(difetto)
+    client.post(f"/qualita/collaudi/{c.pk}/esegui/", {"esecuzione": stampa.pk, "esito": "superato"})
+    html = client.get(f"/progetti/compiti/{difetto.pk}/").content.decode()
+    assert '<span class="ui-pill ui-pill-ok">Superato</span>' in html and "ui-pill-danger" not in html
+    TipoCompito.objects.update(difetto=False)
+    login = c.esecuzioni.get(caso=scena["login"])
+    client.post(f"/qualita/collaudi/{c.pk}/esegui/", {"esecuzione": login.pk, "esito": "bloccato"})
+    r = client.post(f"/qualita/collaudi/{c.pk}/esecuzione/{login.pk}/difetto/", follow=True)
+    assert "Il compito è senza tipo: in Progetti nessun tipo di lavoro è segnato «È un difetto»" in r.content.decode()
+    assert Compito.objects.get(titolo="Collaudo: Login").tipo is None
+
+
+def test_import_dei_casi_riconosce_titolo_e_progetto(client, scena, settings, tmp_path):
+    """Aggiornando, l'import riconosceva il caso dal solo titolo: un «Login» del file aggiornava (e spostava) il primo
+    «Login» visibile, anche di un altro progetto."""
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    settings.PRIVATE_MEDIA_ROOT = tmp_path
+    sito = Progetto.objects.create(azienda=scena["azienda"], nome="Sito")
+    login_sito = CasoTest.objects.create(azienda=scena["azienda"], progetto=sito, titolo="Login", passi="Apri",
+                                         atteso="Entri nel sito")
+    client.force_login(User.objects.create_superuser("root", "r@example.com", "x"))
+    testo = "Titolo;Progetto;Passi;Risultato atteso\nLogin;Sito;Apri il sito;Si vede il profilo\nLogout;Sito;Esci;Torni\n"
+    r = client.post("/qualita/casi/importa/", {"fase": "carica", "file": SimpleUploadedFile(
+        "casi.csv", ("﻿" + testo).encode("utf-8"))})
+    mappa = {f"col_{i}": scelto for i, _, scelto in r.context["intestazioni"]}
+    assert list(mappa.values()) == ["titolo", "progetto", "passi", "atteso"]
+    pagina = r.content.decode()
+    r = client.post("/qualita/casi/importa/", {"fase": "importa", "aggiorna": "1", **mappa})
+    assert r.status_code == 302
+    login_sito.refresh_from_db()
+    scena["login"].refresh_from_db()
+    assert scena["login"].atteso == "Si apre la dashboard" and scena["login"].progetto == scena["progetto"]
+    assert login_sito.atteso == "Si vede il profilo" and login_sito.progetto == sito
+    assert CasoTest.objects.filter(progetto=sito, titolo="Logout").exists()
+    assert CasoTest.objects.filter(titolo="Login").count() == 2
+    assert "con lo stesso progetto e titolo" in pagina

@@ -1,12 +1,16 @@
-{% with r=obj.riepilogo c=obj %}
+{% load tema %}{% with r=obj.riepilogo c=obj %}
 <section class="ui-card is-revealed ui-section">
   <div class="ui-card-head"><div><div class="ui-card-title">Esecuzione ({{ r.percentuale }}% eseguito)</div>
     <div class="ui-card-sub">{% include "qualita/_riepilogo.html" %}</div></div>
     <div class="spacer"></div>
-    <a class="ui-btn ui-btn-primary ui-btn-sm" href="{% url 'qualita:esegui' obj.pk %}">{% if obj.stato == "aperto" %}Esegui i test{% else %}Vedi gli esiti{% endif %}</a></div>
+    <a class="ui-btn ui-btn-primary ui-btn-sm" href="{% url 'qualita:esegui' obj.pk %}">{% if obj.stato == "aperto" and perms.qualita.change_esecuzione %}Esegui i test{% else %}Vedi gli esiti{% endif %}</a></div>
   <div class="ui-card-body">
     <div class="ui-avanzamento" role="progressbar" aria-valuenow="{{ r.percentuale }}" aria-valuemin="0" aria-valuemax="100"><span style="width: {{ r.percentuale }}%"></span></div>
-    {% if not r.totale %}<p class="ui-help" style="margin-top:8px;">Nessun caso: scrivi i <a href="{% url 'qualita:casi_nuovo' %}?progetto={{ obj.progetto_id }}">casi di test</a> del progetto, poi «Aggiungi i casi nuovi».</p>{% endif %}
+    {% if not r.totale %}<p class="ui-help" style="margin-top:8px;">Nessun caso{% if obj.stato == "aperto" and perms.qualita.add_casotest %}: scrivi i <a href="{% url 'qualita:casi_nuovo' %}?progetto={{ obj.progetto_id }}">casi di test</a> del progetto{% if perms.qualita.change_collaudo %}, poi «Aggiungi i casi nuovi»{% endif %}{% endif %}.</p>{% endif %}
   </div>
 </section>
+{% if obj.stato == "aperto" and perms.qualita.change_collaudo %}{# «Concludi il collaudo» nella testata chiede conferma (qualita/conferma.js) #}
+<span hidden data-conferma-bottone="{% url 'qualita:collaudi_bottone' pk=obj.pk nome='concludi' %}" data-domanda="Concludere il collaudo «{{ obj.nome }}»?{% if r.da_fare %} {{ r.da_fare }} cas{{ r.da_fare|pluralize:"o è,i sono" }} ancora «Da fare» e resta{{ r.da_fare|pluralize:",no" }} non eseguit{{ r.da_fare|pluralize:"o,i" }}.{% endif %} Dopo, gli esiti non si cambiano più, finché il collaudo non viene riaperto."></span>
+<script src="{% statico 'qualita/conferma.js' %}" defer></script>
+{% endif %}
 {% endwith %}

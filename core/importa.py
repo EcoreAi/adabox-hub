@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 
@@ -73,12 +74,19 @@ def leggi(nome):
 RIGA = "riga."
 
 
+def chiavi(vista):
+    """I campi con cui l'import riconosce i record da aggiornare: `import_key` è un campo («numero») o una tupla di
+    campi, per i nomi che si ripetono da un gruppo all'altro (`("progetto", "titolo")`: lo stesso titolo in un altro
+    progetto è un altro record)."""
+    chiave = vista.import_key
+    return [chiave] if isinstance(chiave, str) else list(chiave or ())
+
+
 def campi(vista):
-    """[(nome, etichetta)] dei campi importabili: quelli del form più la chiave di aggiornamento e, per i documenti con
-    righe, i campi della prima tabella di righe come «riga.<campo>»."""
+    """[(nome, etichetta)] dei campi importabili: quelli del form più i campi della chiave di aggiornamento e, per i
+    documenti con righe, i campi della prima tabella di righe come «riga.<campo>»."""
     nomi = vista.campi_form()
-    if vista.import_key and vista.import_key not in nomi:
-        nomi = [vista.import_key] + nomi
+    nomi = [k for k in chiavi(vista) if k not in nomi] + nomi
     risultato = [(n, vista.etichetta(n)) for n in nomi]
     if vista.inlines:
         inline = vista.inlines[0]
@@ -178,7 +186,7 @@ def valida(vista, request, intestazioni, righe, mappa, aggiorna):
     converti = Convertitore(form_class)
     predefiniti = _predefiniti(form_class)
     colonne = [(i, nome) for i, nome in enumerate(mappa) if nome]
-    chiave = vista.import_key if aggiorna and vista.import_key in mappa else None
+    chiave = _chiave_del_file(vista, mappa, aggiorna)
     esistenti = vista.get_queryset(request)
     puo_aggiungere, puo_modificare = vista.has_add_permission(request), vista.has_change_permission(request)
     operazioni, errori, unici = [], [], {}
@@ -186,7 +194,8 @@ def valida(vista, request, intestazioni, righe, mappa, aggiorna):
         dal_file = {nome: converti(nome, riga[i]) for i, nome in colonne if nome in form_class.base_fields}
         istanza = None
         if chiave:
-            istanza = _esistente(esistenti, form_class, chiave, _testo(riga[mappa.index(chiave)]), {**predefiniti, **dal_file})
+            istanza = _esistente(esistenti, form_class, _valori_chiave(chiave, riga, mappa, dal_file, form_class),
+                                 {**predefiniti, **dal_file})
         if istanza is None and not puo_aggiungere:
             errori.append({"riga": n, "campo": "", "messaggio": "non hai il permesso di creare record"})
             continue
@@ -214,18 +223,46 @@ def _dati(istanza, form_class, predefiniti, dal_file):
     return {**model_to_dict(istanza, fields=list(form_class.base_fields)), **dal_file}
 
 
-def _esistente(esistenti, form_class, chiave, valore, dati):
-    """Il record con la stessa chiave di aggiornamento. Si cerca il valore del file e, se non c'è, il valore come lo
-    salverebbe il form (es. la targa «ab 123 cd», che il clean del modello fa diventare «AB123CD»)."""
-    if not valore:
+def _chiave_del_file(vista, mappa, aggiorna):
+    """I campi della chiave di aggiornamento, se si aggiorna e il file ha una colonna per ognuno; altrimenti []."""
+    campi_chiave = chiavi(vista)
+    return campi_chiave if aggiorna and campi_chiave and all(k in mappa for k in campi_chiave) else []
+
+
+def _valori_chiave(chiave, riga, mappa, dal_file, form_class):
+    """{campo: valore del file} della chiave. Un campo collegato prende il valore convertito (il progetto scritto per
+    nome diventa il suo id), gli altri il testo della cella."""
+    valori = {}
+    for k in chiave:
+        campo = form_class.base_fields.get(k)
+        valori[k] = dal_file.get(k, "") if isinstance(campo, forms.ModelChoiceField) else _testo(riga[mappa.index(k)])
+    return valori
+
+
+def _cerca(esistenti, valori):
+    try:
+        return esistenti.filter(**valori).first()
+    except (ValueError, TypeError, ValidationError):         # un nome che non è diventato un id: nessun record
         return None
-    istanza = esistenti.filter(**{chiave: valore}).first()
-    if istanza is None and chiave in form_class.base_fields:
+
+
+def _esistente(esistenti, form_class, valori, dati):
+    """Il record con la stessa chiave di aggiornamento (tutti i campi uguali). Si cercano i valori del file e, se non
+    c'è, i valori come li salverebbe il form (es. la targa «ab 123 cd», che il clean del modello fa diventare
+    «AB123CD»)."""
+    if not all(v not in (None, "") for v in valori.values()):
+        return None
+    istanza = _cerca(esistenti, valori)
+    if istanza is None and any(k in form_class.base_fields for k in valori):
         form = form_class(data=dati)
         form.is_valid()                                     # il clean del modello normalizza form.instance
-        normale = getattr(form.instance, chiave, None) if chiave not in form.errors else None
-        if normale not in (None, "", valore):
-            istanza = esistenti.filter(**{chiave: normale}).first()
+        if any(k in form.errors for k in valori):
+            return None
+        modello = form_class._meta.model
+        normali = {modello._meta.get_field(k).attname: getattr(form.instance, modello._meta.get_field(k).attname, None)
+                   for k in valori}
+        if all(v not in (None, "") for v in normali.values()) and list(normali.values()) != list(valori.values()):
+            istanza = _cerca(esistenti, normali)
     return istanza
 
 
@@ -329,7 +366,7 @@ def _valida_con_righe(vista, request, righe, mappa, aggiorna):
     predefiniti_riga = _predefiniti(riga_class)
     testata = [(i, nome) for i, nome in enumerate(mappa) if nome and not nome.startswith(RIGA)]
     di_riga = [(i, nome[len(RIGA):]) for i, nome in enumerate(mappa) if nome and nome.startswith(RIGA)]
-    chiave = vista.import_key if aggiorna and vista.import_key in mappa else None
+    chiave = _chiave_del_file(vista, mappa, aggiorna)
     esistenti = vista.get_queryset(request)
     puo_aggiungere, puo_modificare = vista.has_add_permission(request), vista.has_change_permission(request)
     predefiniti = _predefiniti(form_class)
@@ -339,7 +376,8 @@ def _valida_con_righe(vista, request, righe, mappa, aggiorna):
         dal_file = {nome: converti(nome, prima[i]) for i, nome in testata if nome in form_class.base_fields}
         istanza = None
         if chiave:
-            istanza = _esistente(esistenti, form_class, chiave, _testo(prima[mappa.index(chiave)]), {**predefiniti, **dal_file})
+            istanza = _esistente(esistenti, form_class, _valori_chiave(chiave, prima, mappa, dal_file, form_class),
+                                 {**predefiniti, **dal_file})
         if (istanza is None and not puo_aggiungere) or (istanza is not None and not puo_modificare):
             errori.append({"riga": n, "campo": "", "messaggio": "non hai il permesso di creare o modificare questo documento"})
             continue

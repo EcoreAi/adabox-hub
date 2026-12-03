@@ -1,7 +1,7 @@
 {
     "name": "Portale clienti",
     "summary": "L'area riservata dei clienti: preventivi, ordini, fatture, richieste di assistenza e progetti, ognuna dalla sua app",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Vendite e clienti",
     "depends": ["contatti"],
@@ -10,6 +10,7 @@
     "icon": "portale/icon.svg",
     "menu": [
         {"label": "Accessi al portale", "url_name": "portale:accessi_lista", "permission": "portale.view_accessoportale"},
+        {"label": "Account collegati", "url_name": "portale:account_collegati_lista", "permission": "portale.view_identitaesterna"},
         {"label": "Google e Microsoft", "url_name": "portale:provider_lista", "permission": "portale.change_provideraccesso"},
     ],
     "groups": {

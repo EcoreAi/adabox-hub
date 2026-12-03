@@ -104,7 +104,7 @@ class ModelView:
     api = True                    # /api/v1/<modulo>/<slug>/: accesa di default; False per le viste con segreti
     api_fields = None
     export_fields = None          # colonne dell'export (default: id + campi di list_display)
-    import_key = None             # campo con cui l'import riconosce i record da aggiornare
+    import_key = None             # campo con cui l'import riconosce i record da aggiornare, o tupla di campi
     reports = ()                  # stampe PDF: [{"nome": "Scheda", "template": "app/report/x.html"}]
     inlines = ()                  # righe del documento: [Inline(Modello, "fk", ["campo", ...])]
     etichette = {}                # etichette sostituite: {"campo": "Etichetta"} (es. da Studio)

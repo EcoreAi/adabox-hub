@@ -167,7 +167,8 @@ calendar_end = "fine"                                       # facoltativo: l'eve
 calendar_color = "stato"
 graph = {"tipi": ["barre", "linee", "torta"], "misure": ["count", "sum:ore"], "per": ["stato", "scadenza:mese"]}
 export_fields = None                                        # default: id + campi di list_display
-import_key = "numero"                                       # l'import aggiorna i record con lo stesso numero
+import_key = "numero"                                       # l'import aggiorna i record con lo stesso numero;
+                                                            # una tupla, es. ("progetto", "titolo"): tutti uguali
 ```
 
 - **Kanban**: spostare una card cambia il campo (permesso `change`) e lo traccia nel chatter; senza JavaScript
