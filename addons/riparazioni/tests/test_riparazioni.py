@@ -426,3 +426,71 @@ def test_tariffa_di_partenza_dalle_impostazioni(client, s):
     assert form.initial["tariffa"] == Decimal("55") and 'value="55"' in str(form["tariffa"])
     r = _in_lavorazione(s)
     assert client.get(f"/riparazioni/riparazioni/{r.pk}/modifica/").context["form"]["tariffa"].value() == Decimal("40.00")
+
+
+# ---------- minori: il «Pagamento» della fattura ----------
+
+def test_la_fattura_prende_il_pagamento_dell_ultima_fattura_del_cliente(s):
+    from fatturazione.models import Fattura
+    from fiscale.models import TerminePagamento
+    trenta = TerminePagamento.objects.create(nome="Prova riparazioni 45 giorni", rate=[{"giorni": 45, "percentuale": 100}])
+    r = _in_lavorazione(s)
+    servizi.pronta(r)
+    senza = servizi.fattura(r)
+    assert senza.termine_pagamento is None                                     # nessuna fattura emessa al cliente
+    Fattura.objects.create(azienda=s["azienda"], cliente=s["cliente"], termine_pagamento=trenta, stato=Fattura.EMESSA)
+    altra = _in_lavorazione(s)
+    servizi.pronta(altra)
+    assert servizi.fattura(altra).termine_pagamento == trenta
+
+
+# ---------- minori: «Garanzie dei prodotti» nel menu di chi le può leggere ----------
+
+def _con_gruppo(nome_utente, *gruppi):
+    from pathlib import Path
+
+    from django.contrib.auth.models import Group
+
+    import riparazioni
+    from core.registry import manifest
+    from core.registry.groups import crea_gruppi
+    from core.ruoli import gruppi_del_kernel
+    letto = manifest.leggi(Path(riparazioni.__file__).parent)
+    crea_gruppi(letto)
+    gruppi_del_kernel(letto)
+    utente = User.objects.create_user(nome_utente, f"{nome_utente}@example.com", "x")
+    utente.groups.add(*[Group.objects.get(name=g) for g in gruppi])
+    return User.objects.get(pk=utente.pk)
+
+
+def test_garanzie_dei_prodotti_nel_menu_di_lavoro_e_sola_lettura(s):
+    """«Lavoro» e «Sola lettura» leggono le garanzie dei prodotti: ora le trovano nel menu (prima solo con il permesso
+    di cambiarle)."""
+    from core.registry import modules
+    for utente in (_con_gruppo("tecnico", "Riparazioni / Tecnico"), _con_gruppo("lettore", "Riparazioni / Lettura")):
+        voci = {v["label"] for a in modules.app_visibili(utente) if a["slug"] == "riparazioni" for v in a["menu"]}
+        assert "Garanzie dei prodotti" in voci, utente
+
+
+# ---------- difetti nuovi: link alla fattura, fattura eliminata, due «Pronta» insieme ----------
+
+def test_link_alla_fattura_solo_a_chi_vede_le_fatture(client, s):
+    """Chi non vede le fatture non ha il link «Fattura della riparazione», che lo porterebbe a un accesso negato."""
+    r = _in_lavorazione(s)
+    servizi.pronta(r)
+    f = servizi.fattura(r)
+    tecnico = _con_gruppo("tecnico", "Riparazioni / Tecnico")
+    client.force_login(tecnico)
+    pagina = client.get(f"/riparazioni/riparazioni/{r.pk}/").content.decode()
+    assert f"/fatturazione/fatture/{f.pk}/" not in pagina and "Riparazione fatturata" in pagina
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    assert f"/fatturazione/fatture/{f.pk}/" in client.get(f"/riparazioni/riparazioni/{r.pk}/").content.decode()
+
+
+def test_la_fattura_eliminata_si_scollega_dalla_riparazione(s):
+    """Eliminando la bozza, la riparazione non tiene il suo numero: non può finire a indicare un'altra fattura."""
+    r = _in_lavorazione(s)
+    servizi.pronta(r)
+    servizi.fattura(r).delete()
+    r.refresh_from_db()
+    assert r.fattura_id is None

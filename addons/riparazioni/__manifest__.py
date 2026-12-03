@@ -11,7 +11,7 @@
     "menu": [
         {"label": "Riparazioni", "url_name": "riparazioni:riparazioni_lista", "permission": "riparazioni.view_riparazione"},
         {"label": "Verifica garanzia", "url_name": "riparazioni:verifica", "permission": "riparazioni.view_riparazione"},
-        {"label": "Garanzie dei prodotti", "url_name": "riparazioni:garanzie_lista", "permission": "riparazioni.change_garanziaprodotto"},
+        {"label": "Garanzie dei prodotti", "url_name": "riparazioni:garanzie_lista", "permission": "riparazioni.view_garanziaprodotto"},
     ],
     "groups": {
         "Riparazioni / Tecnico": ["riparazioni.view_riparazione", "riparazioni.add_riparazione", "riparazioni.change_riparazione",

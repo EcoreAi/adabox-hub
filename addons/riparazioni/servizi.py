@@ -167,6 +167,16 @@ def riconsegna(r, utente=None):
     chatter.scrivi(r, utente, f"Bene riconsegnato al cliente il {r.riconsegnata_il:%d/%m/%Y}.", tipo="nota")
 
 
+def pagamento_del_cliente(r):
+    """Il «Pagamento» per la fattura della riparazione: quello dell'ultima fattura emessa al cliente (non una nota di
+    credito, con un pagamento ancora attivo), o None se non ce n'è."""
+    from fatturazione.models import Fattura
+    ultima = (Fattura.objects.filter(azienda_id=r.azienda_id, cliente_id=r.cliente_id, stato=Fattura.EMESSA,
+                                     termine_pagamento__attivo=True)
+              .exclude(tipo=Fattura.NOTA_CREDITO).select_related("termine_pagamento").order_by("-data", "-pk").first())
+    return ultima.termine_pagamento if ultima else None
+
+
 @transaction.atomic
 def fattura(r, utente=None):
     from fatturazione.models import Fattura, RigaFattura
@@ -176,7 +186,8 @@ def fattura(r, utente=None):
         raise ValidationError("Si fattura una riparazione pronta o riconsegnata.")
     if r.fatturata:
         raise ValidationError("La riparazione è già fatturata.")
-    f = Fattura.objects.create(azienda=r.azienda, cliente=r.cliente, causale=f"Riparazione {r.numero}"[:200])
+    f = Fattura.objects.create(azienda=r.azienda, cliente=r.cliente, causale=f"Riparazione {r.numero}"[:200],
+                               termine_pagamento=pagamento_del_cliente(r))
     for riga in r.righe.select_related("prodotto"):
         RigaFattura.objects.create(fattura=f, prodotto=riga.prodotto, quantita=riga.quantita, unita=riga.prodotto.unita,
                                    prezzo=riga.prezzo if riga.prezzo is not None else riga.prodotto.prezzo_vendita)
