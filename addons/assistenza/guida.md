@@ -21,11 +21,16 @@ quando è risolto.
 
 Nella scheda di un ticket la sezione «Assistenza» mostra «Progetto», «Tipo» («Problema (bug)», «Richiesta di modifica»
 o «Domanda»), «Arrivato da» («Widget nell'applicazione», «Portale clienti», «Email» o «Inserito internamente»),
-«Prima risposta entro» e, se c'è, il «Compito di sviluppo» con la sua fase; a chi può modificare il ticket anche
+«Prima risposta entro» (in rosso «scaduta il …» quando è passata senza risposta, in arancio «entro le …» sotto le 2
+ore, in verde «data il …») e, se c'è, il «Compito di sviluppo» con la sua fase; a chi può modificare il ticket anche
 «Progetto del ticket», per sceglierlo. Per i ticket del widget, «Dati tecnici dall'applicazione» mostra pagina,
 browser, schermo, versione, ultimi errori e indirizzo IP di chi ha scritto. Nella scheda di un progetto la sezione
 «Assistenza clienti» dice se l'assistenza è «attiva» o «sospesa», con team, responsabile e contratto, oppure propone
-«Attivala».
+«Attivala». «Modifica» e «Attivala» compaiono solo a chi può modificare o creare il supporto.
+
+[Il mio riepilogo](url:riepilogo:pagina) ti dice, in «Da fare», quanti ticket che vedi hanno la prima risposta scaduta.
+Tra i widget della [Dashboard](url:core:dashboard) ci sono «prima risposta scaduta» e «in attesa della prima
+risposta».
 
 ### Che cosa vede il cliente nel portale
 
@@ -33,19 +38,20 @@ Il cliente entra nel portale con l'accesso che gli dai dalla sua scheda in Conta
 [la guida del Portale clienti](guida:portale#invitare-una-persona-del-cliente)). Lì trova tre sezioni:
 
 - **Richieste**: tutti i ticket della sua azienda e delle sue persone, da qualsiasi canale, con «Numero», «Oggetto»,
-  «Aperta da», «Stato» e «Aperta il»; sopra, con le Commesse, le ore usate su quelle incluse di ogni contratto attivo
-  con monte ore. Aprendo una richiesta legge la descrizione e i soli messaggi: mai le note interne né le modifiche.
-  Risponde con «Rispondi» e allega file; se la richiesta era chiusa si riapre, torna nella prima fase e i tempi
-  ripartono da quel momento.
-- **Progetti**: tutti i progetti di cui è cliente, anche quelli senza assistenza, con le richieste aperte. Nella pagina
-  di un progetto vede «Avanzamento», «Tappe», «Rilasci», le «Attività» segnate «Visibile al cliente» e «Le tue
-  richieste su questo progetto».
+  «Aperta da», «Stato» e «Aperta il»; sopra, con le Commesse, le ore usate su quelle incluse di ogni contratto valido
+  oggi con monte ore (un contratto scaduto non compare). Aprendo una richiesta legge la descrizione e i soli
+  messaggi: mai le note interne né le modifiche. Risponde con «Rispondi» e allega file; se la richiesta era chiusa si
+  riapre, torna nella prima fase e i tempi ripartono da quel momento.
+- **Progetti**: tutti i progetti di cui è cliente, anche quelli senza assistenza o chiusi, con le sue richieste
+  aperte: si contano solo quelle che vede nel portale. Nella pagina di un progetto vede «Avanzamento», «Tappe»,
+  «Rilasci», le «Attività» segnate «Visibile al cliente» e «Le tue richieste su questo progetto».
 - **Guida**: gli articoli pubblicati della guida dell'Helpdesk, sia «Solo clienti» sia «Online».
 
 Con «Nuova segnalazione» sceglie il «Progetto» (solo quelli con l'assistenza attiva), il «Tipo», scrive «Oggetto» e
 «Descrizione», allega fino a 5 file e preme «Invia la segnalazione». Mentre scrive l'oggetto gli compaiono gli
 articoli della guida che forse rispondono già. Il ticket nasce con priorità «Media» e va al team e al responsabile del
-progetto scelto; il cliente lo segue e riceve per email i vostri messaggi.
+progetto scelto. Il cliente riceve per email i vostri messaggi, con i file, all'«Email del cliente» del ticket, che è
+la sua; anche chi del cliente risponde dal portale riceve poi i messaggi del ticket allo stesso modo.
 
 ## Come si fa
 
@@ -107,20 +113,25 @@ Come si registrano e come si contano lo spiega la
 ### Seguire i tempi di prima risposta e di risoluzione {permesso: assistenza.view_datiticket}
 
 Quando un ticket nasce, AdaBox calcola dalla politica del suo contratto due scadenze, contando dall'ora di apertura
-(per un ticket riaperto, dall'ora in cui si è riaperto):
+(per un ticket riaperto, dall'ora in cui si è riaperto). Il contratto vale anche per i ticket senza progetto, se è il
+contratto valido del cliente del ticket:
 
 1. La **prima risposta**: la vedi in «Prima risposta entro», nella sezione «Assistenza» del ticket. Il primo
-   «Messaggio» scritto nel ticket da un collega (non una «Nota interna», non il cliente) è la prima risposta: al
-   posto della scadenza compare «data il …».
+   «Messaggio» scritto nel ticket da un collega è la prima risposta: al posto della scadenza compare «data il …». Non
+   valgono una «Nota interna», i messaggi del cliente, quelli che AdaBox scrive da sola (per esempio «Buone notizie:
+   …») e quelli di chi ha chiesto assistenza: un collega che apre un ticket scrivendo all'indirizzo dell'helpdesk è
+   l'«Email del cliente» di quel ticket.
 2. La **risoluzione**: diventa la «Scadenza SLA» del ticket, quella che vedi in Ticket ed Elenco dell'Helpdesk e per
    cui l'assegnatario riceve gli avvisi.
 
-La scadenza della prima risposta non manda avvisi e non diventa rossa quando passa: guardala nella scheda del ticket.
-Se cambi la priorità, le due scadenze si ricalcolano, sempre dall'ora di apertura (o dell'ultima riapertura). Quando
-il ticket si riapre, perché il cliente risponde a un ticket chiuso o perché lo rimetti in una fase aperta, si
-ricalcolano da quel momento e l'avviso sullo SLA può partire di nuovo. Se cambi il contratto o la politica, le
-scadenze dei ticket già aperti restano. Senza contratto la prima risposta non ha scadenza («—») e la «Scadenza
-SLA» è quella delle ore dell'Helpdesk.
+Quando la scadenza della prima risposta passa senza risposta diventa rossa nella scheda del ticket, e il ticket si
+conta nel riepilogo e nella Dashboard; non parte un'email. Se cambi la priorità, le due scadenze si ricalcolano,
+sempre dall'ora di apertura (o dell'ultima riapertura). Quando il ticket si riapre, perché il cliente risponde a un
+ticket chiuso o perché lo rimetti in una fase aperta, si ricalcolano da quel momento, la prima risposta si aspetta di
+nuovo e l'avviso sullo SLA può partire di nuovo. Se cambi il contratto o la politica, le scadenze dei ticket già
+aperti restano. Senza contratto la prima risposta non ha scadenza («—») e la «Scadenza SLA» è quella delle ore
+dell'Helpdesk; anche quando il ticket perde il contratto (cambi il progetto o il «Cliente», o il contratto è scaduto
+quando cambi la priorità) le scadenze tornano quelle dell'Helpdesk.
 
 > **Esempio.** Politica «Standard», priorità «Urgente»: prima risposta in 1 ora lavorativa, risoluzione in 8. Un
 > ticket aperto venerdì alle 17:30 ha la prima risposta entro lunedì alle 9:30 e la risoluzione entro lunedì alle
@@ -129,28 +140,32 @@ SLA» è quella delle ore dell'Helpdesk.
 ### Passare un problema allo sviluppo {permesso: progetti.add_compito}
 
 1. Apri il ticket, collegato a un progetto, e nella sezione «Assistenza» premi «Crea compito di sviluppo». Serve anche
-   poter modificare i ticket dell'Helpdesk.
+   poter modificare il ticket nell'Helpdesk e vedere il progetto nei Progetti: senza, il bottone non c'è.
 2. Nel progetto nasce il compito «[TK/2026/00042] …» con la descrizione del ticket, i dati tecnici (senza l'indirizzo
    IP) e il cliente; priorità «Alta» se il ticket è «Alta» o «Urgente»; per un «Problema (bug)», il tipo di lavoro dei
    bug. Se il ticket ha un assegnatario, il compito va a lui. Nel ticket resta la nota «Creato il compito di sviluppo
    «…».».
 3. Quando il compito passa in una fase chiusa, ogni ticket aperto collegato riceve un messaggio, che parte anche al
-   cliente: «Buone notizie: la correzione per «…» è pronta e sarà disponibile con la versione …» (o «con il prossimo
-   rilascio», se il compito non è in un rilascio da pubblicare). Il ticket passa nella prima fase che chiude
-   («Risolto») e, se il ticket ha l'email del cliente, parte la richiesta di valutazione.
+   cliente: «Buone notizie: la correzione per «…» è pronta e sarà disponibile con la versione …», «… è già
+   disponibile nella versione …» se quella versione è già uscita, o «… con il prossimo rilascio» se il compito non è
+   in un rilascio. Per una «Richiesta di modifica» dice «la modifica richiesta», per una «Domanda» «la soluzione». Il
+   ticket passa nella prima fase che chiude («Risolto») e, se il ticket ha l'email del cliente, parte la richiesta di
+   valutazione.
 4. Quando premi «Rilascia» sulla versione che contiene il compito (vedi
    [la guida dei Progetti](guida:progetti#pubblicare-un-rilascio)), il ticket riceve un altro messaggio per il
-   cliente: «La versione … di … è disponibile: contiene la correzione per «…».».
+   cliente: «La versione … di … è disponibile: contiene la correzione per «…».» (o la modifica, o la soluzione).
 
 Il messaggio del punto 3 dice al cliente che, se risponde, la richiesta si riapre: succede sia dal portale sia
-rispondendo all'email (vedi [Rispondere al cliente](guida:helpdesk#rispondere-al-cliente)). Il messaggio parte a nome
-di chi ha il ticket e, se nessuno aveva ancora risposto, vale come prima risposta.
+rispondendo all'email (vedi [Rispondere al cliente](guida:helpdesk#rispondere-al-cliente)). I messaggi dei punti 3 e 4
+partono a nome di chi ha il ticket ma non valgono come prima risposta: li scrive AdaBox.
 
 ### Mettere il widget nell'applicazione del cliente {permesso: assistenza.change_supporto}
 
 1. Apri il supporto del progetto in [Supporto dei progetti](url:assistenza:supporto_lista) e premi «Modifica».
 2. In «Siti ammessi per il widget» scrivi l'indirizzo dell'applicazione del cliente così come compare nel browser, solo
-   la parte iniziale, senza pagine: per esempio https://app.cliente.it. Uno per riga. Premi «Salva».
+   la parte iniziale, senza pagine: per esempio https://app.cliente.it, o http://localhost:8080 con la porta. Uno per
+   riga. Premi «Salva»: un indirizzo senza https:// (o http://), con una pagina o con dei parametri non si salva e
+   AdaBox dice quale.
 3. Nella sezione «Widget per l'applicazione del cliente» copia la riga che comincia con `<script` e falla incollare
    nelle pagine dell'applicazione, prima di `</body>`. Con `data-email` e `data-nome` l'applicazione può riempire da
    sola email e nome di chi è collegato.
@@ -160,11 +175,15 @@ di chi ha il ticket e, se nessuno aveva ancora risposto, vale come prima rispost
 Nel ticket «Arrivato da» dice «Widget nell'applicazione» e ci sono i dati tecnici della pagina; il ticket va al team
 e al responsabile del progetto. Chi ha scritto riceve l'email «Segnalazione ricevuta: …» con un link valido 30 giorni:
 finché non preme «Conferma» il ticket non ha un «Cliente» e non compare nel portale, ma i vostri messaggi gli arrivano
-per email. Quando conferma, il ticket (con le altre sue segnalazioni non confermate) si lega al contatto con
-quell'email; se non c'è, AdaBox crea un contatto nuovo, persona del cliente del progetto.
+per email. Quando conferma, il ticket (con le altre sue segnalazioni non confermate ai progetti dello stesso cliente)
+si lega al contatto con quell'email tra il cliente del progetto e le sue persone; se non c'è, AdaBox crea un contatto
+nuovo, persona del cliente del progetto. Un contatto di un altro cliente con la stessa email non si usa mai. AdaBox
+non sa se chi scrive lavora per il cliente o usa soltanto la sua applicazione: se non è del cliente, togli il
+«Cliente» dal ticket.
 
 Con «Siti ammessi per il widget» vuoto il widget è spento. Arrivano al massimo 10 segnalazioni l'ora dallo stesso
-indirizzo IP e la schermata dev'essere un'immagine di al massimo 5 MB.
+indirizzo IP, quello che AdaBox vede davvero (lo stesso del blocco degli accessi), e la schermata dev'essere
+un'immagine di al massimo 5 MB.
 
 ## Chiedilo ad Ada {app: ai}
 
@@ -189,13 +208,15 @@ Premium 2026 di Rossi per il 2027»: Ada prepara la modifica e la salva solo qua
 1. Apri [Politiche SLA](url:assistenza:politiche_lista) e premi «Nuovo».
 2. In «Politica» scrivi il «Nome». Con «Conta solo le ore lavorative» spuntato scegli i «Giorni lavorativi» (0 è
    lunedì, 6 domenica, separati da virgole: di partenza 0,1,2,3,4) e la fascia oraria, con «Inizio della giornata» e
-   «Fine della giornata». Senza spunta le ore si contano tutte, notte e fine settimana compresi.
+   «Fine della giornata». Senza spunta le ore si contano tutte, notte, fine settimana e festività compresi.
 3. In «Prima risposta (ore)» e «Risoluzione (ore)» scrivi le ore per ogni priorità. Premi «Salva».
 
 All'installazione c'è la politica «Standard»: prima risposta in 1, 4, 8 e 16 ore (da urgente a bassa), risoluzione in
-8, 24, 40 e 80, in ore lavorative dalle 9 alle 18, da lunedì a venerdì. Le festività non si saltano. Se i «Giorni
-lavorativi» non contengono nessun giorno valido valgono da lunedì a venerdì; se la «Fine della giornata» non viene
-dopo l'«Inizio», le ore si contano tutte. Le politiche sono le stesse per tutte le aziende.
+8, 24, 40 e 80, in ore lavorative dalle 9 alle 18, da lunedì a venerdì. Con le ore lavorative si saltano le festività
+nazionali (Capodanno, Epifania, Pasqua e Pasquetta, 25 aprile, 1º maggio, 2 giugno, Ferragosto, Ognissanti, 8
+dicembre, Natale e Santo Stefano) e, se c'è l'app Personale, il santo patrono dell'azienda del ticket scritto nelle
+sue impostazioni. La politica si salva solo con almeno un giorno lavorativo valido (numeri da 0 a 6) e, con le ore
+lavorative, con la «Fine della giornata» dopo l'«Inizio». Le politiche sono le stesse per tutte le aziende.
 
 ### L'email di conferma del widget
 
@@ -209,11 +230,11 @@ monte ore di un contratto arriva all'80% e al 100% vedi
 Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per l'Assistenza clienti decide che cosa si fa.
 
 - **Sola lettura**: vede Supporto dei progetti e Contratti, la sezione «Assistenza» nei ticket e «Assistenza
-  clienti» nei progetti, ma non crea né cambia supporti, contratti e politiche. I link «Attivala» e «Modifica» nella
-  scheda del progetto compaiono anche a lui, ma la pagina non si apre.
+  clienti» nei progetti, ma non crea né cambia supporti, contratti e politiche.
 - **Lavoro**: come «Sola lettura», e in più sceglie il progetto dei ticket in «Progetto del ticket», se nell'Helpdesk
   può modificare i ticket.
 - **Responsabile**: può fare tutto, anche le Politiche SLA.
 
-«Crea compito di sviluppo» non dipende da questo livello: serve poter creare compiti nei Progetti e modificare i
-ticket dell'Helpdesk. All'installazione chi ha un ruolo riceve il livello del suo ruolo; agli altri lo dai tu.
+«Crea compito di sviluppo» non dipende da questo livello: serve poter creare compiti nei Progetti, modificare il
+ticket nell'Helpdesk e vedere il progetto del ticket. All'installazione chi ha un ruolo riceve il livello del suo
+ruolo; agli altri lo dai tu.

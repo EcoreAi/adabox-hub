@@ -1,5 +1,6 @@
 import datetime
 import secrets
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -101,6 +102,20 @@ def _chiave():
     return secrets.token_urlsafe(18)
 
 
+def sito_valido(indirizzo):
+    """L'origine di un sito, come «https://app.cliente.it» o «http://localhost:8080»: schema, nome, porta facoltativa."""
+    if any(c.isspace() for c in indirizzo):
+        return False
+    try:
+        parti = urlsplit(indirizzo)
+        parti.port                                       # una porta non numerica solleva ValueError
+    except ValueError:
+        return False
+    return (parti.scheme in ("http", "https") and bool(parti.hostname) and not parti.username and not parti.password
+            and parti.path in ("", "/") and not parti.query and not parti.fragment and "?" not in indirizzo
+            and "#" not in indirizzo)
+
+
 class Supporto(AziendaMixin):
     """L'assistenza di un progetto: chi riceve i ticket, con quale contratto, da quali siti arriva il widget."""
     progetto = models.OneToOneField("progetti.Progetto", on_delete=models.CASCADE, related_name="supporto",
@@ -126,6 +141,14 @@ class Supporto(AziendaMixin):
 
     def elenco_domini(self):
         return [d.strip().rstrip("/").lower() for d in self.domini.splitlines() if d.strip()]
+
+    def clean(self):
+        """Ogni sito ammesso è l'inizio di un indirizzo, come lo manda il browser: https:// (o http://), il nome e, se
+        serve, la porta; niente pagine, parametri o spazi. Altrimenti il widget risponde «sito non ammesso»."""
+        sbagliati = [d for d in self.elenco_domini() if not sito_valido(d)]
+        if sbagliati:
+            raise ValidationError({"domini": f"Non sono indirizzi di un sito: {', '.join(sbagliati)}. Scrivi solo "
+                                             "l'inizio dell'indirizzo, per esempio https://app.cliente.it, uno per riga."})
 
     def contratto_valido(self, giorno=None):
         """Il contratto scritto nel supporto, se è valido (attivo e nel suo periodo); altrimenti quello valido del

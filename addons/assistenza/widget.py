@@ -14,6 +14,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core import signing
 from django.core.validators import validate_email
+from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
@@ -56,8 +57,11 @@ def _errore(messaggio, origine, stato=400):
 
 
 def _ip(request):
-    inoltrato = request.headers.get("X-Forwarded-For", "")
-    return (inoltrato.split(",")[0].strip() if inoltrato else request.META.get("REMOTE_ADDR", ""))[:45]
+    """L'indirizzo di chi scrive come lo legge il blocco degli accessi (django-axes, impostazioni AXES_IPWARE_*):
+    dietro il nginx di AdaBox l'ultimo valore di X-Forwarded-For, quello che scrive nginx; i valori prima li può
+    scrivere chiunque, e con quelli il limite di frequenza si aggirava."""
+    from axes.helpers import get_client_ip_address
+    return (get_client_ip_address(request) or request.META.get("REMOTE_ADDR", "") or "")[:45]
 
 
 def _tecnici(testo, ip):
@@ -72,11 +76,19 @@ def _tecnici(testo, ip):
 
 
 def _contatto(ticket, email, nome):
-    contatto = Contatto.objects.filter(azienda=ticket.azienda, email__iexact=email).order_by("pk").first()
+    """Il contatto con quell'email tra il cliente del progetto e le sue persone; se non c'è, una persona nuova del
+    cliente. Mai il contatto di un altro cliente con la stessa email: il ticket finirebbe nel suo portale."""
+    progetto = ticket.assistenza.progetto
+    cliente = progetto.cliente if progetto else None
+    if cliente is not None:
+        contatto = (Contatto.objects.filter(azienda=ticket.azienda, email__iexact=email)
+                    .filter(Q(pk=cliente.pk) | Q(societa=cliente)).order_by("pk").first())
+    else:
+        contatto = Contatto.objects.filter(azienda=ticket.azienda, email__iexact=email, societa=None,
+                                           tipo=Contatto.PERSONA).order_by("pk").first()
     if contatto is None:
-        progetto = ticket.assistenza.progetto
         contatto = Contatto.objects.create(azienda=ticket.azienda, tipo=Contatto.PERSONA, nome=nome or email,
-                                           email=email, societa=progetto.cliente if progetto else None)
+                                           email=email, societa=cliente)
     return contatto
 
 
@@ -98,7 +110,11 @@ def conferma_email(request, token):
     confermata = ticket.contatto_id is not None
     if request.method == "POST" and not confermata:
         contatto = _contatto(ticket, dati["e"], dati.get("n"))
-        Ticket.objects.filter(azienda=ticket.azienda, email_cliente__iexact=dati["e"], contatto=None,
+        progetto = ticket.assistenza.progetto
+        # le altre segnalazioni non confermate con la stessa email, ma solo dei progetti dello stesso cliente
+        stesso = (Q(assistenza__progetto__cliente=progetto.cliente) if progetto and progetto.cliente_id
+                  else Q(assistenza__progetto=progetto))
+        Ticket.objects.filter(stesso, azienda=ticket.azienda, email_cliente__iexact=dati["e"], contatto=None,
                               assistenza__canale=DatiTicket.WIDGET).update(contatto=contatto)
         confermata = True
     return render(request, "assistenza/conferma_email.html", {"ticket": ticket, "confermata": confermata})

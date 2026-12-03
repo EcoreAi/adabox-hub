@@ -72,7 +72,8 @@ def _monte_ore(accesso):
         return []
     from commesse.operazioni import monte_ore
     from .models import Contratto
-    return [monte_ore(c) for c in Contratto.objects.filter(cliente=accesso.cliente, attivo=True, ore_incluse__gt=0)]
+    return [monte_ore(c) for c in Contratto.objects.filter(cliente=accesso.cliente, attivo=True, ore_incluse__gt=0)
+            if c.valido()]                                     # solo i contratti in corso, non quelli scaduti
 
 
 @portale
@@ -127,6 +128,7 @@ def dettaglio(request, pk):
         with transaction.atomic():
             file = _file(request, ticket)
             chatter.scrivi(ticket, request.user, testo, allegati=file)   # su un ticket chiuso lo riapre (helpdesk)
+            chatter.smetti(ticket, request.user)       # le risposte gli arrivano come al cliente: vedi destinatari_esterni
         messages.success(request, "Messaggio inviato.")
         return redirect("assistenza:portale_ticket", pk=pk)
     dati = DatiTicket.objects.filter(ticket=ticket).select_related("progetto").first()
@@ -153,7 +155,7 @@ def nuovo(request):
                     contatto=request.accesso.contatto, email_cliente=request.user.email)
                 instrada(ticket, progetto=progetto, canale=DatiTicket.PORTALE, tipo=tipo, forza=True)
                 _file(request, ticket)
-                chatter.segui(ticket, request.user)
+            # non diventa follower: i messaggi gli arrivano all'«Email del cliente», con i file e senza link interni
             messages.success(request, f"Segnalazione {ticket.numero} inviata: ti risponderemo qui e per email.")
             return redirect("assistenza:portale_ticket", pk=ticket.pk)
     return render(request, "assistenza/portale/nuovo.html", _contesto(request, progetti=supportati,
@@ -163,7 +165,8 @@ def nuovo(request):
 @portale
 def progetti(request):
     elenco = _progetti(request.accesso)
-    aperti = {p: Ticket.objects.filter(assistenza__progetto=p, fase__chiusa=False).count() for p in elenco}
+    suoi = _ticket(request.accesso).filter(fase__chiusa=False)          # solo i ticket che il cliente vede
+    aperti = {p: suoi.filter(assistenza__progetto=p).count() for p in elenco}
     return render(request, "assistenza/portale/progetti.html", _contesto(request, progetti=aperti.items()))
 
 

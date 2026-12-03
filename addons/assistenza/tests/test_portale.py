@@ -138,3 +138,47 @@ def test_pagina_del_progetto_nel_portale(client, scena):
     assert "Analisi dei requisiti" in html and "segreto" not in html                 # solo i compiti visibili
     altro = Progetto.objects.create(azienda=scena["azienda"], nome="Di Bianchi", cliente=scena["bianchi"])
     assert client.get(f"/assistenza/portale/progetti/{altro.pk}/").status_code == 404
+
+
+def test_monte_ore_solo_dei_contratti_in_corso(client, scena):
+    from decimal import Decimal
+
+    from assistenza.models import Contratto, PoliticaSLA
+    politica = PoliticaSLA.objects.create(nome="Base")
+    Contratto.objects.create(azienda=scena["azienda"], nome="Pacchetto 2024", cliente=scena["rossi"], politica=politica,
+                             inizio=datetime.date(2024, 1, 1), fine=datetime.date(2024, 12, 31), ore_incluse=Decimal(10))
+    Contratto.objects.create(azienda=scena["azienda"], nome="Pacchetto in corso", cliente=scena["rossi"],
+                             politica=politica, inizio=datetime.date(2026, 1, 1), ore_incluse=Decimal(20))
+    _entra(client, scena)
+    html = client.get("/assistenza/portale/").content.decode()
+    assert "Pacchetto in corso" in html and "Pacchetto 2024" not in html
+
+
+def test_richieste_aperte_dei_progetti_solo_quelle_che_vede(client, scena):
+    from helpdesk.models import Ticket as T
+    sua = Ticket.objects.create(azienda=scena["azienda"], oggetto="Sua", contatto=scena["anna"])
+    dal_widget = Ticket.objects.create(azienda=scena["azienda"], oggetto="Non confermata")   # senza cliente
+    DatiTicket.objects.filter(ticket__in=[sua, dal_widget]).update(progetto=scena["progetto"])
+    assert T.objects.filter(assistenza__progetto=scena["progetto"], fase__chiusa=False).count() == 2
+    _entra(client, scena)
+    html = client.get("/assistenza/portale/progetti/").content.decode()
+    aperte = re.search(r"Gestionale Rossi</a></td><td>[^<]*</td><td>[^<]*</td><td>(\d+)</td>", html).group(1)
+    assert aperte == "1"                                              # «Richieste aperte»: solo la sua
+
+
+def test_chi_scrive_dal_portale_riceve_i_messaggi_come_il_cliente(client, scena, settings):
+    accesso = _entra(client, scena)
+    client.post("/assistenza/portale/nuovo/", {"progetto": scena["progetto"].pk, "oggetto": "Report lento"})
+    ticket = Ticket.objects.get(oggetto="Report lento")
+    assert not chatter.segue(ticket, accesso.utente)
+    marco = _entra(client, scena, "marco")                             # un collega risponde dal portale
+    client.post(f"/assistenza/portale/ticket/{ticket.pk}/", {"testo": "Anche per me"})
+    assert not chatter.segue(ticket, marco.utente)
+    mail.outbox.clear()
+    file = allegati.salva(ticket, SimpleUploadedFile("analisi.txt", b"dati"), scena["sara"])
+    chatter.scrivi(ticket, scena["sara"], "Ecco l'analisi", allegati=[file])
+    per = {tuple(m.to): m for m in mail.outbox}
+    for indirizzo in ("anna@rossi.it", "marco@rossi.it"):
+        email = per[(indirizzo,)]
+        assert [a[0] for a in email.attachments] == ["analisi.txt"]       # con i file, come chi è esterno
+        assert "/helpdesk/ticket/" not in email.body                      # senza link alle pagine interne
