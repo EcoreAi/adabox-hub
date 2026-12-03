@@ -1,16 +1,21 @@
 """Garanzie e riparazioni: garanzia dal seriale consegnato, riparazione in garanzia senza preventivo né fattura,
-riparazione a pagamento con preventivo, ricambi scaricati e fattura, verifica garanzia."""
+riparazione a pagamento con preventivo, ricambi scaricati e fattura, verifica garanzia. «In garanzia» come lo lascia
+il form, ricambi con seriali e lotti, scarico come la spedizione, ricambi bloccati dopo «Pronta» e «Riporta in
+lavorazione», fattura annullata o eliminata, IVA della manodopera."""
 import datetime
 from decimal import Decimal
 
 import pytest
 from django.contrib.auth.models import User
+from django.contrib.messages import ERROR, SUCCESS, get_messages
 from django.core.exceptions import ValidationError
 
-from magazzino import operazioni
-from magazzino.models import Consegna, Ricevimento, RigaConsegna, RigaRicevimento, Tracciamento, giacenza
+from core import parametri
+from magazzino import lotti, operazioni
+from magazzino.models import (Consegna, Lotto, Movimento, Ricevimento, RigaConsegna, RigaRicevimento, Tracciamento, Ubicazione,
+                              giacenza)
 from magazzino.tests.test_magazzino import scena  # noqa: F401
-from prodotti.models import Prodotto
+from prodotti.models import ComponenteKit, Prodotto
 from riparazioni import servizi
 from riparazioni.models import GaranziaProdotto, Riparazione, RigaRicambio
 
@@ -39,7 +44,7 @@ def test_garanzia_dal_seriale(s):
 
 def test_in_garanzia(s):
     r = Riparazione.objects.create(azienda=s["azienda"], cliente=s["cliente"], prodotto=s["monitor"], seriale="SN001", difetto="Non si accende",
-                                   magazzino=s["magazzino"], ore=Decimal(1))
+                                   magazzino=s["magazzino"], ore=Decimal(1), in_garanzia=True)
     servizi.accetta(r)
     assert r.numero.startswith("RIP/") and r.in_garanzia and r.recupero_fornitore and r.totale == 0
     servizi.preventivo(r)
@@ -66,3 +71,243 @@ def test_a_pagamento(client, s):
     client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
     assert "In garanzia" in client.get("/riparazioni/verifica/?seriale=SN001").content.decode()
     assert "Manodopera" in client.get(f"/riparazioni/riparazioni/{r.pk}/").content.decode()
+
+
+# ---------- in garanzia: vale il form ----------
+
+def _form_nuova(s, **campi):
+    dati = {"cliente": s["cliente"].pk, "ricevuta_il": datetime.date.today().isoformat(), "prodotto": s["monitor"].pk, "seriale": "SN001",
+            "difetto": "Schermo rotto: caduto", "magazzino": s["magazzino"].pk, "ore": "1", "tariffa": "40",
+            "righe0-TOTAL_FORMS": "0", "righe0-INITIAL_FORMS": "0", "righe0-MIN_NUM_FORMS": "0", "righe0-MAX_NUM_FORMS": "1000"}
+    dati.update(campi)
+    return dati
+
+
+def test_in_garanzia_vale_come_la_lascia_il_form(client, s):
+    """La consegna propone «In garanzia» nel form; alla creazione vale la spunta del form, anche se la consegna dice
+    altro (prima la consegna la sovrascriveva: una caduta diventava una riparazione gratuita)."""
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    proposta = client.get(f"/riparazioni/riparazioni/nuovo/?seriale=SN001&prodotto={s['monitor'].pk}&cliente={s['cliente'].pk}")
+    assert proposta.context["form"].initial["in_garanzia"] is True
+    vuota = client.get("/riparazioni/riparazioni/nuovo/")
+    assert not vuota.context["form"].initial.get("in_garanzia")
+    risposta = client.post("/riparazioni/riparazioni/nuovo/", _form_nuova(s))        # spunta tolta: la caduta non è coperta
+    r = Riparazione.objects.get()
+    assert risposta.status_code == 302 and not r.in_garanzia and not r.recupero_fornitore and r.totale == Decimal("40.00")
+    assert r.garanzia_fino_al is not None and r.numero.startswith("RIP/")
+    avvisi = [str(m) for m in get_messages(risposta.wsgi_request)]
+    assert any("«In garanzia» non è spuntato" in a for a in avvisi)
+    servizi.preventivo(r)
+    assert r.stato == Riparazione.PREVENTIVO                                     # c'è un preventivo, poi la fattura
+    client.post("/riparazioni/riparazioni/nuovo/", _form_nuova(s, in_garanzia="on", seriale="", prodotto=""))
+    assert Riparazione.objects.filter(in_garanzia=True).count() == 1             # garanzia commerciale: resta
+
+
+# ---------- ricambi con seriali e lotti ----------
+
+def _ricevi(s, prodotto, quantita, lotti=""):
+    r = Ricevimento.objects.create(azienda=s["azienda"], magazzino=s["magazzino"], fornitore=s["cliente"])
+    RigaRicevimento.objects.create(ricevimento=r, prodotto=prodotto, quantita=quantita, lotti=lotti, costo=Decimal("10"))
+    operazioni.ricevi(r)
+
+
+def _in_lavorazione(s, **campi):
+    r = Riparazione.objects.create(azienda=s["azienda"], cliente=s["cliente"], descrizione_bene="PC del cliente", difetto="Non parte",
+                                   magazzino=s["magazzino"], ore=Decimal(1), **campi)
+    servizi.accetta(r)
+    servizi.preventivo(r)
+    servizi.approva(r)
+    servizi.avvia(r)
+    return r
+
+
+def test_ricambio_seguito_per_numero_di_serie(client, s):
+    """Sulla riga del ricambio si scrive quale seriale esce: «Pronta» lo scarica. Senza, l'errore arriva come errore e
+    dice di scriverlo (prima la riga non aveva dove scriverlo e la riparazione restava bloccata)."""
+    alimentatore = Prodotto.objects.create(azienda=s["azienda"], nome="Alimentatore", prezzo_vendita=Decimal("30"))
+    Tracciamento.objects.create(prodotto=alimentatore, tipo=Tracciamento.SERIALE)
+    _ricevi(s, alimentatore, 2, "AL-1, AL-2")
+    r = _in_lavorazione(s)
+    riga = RigaRicambio.objects.create(riparazione=r, prodotto=alimentatore, quantita=1)
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    risposta = client.post(f"/riparazioni/riparazioni/{r.pk}/bottone/pronta/")
+    esiti = [(m.level, str(m)) for m in get_messages(risposta.wsgi_request)]
+    assert [livello for livello, _ in esiti] == [ERROR] and "scrivi sulla riga quali escono" in esiti[0][1]
+    r.refresh_from_db()
+    assert r.stato == Riparazione.LAVORAZIONE
+    modifica = client.get(f"/riparazioni/riparazioni/{r.pk}/modifica/").content.decode()
+    assert "Lotti o seriali" in modifica and "SN001 oppure L24A:2" in modifica
+    riga.lotti = "AL-1, AL-2"                                     # due seriali per una riga da 1: il form lo dice
+    with pytest.raises(ValidationError) as errore:
+        riga.full_clean()
+    assert "lotti" in errore.value.message_dict
+    riga.lotti = "AL-2"
+    riga.full_clean()
+    riga.save()
+    risposta = client.post(f"/riparazioni/riparazioni/{r.pk}/bottone/pronta/")
+    assert [m.level for m in get_messages(risposta.wsgi_request)] == [SUCCESS]
+    r.refresh_from_db()
+    assert r.stato == Riparazione.PRONTA
+    assert lotti.saldo(Lotto.objects.get(codice="AL-2")) == 0 and lotti.saldo(Lotto.objects.get(codice="AL-1")) == 1
+
+
+def test_ricambio_a_lotti_scritti_sulla_riga(s):
+    """Un ricambio a lotti esce dai lotti scritti sulla riga, anche quando quelli non scaduti non bastano."""
+    pasta = Prodotto.objects.create(azienda=s["azienda"], nome="Pasta termica", prezzo_vendita=Decimal("5"))
+    Tracciamento.objects.create(prodotto=pasta, tipo=Tracciamento.LOTTO, scadenza=True)
+    _ricevi(s, pasta, 3, "VECCHIO")
+    Lotto.objects.filter(codice="VECCHIO").update(scadenza=datetime.date.today() - datetime.timedelta(days=1))
+    r = _in_lavorazione(s)
+    riga = RigaRicambio.objects.create(riparazione=r, prodotto=pasta, quantita=2)
+    with pytest.raises(ValidationError, match="scrivi i lotti sulla riga"):
+        servizi.pronta(r)
+    riga.lotti = "VECCHIO"
+    riga.save()
+    servizi.pronta(r)
+    assert lotti.saldo(Lotto.objects.get(codice="VECCHIO")) == 1
+
+
+# ---------- scarico come la spedizione ----------
+
+def test_pronta_rispetta_le_giacenze_negative_spente(s):
+    parametri.scrivi("magazzino.giacenza_negativa", False, s["azienda"])
+    r = _in_lavorazione(s)
+    RigaRicambio.objects.create(riparazione=r, prodotto=s["scheda"], quantita=6)            # ce ne sono 5
+    with pytest.raises(ValidationError, match="Merce insufficiente: Scheda video"):
+        servizi.pronta(r)
+    r.refresh_from_db()
+    assert r.stato == Riparazione.LAVORAZIONE and giacenza(s["scheda"]) == 5
+
+
+def test_pronta_non_prende_la_merce_in_quarantena(s):
+    parametri.scrivi("magazzino.giacenza_negativa", False, s["azienda"])
+    ventola = Prodotto.objects.create(azienda=s["azienda"], nome="Ventola", prezzo_vendita=Decimal("12"))
+    quarantena = Ubicazione.objects.create(magazzino=s["magazzino"], codice="Q", quarantena=True)
+    Movimento.objects.create(azienda=s["azienda"], prodotto=ventola, magazzino=s["magazzino"], ubicazione=quarantena, quantita=4,
+                             tipo=Movimento.CARICO)
+    r = _in_lavorazione(s)
+    RigaRicambio.objects.create(riparazione=r, prodotto=ventola, quantita=1)
+    with pytest.raises(ValidationError, match="Merce insufficiente: Ventola"):
+        servizi.pronta(r)
+    assert giacenza(ventola) == 4
+
+
+def test_pronta_scarica_i_componenti_del_kit(s):
+    cavo = Prodotto.objects.create(azienda=s["azienda"], nome="Cavo SATA")
+    kit = Prodotto.objects.create(azienda=s["azienda"], nome="Kit disco", kit=True, prezzo_vendita=Decimal("60"))
+    ComponenteKit.objects.create(kit=kit, componente=s["scheda"], quantita=1)
+    ComponenteKit.objects.create(kit=kit, componente=cavo, quantita=2)
+    _ricevi(s, cavo, 10)
+    r = _in_lavorazione(s)
+    RigaRicambio.objects.create(riparazione=r, prodotto=kit, quantita=1)
+    servizi.pronta(r)
+    assert giacenza(s["scheda"]) == 4 and giacenza(cavo) == 8 and not Movimento.objects.filter(prodotto=kit).exists()
+    assert "kit Kit disco" in Movimento.objects.get(prodotto=cavo, tipo=Movimento.SCARICO).causale
+
+
+# ---------- dopo «Pronta» i ricambi si leggono soltanto ----------
+
+def _dati_modifica(r, **campi):
+    dati = {"cliente": r.cliente_id, "ricevuta_il": r.ricevuta_il.isoformat(), "prodotto": "", "seriale": "",
+            "descrizione_bene": r.descrizione_bene, "difetto": r.difetto, "accessori": "", "tecnico": "", "magazzino": r.magazzino_id,
+            "ore": str(r.ore), "tariffa": str(r.tariffa), "diagnosi": "Cambiata la scheda"}
+    dati.update(campi)
+    return dati
+
+
+def test_ricambi_bloccati_dopo_pronta_e_riporta_in_lavorazione(client, s):
+    """Dopo «Pronta» i ricambi non si cambiano (form, codice, importazione): si riporta la riparazione in lavorazione,
+    i ricambi scaricati rientrano con un carico e al nuovo «Pronta» escono di nuovo. Prima una riga aggiunta dopo
+    «Pronta» andava in fattura senza uscire dal magazzino."""
+    r = _in_lavorazione(s)
+    riga = RigaRicambio.objects.create(riparazione=r, prodotto=s["scheda"], quantita=1)
+    servizi.pronta(r)
+    assert giacenza(s["scheda"]) == 4
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    assert "righe0-TOTAL_FORMS" not in client.get(f"/riparazioni/riparazioni/{r.pk}/modifica/").content.decode()
+    risposta = client.post(f"/riparazioni/riparazioni/{r.pk}/modifica/", _dati_modifica(r, **{
+        "righe0-TOTAL_FORMS": "2", "righe0-INITIAL_FORMS": "1", "righe0-MIN_NUM_FORMS": "0", "righe0-MAX_NUM_FORMS": "1000",
+        "righe0-0-id": riga.pk, "righe0-0-riparazione": r.pk, "righe0-0-prodotto": s["scheda"].pk, "righe0-0-quantita": "1",
+        "righe0-0-DELETE": "on", "righe0-1-riparazione": r.pk, "righe0-1-prodotto": s["scheda"].pk, "righe0-1-quantita": "3"}))
+    assert risposta.status_code == 302
+    assert list(r.righe.values_list("quantita", flat=True)) == [1]                  # le righe del form non contano
+    with pytest.raises(ValidationError, match="Riporta in lavorazione"):
+        RigaRicambio.objects.create(riparazione=r, prodotto=s["scheda"], quantita=2)
+    with pytest.raises(ValidationError):
+        riga.delete()
+    assert "riapri" in [n for n, _, _ in client.get(f"/riparazioni/riparazioni/{r.pk}/").context["bottoni"]]
+    risposta = client.post(f"/riparazioni/riparazioni/{r.pk}/bottone/riapri/")
+    assert [m.level for m in get_messages(risposta.wsgi_request)] == [SUCCESS]
+    r.refresh_from_db()
+    assert r.stato == Riparazione.LAVORAZIONE and giacenza(s["scheda"]) == 5
+    scarico, rientro = Movimento.objects.filter(causale__contains=r.numero).order_by("pk")
+    assert scarico.quantita == -1 and rientro.quantita == 1 and rientro.tipo == Movimento.CARICO
+    assert rientro.causale == f"Rientro dei ricambi di {r.numero}" and rientro.costo_unitario == scarico.costo_unitario
+    RigaRicambio.objects.create(riparazione=r, prodotto=s["scheda"], quantita=2)
+    servizi.pronta(r)
+    assert giacenza(s["scheda"]) == 2                                                # 1 + 2 ricambi usciti
+    f = servizi.fattura(r)
+    assert f.righe.filter(prodotto=s["scheda"]).count() == 2
+    with pytest.raises(ValidationError, match="fatturata"):
+        servizi.riapri(r)                                                            # c'è la fattura in bozza
+    f.stato = f.ANNULLATA
+    f.save(update_fields=["stato"])
+    servizi.riapri(r)
+    assert giacenza(s["scheda"]) == 5
+    servizi.pronta(r)
+    servizi.riconsegna(r)
+    with pytest.raises(ValidationError):
+        servizi.riapri(r)                                                            # riconsegnata: no
+
+
+# ---------- la fattura annullata o eliminata ----------
+
+def test_crea_la_fattura_torna_se_la_fattura_e_annullata_o_eliminata(client, s):
+    r = _in_lavorazione(s)
+    servizi.pronta(r)
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+
+    def pulsanti():
+        risposta = client.get(f"/riparazioni/riparazioni/{r.pk}/")
+        return [n for n, _, _ in risposta.context["bottoni"]], risposta.content.decode()
+
+    f = servizi.fattura(r)
+    nomi, pagina = pulsanti()
+    assert "fattura" not in nomi and f"/fatturazione/fatture/{f.pk}/" in pagina
+    f.stato = f.ANNULLATA
+    f.save(update_fields=["stato"])
+    nomi, pagina = pulsanti()
+    assert "fattura" in nomi and "(annullata)" in pagina
+    risposta = client.post(f"/riparazioni/riparazioni/{r.pk}/bottone/fattura/")
+    r.refresh_from_db()
+    nuova = r.fattura_collegata
+    assert nuova != f and risposta["Location"] == f"/fatturazione/fatture/{nuova.pk}/"
+    nuova.delete()                                                                  # la bozza si elimina
+    r.refresh_from_db()
+    nomi, pagina = pulsanti()
+    assert "fattura" in nomi and "Fattura della riparazione" not in pagina
+
+
+# ---------- IVA della manodopera ----------
+
+def test_la_manodopera_prende_l_aliquota_del_cliente(s):
+    from fatturazione import hooks as fatturazione_hooks
+    from fatturazione.models import DichiarazioneIntento
+    fatturazione_hooks.posizioni_predefinite()
+    from contatti.models import Contatto
+    tedesco = Contatto.objects.create(azienda=s["azienda"], nome="GmbH", cliente=True, nazione="DE", partita_iva="DE123456789")
+    r = _in_lavorazione(s)
+    r.cliente = tedesco
+    r.save(update_fields=["cliente"])
+    RigaRicambio.objects.create(riparazione=r, prodotto=s["scheda"], quantita=1)
+    servizi.pronta(r)
+    f = servizi.fattura(r)
+    assert f.righe.get(prodotto=s["scheda"]).aliquota.natura == "N3.2"
+    assert f.righe.get(prodotto__isnull=True).aliquota.natura == "N2.1"               # servizio a un'impresa UE
+    oggi = datetime.date.today()
+    DichiarazioneIntento.objects.create(azienda=s["azienda"], cliente=s["cliente"], protocollo="24123456789012345-000001",
+                                        data_protocollo=oggi, dal=oggi.replace(month=1, day=1), al=oggi.replace(month=12, day=31),
+                                        plafond=Decimal("5000"))
+    altra = _in_lavorazione(s)
+    servizi.pronta(altra)
+    assert servizi.fattura(altra).righe.get().aliquota.natura == "N3.5"
