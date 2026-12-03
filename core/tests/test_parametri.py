@@ -154,3 +154,58 @@ def test_segreto_non_si_rilegge_nella_pagina_e_vuoto_resta(client, aziende):
     assert parametri.leggi("alfa.server", prima) == "smtps://utente:password@smtp.esempio.it:465"
     client.post(reverse("core:impostazioni"), {**dati, "server": "smtps://nuovo:altra@smtp.esempio.it:465"})
     assert parametri.leggi("alfa.server", prima) == "smtps://nuovo:altra@smtp.esempio.it:465"
+
+
+@pytest.mark.django_db
+def test_salvare_la_pagina_scrive_solo_le_voci_cambiate(client, aziende, monkeypatch):
+    """Le voci non toccate non diventano valori salvati: un valore di partenza nuovo del modulo arriva anche a chi ha
+    salvato la scheda (prima si scrivevano tutte, con i valori di partenza di allora)."""
+    prima, _ = aziende
+    _utente(client, "change_parametro")
+    parametri.scrivi("alfa.soglia", Decimal("1.50"))         # salvato dal kernel di prima, uguale a quello di partenza
+    # cambiati solo i giorni e «Dal» (una data senza valore di partenza, da scrivere): soglia, attivo e modo restano
+    # quelli di partenza, senza un valore salvato (la soglia salvata uguale si toglie)
+    dati = {"modulo": "alfa", "giorni": "7", "soglia": "1.50", "attivo": "on", "dal": "2026-11-01", "modo": "a",
+            "server": ""}
+    assert client.post(reverse("core:impostazioni"), dati).status_code == 302
+    assert sorted(Parametro.objects.values_list("chiave", flat=True)) == ["alfa.dal", "alfa.giorni"]
+    assert parametri.leggi("alfa.giorni", prima) == 7
+    monkeypatch.setitem(SETTINGS[4], "default", "b")                     # una versione nuova cambia il valore di partenza
+    assert parametri.leggi("alfa.modo", prima) == "b"
+
+
+@pytest.mark.django_db
+def test_riportata_al_valore_ereditato_la_voce_torna_a_seguirlo(client, aziende):
+    prima, zeta = aziende
+    _utente(client, "change_parametro")
+    parametri.scrivi("alfa.giorni", 9, azienda=prima)
+    dati = {"modulo": "alfa", "giorni": "2", "soglia": "1.50", "attivo": "on", "dal": "2026-11-01", "modo": "a",
+            "server": ""}
+    assert client.post(reverse("core:impostazioni"), dati).status_code == 302
+    assert not Parametro.objects.filter(chiave="alfa.giorni").exists()      # 2 è quello di partenza: niente valore salvato
+    parametri.scrivi("alfa.giorni", 5)                                       # con un valore globale…
+    parametri.scrivi("alfa.giorni", 9, azienda=prima)
+    client.post(reverse("core:impostazioni"), {**dati, "giorni": "5"})       # …tornare a quello lo segue
+    assert list(Parametro.objects.filter(chiave="alfa.giorni").values_list("azienda", flat=True)) == [None]
+    assert parametri.leggi("alfa.giorni", prima) == 5 and parametri.leggi("alfa.giorni", zeta) == 5
+
+
+@pytest.mark.django_db
+def test_minimo_e_massimo_degli_interi_e_testo_lungo(client, aziende, monkeypatch):
+    voci = [{"chiave": "giorni", "label": "Giorni", "tipo": "intero", "default": 30, "min": 1, "max": 3650},
+            {"chiave": "testo", "label": "Informativa", "tipo": "testo_lungo", "default": "Riga uno.\nRiga due."}]
+    m = Manifest(slug="alfa", percorso=None, name="Alfa", version="1.0.0", min_core="1.0", application=True,
+                 menu=[{"label": "Aziende", "url_name": "core:aziende_lista"}], settings=voci)
+    monkeypatch.setattr(modules, "manifests_attivi", lambda: {"alfa": m})
+    _utente(client, "change_parametro")
+    html = client.get(reverse("core:impostazioni")).content.decode()
+    assert '<textarea name="testo"' in html and 'min="1"' in html and 'max="3650"' in html
+    for sbagliato in ("0", "-5", "999999999"):
+        r = client.post(reverse("core:impostazioni"), {"modulo": "alfa", "giorni": sbagliato, "testo": "x"})
+        assert r.status_code == 200 and "ui-field-error" in r.content.decode()
+    assert not Parametro.objects.exists()
+    # il browser manda gli a capo come \r\n: il testo non toccato resta quello di partenza, e non si salva
+    client.post(reverse("core:impostazioni"), {"modulo": "alfa", "giorni": "10", "testo": "Riga uno.\r\nRiga due."})
+    assert list(Parametro.objects.values_list("chiave", flat=True)) == ["alfa.giorni"]
+    client.post(reverse("core:impostazioni"), {"modulo": "alfa", "giorni": "10", "testo": "Nuova.\r\nSeconda riga."})
+    assert parametri.leggi("alfa.testo") == "Nuova.\nSeconda riga."
