@@ -3,6 +3,36 @@
 Ciò che chi aggiorna un'istanza deve sapere: cambi di comportamento, azioni da fare, migrazioni. Il dettaglio è nei
 commit; qui solo ciò che si vede o che chiede un intervento.
 
+## 2026-12-03
+
+- **Qualità e Portale clienti, difetti gravi** — Qualità 1.1.0 (migrazione `qualita.0002_esecuzione_caso_protetto`),
+  Portale clienti 1.3.0 (gruppo nuovo «Portale / Utente»), Privacy 1.0.1. `modulo aggiorna --tutti`: applica la
+  migrazione, crea il gruppo e riallinea chi ha un ruolo; poi ricaricare gunicorn (cambiano template). **Dopo
+  l'aggiornamento**: chi ha il livello «Lavoro» nel Portale clienti non vede più «Google e Microsoft»; se a qualcuno
+  serve impostarli, dategli «Responsabile» per il Portale clienti. Chi non ha un ruolo tiene i gruppi che ha: se a
+  qualcuno avete dato a mano «Portale / Gestore» solo per invitare i clienti, dategli «Portale / Utente».
+  - **Casi di test**: un caso già entrato in un collaudo non si elimina più. Nella scheda non c'è «Elimina» e
+    l'avviso «Questo caso non si elimina» suggerisce di togliere la spunta ad «Attivo»; Ada e l'API ricevono un
+    permesso negato. Prima, eliminandolo, se ne andavano i suoi esiti anche dai collaudi conclusi. Eliminare un
+    collaudo o un progetto porta ancora via le sue esecuzioni.
+  - **Collaudi**: un collaudo concluso non si modifica più (niente «Modifica», nemmeno da Ada o dall'API). Il
+    «Progetto» si cambia solo finché nessun caso ha un esito, delle note o un difetto («Il collaudo ha già degli
+    esiti: il progetto non si cambia.»), e cambiandolo i casi diventano quelli attivi del nuovo progetto. Nel kanban
+    le schede non si trascinano più: lo stato cambia solo con «Concludi il collaudo», che scrive la nota di chiusura.
+  - **Accessi al portale eliminati**: «Elimina» in «Accessi al portale» (anche da Ada o dall'API) e l'eliminazione
+    del contatto disattivano l'utente del cliente. Invitando di nuovo il contatto, o un nuovo contatto con la stessa
+    email, l'utente torna attivo invece di dare «Esiste già un utente …»: sceglie una password nuova dal link, e
+    quella di prima e gli account Google o Microsoft collegati non valgono più. Si riprende solo un utente che è
+    soltanto un cliente del portale: per un collega, uno staff, un superutente o un utente con dei gruppi l'invito
+    risponde ancora «Esiste già un utente …». Gli utenti rimasti senza accesso prima dell'aggiornamento restano
+    attivi ma non vedono niente; un nuovo invito li riprende.
+  - **Livello «Lavoro» del Portale clienti**: invita, sospende ed elimina gli accessi, ma non vede e non cambia
+    «Google e Microsoft», che valgono per tutte le aziende dell'istanza: restano al «Responsabile». Anche «Sola
+    lettura» non legge più i servizi Google e Microsoft.
+  - **Anonimizzazione** (Privacy): l'utente del portale del contatto prende il nome utente «anonimizzato-…» al posto
+    dell'email, perde la password e gli account Google o Microsoft collegati, e il registro delle modifiche
+    dell'accesso non lo nomina più. La sua email si può invitare di nuovo, come un utente nuovo.
+
 ## 2026-12-02
 
 - **Calcoli del Personale: giorni lavorati, patrono, saldi e presenze** — Personale 1.7.0, con una migrazione.
