@@ -53,6 +53,32 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     nuova del cliente), mai a quello di un altro cliente con la stessa email.
   - **Ore sui ticket** (Commesse): un'ora registrata con una data passata va sul contratto valido quel giorno.
 
+- **Liste, form e impostazioni: scelte, filtri, «Raggruppa per» giorno, voci di menu** — kernel 1.26.0,
+  Reception 1.1.2, Personale 1.7.1, Note spese 1.2.1, Parco auto 1.2.1 (chiedono il kernel 1.26), Timesheet 1.1.8.
+  Nessuna migrazione. `modulo aggiorna --tutti` (la Reception toglie dalle impostazioni l'informativa privacy salvata
+  identica a quella di partenza, così segue il testo del modulo); poi riavvio di gunicorn (cambia il kernel).
+  - **Scelte nei form**: i campi che scelgono un altro elemento (anche nelle righe dei documenti e nell'importazione)
+    propongono solo gli elementi dell'azienda corrente che la lista di quell'elemento mostra a chi compila: in un
+    collaudo «Rilascio» e «Ambiente» propongono solo quelli dei progetti che si vedono. Le persone sono quelle attive
+    dell'azienda, senza i clienti del portale (anche «Chi lo riceve» della Reception). Il valore che un elemento ha
+    già resta tra le scelte, così si salva ancora.
+  - **Filtri**: un filtro su un altro elemento (un cliente, un veicolo, una persona) propone solo quelli delle righe
+    che si vedono nella lista; prima proponeva tutti quelli dell'azienda e, per le persone, tutti gli utenti. Nel
+    Parco auto i costi tornano ad avere il filtro «Veicolo» per tutti, al posto di «Targa».
+  - **«Raggruppa per» per giorno**: nella Reception «Entrato alle (giorno)», nelle Timbrature «Il (giorno)», con un
+    gruppo per giorno intitolato come «mercoledì 2 dicembre 2026».
+  - **Impostazioni**: «Salva» scrive solo le impostazioni cambiate; le altre seguono il valore di partenza del modulo
+    anche quando una versione nuova lo cambia. Un'impostazione con il valore di partenza (anche se il kernel di prima
+    l'aveva scritta salvando la scheda) torna a seguirlo al primo «Salva» della scheda della sua app.
+    Nella Reception «Giorni di conservazione delle visite» accetta da 1 a 3650 (fuori da lì la scheda non si salva
+    e mostra l'errore) e l'informativa si scrive su più righe, che restano sul tablet.
+  - **Voci di menu e «In tasca»**: compaiono solo a chi può aprire la pagina. «Da riaddebitare» (Note spese) solo a
+    chi la apre davvero, e a nessuno senza la Fatturazione; «Nuova nota spese» solo a chi ha una scheda di
+    dipendente attiva nell'azienda o il livello «Responsabile»; «Timbra» solo con una scheda di dipendente attiva;
+    le voci di un'app spenta non compaiono più.
+  - **Link delle notifiche**: il link di un messaggio su un proprio documento o su una propria richiesta di modifica
+    del Personale apre «Il mio profilo» invece della pagina «permesso negato».
+
 - **Riparazioni: difetti minori** — Riparazioni 1.2.0 (nessuna migrazione; impostazione nuova «Tariffa oraria di
   partenza (€)»). `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano manifest, viste e template).
   - **Garanzia**: si valuta alla data «Ricevuta il», non a oggi, e si ricalcola quando si correggono «Cliente»,

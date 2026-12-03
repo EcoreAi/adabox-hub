@@ -60,6 +60,24 @@ def per_modello(model):
     return _per_modello.get(model)
 
 
+# indirizzi senza argomenti di una ModelView e il permesso della vista che serve per aprirli
+PAGINE_VISTA = {"lista": "view", "nuovo": "add", "kanban": "view", "calendario": "view", "gantt": "view",
+                "grafico": "view", "pivot": "view"}
+
+
+def puo_aprire(request, url_name):
+    """Per il nome URL di una pagina di una ModelView («spese:note_nuovo», «personale:assenze_lista»): True o False
+    secondo i permessi della vista per chi chiede (has_add_permission per «nuovo», has_view_permission per le altre,
+    con le regole del modulo: «Nuova nota spese» solo a chi ha una scheda di dipendente attiva). None se il nome non è
+    di una ModelView: allora decide il permesso della voce."""
+    modulo, _, nome = url_name.partition(":")
+    for vista in _viste.get(modulo, []):
+        for pagina, permesso in PAGINE_VISTA.items():
+            if nome == f"{vista.slug}_{pagina}":
+                return bool(vista.has_add_permission(request) if permesso == "add" else vista.has_view_permission(request))
+    return None
+
+
 def urlpatterns(modulo):
     return [p for v in viste_di(modulo) for p in v.get_urls()]
 

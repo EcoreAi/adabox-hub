@@ -78,14 +78,13 @@ def test_liste_schede_ed_esportazioni_solo_dei_veicoli_che_si_vedono(client, sce
 
 
 def test_filtro_dei_costi_propone_solo_i_veicoli_che_si_vedono(client, scena):
-    """Il filtro della lista dei costi non elenca i veicoli degli altri: con «Lavoro» è «Targa», con le targhe dei
-    costi che si vedono; il «Responsabile» ha il filtro «Veicolo» di sempre."""
+    """Il filtro «Veicolo» della lista dei costi non elenca i veicoli degli altri: propone i veicoli dei costi che si
+    vedono (il kernel, dalla 1.26); il «Responsabile» li ha tutti."""
     client.force_login(scena.anna)
     filtri = {f["campo"]: f for f in client.get("/flotta/costi/").context["filtri"]}
-    assert "veicolo" not in filtri
-    assert filtri["veicolo__targa"]["label"] == "Targa"
-    assert {v for v, _ in filtri["veicolo__targa"]["opzioni"]} == {"AA111AA", "CC333CC"}
-    assert _targhe(client, "/flotta/costi/?f_veicolo__targa=CC333CC") == {"CC333CC"}
+    assert "veicolo__targa" not in filtri
+    assert {v for v, _ in filtri["veicolo"]["opzioni"]} == {str(scena.v[t].pk) for t in ("AA111AA", "CC333CC")}
+    assert _targhe(client, f"/flotta/costi/?f_veicolo={scena.v['CC333CC'].pk}") == {"CC333CC"}
     client.force_login(scena.capo)
     filtri = {f["campo"]: f for f in client.get("/flotta/costi/").context["filtri"]}
     assert len(filtri["veicolo"]["opzioni"]) == 4 and "veicolo__targa" not in filtri

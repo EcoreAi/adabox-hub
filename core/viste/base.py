@@ -1,7 +1,7 @@
 """ModelView: viste di un modello dichiarate in Python, sullo stile di ModelAdmin."""
 from django.contrib.auth import get_user_model
 from django.db import models, transaction
-from django.db.models import Case, F, Q, Sum, When
+from django.db.models import Case, F, Sum, When
 from django.forms import modelform_factory
 from django.shortcuts import get_object_or_404
 from django.urls import NoReverseMatch, path, reverse
@@ -16,33 +16,13 @@ def _campo_form(campo, **kwargs):
     return campo.formfield(**kwargs)
 
 
-def _solo_attivi(form, nome, campo):
-    """Un modello con SCELTA_SOLO_ATTIVI = "attivo" (il nome del suo campo booleano) si sceglie solo se attivo; il valore
-    che il record ha già resta tra le scelte, così un record vecchio si salva ancora."""
-    attivo = getattr(campo.queryset.model, "SCELTA_SOLO_ATTIVI", None)
-    if not attivo:
-        return
-    valore = form.initial.get(nome)
-    valori = valore if isinstance(valore, (list, tuple, set)) else [valore]
-    gia = [getattr(v, "pk", v) for v in valori if v not in (None, "")]
-    campo.queryset = campo.queryset.filter(Q(**{attivo: True}) | Q(pk__in=gia))
-
-
 def form_per_azienda(base, azienda_id):
     """Sottoclasse del form in cui le scelte di FK e M2M verso modelli per azienda (con il campo `azienda`)
     sono limitate all'azienda corrente: un record di un'altra azienda non si può né vedere né collegare. Le scelte
-    verso modelli con SCELTA_SOLO_ATTIVI mostrano solo i record attivi (vedi _solo_attivi)."""
-    def __init__(self, *args, **kwargs):
-        base.__init__(self, *args, **kwargs)
-        for nome, campo in self.fields.items():
-            queryset = getattr(campo, "queryset", None)
-            if queryset is None:
-                continue
-            if any(f.name == "azienda" and f.is_relation for f in queryset.model._meta.get_fields()):
-                campo.queryset = queryset.none() if azienda_id is None else queryset.filter(azienda_id=azienda_id)
-            _solo_attivi(self, nome, campo)
-
-    return type(base)(base.__name__, (base,), {"__init__": __init__, "__module__": base.__module__})
+    verso modelli con SCELTA_SOLO_ATTIVI mostrano solo i record attivi. Per i form di una richiesta si usa
+    scelte.limita, che limita anche a ciò che chi compila vede (core.viste.scelte)."""
+    from . import scelte
+    return scelte.limita(base, azienda_id=azienda_id)
 
 
 def _con_etichette(base, etichette):
@@ -64,7 +44,7 @@ class ModelView:
     search_fields = ()
     ordering = ()
     per_page = 50
-    list_group_by = ()            # raggruppamenti ammessi: "campo", "data:mese", "data:anno"
+    list_group_by = ()            # raggruppamenti ammessi: "campo", "data:giorno", "data:mese", "data:anno"
     list_sum = ()                 # campi numerici con i totali (per gruppo e in fondo)
     campi_con_segno = ()          # importi che nelle somme contano col segno meno sulle righe di `segno_meno`…
     segno_meno = None             # …un Q, es. le note di credito: totali, grafici, pivot e Ada le sottraggono
@@ -196,6 +176,13 @@ class ModelView:
     def get_object(self, request, pk):
         return get_object_or_404(self.get_queryset(request), pk=pk)     # fuori azienda → 404
 
+    def url_altrove(self, request, pk):
+        """Per chi apre il dettaglio del record `pk` (dal link di una notifica, di un'email, di un'attività) e non lo
+        può vedere: l'indirizzo di una pagina che può aprire dove trova lo stesso record, per esempio «Il mio profilo»
+        per il cedolino di un dipendente. None (default): 404 o 403 come sempre. Va dato solo a chi il record
+        riguarda, controllandolo qui: il dettaglio ci manda chiunque."""
+        return None
+
     def save_model(self, request, obj, form, change):
         if not change and self.company_field and getattr(obj, f"{self.company_field}_id", None) is None:
             setattr(obj, self.company_field, request.azienda)
@@ -323,14 +310,21 @@ class ModelView:
             definizioni = proprieta.definizioni(self.model, getattr(request, "azienda", None))
             if definizioni:
                 base = proprieta.form_con_proprieta(base, definizioni)
-        return form_per_azienda(base, getattr(getattr(request, "azienda", None), "pk", None))
+        from . import scelte
+        return scelte.limita(base, request, self)          # scelte dei campi collegati: azienda e ciò che vede
 
     def formsets(self, request, obj, data=None, files=None):
-        """[(inline, formset)] delle righe del documento (vuoto se la vista non ne ha)."""
+        """[(inline, formset)] delle righe del documento (vuoto se la vista non ne ha). Le scelte delle righe sono
+        limitate come quelle del form (core.viste.scelte)."""
+        from . import scelte
         azienda_id = getattr(getattr(request, "azienda", None), "pk", None)
         istanza = obj if obj is not None else self.model()
-        return [(inline, inline.formset_class(self.model, azienda_id)(data, files, instance=istanza, prefix=f"righe{i}"))
-                for i, inline in enumerate(self.inlines)]
+        risultato = []
+        for i, inline in enumerate(self.inlines):
+            classe = inline.formset_class(self.model, azienda_id)
+            classe.form = scelte.limita(classe.form, request, self)
+            risultato.append((inline, classe(data, files, instance=istanza, prefix=f"righe{i}")))
+        return risultato
 
     def dopo_righe(self, request, obj):
         """Chiamato dopo il salvataggio di documento e righe (es. per ricalcolare i totali)."""
