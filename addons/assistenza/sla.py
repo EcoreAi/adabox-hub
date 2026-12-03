@@ -31,8 +31,9 @@ def aggiungi_ore(partenza, ore, politica):
 
 
 def scadenze(ticket, contratto):
-    """(scadenza della prima risposta, scadenza di risoluzione) del ticket secondo il contratto."""
+    """(scadenza della prima risposta, scadenza di risoluzione) del ticket secondo il contratto, da quando corre lo
+    SLA del ticket."""
     politica = contratto.politica
-    partenza = ticket.creato or timezone.now()
+    partenza = ticket.partenza_sla                    # l'apertura o, per un ticket riaperto, la riapertura
     return (aggiungi_ore(partenza, politica.ore("risposta", ticket.priorita), politica),
             aggiungi_ore(partenza, politica.ore("risoluzione", ticket.priorita), politica))

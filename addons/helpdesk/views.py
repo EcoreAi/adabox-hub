@@ -21,7 +21,7 @@ class TicketView(ModelView):
         ("Richiesta", ["oggetto", ("contatto", "email_cliente"), "descrizione"]),
         ("Gestione", [("team", "assegnatario"), ("priorita", "fase"), "@proprieta"]),
     ]
-    readonly_fields = ["numero", "creato", "scadenza_sla", "chiuso_il"]
+    readonly_fields = ["numero", "creato", "scadenza_sla", "chiuso_il", "riaperto_il"]
     company_field = "azienda"
     list_group_by = ["fase", "priorita", "team", "assegnatario", "creato:mese"]
     kanban_group = "fase"

@@ -3,11 +3,19 @@
         hx-post="{% url 'core:chatter_scrivi' chatter.ct chatter.obj.pk %}" hx-encoding="multipart/form-data"
         hx-target="#chatter" hx-swap="outerHTML" class="ui-chatter-scrivi">
     {% csrf_token %}
+    {% if chatter.errore %}<div class="ui-alert ui-alert-error" role="alert">{{ chatter.errore }}</div>{% endif %}
+    {% if chatter.solo_note %}
+    <div class="ui-chatter-tipi" role="radiogroup" aria-label="Tipo">
+      <label><input type="radio" name="tipo" value="nota" checked> Nota interna</label>
+    </div>
+    <p class="ui-help">Qui scrivi solo note interne: i messaggi di questa scheda arrivano anche a {{ chatter.esterni|join:", " }} e per mandarli serve poter modificare la scheda.</p>
+    {% else %}
     <div class="ui-chatter-tipi" role="radiogroup" aria-label="Tipo">
       <label><input type="radio" name="tipo" value="messaggio" checked> Messaggio</label>
       <label><input type="radio" name="tipo" value="nota"> Nota interna</label>
     </div>
-    <textarea class="ui-input" name="corpo" rows="3" data-scrivi-con-ada="libero" data-record="{{ chatter.ct }}:{{ chatter.obj.pk }}" data-etichetta="Messaggio o nota nel chatter" placeholder="Scrivi ai follower o lascia una nota… (@nome per avvisare un collega)" aria-label="Testo"></textarea>
+    {% endif %}
+    <textarea class="ui-input" name="corpo" rows="3" data-scrivi-con-ada="libero" data-record="{{ chatter.ct }}:{{ chatter.obj.pk }}" data-etichetta="Messaggio o nota nel chatter" placeholder="{% if chatter.solo_note %}Lascia una nota per i colleghi… (@nome per avvisare un collega){% else %}Scrivi ai follower o lascia una nota… (@nome per avvisare un collega){% endif %}" aria-label="Testo">{{ chatter.bozza }}</textarea>
     {% if chatter.puo_modificare %}
     <details class="ui-chatter-esterni">
       <summary class="ui-help">Anche a un indirizzo esterno</summary>

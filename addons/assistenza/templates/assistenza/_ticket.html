@@ -1,5 +1,5 @@
-{% load assistenza %}{% dati_assistenza obj as dati %}
-{% if dati %}
+{% load assistenza %}{% dati_assistenza obj as dati %}{% scelta_progetto obj as scelta %}
+{% if dati or scelta.puo %}
 <section class="ui-card is-revealed ui-section">
   <div class="ui-card-head"><div class="ui-card-title">Assistenza</div></div>
   <div class="ui-card-body">
@@ -10,6 +10,18 @@
       <div><dt>Prima risposta entro</dt><dd>{% if dati.risposta_il %}<span class="ui-pill ui-pill-ok">data il {{ dati.risposta_il|date:"d/m H:i" }}</span>{% elif dati.scadenza_risposta %}{{ dati.scadenza_risposta|date:"d/m/Y H:i" }}{% else %}—{% endif %}</dd></div>
       {% if dati.compito %}<div><dt>Compito di sviluppo</dt><dd><a href="{% url 'progetti:compiti_dettaglio' dati.compito.pk %}">{{ dati.compito }}</a> · {{ dati.compito.fase }}</dd></div>{% endif %}
     </dl>
+    {% if scelta.puo %}
+    <form method="post" action="{% url 'assistenza:ticket_progetto' obj.pk %}" style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;">{% csrf_token %}
+      <div class="ui-form-group" style="margin:0;"><label class="ui-label" for="as-progetto">Progetto del ticket</label>
+        <select class="ui-input" id="as-progetto" name="progetto">
+          <option value="">— nessuno —</option>
+          {% for p in scelta.progetti %}<option value="{{ p.pk }}"{% if p.pk == dati.progetto_id %} selected{% endif %}>{{ p }}</option>{% endfor %}
+          {% if dati.progetto and dati.progetto not in scelta.progetti %}<option value="{{ dati.progetto_id }}" selected>{{ dati.progetto }}</option>{% endif %}
+        </select></div>
+      <button class="ui-btn ui-btn-secondary ui-btn-sm" type="submit">Salva il progetto</button>
+      <span class="ui-help">{% if not obj.contatto %}Scegli prima il «Cliente» del ticket.{% elif not scelta.progetti %}Il cliente non ha progetti che puoi vedere.{% else %}solo i progetti del cliente del ticket{% endif %}</span>
+    </form>
+    {% endif %}
     {% if dati.progetto and not dati.compito and perms.progetti.add_compito %}
     <form method="post" action="{% url 'assistenza:crea_compito' obj.pk %}" style="margin-top:12px;">{% csrf_token %}
       <button class="ui-btn ui-btn-secondary ui-btn-sm" type="submit">Crea compito di sviluppo</button>

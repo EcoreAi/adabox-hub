@@ -22,7 +22,7 @@ from core.models import EmailRicevuta, Messaggio
 from core.viste import registry
 
 from . import email as posta
-from . import puo_vedere, scrivi
+from . import esterni_del_record, puo_scrivere_fuori, puo_vedere, scrivi
 
 log = logging.getLogger("core.chatter")
 _GESTORI = []          # funzioni (msg, mittente) -> record o None, per le email non abbinate
@@ -169,8 +169,13 @@ def _elabora(msg, riga):
     if not corpo and not file:
         riga.stato, riga.motivo = EmailRicevuta.RIFIUTATA, "nessun testo né allegati"
         return
-    riga.messaggio = scrivi(obj, utente, corpo, Messaggio.MESSAGGIO, allegati=file,
-                            autore_email="" if utente else riga.mittente)
+    tipo = Messaggio.MESSAGGIO
+    if utente is not None and esterni_del_record(obj) and not puo_scrivere_fuori(utente, obj):
+        # come nel pannello: chi può solo vedere il record non scrive agli indirizzi esterni, la risposta resta interna
+        tipo = Messaggio.NOTA
+        scartati.insert(0, "scritta come nota interna: per scrivere agli indirizzi esterni del record serve poterlo "
+                           "modificare")
+    riga.messaggio = scrivi(obj, utente, corpo, tipo, allegati=file, autore_email="" if utente else riga.mittente)
     riga.stato, riga.motivo = EmailRicevuta.ABBINATA, "; ".join(scartati)
 
 

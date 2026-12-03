@@ -32,9 +32,9 @@ ticket, risponde per email e, quando il ticket si chiude, può dare un voto.
   medio e quante valutazioni ci sono.
 
 Nella scheda di un ticket ci sono le sezioni «Richiesta» e «Gestione», poi «Altre informazioni» con «Numero», «Aperto
-il», «Scadenza SLA» e «Chiuso il». Finché il ticket è aperto, «Dalla guida» propone fino a tre articoli pubblicati che
-forse rispondono già, trovati con le parole dell'oggetto e della descrizione. Quando il cliente ha votato compare
-«Giudizio del cliente». Con l'app Assistenza clienti c'è anche la sezione «Assistenza» (vedi
+il», «Scadenza SLA», «Chiuso il» e «Riaperto il». Finché il ticket è aperto, «Dalla guida» propone fino a tre
+articoli pubblicati che forse rispondono già, trovati con le parole dell'oggetto e della descrizione. Quando il cliente
+ha votato compare «Giudizio del cliente». Con l'app Assistenza clienti c'è anche la sezione «Assistenza» (vedi
 [la guida dell'Assistenza clienti](guida:assistenza)), con le Commesse la sezione «Ore sul ticket».
 
 [Il mio riepilogo](url:riepilogo:pagina) ti dice, in «Dall'ultimo accesso», quanti ticket nuovi sono arrivati e, in «Da
@@ -72,11 +72,12 @@ responsabile e tempi del suo contratto.
 Per prendere più ticket insieme, in [Elenco](url:helpdesk:ticket_lista) spuntali e premi «Assegna a me»: cambia solo
 l'assegnatario, non la fase. Un ticket si chiude anche spostandolo, in qualsiasi modo, in una fase che chiude; se il
 ticket ha l'«Email del cliente», al cliente parte la richiesta di valutazione. Per riaprirlo rimettilo in una fase
-aperta: «Chiuso il» si svuota.
+aperta: «Chiuso il» si svuota, «Riaperto il» dice quando l'hai riaperto e lo SLA riparte da quel momento, con le ore
+della sua priorità.
 
 La fase «In attesa del cliente» è solo una colonna: lo SLA intanto continua a correre. Se cambi la «Priorità», la
-scadenza si ricalcola con le ore della nuova priorità ma sempre dall'ora di apertura, non da adesso: un ticket aperto
-ieri che diventa «Urgente» risulta subito «scaduto».
+scadenza si ricalcola con le ore della nuova priorità ma sempre dall'ora di apertura (o dell'ultima riapertura), non
+da adesso: un ticket aperto ieri che diventa «Urgente» risulta subito «scaduto».
 
 > **Esempio.** Ticket aperto lunedì alle 9:00 con priorità «Media»: SLA entro martedì alle 9:00. Lunedì alle 15:00 lo
 > porti ad «Alta»: la scadenza diventa lunedì alle 17:00.
@@ -84,17 +85,20 @@ ieri che diventa «Urgente» risulta subito «scaduto».
 ### Rispondere al cliente {permesso: helpdesk.view_ticket}
 
 1. Apri il ticket. In fondo alla scheda scegli «Messaggio», scrivi la risposta, allega i file se servono e premi
-   «Invia».
+   «Invia». Serve poter modificare il ticket (livello «Lavoro»): con «Sola lettura», se il ticket ha l'«Email del
+   cliente», c'è solo «Nota interna».
 2. Il messaggio parte per email all'«Email del cliente» e ai follower del ticket. Il cliente riceve anche i file, se
    insieme non superano 15 MB. Se il «Cliente» del ticket entra nel portale clienti, lo legge anche lì.
 3. Quando il cliente risponde all'email, la sua risposta entra nel ticket come messaggio, con i suoi allegati, e i
    follower la ricevono per email.
 
 Per scrivere ai colleghi usa «Nota interna»: il cliente non la vede mai, né per email né nel portale. Un «Messaggio»
-invece lo riceve sempre anche il cliente, se il ticket ha un'email.
+invece lo riceve sempre anche il cliente, se il ticket ha un'email. Se a rispondere per email a un messaggio del
+ticket è un collega con «Sola lettura», la sua risposta entra come nota interna e al cliente non arriva.
 
-Se il cliente risponde per email a un ticket già chiuso, il messaggio entra nel ticket ma il ticket resta chiuso: se
-serve, riaprilo tu rimettendolo in una fase aperta. Dal portale clienti, invece, la sua risposta lo riapre da sola.
+Se il cliente risponde a un ticket già chiuso, per email o dal portale clienti, il ticket si riapre da solo: torna
+nella prima fase aperta («Nuovo»), nel ticket compare «Il cliente ha risposto a un ticket chiuso: riaperto in …» con
+la nuova scadenza, e lo SLA riparte da quel momento. Le risposte dei colleghi non riaprono il ticket.
 
 ### Scrivere gli articoli della guida {permesso: helpdesk.add_articolo}
 
@@ -157,12 +161,13 @@ Dal menu con il tuo nome, «Impostazioni», scheda «Helpdesk»:
 
 - **Chiedi una valutazione alla chiusura**: accesa di partenza. Spenta, alla chiusura non parte nessuna email.
   Vale per l'azienda in cui lavori.
-- **Indirizzo email dell'helpdesk**: vuoto di partenza. Le email nuove a questo indirizzo aprono un ticket (vedi sotto).
-  Vale per tutte le aziende.
+- **Indirizzo email dell'helpdesk**: vuoto di partenza. Le email nuove a questo indirizzo aprono un ticket in questa
+  azienda (vedi sotto). Vale per l'azienda in cui lavori: con più aziende scrivine uno diverso per ognuna. Un
+  indirizzo salvato quando valeva per tutte resta valido per ogni azienda che non ne ha salvato uno suo.
 - **SLA urgente (ore)**, **SLA alta (ore)**, **SLA media (ore)** e **SLA bassa (ore)**: le ore per risolvere un ticket,
-  di partenza 4, 8, 24 e 72. Valgono per l'azienda in cui lavori, per i ticket nuovi e per quelli a cui cambi la
-  priorità; le scadenze già calcolate restano. Se il cliente ha un contratto dell'Assistenza clienti, valgono i tempi
-  del contratto.
+  di partenza 4, 8, 24 e 72. Valgono per l'azienda in cui lavori, per i ticket nuovi, per quelli a cui cambi la
+  priorità e per quelli che si riaprono; le scadenze già calcolate restano. Se il cliente ha un contratto
+  dell'Assistenza clienti, valgono i tempi del contratto.
 
 ### I ticket dalle email
 
@@ -170,11 +175,12 @@ Perché le email aprano i ticket, l'indirizzo dell'helpdesk (per esempio assiste
 casella da cui AdaBox legge le risposte ai messaggi: lo collega chi installa AdaBox. Poi scrivilo in **Indirizzo email
 dell'helpdesk**.
 
-Ogni email a quell'indirizzo che non risponde a un messaggio di AdaBox apre un ticket: l'oggetto dell'email diventa
-l'«Oggetto», chi scrive diventa l'«Email del cliente» e, se tra i contatti attivi c'è qualcuno con quell'email, il
-«Cliente». Il testo e gli allegati diventano il primo messaggio del ticket. Il ticket va al team scelto
-dall'Assistenza clienti o, se non c'è, al primo team creato, e i suoi membri ricevono il messaggio. Un mittente che
-non è tra i contatti apre il ticket nella prima azienda attiva.
+Ogni email a quell'indirizzo che non risponde a un messaggio di AdaBox apre un ticket nell'azienda di quell'indirizzo:
+l'oggetto dell'email diventa l'«Oggetto», chi scrive diventa l'«Email del cliente» e, se tra i contatti attivi di
+quell'azienda c'è qualcuno con quell'email, il «Cliente». Il testo e gli allegati diventano il primo messaggio del
+ticket. Il ticket va al team scelto dall'Assistenza clienti o, se non c'è, al primo team creato, saltando i team fatti
+solo di persone che non lavorano in quell'azienda; i membri del team ricevono il messaggio. Se più aziende hanno lo
+stesso indirizzo, il ticket va a quella in cui chi scrive è tra i contatti, altrimenti alla prima.
 
 ### I team
 
@@ -184,7 +190,8 @@ non è tra i contatti apre il ticket nella prima azienda attiva.
 
 I membri di un team diventano follower di ogni ticket nuovo del team e ricevono per email i suoi messaggi. Se cambi il
 team di un ticket già aperto, i membri del nuovo team non lo seguono da soli. All'installazione c'è il team
-«Assistenza», senza membri. I team sono gli stessi per tutte le aziende.
+«Assistenza», senza membri. I team sono gli stessi per tutte le aziende: per i ticket dalle email di un'azienda conta
+chi c'è dentro (vedi sopra).
 
 ### Le fasi {permesso: helpdesk.change_faseticket}
 
@@ -210,9 +217,9 @@ nuovi. Di partenza è TK/anno/numero a cinque cifre, e il numero riparte ogni an
 ### Gli avvisi sullo SLA
 
 Ogni ora AdaBox manda un'email all'assegnatario dei ticket aperti che scadono entro 2 ore o sono già scaduti, una volta
-sola per ticket: torna a mandarla solo se cambia la priorità. I ticket senza assegnatario, o con un assegnatario senza
-email, non ricevono avvisi: tienili d'occhio con il numero «da assegnare» della Dashboard. I testi delle email sono i
-modelli «Avviso interno di SLA in scadenza» e «Richiesta di valutazione alla chiusura», in
+sola per ticket: torna a mandarla solo se cambia la priorità o se il ticket si riapre. I ticket senza assegnatario, o
+con un assegnatario senza email, non ricevono avvisi: tienili d'occhio con il numero «da assegnare» della Dashboard.
+I testi delle email sono i modelli «Avviso interno di SLA in scadenza» e «Richiesta di valutazione alla chiusura», in
 [Modelli email](url:automazioni:modelli).
 
 ### Chi può fare che cosa {permesso: auth.change_user}
@@ -220,9 +227,11 @@ modelli «Avviso interno di SLA in scadenza» e «Richiesta di valutazione alla 
 Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per l'Helpdesk decide che cosa si fa.
 
 - **Sola lettura**: vede ticket, grafico, articoli della guida e valutazioni. Non apre e non cambia i ticket e non
-  scrive articoli. Può però scrivere nella scheda di un ticket, e un «Messaggio» parte anche al cliente.
-- **Lavoro**: apre i ticket, li prende in carico, li assegna, cambia fase e priorità e li risolve; scrive e pubblica
-  gli articoli della guida. Non elimina ticket e articoli e non gestisce team, fasi e categorie.
+  scrive articoli. Nella scheda di un ticket con l'«Email del cliente» scrive solo «Nota interna»: al cliente non
+  scrive.
+- **Lavoro**: apre i ticket, li prende in carico, li assegna, cambia fase e priorità e li risolve; risponde al
+  cliente con un «Messaggio»; scrive e pubblica gli articoli della guida. Non elimina ticket e articoli e non gestisce
+  team, fasi e categorie.
 - **Responsabile**: può fare tutto: anche team, fasi e categorie della guida, ed eliminare ticket, articoli e
   valutazioni.
 
