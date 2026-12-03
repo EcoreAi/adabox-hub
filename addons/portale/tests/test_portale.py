@@ -148,3 +148,54 @@ def test_si_riattiva_solo_un_utente_esterno_senza_altro_accesso(client, scena):
     collega.refresh_from_db()
     assert collega.is_active and collega.check_password("x")
 
+
+def test_lavoro_invita_ma_non_tocca_google_e_microsoft(client, scena):
+    """Google e Microsoft valgono per tutta l'istanza: client ID e segreto restano al Responsabile."""
+    from pathlib import Path
+
+    import contatti
+    import portale
+    from core import ruoli
+    from core.models import Ruolo
+    from core.registry import manifest
+    from core.registry.groups import crea_gruppi
+    from portale.models import AccessoPortale, ProviderAccesso
+    m = manifest.leggi(Path(portale.__file__).parent)
+    assert ruoli.gruppi_per_livello(m, ruoli.LAVORO) == {"Portale / Utente"}
+    crea_gruppi(manifest.leggi(Path(contatti.__file__).parent))
+    commerciale = User.objects.create_user("luca", password="x")
+    commerciale.profilo.aziende.set([scena["azienda"]])
+    commerciale.profilo.azienda_predefinita = scena["azienda"]
+    commerciale.profilo.ruolo = Ruolo.objects.create(nome="Commerciale del portale", livello_base="lavoro")
+    commerciale.profilo.save()
+    gestore, _ = Group.objects.get_or_create(name="Portale / Gestore")       # com'era prima: «Lavoro» = Gestore
+    commerciale.groups.add(gestore)
+    crea_gruppi(m)                                                           # come fa `modulo aggiorna`
+    ruoli.gruppi_del_kernel(m)
+    ruoli.applica_a_tutti()
+    commerciale = User.objects.get(pk=commerciale.pk)
+    gruppi = set(commerciale.groups.values_list("name", flat=True))
+    assert "Portale / Utente" in gruppi and "Portale / Gestore" not in gruppi
+    assert not commerciale.has_perm("portale.view_provideraccesso")
+    assert not Group.objects.get(name="Portale clienti / Lettura").permissions.filter(codename="view_provideraccesso").exists()
+    google = ProviderAccesso.objects.create(tipo="google", client_id="id-vero", segreto_cifrato="")
+    client.force_login(commerciale)
+    assert client.get("/portale/accessi/").status_code == 200
+    assert "/portale/provider/" not in client.get("/portale/accessi/").content.decode()
+    assert client.get("/portale/provider/").status_code == 403
+    assert client.get(f"/portale/provider/{google.pk}/").status_code == 403
+    assert client.post(f"/portale/provider/{google.pk}/modifica/", {"tipo": "google", "client_id": "rubato",
+                                                                    "nuovo_segreto": "x", "attivo": "on"}).status_code == 403
+    google.refresh_from_db()
+    assert google.client_id == "id-vero"
+    client.post(f"/portale/contatto/{scena['anna'].pk}/invita/")             # invita e sospende come prima
+    accesso = AccessoPortale.objects.get(contatto=scena["anna"])
+    client.post(f"/portale/contatto/{scena['anna'].pk}/revoca/")
+    accesso.utente.refresh_from_db()
+    assert not accesso.utente.is_active
+    capo = User.objects.create_user("capo", password="x")
+    capo.profilo.aziende.set([scena["azienda"]])
+    capo.profilo.ruolo = Ruolo.objects.create(nome="Capo del portale", livello_base="responsabile")
+    capo.profilo.save()
+    ruoli.applica(capo)
+    assert User.objects.get(pk=capo.pk).has_perm("portale.change_provideraccesso")

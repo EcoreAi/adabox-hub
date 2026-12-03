@@ -122,7 +122,8 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per il Portal
 
 - **Sola lettura**: vede Accessi al portale. Non ha la sezione «Portale clienti» nei contatti, quindi non invita e
   non sospende.
-- **Lavoro** e **Responsabile** sono uguali, perché il portale ha un solo gruppo: invitano, sospendono, eliminano gli
-  accessi e impostano anche Google e Microsoft.
+- **Lavoro**: in più invita, sospende ed elimina gli accessi. Non vede e non cambia Google e Microsoft: client ID e
+  client secret valgono per tutte le aziende dell'istanza.
+- **Responsabile**: può fare tutto, anche impostare Google e Microsoft.
 
 Ciò che un cliente vede nel portale non dipende dai ruoli: lo decidono il suo accesso e le app installate.
