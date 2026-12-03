@@ -3,7 +3,7 @@ from django.utils import timezone
 from django.utils.safestring import mark_safe
 
 from core.viste import ModelView, register
-from progetti.models import Compito, progetti_di_lavoro, progetti_visibili
+from progetti.models import Compito, Progetto, progetti_di_lavoro, progetti_visibili
 
 from .models import RigaOre
 
@@ -79,8 +79,10 @@ class RigaOreView(ModelView):
             if form.instance.utente_id is None:              # prima dei controlli: il limite di 24 ore guarda l'utente
                 form.instance.utente = user
             if "progetto" in form.fields:
-                form.fields["progetto"].queryset = form.fields["progetto"].queryset.filter(
-                    Q(pk__in=progetti) | Q(pk__in=assegnati.values("progetto")))
+                # queryset nuovo, non quello del campo: il kernel lo limita ai progetti che la lista mostra, e i
+                # progetti dei compiti assegnati non ci sono
+                form.fields["progetto"].queryset = Progetto.objects.filter(
+                    Q(pk__in=progetti) | Q(pk__in=assegnati.values("progetto")), azienda=request.azienda)
             if "compito" in form.fields:
                 # niente compiti padre (le ore vanno sui sottocompiti), tranne quello che la riga ha già
                 padri = Compito.objects.filter(padre__isnull=False).values("padre")
