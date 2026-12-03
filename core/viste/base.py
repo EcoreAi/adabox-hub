@@ -176,6 +176,13 @@ class ModelView:
     def get_object(self, request, pk):
         return get_object_or_404(self.get_queryset(request), pk=pk)     # fuori azienda → 404
 
+    def url_altrove(self, request, pk):
+        """Per chi apre il dettaglio del record `pk` (dal link di una notifica, di un'email, di un'attività) e non lo
+        può vedere: l'indirizzo di una pagina che può aprire dove trova lo stesso record, per esempio «Il mio profilo»
+        per il cedolino di un dipendente. None (default): 404 o 403 come sempre. Va dato solo a chi il record
+        riguarda, controllandolo qui: il dettaglio ci manda chiunque."""
+        return None
+
     def save_model(self, request, obj, form, change):
         if not change and self.company_field and getattr(obj, f"{self.company_field}_id", None) is None:
             setattr(obj, self.company_field, request.azienda)

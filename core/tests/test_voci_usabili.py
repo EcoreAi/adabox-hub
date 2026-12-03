@@ -1,9 +1,9 @@
 """Voci di menu e di «In tasca» solo a chi può davvero usare la pagina (condizioni, permessi delle ModelView, app
-accesa)."""
+accesa), e il link al dettaglio di un record che chi lo apre non vede portato dove la vista indica (url_altrove)."""
 import pytest
 from django.contrib.auth.models import Permission, User
 
-from core.models import Azienda, Modulo
+from core.models import Azienda, Lavoro, Modulo
 from core.registry import hooks, modules
 from core.registry.manifest import Manifest
 from core.viste import registry
@@ -89,3 +89,15 @@ def test_le_voci_del_kernel_seguono_l_app_accesa(client):
     Modulo.objects.update_or_create(slug="reception", defaults={"disattivato": True})
     assert "<strong>Reception</strong>" not in client.get("/tasca/").content.decode()
 
+
+def test_il_dettaglio_porta_altrove_chi_non_vede_il_record(client, monkeypatch):
+    """Chi apre il dettaglio di un record che non vede (dal link di una notifica) va dove la vista indica; senza
+    indicazione, 403 come prima."""
+    lavoro = Lavoro.objects.create(funzione="x")
+    vista = registry.per_modello(Lavoro)
+    _con_permesso(client)
+    url = vista.url("dettaglio", pk=lavoro.pk)
+    assert client.get(url).status_code == 403
+    monkeypatch.setattr(type(vista), "url_altrove", lambda self, request, pk: "/tasca/" if pk == lavoro.pk else None)
+    r = client.get(url)
+    assert r.status_code == 302 and r["Location"] == "/tasca/"
