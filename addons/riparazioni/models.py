@@ -90,6 +90,23 @@ class Riparazione(AziendaMixin):
         f = self.fattura_collegata
         return f is not None and f.stato != f.ANNULLATA
 
+    @property
+    def perche_non_si_elimina(self):
+        """Il motivo per cui la riparazione non si elimina, o "". Dopo «Pronta» e con i ricambi già usciti dal magazzino
+        i movimenti resterebbero senza la riparazione a cui si riferiscono; con una fattura, anche annullata, se ne
+        perderebbe il legame. Lo dice l'avviso nella scheda (riparazioni/_non_si_elimina.html)."""
+        if self.pk is None:
+            return ""
+        if self.stato in (self.PRONTA, self.RICONSEGNATA):
+            return f"è «{self.get_stato_display()}»"
+        if self.fattura_collegata is not None:
+            return "ha una fattura"
+        from django.contrib.contenttypes.models import ContentType
+        from magazzino.models import Movimento
+        if Movimento.objects.filter(content_type=ContentType.objects.get_for_model(Riparazione), object_id=self.pk).exists():
+            return "i suoi ricambi sono già usciti dal magazzino"
+        return ""
+
 
 class RigaRicambio(models.Model):
     riparazione = models.ForeignKey(Riparazione, on_delete=models.CASCADE, related_name="righe", verbose_name="riparazione")

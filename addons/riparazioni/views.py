@@ -1,7 +1,12 @@
+import datetime
+from decimal import Decimal
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
 
+from core import chatter, parametri
+from core.models import Messaggio
 from core.viste import Inline, ModelView, register, schede
 
 from . import servizi
@@ -9,14 +14,27 @@ from .models import GaranziaProdotto, Riparazione, RigaRicambio
 
 
 def _fai(vista, funzione, request, obj, ok):
-    """Il pulsante: l'errore del servizio arriva come errore, non come messaggio di conferma."""
+    """Il pulsante: l'errore del servizio arriva come errore, non come messaggio di conferma. `ok` è il testo di
+    conferma, o una funzione che lo scrive a cose fatte."""
     try:
         funzione(obj, request.user)
     except ValidationError as e:
         for m in e.messages:
             messages.error(request, m)
         return redirect(vista.url("dettaglio", pk=obj.pk))
-    return ok
+    return ok() if callable(ok) else ok
+
+
+GARANZIA_DA = {"cliente", "prodotto", "seriale", "ricevuta_il"}      # i campi da cui dipende la garanzia della consegna
+
+
+def _data(valore):
+    if isinstance(valore, datetime.date):
+        return valore
+    try:
+        return datetime.date.fromisoformat(str(valore or ""))
+    except ValueError:
+        return None
 
 
 def _garanzia_proposta(azienda, iniziali):
@@ -31,7 +49,19 @@ def _garanzia_proposta(azienda, iniziali):
     prodotto, seriale = scelto(Prodotto, "prodotto"), str(iniziali.get("seriale") or "").strip()
     if azienda is None or not (prodotto or seriale):
         return None
-    return servizi.garanzia(azienda, prodotto, seriale, scelto(Contatto, "cliente"))
+    return servizi.garanzia(azienda, prodotto, seriale, scelto(Contatto, "cliente"), al=_data(iniziali.get("ricevuta_il")))
+
+
+def _avvisa_garanzia(request, obj, g):
+    """Quando la consegna dice altro rispetto a «In garanzia»: un avviso, la spunta resta com'è."""
+    if g and g["attiva"] and not obj.in_garanzia:
+        messages.warning(request, f"Dalla consegna del {g['consegnato_il']:%d/%m/%Y} la garanzia vale fino al "
+                                  f"{g['fino_al']:%d/%m/%Y}, ma «In garanzia» non è spuntato. Se il guasto è coperto, "
+                                  "spuntalo con «Modifica».", fail_silently=True)
+    elif g and not g["attiva"] and obj.in_garanzia:
+        messages.warning(request, f"Dalla consegna del {g['consegnato_il']:%d/%m/%Y} la garanzia è scaduta il "
+                                  f"{g['fino_al']:%d/%m/%Y}, ma «In garanzia» è spuntato: la riparazione non si "
+                                  "fattura. Se non è voluto, toglilo con «Modifica».", fail_silently=True)
 
 
 @register
@@ -50,22 +80,29 @@ class RiparazioneView(ModelView):
     kanban_group = "stato"
     kanban_ricco = True
     chatter = True
-    tracked_fields = ["stato", "in_garanzia"]
+    tracked_fields = ["stato", "in_garanzia", "ore", "tariffa"]
     buttons = ["preventivo", "approva", "rifiuta", "avvia", "pronta", "riapri", "riconsegna", "fattura"]
-    ai_descrizione = "Le riparazioni dei beni dei clienti: stato, garanzia, ricambi, ore e costo."
+    ai_descrizione = ("Le riparazioni dei beni dei clienti: stato, garanzia, ricambi, ore e costo. Una riparazione «Pronta» "
+                      "o «Riconsegnata», con una fattura o con i ricambi già usciti dal magazzino non si elimina.")
 
     def get_form_class(self, request=None):
-        """Nel form di una riparazione nuova «In garanzia» parte da quanto dice la consegna, se si sa già quale (cliente,
-        prodotto e numero di serie scritti nell'indirizzo). Poi vale come lo lascia chi la crea."""
+        """Nel form di una riparazione nuova la «Tariffa oraria (€)» parte da quella delle impostazioni dell'azienda e «In
+        garanzia» da quanto dice la consegna, se si sa già quale (cliente, prodotto e numero di serie scritti
+        nell'indirizzo). Poi valgono come li lascia chi la crea. Ada, che parte dai valori iniziali del form, fa lo
+        stesso per la tariffa."""
         base = super().get_form_class(request)
-        if request is None or "in_garanzia" not in base.base_fields:
+        if request is None:
             return base
         azienda = getattr(request, "azienda", None)
 
         def __init__(form, *args, **kwargs):
             base.__init__(form, *args, **kwargs)
             iniziali = kwargs.get("initial") or {}
-            if not form.is_bound and form.instance.pk is None and "in_garanzia" not in iniziali:
+            if form.is_bound or form.instance.pk is not None:
+                return
+            if "tariffa" in form.fields and "tariffa" not in iniziali:
+                form.initial["tariffa"] = parametri.leggi("riparazioni.tariffa_oraria", azienda)
+            if "in_garanzia" in form.fields and "in_garanzia" not in iniziali:
                 g = _garanzia_proposta(azienda, iniziali)
                 if g:
                     form.initial["in_garanzia"] = g["attiva"]
@@ -81,18 +118,46 @@ class RiparazioneView(ModelView):
         return coppie
 
     def save_model(self, request, obj, form, change):
-        nuova = not change
+        """Alla creazione il numero e la garanzia dalla consegna; dopo, la garanzia si ricalcola quando cambiano i campi da
+        cui dipende. Dopo il preventivo si fotografano i ricambi, per lo storico (vedi dopo_righe)."""
+        for campo in ("ore", "tariffa"):        # 40 e 40.00 sono la stessa tariffa: nello storico niente cambi finti
+            if getattr(obj, campo, None) is not None:
+                setattr(obj, campo, Decimal(getattr(obj, campo)).quantize(Decimal("0.01")))
+        obj._prima_dei_ricambi = None
+        if change and obj.stato != Riparazione.RICEVUTA and obj.ricambi_modificabili:
+            vecchia = self.get_queryset(request).get(pk=obj.pk)
+            obj._prima_dei_ricambi = (servizi.ricambi_in_breve(vecchia), vecchia.totale)
         super().save_model(request, obj, form, change)
-        if nuova:
-            g = servizi.accetta(obj)
-            if g and g["attiva"] and not obj.in_garanzia:
-                messages.warning(request, f"Dalla consegna del {g['consegnato_il']:%d/%m/%Y} la garanzia vale fino al "
-                                          f"{g['fino_al']:%d/%m/%Y}, ma «In garanzia» non è spuntato. Se il guasto è coperto, "
-                                          "spuntalo con «Modifica».", fail_silently=True)
-            elif g and not g["attiva"] and obj.in_garanzia:
-                messages.warning(request, f"Dalla consegna del {g['consegnato_il']:%d/%m/%Y} la garanzia è scaduta il "
-                                          f"{g['fino_al']:%d/%m/%Y}, ma «In garanzia» è spuntato: la riparazione non si "
-                                          "fattura. Se non è voluto, toglilo con «Modifica».", fail_silently=True)
+        cambiati = set(form.changed_data)
+        if not change:
+            _avvisa_garanzia(request, obj, servizi.accetta(obj))
+        elif cambiati & (GARANZIA_DA | {"in_garanzia"}):
+            g = servizi.aggiorna_garanzia(obj)
+            if cambiati & GARANZIA_DA:          # chi cambia solo «In garanzia» ha già deciso: nessun avviso
+                _avvisa_garanzia(request, obj, g)
+
+    def dopo_righe(self, request, obj):
+        """Ricambi cambiati dopo «Preventivo» (in garanzia, dopo che la riparazione è passata ad «Approvata»): una voce
+        nello storico della scheda, con i ricambi e «Al cliente» di prima e di adesso. L'importo approvato resta nella
+        nota di «Il cliente approva»."""
+        prima = getattr(obj, "_prima_dei_ricambi", None)
+        if prima is None:
+            return
+        ricambi_prima, totale_prima = prima
+        obj = self.get_queryset(request).get(pk=obj.pk)
+        ricambi = servizi.ricambi_in_breve(obj)
+        if ricambi == ricambi_prima:
+            return
+        modifiche = [{"campo": "righe", "label": "Ricambi", "prima": ricambi_prima, "dopo": ricambi}]
+        if obj.totale != totale_prima:
+            modifiche.append({"campo": "totale", "label": "Al cliente", "prima": f"{totale_prima:.2f} €",
+                              "dopo": f"{obj.totale:.2f} €"})
+        chatter.scrivi(obj, request.user, tipo=Messaggio.TRACCIAMENTO, modifiche=modifiche)
+
+    def has_delete_permission(self, request, obj=None):
+        """Non si elimina una riparazione «Pronta» o «Riconsegnata», con una fattura o con movimenti di magazzino dei
+        ricambi: lo dice l'avviso nella scheda (Riparazione.perche_non_si_elimina)."""
+        return super().has_delete_permission(request, obj) and (obj is None or not obj.perche_non_si_elimina)
 
     def kanban_queryset(self, qs):
         return qs.select_related("cliente", "prodotto")
@@ -112,7 +177,9 @@ class RiparazioneView(ModelView):
         return [b for b in super().get_buttons(request, obj) if b[0] in ammessi]
 
     def preventivo(self, request, obj):
-        return _fai(self, servizi.preventivo, request, obj, "Fatto.")
+        return _fai(self, servizi.preventivo, request, obj,
+                    lambda: "In garanzia: approvata, nessun preventivo." if obj.in_garanzia
+                    else f"Preventivo di {obj.totale:.2f} € registrato: AdaBox non lo manda, comunicalo tu al cliente.")
     preventivo.short_description = "Preventivo (o ripara se in garanzia)"
 
     def approva(self, request, obj):

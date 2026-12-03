@@ -53,6 +53,28 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     nuova del cliente), mai a quello di un altro cliente con la stessa email.
   - **Ore sui ticket** (Commesse): un'ora registrata con una data passata va sul contratto valido quel giorno.
 
+- **Riparazioni: difetti minori** — Riparazioni 1.2.0 (nessuna migrazione; impostazione nuova «Tariffa oraria di
+  partenza (€)»). `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano manifest, viste e template).
+  - **Garanzia**: si valuta alla data «Ricevuta il», non a oggi, e si ricalcola quando si correggono «Cliente»,
+    «Prodotto», «Numero di serie» o «Ricevuta il», con lo stesso avviso della creazione se la consegna dice altro; il
+    promemoria «da recuperare» segue anche i cambi di «In garanzia», che resta come lo lascia chi modifica. Il numero
+    di serie si cerca tra quelli del «Prodotto» scelto; un numero che il magazzino non conosce ripiega sull'ultima
+    consegna del prodotto al cliente. Le riparazioni già aperte non si ricalcolano da sole: alla prossima correzione
+    di quei campi.
+  - **Preventivo**: la nota dice l'importo senza IVA e che va comunicato al cliente, non più «comunicato al cliente»;
+    «Il cliente approva» scrive l'importo approvato. «Ore di lavoro» e «Tariffa oraria (€)» cambiate, e dopo il
+    preventivo anche i ricambi (con «Al cliente» di prima e di adesso), restano nei messaggi della scheda.
+  - **Tariffa di partenza**: si imposta per azienda da «Impostazioni», scheda «Riparazioni» (di partenza 40); la
+    propongono le riparazioni nuove, anche quelle aperte da Ada.
+  - **Fattura**: il «Pagamento» parte da quello dell'ultima fattura emessa al cliente (prima era sempre vuoto). Il
+    link «Fattura della riparazione» lo ha solo chi vede le fatture; gli altri leggono «Riparazione fatturata». Una
+    bozza eliminata non resta collegata alla riparazione.
+  - **Garanzie dei prodotti** è nel menu anche per «Lavoro» e «Sola lettura», che già potevano leggerle.
+  - **Eliminare**: una riparazione «Pronta» o «Riconsegnata», con una fattura (anche annullata) o con i ricambi già
+    usciti dal magazzino non si elimina più, nemmeno da Ada o dall'API; la scheda dice perché.
+  - Due pulsanti premuti insieme sulla stessa riparazione (due «Pronta», due «Crea la fattura») non passano più tutti
+    e due: il secondo rilegge la riparazione e si ferma.
+
 - **Qualità e Portale clienti, difetti minori** — Qualità 1.1.1 (serve il kernel 1.25), Portale clienti 1.3.1,
   Kernel 1.25.0. Nessuna migrazione: `modulo aggiorna --tutti`, poi `collectstatic` (arriva `qualita/conferma.js`)
   e ricaricare gunicorn (cambiano template).
