@@ -1,4 +1,3 @@
-from django.utils import timezone
 from django.utils.html import format_html
 
 from core.viste import ModelView, register
@@ -30,8 +29,7 @@ class ContrattoView(ModelView):
     chatter = True
 
     def col_valido(self, obj):
-        oggi = timezone.localdate()
-        valido = obj.attivo and obj.inizio <= oggi and (obj.fine is None or obj.fine >= oggi)
+        valido = obj.valido()
         return format_html('<span class="ui-pill {}">{}</span>', "ui-pill-ok" if valido else "ui-pill-neutral",
                            "valido" if valido else "non valido")
     col_valido.short_description = "Oggi"

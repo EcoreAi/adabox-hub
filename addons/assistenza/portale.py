@@ -24,7 +24,7 @@ from core import allegati, chatter, modelli_email
 from core.dashboard import queryset
 from core.models import Allegato, Messaggio, ProfiloUtente
 from helpdesk.guida import cerca
-from helpdesk.models import Articolo, FaseTicket, Ticket
+from helpdesk.models import Articolo, Ticket
 from helpdesk.pagine import _voto_dato, contesto_guida, registra_utilita
 from portale.accesso import contesto as contesto_portale
 from portale.accesso import portale
@@ -126,10 +126,7 @@ def dettaglio(request, pk):
             return redirect("assistenza:portale_ticket", pk=pk)
         with transaction.atomic():
             file = _file(request, ticket)
-            chatter.scrivi(ticket, request.user, testo, allegati=file)
-            if ticket.fase.chiusa:                         # il cliente risponde a un ticket chiuso: si riapre
-                ticket.fase = FaseTicket.objects.filter(chiusa=False).order_by("ordine", "pk").first() or ticket.fase
-                ticket.save(update_fields=["fase"])
+            chatter.scrivi(ticket, request.user, testo, allegati=file)   # su un ticket chiuso lo riapre (helpdesk)
         messages.success(request, "Messaggio inviato.")
         return redirect("assistenza:portale_ticket", pk=pk)
     dati = DatiTicket.objects.filter(ticket=ticket).select_related("progetto").first()

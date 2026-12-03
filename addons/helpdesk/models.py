@@ -58,6 +58,8 @@ class Ticket(AziendaMixin, ProprietaMixin):
     scadenza_sla = models.DateTimeField("scadenza SLA", null=True, blank=True, editable=False)
     sla_avvisato = models.BooleanField(default=False, editable=False)
     chiuso_il = models.DateTimeField("chiuso il", null=True, blank=True, editable=False)
+    riaperto_il = models.DateTimeField("riaperto il", null=True, blank=True, editable=False,
+                                       help_text="l'ultima volta che il ticket è tornato aperto: lo SLA conta da qui")
 
     class Meta(AziendaMixin.Meta):
         verbose_name = "ticket"
@@ -82,22 +84,32 @@ class Ticket(AziendaMixin, ProprietaMixin):
         except KeyError:
             return {"urgente": 4, "alta": 8, "media": 24, "bassa": 72}[self.priorita]
 
+    @property
+    def partenza_sla(self):
+        """Da quando corre lo SLA: dall'apertura o, per un ticket riaperto, dall'ultima riapertura."""
+        return self.riaperto_il or self.creato or timezone.now()
+
     def save(self, *args, **kwargs):
         from core import sequenze
         extra = set()
         if not self.numero:
             self.numero = sequenze.prossimo("helpdesk.ticket", self.azienda)
             extra.add("numero")
-        if self.pk is None or self.priorita != self._priorita_caricata:
-            partenza = self.creato or timezone.now()
-            self.scadenza_sla, self.sla_avvisato = partenza + timedelta(hours=self.ore_sla()), False
-            extra |= {"scadenza_sla", "sla_avvisato"}
-        appena_chiuso = False
+        appena_chiuso = riaperto = False
         if self.fase_id and self.fase.chiusa:
             appena_chiuso = self.chiuso_il is None
             self.chiuso_il = self.chiuso_il or timezone.now()
         else:
+            riaperto = self.pk is not None and self.chiuso_il is not None     # da una fase chiusa a una aperta
             self.chiuso_il = None
+        if riaperto:
+            self.riaperto_il = timezone.now()
+            extra.add("riaperto_il")
+        if self.pk is None or self.priorita != self._priorita_caricata or riaperto:
+            # riaperto: lo SLA riparte da adesso e l'avviso si potrà mandare di nuovo
+            self.scadenza_sla, self.sla_avvisato = self.partenza_sla + timedelta(hours=self.ore_sla()), False
+            extra |= {"scadenza_sla", "sla_avvisato"}
+        self._riaperto = riaperto                         # per chi ascolta post_save (es. gli SLA dell'assistenza)
         if kwargs.get("update_fields") is not None:
             kwargs["update_fields"] = set(kwargs["update_fields"]) | extra | {"chiuso_il"}
         super().save(*args, **kwargs)

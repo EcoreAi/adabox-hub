@@ -20,14 +20,19 @@ PER_PAGINA = 20
 MAX_ESTERNI = 10
 
 
-def contesto_chatter(request, vista, obj, pagina=1):
+def contesto_chatter(request, vista, obj, pagina=1, errore="", bozza=""):
     pagina_messaggi = Paginator(chatter.messaggi_di(obj), PER_PAGINA).get_page(pagina)
+    puo_modificare = vista.has_change_permission(request, obj)
+    esterni = chatter.esterni_del_record(obj)
     return {
         "ct": ct_di(obj).pk, "obj": obj, "messaggi": pagina_messaggi,
         "follower": chatter.follower_di(obj), "segue": chatter.segue(obj, request.user),
         "fissati": list(chatter.fissati_di(obj)) if pagina in (1, "1") else [],
         "suggeriti": vista.indirizzi_suggeriti(obj),
-        "allegati": allegati.di(obj), "puo_modificare": vista.has_change_permission(request, obj),
+        # i messaggi di questo record escono da AdaBox, e chi non può modificarlo scrive solo note interne
+        "solo_note": bool(esterni) and not puo_modificare, "esterni": esterni,
+        "errore": errore, "bozza": bozza,
+        "allegati": allegati.di(obj), "puo_modificare": puo_modificare,
         "attivita": [{"a": a, "stato": attivita.stato(a), "gestibile": attivita.puo_gestire(request, vista, a)}
                      for a in attivita.di(obj)],
         "tipi": TipoAttivita.objects.all(), "oggi": timezone.localdate(),
@@ -35,13 +40,18 @@ def contesto_chatter(request, vista, obj, pagina=1):
     }
 
 
-def _pannello(request, vista, obj):
-    return render(request, "core/chatter/_pannello.html", {"chatter": contesto_chatter(request, vista, obj)})
+def _pannello(request, vista, obj, errore="", bozza=""):
+    return render(request, "core/chatter/_pannello.html",
+                  {"chatter": contesto_chatter(request, vista, obj, errore=errore, bozza=bozza)})
 
 
-def _risposta(request, vista, obj):
+def _risposta(request, vista, obj, errore="", bozza=""):
+    """Il pannello aggiornato (HTMX) o il ritorno al dettaglio; `errore` compare in rosso nel pannello o in cima alla
+    pagina, e `bozza` torna nel campo del testo per non perderlo."""
     if request.headers.get("HX-Request"):
-        return _pannello(request, vista, obj)
+        return _pannello(request, vista, obj, errore, bozza)
+    if errore:
+        messages.error(request, errore)
     return redirect(vista.url("dettaglio", pk=obj.pk))
 
 
@@ -79,21 +89,27 @@ def indirizzi(testo):
 
 @post_con_accesso
 def scrivi(request, ct, pk):
-    """Nota interna o messaggio ai follower, con allegati. Basta poter vedere il record; per scrivere anche a un
-    indirizzo esterno (campo «Anche a») serve poterlo modificare."""
+    """Nota interna o messaggio, con allegati. Per una nota basta poter vedere il record, e anche per un messaggio
+    che resta ai follower. Un messaggio che esce da AdaBox, agli indirizzi esterni del record
+    (ModelView.destinatari_esterni) o a quelli scelti in «Anche a», richiede di poter modificare il record."""
     vista, obj = vista_e_oggetto(request, ct, pk, "view")
     corpo = request.POST.get("corpo", "").strip()
     tipo = Messaggio.NOTA if request.POST.get("tipo") == "nota" else Messaggio.MESSAGGIO
     esterni = []
     scelti = ",".join(request.POST.getlist("a")).strip(", ")
-    if tipo == Messaggio.MESSAGGIO and scelti:
-        if not vista.has_change_permission(request, obj):
+    if tipo == Messaggio.MESSAGGIO and (scelti or chatter.esterni_del_record(obj)) \
+            and not vista.has_change_permission(request, obj):
+        if scelti:                                  # «Anche a» non compare a chi non può modificare il record
             raise PermissionDenied
+        return _risposta(request, vista, obj, bozza=corpo, errore=(
+            f"Il messaggio arriverebbe anche a {', '.join(chatter.esterni_del_record(obj))}: per scrivere fuori da "
+            "AdaBox serve poter modificare la scheda. Scrivilo come «Nota interna» per i colleghi."))
+    if tipo == Messaggio.MESSAGGIO and scelti:
         esterni, scartati = indirizzi(scelti)
         if scartati or len(esterni) > MAX_ESTERNI:
-            messages.error(request, f"Indirizzi non validi: {', '.join(scartati)}." if scartati
-                           else f"Al massimo {MAX_ESTERNI} indirizzi esterni per messaggio.")
-            return _risposta(request, vista, obj)
+            return _risposta(request, vista, obj, bozza=corpo, errore=(
+                f"Indirizzi non validi: {', '.join(scartati)}." if scartati
+                else f"Al massimo {MAX_ESTERNI} indirizzi esterni per messaggio."))
     file = []
     for f in request.FILES.getlist("file"):
         try:

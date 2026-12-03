@@ -1,6 +1,6 @@
 """Collegamenti dell'assistenza: ticket nuovi instradati, scadenze dal contratto, prima risposta, ticket da email."""
 from django.db import connection
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
 from contatti.models import Contatto  # noqa: F401  (l'helpdesk dipende da contatti)
@@ -43,6 +43,14 @@ def aggiorna_sla(ticket):
         ticket.scadenza_sla = risoluzione
 
 
+@receiver(pre_save, sender=Ticket, dispatch_uid="assistenza.ticket_prima")
+def ticket_prima(sender, instance, raw=False, **_):
+    """Il «Cliente» com'era prima del salvataggio, per sapere se cambia."""
+    if raw or instance.pk is None or not attiva():
+        return
+    instance._contatto_prima = Ticket.objects.filter(pk=instance.pk).values_list("contatto_id", flat=True).first()
+
+
 @receiver(post_save, sender=Ticket, dispatch_uid="assistenza.ticket_salvato")
 def ticket_salvato(sender, instance, created, raw=False, **_):
     if raw or not attiva():
@@ -50,8 +58,16 @@ def ticket_salvato(sender, instance, created, raw=False, **_):
     if created:
         from .instradamento import instrada
         instrada(instance)                              # riempie progetto, team e assegnatario se mancano
-    elif instance.priorita != getattr(instance, "_priorita_caricata", instance.priorita):
-        aggiorna_sla(instance)                          # cambiata la priorità: scadenze ricalcolate
+        return
+    if getattr(instance, "_contatto_prima", instance.contatto_id) != instance.contatto_id:
+        from core import registro
+
+        from .scelta_progetto import cliente_cambiato
+        instance._contatto_prima = instance.contatto_id
+        cliente_cambiato(instance, registro.utente_corrente())   # il progetto deve essere del nuovo cliente
+    if instance.priorita != getattr(instance, "_priorita_caricata", instance.priorita) \
+            or getattr(instance, "_riaperto", False):
+        aggiorna_sla(instance)                          # cambiata la priorità o riaperto: scadenze ricalcolate
 
 
 @receiver(ticket_da_email, dispatch_uid="assistenza.ticket_da_email")
