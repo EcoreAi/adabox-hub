@@ -94,7 +94,7 @@ class Riparazione(AziendaMixin):
     def perche_non_si_elimina(self):
         """Il motivo per cui la riparazione non si elimina, o "". Dopo «Pronta» e con i ricambi già usciti dal magazzino
         i movimenti resterebbero senza la riparazione a cui si riferiscono; con una fattura, anche annullata, se ne
-        perderebbe il legame. Lo dice l'avviso nella scheda (riparazioni/_riparazione.html)."""
+        perderebbe il legame. Lo dice l'avviso nella scheda (riparazioni/_non_si_elimina.html)."""
         if self.pk is None:
             return ""
         if self.stato in (self.PRONTA, self.RICONSEGNATA):
