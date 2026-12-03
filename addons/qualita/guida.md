@@ -51,9 +51,10 @@ saltato, fuori dal conto».
 4. Lascia acceso «Attivo» e premi «Salva».
 
 Un caso con «Attivo» spento non entra nei collaudi nuovi; in quelli che lo hanno già resta. Un caso già entrato in un
-collaudo non si elimina, perché se ne andrebbero i suoi esiti: nella sua scheda non c'è «Elimina» e un avviso dice
-«Questo caso non si elimina»; per non usarlo più, con «Modifica» togli la spunta ad «Attivo». Si elimina solo un caso
-che non è in nessun collaudo.
+collaudo non si elimina, perché se ne andrebbero i suoi esiti: nella sua scheda un avviso dice «Questo caso non si
+elimina», e «Elimina», invece di chiedere conferma, ripete il motivo. Per non usarlo più, con «Modifica» togli la
+spunta ad «Attivo». Si elimina solo un caso che non è in nessun collaudo. Anche Ada, se le chiedi di eliminarlo,
+risponde con lo stesso motivo.
 
 Molti casi insieme si portano da un foglio di calcolo con «Dati», importando un file (vedi
 [le basi comuni](guida:adabox#le-liste)). Se scegli di aggiornare quelli che ci sono, AdaBox riconosce un caso dal
