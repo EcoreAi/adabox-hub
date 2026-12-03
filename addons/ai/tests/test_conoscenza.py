@@ -258,3 +258,69 @@ def test_un_file_di_testo_utf16_si_legge_senza_caratteri_nulli():
     """Postgres non salva i caratteri nulli: un .txt in UTF-16 fermava l'indicizzazione a quel documento, a ogni giro."""
     pagine, esito = conoscenza.estrai("nota.txt", "Sconto del 10%".encode("utf-16-le"))
     assert esito == "ok" and "\x00" not in pagine[0][1] and pagine[0][1] == "Sconto del 10%"
+
+
+# ---------- parole ridotte alla radice e vettori in memoria ----------
+
+def test_radici_come_la_full_text_di_postgres():
+    """Stesse radici di `ts_lexize('italian_stem', …)` di PostgreSQL (Snowball): verificate su ~7000 parole."""
+    from ai.radici import parole, radice
+    attese = {"fattura": "fattur", "fatture": "fattur", "fatturazione": "fattur", "rinnovo": "rinnov",
+              "rinnovare": "rinnov", "rinnovi": "rinnov", "perché": "perc", "perche": "perc", "città": "citt",
+              "velocemente": "veloc", "possibilità": "possibil", "tecnologie": "tecnolog", "mangiarlo": "mang",
+              "dicendolo": "dic", "aiuole": "aiuol", "qualunque": "qualunqu"}
+    assert {p: radice(p) for p in attese} == attese
+    assert parole("Il ticket TK/2026/00114: l'OCR della firma digitale, P00013, e-mail.") == {
+        "ticket", "tk/2026/00114", "ocr", "firm", "digital", "p00013", "e-mail", "mail"}
+
+
+def _note(scena, *testi):
+    for testo in testi:
+        chatter.scrivi(scena["bianchi"], scena["capo"], testo, tipo="nota")
+
+
+def test_le_altre_forme_della_parola_si_trovano(scena):
+    """«fatture» trova la nota sulla «fattura»: prima si confrontavano le parole intere e non trovava nulla."""
+    conoscenza.indicizza()
+    trovati = conoscenza.cerca("fatture", scena["capo"], scena["azienda"], fonti=["nota"])
+    assert [f.testo for f, _ in trovati] == ["Chiamato per la fattura di ottobre."]
+    parole = Frammento.objects.get(testo="Chiamato per la fattura di ottobre.").parole
+    assert {" chiam ", " fattur ", " ottobr "} <= {f" {p} " for p in parole.split()} and parole.startswith(" ")
+
+
+def test_i_codici_si_cercano_interi(scena):
+    """«OV/2026/0040» non trova chi ha solo «2026» e «0040» sparsi: prima contavano come due parole su due."""
+    _note(scena, "Spedito l'ordine OV/2026/0040 al cliente.", "Nel 2026 abbiamo venduto 0040 pezzi di ricambio.")
+    conoscenza.indicizza()
+    trovati = conoscenza.cerca("OV/2026/0040", scena["capo"], scena["azienda"], fonti=["nota"])
+    assert [f.testo for f, _ in trovati] == ["Spedito l'ordine OV/2026/0040 al cliente."]
+
+
+def test_vettori_in_memoria_seguono_l_indice(scena, con_servizio):
+    conoscenza.indicizza()
+    domanda = "proroga del contratto"
+    assert "disdetta" in conoscenza.cerca(domanda, scena["capo"], scena["azienda"])[0][0].testo
+    _note(scena, "La proroga del contratto di assistenza va firmata entro marzo.")
+    conoscenza.indicizza()                                                          # nuovo frammento con vettore
+    assert "entro marzo" in conoscenza.cerca(domanda, scena["capo"], scena["azienda"])[0][0].testo
+    nota = Frammento.objects.get(testo__contains="entro marzo")
+    Frammento.objects.filter(pk=nota.pk).update(testo="Pranzo di Natale il 20 dicembre.", impronta="")
+    conoscenza.indicizza()                                                          # testo cambiato: vettore rifatto
+    risultati = conoscenza.cerca(domanda, scena["capo"], scena["azienda"])
+    assert "entro marzo" in risultati[0][0].testo and len({f.pk for f, _ in risultati}) == len(risultati)
+
+
+def test_numpy_o_python_stessa_classifica(scena, con_servizio, monkeypatch):
+    pytest.importorskip("numpy")                    # nell'immagine c'è (requirements-documenti), nella CI no
+    _note(scena, "Il rinnovo dei server è previsto a febbraio.", "Fattura di novembre pagata con bonifico.")
+    conoscenza.indicizza()
+    def classifica():
+        righe, con_vettori = conoscenza._classifica("rinnovo contratto fattura", scena["azienda"], None, None, None)
+        assert con_vettori
+        return righe
+    con_numpy = classifica()
+    monkeypatch.setattr(conoscenza, "numpy", None)
+    conoscenza.svuota_memoria()
+    senza = classifica()
+    assert [pk for pk, _ in senza] == [pk for pk, _ in con_numpy] and len(con_numpy) >= 4
+    assert all(abs(a - b) < 1e-6 for (_, a), (_, b) in zip(senza, con_numpy))     # float32 contro float64

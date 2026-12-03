@@ -510,8 +510,14 @@ completate.
     embedding» (EmbeddingGemma 2 di adabox, vettori a 256 dimensioni); senza, solo per parole chiave. Per
     raggiungere i servizi di adabox sullo stesso server: `deploy/compose.servizi-adabox.yml` come
     `docker-compose.override.yml`;
-  - i vettori stanno nel database e si confrontano in Python (adatto fino a decine di migliaia di frammenti);
-    pgvector è il passo successivo quando il database sarà Postgres.
+  - punteggio: 0,8 × coseno + 0,2 × quota delle parole della domanda che il frammento contiene. Le parole sono
+    ridotte alla radice italiana con lo stesso algoritmo della full-text di PostgreSQL (`ai/radici.py`, Snowball:
+    «fatture» trova «fattura») e i codici restano interi («OV/2026/0040»); si calcolano all'indicizzazione nel
+    campo `Frammento.parole`. La full-text di Postgres da sola, o unita ai vettori per posizione (RRF), su una
+    misura del 2026-12-03 trovava meno cose pertinenti di questa unione;
+  - i vettori stanno nel database e, per azienda, in memoria in ogni processo (si ricaricano quando l'indice
+    cambia); si confrontano con numpy, che c'è nell'immagine con i requisiti dei documenti, altrimenti in Python.
+    Su ~50.000 frammenti una ricerca richiede circa 0,1 s (prima 1,4 s); pgvector resta un passo possibile.
   - la classifica si taglia dopo i permessi e l'app della chat: i candidati si scorrono in ordine di punteggio, a
     finestre di 200, con una query per tipo di record, finché non ci sono abbastanza risultati visibili;
   - i PDF si indicizzano pagina per pagina: ogni frammento ha la sua pagina, la citazione apre il documento con

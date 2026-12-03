@@ -499,6 +499,9 @@ class Frammento(models.Model):
     testo = models.TextField("testo")
     impronta = models.CharField("impronta", max_length=40)
     vettore = models.BinaryField("vettore", null=True, blank=True)
+    parole = models.TextField("parole", blank=True, default="",
+                              help_text="le parole di titolo e testo come le confronta la ricerca (radici, codici "
+                                        "interi), separate da spazi e con uno spazio in testa e in coda")
     aggiornato = models.DateTimeField("aggiornato il", auto_now=True)
 
     class Meta:
@@ -510,6 +513,16 @@ class Frammento(models.Model):
 
     def __str__(self):
         return self.titolo
+
+    def save(self, *args, **kwargs):
+        """Le parole seguono sempre titolo e testo, anche per un frammento creato fuori dall'indicizzazione."""
+        campi = kwargs.get("update_fields")
+        if campi is None or {"titolo", "testo"} & set(campi):
+            from .radici import campo
+            self.parole = campo(self.titolo, self.testo)
+            if campi is not None:
+                kwargs["update_fields"] = {*campi, "parole"}
+        super().save(*args, **kwargs)
 
 
 class IndiceDocumento(models.Model):
