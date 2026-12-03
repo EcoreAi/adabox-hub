@@ -77,22 +77,35 @@ def accetta(riparazione):
     return aggiorna_garanzia(riparazione)
 
 
+def ricambi_in_breve(r):
+    """I ricambi in una riga di testo, per lo storico della scheda: «Scheda video × 1; Cavo × 2 a 3.00 €»."""
+    voci = [f"{riga.prodotto} × {riga.quantita.normalize():f}" + (f" a {riga.prezzo} €" if riga.prezzo is not None else "")
+            for riga in r.righe.select_related("prodotto")]
+    return "; ".join(voci) or "nessuno"
+
+
 def _passa(r, da, a, utente, testo):
     if r.stato not in da:
         raise ValidationError(f"Non si può: la riparazione è «{r.get_stato_display().lower()}».")
     r.stato = a
     r.save(update_fields=["stato"])
-    chatter.scrivi(r, utente, testo, tipo="nota")
+    chatter.scrivi(r, utente, testo() if callable(testo) else testo, tipo="nota")
 
 
 def preventivo(r, utente=None):
+    """Da «Ricevuta»: in garanzia direttamente «Approvata», se no «Preventivo inviato» con l'importo nella nota. AdaBox
+    non manda e non stampa nulla: il preventivo lo comunica chi lavora."""
     if r.in_garanzia:
         return _passa(r, [Riparazione.RICEVUTA], Riparazione.APPROVATA, utente, "In garanzia: nessun preventivo, si ripara.")
-    _passa(r, [Riparazione.RICEVUTA], Riparazione.PREVENTIVO, utente, f"Preventivo di {r.totale:.2f} € comunicato al cliente.")
+    _passa(r, [Riparazione.RICEVUTA], Riparazione.PREVENTIVO, utente,
+           lambda: f"Preventivo di {r.totale:.2f} € senza IVA (ricambi {r.ricambi:.2f} €, manodopera {r.manodopera:.2f} €). "
+                   "AdaBox non lo manda: comunicalo tu al cliente.")
 
 
 def approva(r, utente=None):
-    _passa(r, [Riparazione.PREVENTIVO], Riparazione.APPROVATA, utente, "Il cliente approva il preventivo.")
+    """L'importo approvato resta nella nota; ore, tariffa e ricambi cambiati dopo finiscono nello storico della scheda."""
+    _passa(r, [Riparazione.PREVENTIVO], Riparazione.APPROVATA, utente,
+           lambda: f"Il cliente approva il preventivo: {r.totale:.2f} € senza IVA.")
 
 
 def rifiuta(r, utente=None):

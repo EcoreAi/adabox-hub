@@ -380,3 +380,49 @@ def test_seriale_uguale_su_due_prodotti_e_seriale_sconosciuto(s):
     assert ripiego is not None and ripiego["consegna"] == s["consegna"]
     assert servizi.garanzia(s["azienda"], s["monitor"], "NON-REGISTRATO", bianchi) is None     # non l'ha avuto lui
     assert servizi.garanzia(s["azienda"], seriale="NON-REGISTRATO") is None
+
+
+# ---------- minori: «Preventivo» onesto e i cambi dopo l'approvazione nello storico ----------
+
+def test_preventivo_non_dice_comunicato_e_i_cambi_dopo_restano_nello_storico(client, s):
+    """La nota di «Preventivo» non dice più «comunicato al cliente» (AdaBox non manda nulla) e l'importo approvato resta
+    nella nota. Ore, tariffa e ricambi cambiati dopo finiscono nei messaggi della scheda, con «Al cliente» di prima e di
+    adesso: prima la tariffa e i ricambi cambiavano senza traccia."""
+    from core.models import Messaggio
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    r = Riparazione.objects.create(azienda=s["azienda"], cliente=s["cliente"], descrizione_bene="PC", difetto="Schermo nero",
+                                   magazzino=s["magazzino"], ore=Decimal("1.5"), tariffa=Decimal(40))
+    servizi.accetta(r)
+    riga = RigaRicambio.objects.create(riparazione=r, prodotto=s["scheda"], quantita=1)
+    risposta = client.post(f"/riparazioni/riparazioni/{r.pk}/bottone/preventivo/")
+    conferma = [str(m) for m in get_messages(risposta.wsgi_request)]
+    assert conferma == ["Preventivo di 140.00 € registrato: AdaBox non lo manda, comunicalo tu al cliente."]
+    r.refresh_from_db()
+    servizi.approva(r)
+    note = list(Messaggio.objects.filter(object_id=r.pk, tipo="nota").order_by("pk").values_list("corpo", flat=True))
+    assert not any("comunicato al cliente" in n for n in note)
+    assert note[0].startswith("Preventivo di 140.00 € senza IVA") and note[1] == "Il cliente approva il preventivo: 140.00 € senza IVA."
+    r.refresh_from_db()
+    client.post(f"/riparazioni/riparazioni/{r.pk}/modifica/", _dati_modifica(r, tariffa="50", **{
+        "righe0-TOTAL_FORMS": "1", "righe0-INITIAL_FORMS": "1", "righe0-MIN_NUM_FORMS": "0", "righe0-MAX_NUM_FORMS": "1000",
+        "righe0-0-id": riga.pk, "righe0-0-riparazione": r.pk, "righe0-0-prodotto": s["scheda"].pk, "righe0-0-quantita": "2"}))
+    tracciati = [c for m in Messaggio.objects.filter(object_id=r.pk, tipo="tracciamento") for c in m.modifiche]
+    cambi = {c["label"]: (c["prima"], c["dopo"]) for c in tracciati}
+    assert cambi["Tariffa oraria (€)"] == ("40.00", "50.00")
+    assert cambi["Ricambi"] == ("Scheda video × 1", "Scheda video × 2")
+    assert cambi["Al cliente"] == ("140.00 €", "235.00 €")
+    client.post(f"/riparazioni/riparazioni/{r.pk}/modifica/", _dati_modifica(r, tariffa="50.0", ore="1.50", **{
+        "righe0-TOTAL_FORMS": "0", "righe0-INITIAL_FORMS": "0", "righe0-MIN_NUM_FORMS": "0", "righe0-MAX_NUM_FORMS": "1000"}))
+    assert Messaggio.objects.filter(object_id=r.pk, tipo="tracciamento").count() == 2     # 50 e 50.00: nessun cambio
+
+
+# ---------- minori: la tariffa di partenza è un'impostazione dell'azienda ----------
+
+def test_tariffa_di_partenza_dalle_impostazioni(client, s):
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    assert client.get("/riparazioni/riparazioni/nuovo/").context["form"].initial["tariffa"] == Decimal("40")
+    parametri.scrivi("riparazioni.tariffa_oraria", Decimal("55"), s["azienda"])
+    form = client.get("/riparazioni/riparazioni/nuovo/").context["form"]
+    assert form.initial["tariffa"] == Decimal("55") and 'value="55"' in str(form["tariffa"])
+    r = _in_lavorazione(s)
+    assert client.get(f"/riparazioni/riparazioni/{r.pk}/modifica/").context["form"]["tariffa"].value() == Decimal("40.00")

@@ -20,4 +20,8 @@
         "Riparazioni / Responsabile": ["riparazioni.*"],
     },
     "sequences": [{"codice": "riparazioni.riparazione", "formato": "RIP/{anno}/{numero:04d}", "azzera": "anno"}],
+    "settings": [
+        {"chiave": "tariffa_oraria", "label": "Tariffa oraria di partenza (€)", "tipo": "decimale", "default": "40",
+         "per_azienda": True, "help": "Proposta nelle riparazioni nuove; in ognuna si può cambiare"},
+    ],
 }
