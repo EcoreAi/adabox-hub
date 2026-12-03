@@ -1,10 +1,10 @@
-from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Sum
 
 from core import chatter, lavori
 from core.models import Messaggio
 from core.viste import Inline, ModelView, register, schede
+from core.viste.azioni import NonRiuscito
 
 from .models import (ModelloPreventivo, OrdineVendita, PianoProvvigioni, Provvigione, RegolaProvvigione, RegolaSconto,
                      RigaModelloPreventivo, RigaVendita)
@@ -103,13 +103,16 @@ class OrdineView(ModelView):
         obj.save(update_fields=["stato", *altri])
         chatter.traccia(obj, vecchi, request.user)
 
+    # Quando l'operazione non si può fare: NonRiuscito (o il ValidationError di `operazioni`), che arriva come errore
+    # (kernel 1.26): in rosso nella pagina, 400 dalla API, errore dello strumento per Ada.
+
     def invia(self, request, obj):
         if obj.stato == OrdineVendita.ANNULLATO:
-            return "Un documento annullato non si invia."
+            raise NonRiuscito("Un documento annullato non si invia.")
         if not obj.cliente.email:
-            return f"Il cliente {obj.cliente} non ha un indirizzo email."
+            raise NonRiuscito(f"Il cliente {obj.cliente} non ha un indirizzo email.")
         if not obj.righe.exists():
-            return "Il documento non ha righe."
+            raise NonRiuscito("Il documento non ha righe.")
         if obj.stato == OrdineVendita.BOZZA:
             self._stato(request, obj, OrdineVendita.INVIATO)
         if obj.risposta == OrdineVendita.RIFIUTATO:      # un nuovo invio riapre la risposta
@@ -122,12 +125,12 @@ class OrdineView(ModelView):
 
     def conferma(self, request, obj):
         if not obj.modificabile:
-            return f"{obj} non è un preventivo da confermare."
+            raise NonRiuscito(f"{obj} non è un preventivo da confermare.")
         if not obj.righe.exists():
-            return "Il documento non ha righe."
+            raise NonRiuscito("Il documento non ha righe.")
         esito = fido.controllo(obj)
         if esito and esito["blocca"]:
-            return f"Ordine non confermato. {esito['testo']}"
+            raise NonRiuscito(f"Ordine non confermato. {esito['testo']}")
         operazioni.conferma(obj, request.user)
         if esito:
             chatter.scrivi(obj, request.user, f"Confermato oltre il fido. {esito['testo']}", tipo=Messaggio.NOTA)
@@ -138,21 +141,16 @@ class OrdineView(ModelView):
 
     def annulla(self, request, obj):
         if obj.stato == OrdineVendita.ANNULLATO:
-            return f"{obj} è già annullato."
-        stato = obj.stato
-        try:
-            with transaction.atomic():
-                self._stato(request, obj, OrdineVendita.ANNULLATO)
-                risposte = ordine_annullato.send(sender=OrdineVendita, ordine=obj, utente=request.user)
-        except ValidationError as e:
-            obj.stato = stato
-            return " ".join(e.messages)
+            raise NonRiuscito(f"{obj} è già annullato.")
+        with transaction.atomic():           # un'app collegata che non lo permette (ValidationError): niente annullato
+            self._stato(request, obj, OrdineVendita.ANNULLATO)
+            risposte = ordine_annullato.send(sender=OrdineVendita, ordine=obj, utente=request.user)
         return " ".join([f"{obj} annullato.", *(testo for _, testo in risposte if testo)])
     annulla.short_description = "Annulla"
 
     def riporta_in_bozza(self, request, obj):
         if obj.stato not in (OrdineVendita.INVIATO, OrdineVendita.ANNULLATO) or obj.numero_ordine:
-            return "Solo un preventivo inviato o annullato (mai confermato) torna in bozza."
+            raise NonRiuscito("Solo un preventivo inviato o annullato (mai confermato) torna in bozza.")
         self._stato(request, obj, OrdineVendita.BOZZA)
         return f"{obj} riportato in bozza."
     riporta_in_bozza.short_description = "Riporta in bozza"
