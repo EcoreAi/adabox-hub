@@ -149,12 +149,15 @@ loro scheda il responsabile manca. Il tuo utente deve essere collegato alla tua 
    «richieste da approvare» della [Dashboard](url:core:dashboard), oppure [Assenze](url:personale:assenze_lista) con
    il filtro «Stato» su «Da approvare».
 2. Apri la richiesta. Nei messaggi in fondo c'è «Nuova richiesta: …» con il residuo dopo la richiesta.
-3. Premi «Approva» o «Rifiuta». AdaBox conferma, per esempio con «… approvata.», e il dipendente riceve un messaggio.
+3. Premi «Approva». Oppure premi «Rifiuta»: si apre una finestra dove puoi scrivere il motivo in
+   «Motivo del rifiuto (facoltativo)»; poi premi di nuovo «Rifiuta». AdaBox conferma, per esempio con
+   «… approvata.», e il dipendente riceve un messaggio, con il motivo se l'hai scritto. Il motivo resta anche nella
+   «Nota» della richiesta.
 
 Per approvarne tante insieme, in [Assenze](url:personale:assenze_lista) spunta le righe e, accanto a «Sulle righe
 selezionate:», premi «Approva»: AdaBox approva solo quelle che puoi decidere e dice «Richieste approvate: …». Una
-richiesta decisa non torna indietro e non si modifica più. «Approva» e «Rifiuta» non chiedono un motivo: se vuoi
-spiegare un rifiuto, scrivi prima un «Messaggio» nella scheda della richiesta.
+richiesta decisa non torna indietro e non si modifica più. «Approva» non chiede una nota: se vuoi aggiungere
+qualcosa, scrivi un «Messaggio» nella scheda della richiesta.
 
 Chi gestisce il personale decide le richieste di tutti, ma non le proprie: le decide il suo responsabile o un altro
 che gestisce il personale. Solo se nessun altro può farlo (nessun responsabile nella sua scheda o nel suo reparto e
@@ -348,7 +351,8 @@ saldo di ferie e permessi e le ore di Presenze non li legge: li trovi in [Le mie
 ### Farle chiedere un'assenza {funzione: ai.scritture} {permesso: personale.add_assenza}
 
 Puoi chiederle di preparare una richiesta, per esempio «Chiedi un permesso di 2 ore per venerdì»: Ada la prepara e la
-invia solo quando confermi. Se sei responsabile, può anche approvare o rifiutare le richieste che puoi decidere.
+invia solo quando confermi. Se sei responsabile, può anche approvare o rifiutare le richieste che puoi decidere: se
+le dici il motivo del rifiuto, lo scrive nella richiesta come faresti tu.
 
 ## Per chi amministra {permesso: core.change_parametro}
 

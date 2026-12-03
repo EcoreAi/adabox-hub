@@ -1,10 +1,9 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
-from django.shortcuts import redirect
 
 from core.colori import sicuro
-from core.viste import Inline, ModelView, register, schede
+from core.viste import Inline, ModelView, azioni, register, schede
 
 from . import avvisi, contratti, flusso, presenze
 from .models import Assenza, Dipendente, Posizione, Reparto, Timbratura, TipoAssenza, ContrattoLavoro, VoceRetributiva, DocumentoDipendente, RichiestaModifica, AssegnazioneTurno, TurnoLavoro
@@ -269,11 +268,8 @@ class AssenzaView(ModelView):
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in nomi]
 
     def _decidi(self, request, obj, approvata):
-        try:
-            flusso.decidi(obj, request.user, approvata, request.POST.get("nota", ""))
-        except ValidationError as e:
-            messages.error(request, " ".join(e.messages))
-            return redirect(self.url("dettaglio", pk=obj.pk))
+        """Se la richiesta è già decisa, il ValidationError arriva come errore (pagina, API, Ada)."""
+        flusso.decidi(obj, request.user, approvata, "" if approvata else azioni.testo(request))
         return f"{obj} {'approvata' if approvata else 'rifiutata'}."
 
     def approva(self, request, obj):
@@ -285,13 +281,13 @@ class AssenzaView(ModelView):
         return self._decidi(request, obj, False)
     rifiuta.short_description = "Rifiuta"
     rifiuta.permission = "view"
+    rifiuta.chiede_testo = "Motivo del rifiuto (facoltativo)"     # va in «Nota» e nei messaggi della richiesta
 
     def annulla(self, request, obj):
         try:
             flusso.annulla(obj, request.user)
-        except (ValidationError, PermissionDenied) as e:
-            messages.error(request, " ".join(getattr(e, "messages", ["Non puoi annullarla."])))
-            return redirect(self.url("dettaglio", pk=obj.pk))
+        except PermissionDenied:
+            raise azioni.NonRiuscito("Non puoi annullarla.")
         return f"{obj} annullata."
     annulla.short_description = "Annulla"
     annulla.permission = "view"
