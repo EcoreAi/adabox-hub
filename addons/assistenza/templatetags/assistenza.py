@@ -23,3 +23,24 @@ def scelta_progetto(context, ticket):
     if request is None or not puo_scegliere(request, ticket):
         return {"puo": False, "progetti": []}
     return {"puo": True, "progetti": list(progetti_sceglibili(request, ticket))}
+
+
+@register.simple_tag
+def stato_prima_risposta(ticket, dati):
+    """(classe della pill, testo) della prima risposta: data, scaduta, vicina (meno di 2 ore) o lontana; None se non
+    c'è una scadenza."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+    if dati is None:
+        return None
+    if dati.risposta_il:
+        return "ui-pill-ok", f"data il {timezone.localtime(dati.risposta_il):%d/%m %H:%M}"
+    if dati.scadenza_risposta is None or ticket.fase.chiusa:
+        return ("", f"{timezone.localtime(dati.scadenza_risposta):%d/%m/%Y %H:%M}") if dati.scadenza_risposta else None
+    ora, adesso = timezone.localtime(dati.scadenza_risposta), timezone.now()
+    if dati.scadenza_risposta <= adesso:
+        return "ui-pill-danger", f"scaduta il {ora:%d/%m %H:%M}"
+    if dati.scadenza_risposta - adesso < timedelta(hours=2):
+        return "ui-pill-warn", f"entro le {ora:%H:%M}"
+    return "", f"{ora:%d/%m/%Y %H:%M}"

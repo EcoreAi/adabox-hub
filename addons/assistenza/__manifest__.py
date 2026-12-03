@@ -1,11 +1,13 @@
 {
     "name": "Assistenza clienti",
     "summary": "Assistenza per progetto: richieste e progetti nel portale clienti, widget di segnalazione, contratti SLA, ticket e compiti",
-    "version": "1.3.2",
+    "version": "1.3.3",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Servizi",
     "depends": ["helpdesk", "progetti", "portale"],
     "min_core": "1.0",
+    "riepilogo": "assistenza.riepilogo.voci",
+    "dashboard": "assistenza.dashboard.kpi",
     "application": True,
     "icon": "assistenza/icon.svg",
     "menu": [

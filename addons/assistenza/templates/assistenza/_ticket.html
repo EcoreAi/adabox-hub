@@ -1,4 +1,4 @@
-{% load assistenza %}{% dati_assistenza obj as dati %}{% scelta_progetto obj as scelta %}
+{% load assistenza %}{% dati_assistenza obj as dati %}{% scelta_progetto obj as scelta %}{% stato_prima_risposta obj dati as risposta %}
 {% if dati or scelta.puo %}
 <section class="ui-card is-revealed ui-section">
   <div class="ui-card-head"><div class="ui-card-title">Assistenza</div></div>
@@ -7,7 +7,7 @@
       <div><dt>Progetto</dt><dd>{% if dati.progetto %}<a href="{% url 'progetti:progetti_dettaglio' dati.progetto.pk %}">{{ dati.progetto }}</a>{% else %}—{% endif %}</dd></div>
       <div><dt>Tipo</dt><dd>{{ dati.get_tipo_display }}</dd></div>
       <div><dt>Arrivato da</dt><dd>{{ dati.get_canale_display }}</dd></div>
-      <div><dt>Prima risposta entro</dt><dd>{% if dati.risposta_il %}<span class="ui-pill ui-pill-ok">data il {{ dati.risposta_il|date:"d/m H:i" }}</span>{% elif dati.scadenza_risposta %}{{ dati.scadenza_risposta|date:"d/m/Y H:i" }}{% else %}—{% endif %}</dd></div>
+      <div><dt>Prima risposta entro</dt><dd>{% if not risposta %}—{% elif risposta.0 %}<span class="ui-pill {{ risposta.0 }}">{{ risposta.1 }}</span>{% else %}{{ risposta.1 }}{% endif %}</dd></div>
       {% if dati.compito %}<div><dt>Compito di sviluppo</dt><dd><a href="{% url 'progetti:compiti_dettaglio' dati.compito.pk %}">{{ dati.compito }}</a> · {{ dati.compito.fase }}</dd></div>{% endif %}
     </dl>
     {% if scelta.puo %}

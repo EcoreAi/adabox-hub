@@ -61,6 +61,8 @@ def scegli(request, pk):
     if not scelto:
         dati.progetto = None
         dati.save(update_fields=["progetto"])
+        from .segnali import aggiorna_sla
+        aggiorna_sla(ticket)                       # senza progetto: il contratto del cliente o le ore dell'helpdesk
         _traccia(ticket, request.user, prima, None)
         messages.success(request, "Il ticket non ha più un progetto.")
         return redirect("helpdesk:ticket_dettaglio", pk=pk)

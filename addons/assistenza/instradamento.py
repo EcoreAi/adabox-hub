@@ -45,8 +45,14 @@ def instrada(ticket, progetto=None, canale=None, tipo=None, tecnici=None, forza=
     elif dati.progetto_id:
         supporto = Supporto.objects.filter(progetto_id=dati.progetto_id, attivo=True).first()
     dati.save()
-    if supporto is None:
-        return dati
+    if supporto is not None:
+        _assegna(ticket, supporto, forza)
+    from .segnali import aggiorna_sla
+    aggiorna_sla(ticket)                                # anche senza supporto: contratto del cliente o ore dell'helpdesk
+    return dati
+
+
+def _assegna(ticket, supporto, forza):
     campi = []
     if supporto.team_id and (forza or ticket.team_id is None):
         ticket.team = supporto.team
@@ -61,6 +67,3 @@ def instrada(ticket, progetto=None, canale=None, tipo=None, tecnici=None, forza=
     for persona in [*(supporto.team.membri.filter(is_active=True) if supporto.team_id else []),
                     *([ticket.assegnatario] if ticket.assegnatario_id else [])]:
         chatter.segui(ticket, persona)
-    from .segnali import aggiorna_sla
-    aggiorna_sla(ticket)
-    return dati

@@ -247,3 +247,121 @@ def test_cambiando_il_cliente_il_progetto_si_toglie(scena):
     ticket.contatto = scena["referente"]                                  # di nuovo Rossi: si ricollega da solo
     ticket.save()
     assert DatiTicket.objects.get(ticket=ticket).progetto == scena["progetto"]
+
+
+def test_festivita_e_patrono_non_contano(scena):
+    politica = PoliticaSLA(nome="x", inizio_giornata=datetime.time(9), fine_giornata=datetime.time(18))
+    # lunedì 7 dicembre 2026 alle 17: martedì 8 è l'Immacolata, si riprende mercoledì 9
+    assert sla.aggiungi_ore(_ora(2026, 12, 7, 17), 2, politica) == _ora(2026, 12, 9, 10)
+    # giovedì 2 aprile 2026 alle 17: venerdì 3 lavorativo, lunedì 6 è Pasquetta
+    assert sla.aggiungi_ore(_ora(2026, 4, 3, 17), 2, politica) == _ora(2026, 4, 7, 10)
+    azienda = scena["azienda"]
+    assert sla.aggiungi_ore(_ora(2026, 10, 2, 17), 2, politica, azienda) == _ora(2026, 10, 5, 10)
+    parametri.scrivi("personale.patrono_giorno", 5, azienda)                # San ... il 5 ottobre, un lunedì
+    parametri.scrivi("personale.patrono_mese", 10, azienda)
+    assert sla.aggiungi_ore(_ora(2026, 10, 2, 17), 2, politica, azienda) == _ora(2026, 10, 6, 10)
+    assert sla.aggiungi_ore(_ora(2026, 10, 2, 17), 2, politica) == _ora(2026, 10, 5, 10)   # senza azienda: nessun patrono
+
+
+def test_la_politica_controlla_giorni_e_orari(client, scena):
+    from django.core.exceptions import ValidationError
+    for giorni, inizio, fine, campo in (("", datetime.time(9), datetime.time(18), "giorni"),
+                                        ("0,1,7", datetime.time(9), datetime.time(18), "giorni"),
+                                        ("lun,mar", datetime.time(9), datetime.time(18), "giorni"),
+                                        ("0,1,2", datetime.time(18), datetime.time(9), "fine_giornata")):
+        with pytest.raises(ValidationError) as errore:
+            PoliticaSLA(nome="Sbagliata", giorni=giorni, inizio_giornata=inizio, fine_giornata=fine).full_clean()
+        assert campo in errore.value.message_dict
+    PoliticaSLA(nome="Notte", giorni="5,6", ore_lavorative=False, inizio_giornata=datetime.time(18),
+                fine_giornata=datetime.time(9)).full_clean()                 # sulle 24 ore la fascia non conta
+    client.force_login(User.objects.create_superuser("root", "r@example.com", "x"))
+    r = client.post("/assistenza/politiche/nuovo/", {
+        "nome": "Weekend", "ore_lavorative": "on", "giorni": "8", "inizio_giornata": "09:00", "fine_giornata": "18:00",
+        **{f"{t}_{p}": 1 for t in ("risposta", "risoluzione") for p in ("urgente", "alta", "media", "bassa")}})
+    assert r.status_code == 200 and "Non sono giorni: 8" in r.content.decode()
+    assert not PoliticaSLA.objects.filter(nome="Weekend").exists()
+
+
+def test_messaggi_automatici_e_di_chi_chiede_non_sono_la_prima_risposta(scena):
+    from assistenza.segnali import messaggi_automatici
+    ticket = Ticket.objects.create(azienda=scena["azienda"], oggetto="Dal collega", contatto=scena["cliente"],
+                                   email_cliente="SARA@example.com")      # l'ha aperto Sara scrivendo all'helpdesk
+    chatter.scrivi(ticket, scena["sara"], "La stampante del magazzino non va")
+    assert DatiTicket.objects.get(ticket=ticket).risposta_il is None
+    with messaggi_automatici():
+        chatter.scrivi(ticket, scena["luca"], "Buone notizie: …")
+    assert DatiTicket.objects.get(ticket=ticket).risposta_il is None
+    chatter.scrivi(ticket, scena["luca"], "Ci penso io")
+    assert DatiTicket.objects.get(ticket=ticket).risposta_il is not None
+
+
+def test_riaperto_la_prima_risposta_si_aspetta_di_nuovo(scena):
+    from helpdesk.models import FaseTicket
+    ticket = Ticket.objects.create(azienda=scena["azienda"], oggetto="Torna", contatto=scena["referente"])
+    chatter.scrivi(ticket, scena["sara"], "Fatto")
+    assert DatiTicket.objects.get(ticket=ticket).risposta_il is not None
+    ticket.refresh_from_db()
+    ticket.fase = FaseTicket.objects.filter(chiusa=True).first()
+    ticket.save()
+    ticket.fase = FaseTicket.objects.filter(chiusa=False).first()
+    ticket.save()
+    dati = DatiTicket.objects.get(ticket=ticket)
+    assert dati.risposta_il is None and dati.scadenza_risposta == ticket.riaperto_il + datetime.timedelta(hours=2)
+
+
+def test_senza_contratto_tornano_le_ore_dell_helpdesk(scena):
+    ticket = Ticket.objects.create(azienda=scena["azienda"], oggetto="Contratto", contatto=scena["referente"])
+    ticket.refresh_from_db()
+    assert ticket.scadenza_sla == ticket.creato + datetime.timedelta(hours=10)      # Premium
+    bianchi = Contatto.objects.create(azienda=scena["azienda"], nome="Bianchi Spa", cliente=True)
+    ticket.contatto = bianchi                                             # nessun contratto: le 24 ore dell'helpdesk
+    ticket.save()
+    ticket.refresh_from_db()
+    dati = DatiTicket.objects.get(ticket=ticket)
+    assert ticket.scadenza_sla == ticket.creato + datetime.timedelta(hours=24) and dati.scadenza_risposta is None
+
+
+def test_senza_progetto_vale_il_contratto_del_cliente(scena):
+    Progetto.objects.create(azienda=scena["azienda"], nome="App mobile", cliente=scena["cliente"])
+    Supporto.objects.create(azienda=scena["azienda"], progetto=Progetto.objects.get(nome="App mobile"))
+    ticket = Ticket.objects.create(azienda=scena["azienda"], oggetto="Quale?", contatto=scena["cliente"])
+    ticket.refresh_from_db()
+    assert DatiTicket.objects.get(ticket=ticket).progetto is None
+    assert ticket.scadenza_sla == ticket.creato + datetime.timedelta(hours=10)      # Premium, anche senza progetto
+
+
+def test_prima_risposta_scaduta_in_rosso_nel_riepilogo_e_nella_dashboard(client, rf, scena):
+    from assistenza import dashboard, riepilogo
+    root = User.objects.create_superuser("root", "r@example.com", "x")
+    ticket = Ticket.objects.create(azienda=scena["azienda"], oggetto="Nessuno risponde", contatto=scena["cliente"])
+    DatiTicket.objects.filter(ticket=ticket).update(scadenza_risposta=timezone.now() - datetime.timedelta(hours=1))
+    client.force_login(root)
+    assert "scaduta il" in client.get(f"/helpdesk/ticket/{ticket.pk}/").content.decode()
+    request = rf.get("/")
+    request.user, request.azienda = root, scena["azienda"]
+    (voce,) = riepilogo.voci(request, timezone.now(), timezone.localdate())
+    assert voce["numero"] == 1 and voce["urgente"]
+    assert dashboard.kpi(request)["kpi"][0]["valore"] == 1
+    chatter.scrivi(ticket, scena["sara"], "Eccoci")
+    assert riepilogo.voci(request, timezone.now(), timezone.localdate())[0]["numero"] == 0
+
+
+def test_tolto_il_progetto_le_scadenze_seguono(client, scena):
+    gold = PoliticaSLA.objects.create(nome="Gold", ore_lavorative=False, risposta_media=1, risoluzione_media=3)
+    del_progetto = Contratto.objects.create(azienda=scena["azienda"], nome="Gold progetto", politica=gold,
+                                            cliente=scena["cliente"], inizio=datetime.date(2026, 1, 1))
+    Supporto.objects.filter(pk=scena["supporto"].pk).update(contratto=del_progetto)
+    Contratto.objects.filter(pk=scena["contratto"].pk).update(attivo=False)            # il cliente non ne ha altri
+    ticket = Ticket.objects.create(azienda=scena["azienda"], oggetto="Progetto", contatto=scena["referente"])
+    ticket.refresh_from_db()
+    assert ticket.scadenza_sla == ticket.creato + datetime.timedelta(hours=3)          # Gold, dal supporto
+    Contratto.objects.filter(pk=del_progetto.pk).update(cliente=Contatto.objects.create(
+        azienda=scena["azienda"], nome="Altro cliente", cliente=True))                 # non vale più per Rossi
+    luca = _persona("luca4", "helpdesk.view_ticket", "helpdesk.change_ticket", "assistenza.view_datiticket",
+                    "assistenza.change_datiticket", "progetti.view_progetto", "progetti.vedi_tutti_progetti")
+    client.force_login(luca)
+    client.post(f"/assistenza/ticket/{ticket.pk}/progetto/", {"progetto": ""})
+    ticket.refresh_from_db()
+    assert DatiTicket.objects.get(ticket=ticket).progetto is None
+    assert ticket.scadenza_sla == ticket.creato + datetime.timedelta(hours=24)         # le ore dell'helpdesk
+    assert DatiTicket.objects.get(ticket=ticket).scadenza_risposta is None

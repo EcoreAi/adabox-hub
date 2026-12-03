@@ -2,6 +2,7 @@ import datetime
 import secrets
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -38,6 +39,23 @@ class PoliticaSLA(models.Model):
 
     def elenco_giorni(self):
         return {int(g) for g in self.giorni.split(",") if g.strip().isdigit() and 0 <= int(g) <= 6}
+
+    def clean(self):
+        """«Giorni lavorativi»: numeri da 0 a 6 separati da virgole, almeno uno; la «Fine della giornata» dopo
+        l'«Inizio». Senza questi controlli la politica contava da lunedì a venerdì o tutte le ore, senza dirlo."""
+        errori = {}
+        voci = [g.strip() for g in (self.giorni or "").split(",") if g.strip()]
+        sbagliati = [g for g in voci if not (g.isdigit() and 0 <= int(g) <= 6)]
+        if sbagliati:
+            errori["giorni"] = (f"Non sono giorni: {', '.join(sbagliati)}. Scrivi numeri da 0 (lunedì) a 6 "
+                                "(domenica), separati da virgole.")
+        elif not voci:
+            errori["giorni"] = "Scrivi almeno un giorno: da 0 (lunedì) a 6 (domenica), separati da virgole."
+        if self.ore_lavorative and self.inizio_giornata and self.fine_giornata \
+                and self.fine_giornata <= self.inizio_giornata:
+            errori["fine_giornata"] = "La fine della giornata deve venire dopo l'inizio."
+        if errori:
+            raise ValidationError(errori)
 
 
 class Contratto(AziendaMixin):
