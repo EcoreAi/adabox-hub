@@ -1,7 +1,8 @@
 <div class="hd-eroe">
   <h1>Come possiamo aiutarti?</h1>
   <form method="get" class="hd-cerca" role="search"><svg aria-hidden="true"><use href="#icon-search"/></svg>
-    <input class="ui-input" type="search" name="q" value="{{ q }}" placeholder="Cerca nella guida…" aria-label="Cerca nella guida" autofocus></form>
+    <input class="ui-input" type="search" name="q" value="{{ q }}" placeholder="Cerca nella guida…" aria-label="Cerca nella guida" autofocus>
+    {% if azienda_guida %}<input type="hidden" name="azienda" value="{{ azienda_guida.pk }}">{% endif %}</form>
 </div>
 {% if q %}
   <h2 class="hd-titolo">{{ risultati|length }} risultat{{ risultati|length|pluralize:"o,i" }} per «{{ q }}»</h2>
