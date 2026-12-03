@@ -2,6 +2,7 @@ from django import forms
 
 from core import cifratura
 from core.viste import ModelView, register
+from core.viste.azioni import NonRiuscito
 
 from .models import Aggregatore, CollegamentoConto, Conto, Importazione, MovimentoBanca, RegolaMovimento
 
@@ -97,7 +98,7 @@ class AggregatoreView(ModelView):
         try:
             n = len(sincronia.banche(obj))
         except sincronia.ErroreBanca as e:
-            return f"Prova non riuscita: {e}"
+            raise NonRiuscito(f"Prova non riuscita: {e}") from e
         return f"Il servizio risponde: {n} banche italiane disponibili."
     prova.short_description = "Prova le chiavi"
     prova.ai = False
