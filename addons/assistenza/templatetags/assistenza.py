@@ -25,6 +25,27 @@ def scelta_progetto(context, ticket):
     return {"puo": True, "progetti": list(progetti_sceglibili(request, ticket))}
 
 
+@register.simple_tag(takes_context=True)
+def puo_creare_compito(context, ticket, dati):
+    """Il bottone «Crea compito di sviluppo» solo a chi la vista lascia passare."""
+    from ..sviluppo import puo_creare_compito as puo
+    request = context.get("request")
+    return request is not None and puo(request, ticket, dati)
+
+
+@register.simple_tag(takes_context=True)
+def permessi_supporto(context, supporto):
+    """Per la sezione «Assistenza clienti» del progetto: se chi guarda può modificare il supporto o attivarlo."""
+    from core.viste import registry
+
+    from ..models import Supporto
+    request, vista = context.get("request"), registry.per_modello(Supporto)
+    if request is None or vista is None:
+        return {"modifica": False, "attiva": False}
+    return {"modifica": supporto is not None and vista.has_change_permission(request, supporto),
+            "attiva": supporto is None and vista.has_add_permission(request)}
+
+
 @register.simple_tag
 def stato_prima_risposta(ticket, dati):
     """(classe della pill, testo) della prima risposta: data, scaduta, vicina (meno di 2 ore) o lontana; None se non

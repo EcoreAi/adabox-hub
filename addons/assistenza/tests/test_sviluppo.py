@@ -81,3 +81,48 @@ def test_avviso_al_cliente_quando_esce_la_versione(scena):
     rilascio.rilascia(scena["sara"])
     uscita = chatter.messaggi_di(ticket).filter(tipo="messaggio", corpo__contains="è disponibile").get()
     assert "La versione 2.4.0 di Gestionale Rossi è disponibile" in uscita.corpo
+
+
+def _persona(nome, *permessi):
+    from django.contrib.auth.models import Permission
+    u = User.objects.create_user(nome, f"{nome}@example.com", "x")
+    for p in permessi:
+        app, codename = p.split(".")
+        u.user_permissions.add(Permission.objects.get(content_type__app_label=app, codename=codename))
+    return User.objects.get(pk=u.pk)
+
+
+def test_crea_compito_solo_a_chi_la_vista_lascia_passare(scena):
+    ticket, c = scena["ticket"], scena["client"]
+    base = ("helpdesk.view_ticket", "assistenza.view_datiticket", "progetti.view_progetto", "progetti.add_compito")
+    senza_ticket = _persona("lettore", *base)                              # il ticket non lo modifica
+    fuori = _persona("fuori", *base, "helpdesk.change_ticket")            # non vede il progetto: non ne è membro
+    dentro = _persona("dentro", *base, "helpdesk.change_ticket")
+    scena["progetto"].membri.add(senza_ticket, dentro)
+    for chi in (senza_ticket, fuori):
+        c.force_login(chi)
+        assert "Crea compito di sviluppo" not in c.get(f"/helpdesk/ticket/{ticket.pk}/").content.decode()
+        assert c.post(f"/assistenza/ticket/{ticket.pk}/compito/").status_code == 403
+    assert not Compito.objects.exists()
+    c.force_login(dentro)
+    assert "Crea compito di sviluppo" in c.get(f"/helpdesk/ticket/{ticket.pk}/").content.decode()
+    c.post(f"/assistenza/ticket/{ticket.pk}/compito/")
+    assert Compito.objects.count() == 1
+
+
+def test_messaggio_con_la_versione_gia_uscita_e_per_le_richieste(scena):
+    from progetti.models import Rilascio
+    ticket, c = scena["ticket"], scena["client"]
+    DatiTicket.objects.filter(ticket=ticket).update(tipo=DatiTicket.RICHIESTA)
+    c.post(f"/assistenza/ticket/{ticket.pk}/compito/")
+    compito = Compito.objects.get()
+    rilascio = Rilascio.objects.create(azienda=compito.azienda, progetto=compito.progetto, versione="2.5.0")
+    rilascio.rilascia(scena["sara"])                                     # la versione è già uscita
+    compito.rilascio = rilascio
+    compito.fase = FaseCompito.objects.filter(chiusa=True).first()
+    compito.save()
+    pronta = chatter.messaggi_di(ticket).filter(tipo="messaggio").first()
+    assert pronta.corpo.startswith("Buone notizie: la modifica richiesta per «La stampa si blocca» è già disponibile "
+                                   "nella versione 2.5.0.")
+    assert "correzione" not in pronta.corpo and "prossimo rilascio" not in pronta.corpo
+    assert DatiTicket.objects.get(ticket=ticket).risposta_il is None      # automatico: non è la prima risposta

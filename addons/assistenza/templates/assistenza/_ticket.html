@@ -1,4 +1,4 @@
-{% load assistenza %}{% dati_assistenza obj as dati %}{% scelta_progetto obj as scelta %}{% stato_prima_risposta obj dati as risposta %}
+{% load assistenza %}{% dati_assistenza obj as dati %}{% scelta_progetto obj as scelta %}{% stato_prima_risposta obj dati as risposta %}{% puo_creare_compito obj dati as compito_si %}
 {% if dati or scelta.puo %}
 <section class="ui-card is-revealed ui-section">
   <div class="ui-card-head"><div class="ui-card-title">Assistenza</div></div>
@@ -22,7 +22,7 @@
       <span class="ui-help">{% if not obj.contatto %}Scegli prima il «Cliente» del ticket.{% elif not scelta.progetti %}Il cliente non ha progetti che puoi vedere.{% else %}solo i progetti del cliente del ticket{% endif %}</span>
     </form>
     {% endif %}
-    {% if dati.progetto and not dati.compito and perms.progetti.add_compito %}
+    {% if dati.progetto and not dati.compito and compito_si %}
     <form method="post" action="{% url 'assistenza:crea_compito' obj.pk %}" style="margin-top:12px;">{% csrf_token %}
       <button class="ui-btn ui-btn-secondary ui-btn-sm" type="submit">Crea compito di sviluppo</button>
       <span class="ui-help">nel progetto {{ dati.progetto }}: quando sarà completato il cliente riceverà un avviso</span></form>{% endif %}

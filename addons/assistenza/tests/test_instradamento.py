@@ -346,6 +346,23 @@ def test_prima_risposta_scaduta_in_rosso_nel_riepilogo_e_nella_dashboard(client,
     assert riepilogo.voci(request, timezone.now(), timezone.localdate())[0]["numero"] == 0
 
 
+def test_link_del_supporto_solo_a_chi_puo(client, scena):
+    lettore = _persona("lettore3", "progetti.view_progetto", "progetti.vedi_tutti_progetti", "assistenza.view_supporto")
+    client.force_login(lettore)
+    html = client.get(f"/progetti/progetti/{scena['progetto'].pk}/").content.decode()
+    assert "Sviluppo gestionale" in html                                  # la sezione c'è, senza «Modifica»
+    assert f"/assistenza/supporto/{scena['supporto'].pk}/modifica/" not in html
+    nuovo = Progetto.objects.create(azienda=scena["azienda"], nome="Senza assistenza", cliente=scena["cliente"])
+    html = client.get(f"/progetti/progetti/{nuovo.pk}/").content.decode()
+    assert "non ha ancora l'assistenza" in html and "Attivala" not in html and "/assistenza/supporto/nuovo/" not in html
+    capo = _persona("capo3", "progetti.view_progetto", "progetti.vedi_tutti_progetti", "assistenza.view_supporto",
+                    "assistenza.add_supporto", "assistenza.change_supporto")
+    client.force_login(capo)
+    assert "Attivala" in client.get(f"/progetti/progetti/{nuovo.pk}/").content.decode()
+    assert f"/assistenza/supporto/{scena['supporto'].pk}/modifica/" in \
+        client.get(f"/progetti/progetti/{scena['progetto'].pk}/").content.decode()
+
+
 def test_tolto_il_progetto_le_scadenze_seguono(client, scena):
     gold = PoliticaSLA.objects.create(nome="Gold", ore_lavorative=False, risposta_media=1, risoluzione_media=3)
     del_progetto = Contratto.objects.create(azienda=scena["azienda"], nome="Gold progetto", politica=gold,
