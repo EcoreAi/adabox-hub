@@ -19,16 +19,18 @@ def _negativa_ammessa(azienda):
 
 
 class _Parte:
-    """Una riga da scaricare: la riga stessa, o un componente del kit della riga (senza lotti né ubicazione scritti)."""
+    """Una riga da scaricare: la riga stessa, o un componente del kit della riga (senza lotti né ubicazione scritti).
+    Una riga senza ubicazione (es. un ricambio delle Riparazioni) esce da dove ce n'è di più."""
     def __init__(self, riga, prodotto, quantita, propria):
         self.prodotto, self.quantita = prodotto, quantita
-        self.lotti = riga.lotti if propria else ""
-        self.ubicazione = riga.ubicazione if propria else None
+        self.lotti = getattr(riga, "lotti", "") if propria else ""
+        self.ubicazione = getattr(riga, "ubicazione", None) if propria else None
         self.kit = None if propria else riga.prodotto
 
 
 def parti_da_scaricare(righe):
-    """Le righe con i kit esplosi nei componenti: ciò che esce davvero dal magazzino."""
+    """Le righe (con prodotto, quantità e, se le hanno, lotti e ubicazione) con i kit esplosi nei componenti: ciò che
+    esce davvero dal magazzino."""
     parti = []
     for r in righe:
         esploso = r.prodotto.esploso(r.quantita)
@@ -56,6 +58,33 @@ def colli_suggeriti(consegna):
     return colli, (peso if con_peso and colli else None)
 
 
+def scarica(parti, magazzino, documento, causale, utente=None):
+    """Lo scarico delle parti (vedi parti_da_scaricare) legato al documento, lo stesso della spedizione. Senza giacenze
+    negative ammesse controlla la disponibilità: la merce in quarantena conta solo per le parti che la prelevano da lì.
+    Poi sceglie lotti e seriali (lotti.per_uscita): prima tutti i controlli, poi i movimenti."""
+    azienda = documento.azienda
+    if not _negativa_ammessa(azienda):
+        bisogno = {}                          # (prodotto, ubicazione di quarantena o None): la merce buona e quella respinta
+        for p in parti:
+            chiave = (p.prodotto, p.ubicazione if p.ubicazione is not None and p.ubicazione.quarantena else None)
+            bisogno[chiave] = bisogno.get(chiave, Decimal(0)) + Decimal(p.quantita)
+        from .models import in_quarantena
+        disponibile = {(prodotto, q): giacenza(prodotto, magazzino, q) if q else
+                       giacenza(prodotto, magazzino) - in_quarantena(prodotto, magazzino) for prodotto, q in bisogno}
+        mancanti = [f"{prodotto} (disponibili {disponibile[prodotto, q]}{' in quarantena' if q else ''})"
+                    for (prodotto, q), serve in bisogno.items() if disponibile[prodotto, q] < serve]
+        if mancanti:
+            raise ValidationError("Merce insufficiente: " + ", ".join(mancanti))
+    ct = ContentType.objects.get_for_model(type(documento))
+    piano = [(p, lotti.per_uscita(p, p.prodotto, magazzino)) for p in parti]      # prima tutti i controlli
+    for p, scelte in piano:
+        testo = causale + (f" (kit {p.kit.nome})" if p.kit else "")
+        for lotto, quantita in scelte:
+            Movimento.objects.create(azienda=azienda, prodotto=p.prodotto, magazzino=magazzino,
+                                     ubicazione=p.ubicazione, lotto=lotto, quantita=-quantita, tipo=Movimento.SCARICO,
+                                     utente=utente, causale=testo[:200], content_type=ct, object_id=documento.pk)
+
+
 @transaction.atomic
 def spedisci(consegna, utente=None):
     """DDT numerato e scarico di ogni riga (dei componenti, per i kit). Senza giacenze negative ammesse, controlla la
@@ -76,26 +105,7 @@ def spedisci(consegna, utente=None):
     mancano = qualita_merce.mancanti_per_spedire(consegna)
     if mancano:
         raise ValidationError(qualita_merce.errore_per_spedire(mancano))
-    if not _negativa_ammessa(consegna.azienda):
-        bisogno = {}                          # (prodotto, ubicazione di quarantena o None): la merce buona e quella respinta
-        for p in parti:
-            chiave = (p.prodotto, p.ubicazione if p in da_quarantena else None)
-            bisogno[chiave] = bisogno.get(chiave, Decimal(0)) + Decimal(p.quantita)
-        from .models import in_quarantena
-        disponibile = {(prodotto, q): giacenza(prodotto, consegna.magazzino, q) if q else
-                       giacenza(prodotto, consegna.magazzino) - in_quarantena(prodotto, consegna.magazzino) for prodotto, q in bisogno}
-        mancanti = [f"{prodotto} (disponibili {disponibile[prodotto, q]}{' in quarantena' if q else ''})"
-                    for (prodotto, q), serve in bisogno.items() if disponibile[prodotto, q] < serve]
-        if mancanti:
-            raise ValidationError("Merce insufficiente: " + ", ".join(mancanti))
-    ct = ContentType.objects.get_for_model(Consegna)
-    piano = [(p, lotti.per_uscita(p, p.prodotto, consegna.magazzino)) for p in parti]      # prima tutti i controlli
-    for p, scelte in piano:
-        causale = f"Consegna a {consegna.cliente}" + (f" (kit {p.kit.nome})" if p.kit else "")
-        for lotto, quantita in scelte:
-            Movimento.objects.create(azienda=consegna.azienda, prodotto=p.prodotto, magazzino=consegna.magazzino,
-                                     ubicazione=p.ubicazione, lotto=lotto, quantita=-quantita, tipo=Movimento.SCARICO,
-                                     utente=utente, causale=causale[:200], content_type=ct, object_id=consegna.pk)
+    scarica(parti, consegna.magazzino, consegna, f"Consegna a {consegna.cliente}", utente)
     campi = ["numero", "stato"]
     if consegna.colli == 1 and not consegna.peso:
         colli, peso = colli_suggeriti(consegna)
@@ -265,12 +275,17 @@ def storna(documento, utente=None):
         mancanti = [str(m.prodotto) for m in movimenti if giacenza(m.prodotto, m.magazzino, m.ubicazione, m.lotto) < m.quantita]
         if mancanti:
             raise ValidationError("La merce non c'è più tutta: " + ", ".join(mancanti))
-    for m in movimenti:
-        Movimento.objects.create(azienda=m.azienda, prodotto=m.prodotto, magazzino=m.magazzino, ubicazione=m.ubicazione, lotto=m.lotto,
-                                 quantita=-m.quantita, tipo=Movimento.CARICO if m.quantita < 0 else Movimento.SCARICO,
-                                 causale=f"Storno di {documento}"[:200], utente=utente, content_type=ct, object_id=documento.pk,
-                                 costo_unitario=(m.costo_unitario if m.costo_unitario is not None else costi.costo_corrente(m.prodotto))
-                                 if m.quantita < 0 else None)
+    movimenti_opposti(movimenti, f"Storno di {documento}", utente)
     documento.stato = documento.ANNULLATO
     documento.save(update_fields=["stato"])
     return len(movimenti)
+
+
+def movimenti_opposti(movimenti, causale, utente=None):
+    """Per ogni movimento il suo opposto, legato allo stesso documento: le uscite rientrano al costo a cui sono uscite."""
+    for m in movimenti:
+        Movimento.objects.create(azienda=m.azienda, prodotto=m.prodotto, magazzino=m.magazzino, ubicazione=m.ubicazione, lotto=m.lotto,
+                                 quantita=-m.quantita, tipo=Movimento.CARICO if m.quantita < 0 else Movimento.SCARICO,
+                                 causale=causale[:200], utente=utente, content_type_id=m.content_type_id, object_id=m.object_id,
+                                 costo_unitario=(m.costo_unitario if m.costo_unitario is not None else costi.costo_corrente(m.prodotto))
+                                 if m.quantita < 0 else None)
