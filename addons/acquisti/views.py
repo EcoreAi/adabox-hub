@@ -1,5 +1,4 @@
 from django.apps import apps
-from django.core.exceptions import ValidationError
 from django.db.models import Sum
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -103,38 +102,29 @@ class OrdineAcquistoView(ModelView):
                 ammessi |= {"spedito"}
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in ammessi]
 
+    # Quando l'operazione non si può fare, il ValidationError di `operazioni` arriva come errore (kernel 1.26): in rosso
+    # nella pagina, 400 dalla API, errore dello strumento per Ada. `operazioni` controlla prima di scrivere.
+
     def spedito(self, request, obj):
         from . import triangolazione
-        try:
-            triangolazione.segna_spedito(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        triangolazione.segna_spedito(obj, request.user)
         return f"Segnato: il fornitore ha spedito a {obj.consegna_a}."
     spedito.short_description = "Spedito al cliente"
 
     def invia(self, request, obj):
-        try:
-            operazioni.invia(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        operazioni.invia(obj, request.user)
         return f"Ordine {obj} inviato a {obj.fornitore.email}."
     invia.short_description = "Invia per email"
     invia.rischio = "irreversibile"
 
     def conferma(self, request, obj):
-        try:
-            confermato = operazioni.conferma(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        confermato = operazioni.conferma(obj, request.user)
         return f"Ordine {obj} confermato." if confermato else f"Ordine {obj} inviato in approvazione."
     conferma.short_description = "Conferma l'ordine"
     conferma.rischio = "irreversibile"
 
     def approva(self, request, obj):
-        try:
-            confermato = operazioni.approva(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        confermato = operazioni.approva(obj, request.user)
         return f"Ordine {obj} approvato e confermato." if confermato else f"Approvato: manca ancora un livello per {obj}."
     approva.short_description = "Approva"
     approva.permission = "view"                         # chi decide lo stabilisce la regola, non il permesso di modifica
@@ -142,10 +132,7 @@ class OrdineAcquistoView(ModelView):
     approva.ai = False                                  # una persona, non l'assistente per suo conto
 
     def rifiuta(self, request, obj):
-        try:
-            operazioni.rifiuta(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        operazioni.rifiuta(obj, request.user)
         return f"Ordine {obj} rifiutato: torna a chi l'ha preparato. Scrivi il motivo qui sotto."
     rifiuta.short_description = "Rifiuta"
     rifiuta.permission = "view"
@@ -153,28 +140,19 @@ class OrdineAcquistoView(ModelView):
     rifiuta.ai = False
 
     def ricevi_residuo(self, request, obj):
-        try:
-            ricevimento = riscontro.crea_residuo(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        ricevimento = riscontro.crea_residuo(obj, request.user)
         return redirect(reverse("magazzino:ricevimenti_dettaglio", args=[ricevimento.pk]))
     ricevi_residuo.short_description = "Ricevi ciò che manca"
     ricevi_residuo.permission = "magazzino.add_ricevimento"      # crea un ricevimento del Magazzino
 
     def rendi(self, request, obj):
-        try:
-            reso = riscontro.crea_reso(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        reso = riscontro.crea_reso(obj, request.user)
         return redirect(reverse("magazzino:consegne_dettaglio", args=[reso.pk]))
     rendi.short_description = "Reso al fornitore"
     rendi.permission = "magazzino.add_consegna"                  # crea la consegna di reso del Magazzino
 
     def annulla(self, request, obj):
-        try:
-            return operazioni.annulla(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        return operazioni.annulla(obj, request.user)
     annulla.short_description = "Annulla"
 
 
@@ -254,28 +232,19 @@ class ContrattoQuadroView(ModelView):
         return [(n, e) for n, e in ModelView.get_buttons(self, request, obj) if n in ammessi]
 
     def attiva(self, request, obj):
-        try:
-            operazioni.attiva_contratto(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        operazioni.attiva_contratto(obj, request.user)
         return f"Contratto {obj} attivo."
     attiva.short_description = "Attiva"
     attiva.permission = "acquisti.change_contrattoquadro"
 
     def richiama(self, request, obj):
-        try:
-            ordine = operazioni.richiamo(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        ordine = operazioni.richiamo(obj, request.user)
         return redirect(reverse("acquisti:ordini_modifica", args=[ordine.pk]))
     richiama.short_description = "Crea un ordine di richiamo"
     richiama.permission = "acquisti.add_ordineacquisto"
 
     def chiudi(self, request, obj):
-        try:
-            operazioni.chiudi_contratto(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        operazioni.chiudi_contratto(obj, request.user)
         return f"Contratto {obj} chiuso."
     chiudi.short_description = "Chiudi"
     chiudi.permission = "acquisti.change_contrattoquadro"
@@ -309,10 +278,7 @@ class GaraView(ModelView):
         return ModelView.get_buttons(self, request, obj) if obj.stato == Gara.APERTA else []
 
     def crea_offerte(self, request, obj):
-        try:
-            creati = operazioni.crea_offerte(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        creati = operazioni.crea_offerte(obj, request.user)
         return f"Richieste create: {creati}. Inserisci i prezzi offerti e confrontale qui sotto." if creati else (
             "Tutti i fornitori invitati hanno già una richiesta.")
     crea_offerte.short_description = "Crea le richieste"
@@ -327,10 +293,7 @@ class GaraView(ModelView):
     invia_offerte.rischio = "irreversibile"
 
     def annulla_gara(self, request, obj):
-        try:
-            operazioni.annulla_gara(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        operazioni.annulla_gara(obj, request.user)
         return "Gara annullata con le sue richieste aperte."
     annulla_gara.short_description = "Annulla la gara"
     annulla_gara.rischio = "irreversibile"
