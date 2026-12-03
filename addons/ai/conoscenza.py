@@ -3,7 +3,10 @@
 - Indice per azienda, permessi alla ricerca: un risultato si mostra solo se la ModelView del record d'origine lo
   fa vedere all'utente (anche le cartelle dei Documenti, che filtrano nella loro vista).
 - Vettori di EmbeddingGemma 2 accorciati a 256 dimensioni (float32 nel database) dal servizio indicato in
-  `ai.url_embeddings`; confronto in Python. Senza servizio resta la ricerca per parole chiave.
+  `ai.url_embeddings`; in memoria per azienda e confrontati con numpy (in Python se numpy manca). Senza servizio
+  resta la ricerca per parole chiave.
+- Parole chiave ridotte alla radice italiana, con i codici interi (`radici.py`, lo stesso algoritmo della full-text
+  di PostgreSQL): calcolate all'indicizzazione nel campo `parole`, così la ricerca non rilegge i testi.
 - L'indicizzazione è incrementale: ogni frammento ha un'impronta del testo, si ricalcola solo se cambia; i
   frammenti di record, note o documenti spariti si tolgono.
 """
@@ -21,7 +24,13 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.utils import timezone
 
+from . import radici
 from .models import Frammento, IndiceDocumento
+
+try:
+    import numpy
+except ImportError:                    # l'immagine senza requirements-documenti: si confronta in Python
+    numpy = None
 
 log = logging.getLogger("ai.conoscenza")
 
@@ -384,11 +393,13 @@ def _allinea(esistenti_qs, sorgente, conti):
         impronta = _impronta(dati["titolo"] + "\n" + dati["testo"])
         f = esistenti.get(chiave)
         if f is None:
-            Frammento.objects.create(impronta=impronta, **dati)
+            Frammento.objects.create(impronta=impronta, **dati)                         # le parole le fa save()
             conti["nuovi"] += 1
         elif f.impronta != impronta or f.azienda_id != dati["azienda_id"]:
             Frammento.objects.filter(pk=f.pk).update(impronta=impronta, titolo=dati["titolo"], testo=dati["testo"],
-                                                     azienda_id=dati["azienda_id"], pagina=dati.get("pagina"), vettore=None)
+                                                     azienda_id=dati["azienda_id"], pagina=dati.get("pagina"), vettore=None,
+                                                     parole=radici.campo(dati["titolo"], dati["testo"]),
+                                                     aggiornato=timezone.now())
             conti["aggiornati"] += 1
     spariti = [f.pk for k, f in esistenti.items() if k not in visti]
     for i in range(0, len(spariti), 500):
@@ -404,7 +415,7 @@ def _vettori(qs, conti, limite_secondi, inizio):
         if vettori is None:
             break
         for f, v in zip(da_fare, vettori):
-            Frammento.objects.filter(pk=f.pk).update(vettore=_binario(v))
+            Frammento.objects.filter(pk=f.pk).update(vettore=_binario(v), aggiornato=timezone.now())
         conti["vettori"] += len(da_fare)
 
 
@@ -642,6 +653,7 @@ def senza_risultati(app, azienda, domanda):
 
 
 def parole(testo):
+    """Le parole come le confrontava la ricerca prima delle radici: le usa ancora l'assistente del sito (Discuss)."""
     return {p for p in (w.lower() for w in PAROLA.findall(testo or "")) if p not in PAROLE_VUOTE}
 
 
@@ -650,6 +662,109 @@ def _coseno(a, b):
 
 
 FINESTRA = 200                        # candidati controllati insieme per i permessi (una query per tipo di record)
+PESO_VETTORI = 0.8                    # il resto lo dà la copertura delle parole della domanda
+
+_MEMORIA = {}                         # id dell'azienda (o None) -> _Vettori di quell'azienda e dei frammenti comuni
+
+
+class _Vettori:
+    """I vettori dei frammenti di un'azienda e di quelli senza azienda, in memoria: la ricerca non li rilegge dal
+    database a ogni domanda. Si ricaricano quando l'indice cambia (numero di frammenti, di vettori o ultima modifica)."""
+
+    def __init__(self, versione, righe):
+        self.versione = versione
+        self.pk = [r[0] for r in righe]
+        self.fonte = [r[1] for r in righe]
+        self.tipo = [r[2] for r in righe]
+        self.oggetto = [r[3] for r in righe]
+        self.riga = {pk: i for i, pk in enumerate(self.pk)}
+        if numpy is not None:
+            self.matrice = (numpy.frombuffer(b"".join(bytes(r[4]) for r in righe), dtype=numpy.float32)
+                            .reshape(len(righe), DIMENSIONI) if righe else numpy.zeros((0, DIMENSIONI), numpy.float32))
+            self.pk_n, self.tipo_n, self.oggetto_n = (numpy.asarray(x, dtype=numpy.int64)
+                                                      for x in (self.pk, self.tipo, self.oggetto))
+            self.fonte_n = numpy.asarray(self.fonte, dtype=object)
+        else:
+            self.vettori = [_da_binario(r[4]) for r in righe]
+
+    def classifica(self, domanda_v, copertura, fonti, tipi, documenti):
+        """[(pk, punteggio > 0)] dal più alto: i frammenti con vettore che passano i filtri valgono 0,8 × coseno +
+        0,2 × copertura; quelli trovati per parole ma senza vettore, la sola copertura."""
+        senza_vettore = [(pk, c) for pk, c in copertura.items() if pk not in self.riga]
+        if numpy is not None:
+            punti = PESO_VETTORI * (self.matrice @ numpy.asarray(domanda_v, dtype=numpy.float32)).astype(numpy.float64)
+            righe = [self.riga[pk] for pk in copertura if pk in self.riga]
+            if righe:
+                punti[righe] += (1 - PESO_VETTORI) * numpy.asarray([copertura[self.pk[r]] for r in righe])
+            tieni = punti > 0
+            if fonti:
+                tieni &= numpy.isin(self.fonte_n, list(fonti))
+            if tipi is not None:
+                tieni &= numpy.isin(self.tipo_n, list(tipi))
+            if documenti is not None:
+                tieni &= ((self.fonte_n == Frammento.DOCUMENTO) & (self.tipo_n == documenti[0].pk)
+                          & numpy.isin(self.oggetto_n, documenti[1]))
+            scelte = numpy.nonzero(tieni)[0]
+            pk = numpy.concatenate([self.pk_n[scelte], numpy.asarray([x[0] for x in senza_vettore], dtype=numpy.int64)])
+            punti = numpy.concatenate([punti[scelte], numpy.asarray([x[1] for x in senza_vettore], dtype=numpy.float64)])
+            ordine = numpy.lexsort((pk, -punti))                          # punteggio decrescente, poi pk
+            return list(zip(pk[ordine].tolist(), punti[ordine].tolist()))
+        tipi = set(tipi) if tipi is not None else None
+        oggetti = set(documenti[1]) if documenti is not None else None
+        risultato = []
+        for pk, fonte, tipo, oggetto, v in zip(self.pk, self.fonte, self.tipo, self.oggetto, self.vettori):
+            if (fonti and fonte not in fonti) or (tipi is not None and tipo not in tipi) or (oggetti is not None and (
+                    fonte != Frammento.DOCUMENTO or tipo != documenti[0].pk or oggetto not in oggetti)):
+                continue
+            punti = PESO_VETTORI * _coseno(domanda_v, v) + (1 - PESO_VETTORI) * copertura.get(pk, 0.0)
+            if punti > 0:
+                risultato.append((pk, punti))
+        return sorted(risultato + senza_vettore, key=lambda c: (-c[1], c[0]))
+
+
+def _di_azienda(azienda):
+    return models.Q(azienda_id=getattr(azienda, "pk", None)) | models.Q(azienda__isnull=True)
+
+
+def _vettori_in_memoria(azienda):
+    chiave = getattr(azienda, "pk", None)
+    versione = tuple(Frammento.objects.filter(_di_azienda(azienda)).aggregate(
+        n=models.Count("pk"), con_vettore=models.Count("vettore"), ultimo=models.Max("aggiornato")).values())
+    memoria = _MEMORIA.get(chiave)
+    if memoria is None or memoria.versione != versione:
+        righe = list(Frammento.objects.filter(_di_azienda(azienda), vettore__isnull=False).order_by("pk")
+                     .values_list("pk", "fonte", "content_type_id", "object_id", "vettore"))
+        memoria = _MEMORIA[chiave] = _Vettori(versione, righe)
+    return memoria
+
+
+def svuota_memoria():
+    """Per i test e per chi cambia l'indice senza passare dall'indicizzazione."""
+    _MEMORIA.clear()
+
+
+def _classifica(domanda, azienda, fonti, tipi, documenti):
+    """[(pk, punteggio)] di tutti i frammenti pertinenti, dal più alto: 0,8 × coseno + 0,2 × quota delle parole della
+    domanda che il frammento contiene; senza vettore (frammento o domanda) conta solo la quota delle parole."""
+    termini = radici.parole(domanda)
+    qs = Frammento.objects.filter(_di_azienda(azienda))
+    if fonti:
+        qs = qs.filter(fonte__in=fonti)
+    if tipi is not None:
+        qs = qs.filter(content_type_id__in=tipi)
+    if documenti is not None:
+        qs = qs.filter(fonte=Frammento.DOCUMENTO, content_type=documenti[0], object_id__in=documenti[1])
+    copertura = {}
+    if termini:
+        contiene = models.Q()
+        for t in termini:
+            contiene |= models.Q(parole__contains=f" {t} ")
+        for pk, testo in qs.filter(contiene).values_list("pk", "parole").iterator(chunk_size=2000):
+            copertura[pk] = len(termini & set(testo.split())) / len(termini)
+    vettore = embedding([domanda], "query")
+    if vettore:
+        return _vettori_in_memoria(azienda).classifica(vettore[0], copertura, fonti, tipi, documenti), True
+    return sorted(copertura.items(), key=lambda c: (-c[1], c[0])), False
 
 
 def cerca(domanda, utente, azienda=None, fonti=None, app="", limite=8, visibile=None, documenti=None):
@@ -659,33 +774,16 @@ def cerca(domanda, utente, azienda=None, fonti=None, app="", limite=8, visibile=
     L'app e i permessi si applicano prima di tagliare la classifica: i candidati si scorrono in ordine di punteggio,
     a finestre, finché non ci sono `limite` risultati visibili. Se tanti frammenti di altre app o non visibili
     stanno sopra, i pertinenti visibili si trovano lo stesso."""
-    termini = parole(domanda)
-    qs = Frammento.objects.all()
-    qs = qs.filter(models.Q(azienda_id=getattr(azienda, "pk", None)) | models.Q(azienda__isnull=True))
-    if fonti:
-        qs = qs.filter(fonte__in=fonti)
-    if app:
-        qs = qs.filter(content_type_id__in=_tipi_di(app))
     if documenti is not None:
         from documenti.models import Documento
-        qs = qs.filter(fonte=Frammento.DOCUMENTO, content_type=ContentType.objects.get_for_model(Documento), object_id__in=list(documenti))
-    vettore = embedding([domanda], "query")
-    domanda_v = array("f", vettore[0]) if vettore else None
-    candidati = []
-    for f in qs.only("pk", "fonte", "content_type_id", "object_id", "titolo", "testo", "vettore", "chiave", "pagina").iterator(
-            chunk_size=2000):
-        testo_parole = parole(f.titolo + " " + f.testo)
-        chiave = len(termini & testo_parole) / len(termini) if termini else 0.0
-        if domanda_v is not None and f.vettore:
-            punteggio = 0.8 * _coseno(domanda_v, _da_binario(f.vettore)) + 0.2 * chiave
-        else:
-            punteggio = chiave
-        if punteggio > 0:
-            candidati.append((punteggio, f))
-    candidati.sort(key=lambda c: c[0], reverse=True)
+        documenti = (ContentType.objects.get_for_model(Documento), list(documenti))
+    candidati, _ = _classifica(domanda, azienda, fonti, _tipi_di(app) if app else None, documenti)
+    campi = ("pk", "fonte", "content_type_id", "object_id", "titolo", "testo", "vettore", "chiave", "pagina")
     risultati, per_record = [], {}
     for inizio in range(0, len(candidati), FINESTRA):
-        finestra = candidati[inizio:inizio + FINESTRA]
+        pezzo = candidati[inizio:inizio + FINESTRA]
+        oggetti = Frammento.objects.only(*campi).in_bulk([pk for pk, _ in pezzo])
+        finestra = [(p, oggetti[pk]) for pk, p in pezzo if pk in oggetti]
         if visibile is not None and hasattr(visibile, "prepara"):
             visibile.prepara([f for _, f in finestra])
         for punteggio, f in finestra:
