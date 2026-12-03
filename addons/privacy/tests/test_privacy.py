@@ -117,3 +117,30 @@ def test_richiesta_con_scadenza(s):
     r = RichiestaInteressato.objects.create(azienda=s["az"], richiedente="Mario Rossi", tipo="cancellazione",
                                             ricevuta_il=datetime.date(2026, 11, 1), contatto=s["mario"])
     assert r.scadenza == datetime.date(2026, 12, 1)
+
+
+def test_anonimizzazione_toglie_l_email_anche_dal_nome_utente_del_portale(s):
+    """Il nome utente del portale era l'email della persona: restava nel database dopo l'anonimizzazione."""
+    from django.apps import apps
+    if not apps.is_installed("portale"):
+        pytest.skip("portale non installato")
+    from django.contrib.auth.models import User
+
+    from core.generici import ct_di
+    from portale.inviti import invita
+    from portale.models import AccessoPortale, IdentitaEsterna
+    accesso = invita(s["mario"], s["io"])
+    utente = accesso.utente
+    utente.set_password("la-sua-password")
+    utente.save()
+    IdentitaEsterna.objects.create(utente=utente, tipo="google", soggetto="g-1", email="mario@rossi.it")
+    servizi.anonimizza(s["mario"], s["io"])
+    utente.refresh_from_db()
+    assert utente.username == f"anonimizzato-{utente.pk}" and not utente.is_active
+    assert not (utente.email or utente.first_name or utente.last_name) and not utente.check_password("la-sua-password")
+    assert not IdentitaEsterna.objects.filter(utente=utente).exists() and not AccessoPortale.objects.exists()
+    registro = RegistroModifica.objects.filter(content_type=ct_di(AccessoPortale)).values_list("oggetto", "modifiche")
+    assert registro and "mario@rossi.it" not in json.dumps(list(registro))
+    assert not User.objects.filter(username__icontains="mario@rossi.it").exists()
+    nuovo = Contatto.objects.create(azienda=s["az"], tipo="persona", nome="Mario Rossi", email="mario@rossi.it")
+    assert invita(nuovo, s["io"]).utente_id != utente.pk                      # l'email si invita di nuovo

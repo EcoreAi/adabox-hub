@@ -127,6 +127,27 @@ def _pulisci_collegati(contatto, tolti):
                 tolti.append(f"{', '.join(campi)} in {n} {modello._meta.verbose_name_plural}")
 
 
+def _anonimizza_portale(contatto, tolti):
+    """L'utente del portale del contatto: disattivato, senza password né account Google o Microsoft collegati, con
+    email e nomi vuoti e un nome utente che non è più la sua email (anonimizzato-<numero>); il registro delle modifiche
+    dell'accesso non lo nomina più. L'email si può invitare di nuovo, come un utente nuovo."""
+    from django.utils.crypto import get_random_string
+
+    from core.generici import ct_di
+    from core.models import RegistroModifica
+    from portale.models import AccessoPortale, IdentitaEsterna
+    for a in AccessoPortale.objects.filter(contatto=contatto).select_related("utente"):
+        utente_portale = a.utente
+        utente_portale.username = f"anonimizzato-{utente_portale.pk}"
+        utente_portale.is_active, utente_portale.email, utente_portale.first_name, utente_portale.last_name = False, "", "", ""
+        utente_portale.set_password(get_random_string(32))
+        utente_portale.save()
+        IdentitaEsterna.objects.filter(utente=utente_portale).delete()
+        RegistroModifica.objects.filter(content_type=ct_di(a), object_id=a.pk).update(modifiche=[], oggetto=str(a)[:200])
+        a.delete()
+        tolti.append("accesso al portale")
+
+
 @transaction.atomic
 def anonimizza(contatto, utente=None):
     """Toglie i dati personali del contatto (vedi il docstring del modulo). Irreversibile; restituisce l'Anonimizzazione."""
@@ -163,13 +184,7 @@ def anonimizza(contatto, utente=None):
         tolti.append(f"{n} indirizzi")
     _pulisci_collegati(contatto, tolti)
     if apps.is_installed("portale"):
-        from portale.models import AccessoPortale
-        for a in AccessoPortale.objects.filter(contatto=contatto).select_related("utente"):
-            utente_portale = a.utente
-            utente_portale.is_active, utente_portale.email, utente_portale.first_name, utente_portale.last_name = False, "", "", ""
-            utente_portale.save()
-            a.delete()
-            tolti.append("accesso al portale")
+        _anonimizza_portale(contatto, tolti)
     from core import allegati
     from core.models import Messaggio
     for allegato in allegati.di(contatto):
