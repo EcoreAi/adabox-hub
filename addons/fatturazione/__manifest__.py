@@ -5,7 +5,7 @@
     "author": "ICHNOBYTE S.R.L.",
     "category": "Contabilità",
     "depends": ["vendite", "fiscale"],
-    "min_core": "1.26",
+    "min_core": "1.27",
     "riepilogo": "fatturazione.riepilogo.voci",
     "application": True,
     "icon": "fatturazione/icon.svg",

@@ -104,7 +104,7 @@ class OrdineView(ModelView):
         chatter.traccia(obj, vecchi, request.user)
 
     # Quando l'operazione non si può fare: NonRiuscito (o il ValidationError di `operazioni`), che arriva come errore
-    # (kernel 1.26): in rosso nella pagina, 400 dalla API, errore dello strumento per Ada.
+    # (kernel 1.27): in rosso nella pagina, 400 dalla API, errore dello strumento per Ada.
 
     def invia(self, request, obj):
         if obj.stato == OrdineVendita.ANNULLATO:

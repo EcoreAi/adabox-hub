@@ -102,7 +102,7 @@ class OrdineAcquistoView(ModelView):
                 ammessi |= {"spedito"}
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in ammessi]
 
-    # Quando l'operazione non si può fare, il ValidationError di `operazioni` arriva come errore (kernel 1.26): in rosso
+    # Quando l'operazione non si può fare, il ValidationError di `operazioni` arriva come errore (kernel 1.27): in rosso
     # nella pagina, 400 dalla API, errore dello strumento per Ada. `operazioni` controlla prima di scrivere.
 
     def spedito(self, request, obj):

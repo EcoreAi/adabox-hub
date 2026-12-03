@@ -5,7 +5,7 @@
     "author": "ICHNOBYTE S.R.L.",
     "category": "Contabilità",
     "depends": ["fatturazione"],
-    "min_core": "1.26",
+    "min_core": "1.27",
     "application": True,
     "misure": "cassa.misure",
     "icon": "cassa/icon.svg",

@@ -9,7 +9,7 @@ from .models import Finanziamento, RataFinanziamento
 
 
 def _fai(funzione, *args, ok=""):
-    """Se il piano non lo permette, il ValidationError arriva come errore (kernel 1.26)."""
+    """Se il piano non lo permette, il ValidationError arriva come errore (kernel 1.27)."""
     esito = funzione(*args)
     return ok.format(esito=esito) if ok else None
 

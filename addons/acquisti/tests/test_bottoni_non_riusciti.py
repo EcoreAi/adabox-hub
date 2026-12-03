@@ -1,4 +1,4 @@
-"""Un pulsante dell'ordine d'acquisto che non riesce: in rosso nella pagina, 400 dalla API (kernel 1.26). Prima il
+"""Un pulsante dell'ordine d'acquisto che non riesce: in rosso nella pagina, 400 dalla API (kernel 1.27). Prima il
 motivo arrivava come esito riuscito, in verde e con 200."""
 from django.contrib.messages import get_messages
 

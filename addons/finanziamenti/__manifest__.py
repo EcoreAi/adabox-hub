@@ -5,7 +5,7 @@
     "author": "ICHNOBYTE S.R.L.",
     "category": "Contabilità",
     "depends": ["contatti"],
-    "min_core": "1.26",
+    "min_core": "1.27",
     "application": True,
     "icon": "finanziamenti/icon.svg",
     "riepilogo": "finanziamenti.riepilogo.voci",

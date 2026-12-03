@@ -1,5 +1,5 @@
 """«Genera varianti» senza attributi: in rosso nella pagina, 400 con il motivo dalla API, nessuna variante
-(kernel 1.26)."""
+(kernel 1.27)."""
 from django.contrib.auth.models import User
 from django.contrib.messages import get_messages
 

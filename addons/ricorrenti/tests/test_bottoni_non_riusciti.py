@@ -1,5 +1,5 @@
 """«Attiva» che non riesce: in rosso nella pagina, 400 con il motivo dalla API, il contratto resta in bozza
-(kernel 1.26)."""
+(kernel 1.27)."""
 import datetime
 
 from django.contrib.auth.models import User

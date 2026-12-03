@@ -15,7 +15,7 @@ class NonRiuscito(Exception):
     """Un bottone o un'azione che non fa l'operazione: `raise NonRiuscito("La fattura non ha righe.")`. La pagina
     mostra il motivo in rosso e torna alla scheda (o alla lista), la API risponde 400 con il motivo, Ada riceve un
     errore dello strumento (la proposta è «Non riuscita»). Un ValidationError sollevato dal bottone o dall'azione vale
-    lo stesso (kernel 1.26). Va sollevato prima di scrivere, o dentro una transazione del modulo: il kernel non ne
+    lo stesso (kernel 1.27). Va sollevato prima di scrivere, o dentro una transazione del modulo: il kernel non ne
     apre una intorno al bottone, che può chiamare la rete o accodare lavori che girano subito."""
 
 

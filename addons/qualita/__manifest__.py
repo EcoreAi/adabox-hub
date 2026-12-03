@@ -5,7 +5,7 @@
     "author": "ICHNOBYTE S.R.L.",
     "category": "Servizi",
     "depends": ["progetti"],
-    "min_core": "1.26",
+    "min_core": "1.27",
     "riepilogo": "qualita.riepilogo.voci",
     "application": True,
     "icon": "qualita/icon.svg",

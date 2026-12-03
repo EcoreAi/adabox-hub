@@ -1,5 +1,5 @@
 """«Annulla la chiusura» su una chiusura che non è l'ultima: in rosso nella pagina, 400 con il motivo dalla API,
-la chiusura resta (kernel 1.26)."""
+la chiusura resta (kernel 1.27)."""
 from decimal import Decimal
 
 from django.contrib.auth.models import User

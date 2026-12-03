@@ -1,5 +1,5 @@
 """«Invia per email» e «Conferma l'ordine» che non riescono: in rosso nella pagina, 400 dalla API, errore per Ada
-(kernel 1.26). Prima il motivo arrivava come esito riuscito, in verde e con 200."""
+(kernel 1.27). Prima il motivo arrivava come esito riuscito, in verde e con 200."""
 import pytest
 from django.apps import apps
 from django.contrib.messages import get_messages

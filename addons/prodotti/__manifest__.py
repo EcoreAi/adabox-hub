@@ -5,7 +5,7 @@
     "author": "ICHNOBYTE S.R.L.",
     "category": "Vendite",
     "depends": ["fiscale", "contatti"],
-    "min_core": "1.26",
+    "min_core": "1.27",
     "application": True,
     "icon": "prodotti/icon.svg",
     "dashboard": "prodotti.dashboard.kpi",

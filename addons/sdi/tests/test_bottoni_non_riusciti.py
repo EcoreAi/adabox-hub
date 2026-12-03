@@ -1,5 +1,5 @@
 """«Registra» fermato da un altro modulo (il segnale `registrazione`): in rosso nella pagina, 400 con il motivo dalla
-API, la fattura resta da verificare (kernel 1.26)."""
+API, la fattura resta da verificare (kernel 1.27)."""
 from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 

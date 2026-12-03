@@ -1,5 +1,5 @@
 """Bottoni e azioni che non riescono, bottoni che chiedono un testo, record che non si eliminano: pagina e API
-(kernel 1.26). Ada è in addons/ai/tests/test_esiti_bottoni.py."""
+(kernel 1.27). Ada è in addons/ai/tests/test_esiti_bottoni.py."""
 import json
 
 import pytest

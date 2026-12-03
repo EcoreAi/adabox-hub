@@ -100,7 +100,7 @@ Un'app minima non scrive né viste né template: bastano modello, `ModelView` e 
    che adesso non si elimina (è usato altrove) lo dice `motivo_non_eliminabile(request, obj)` della vista: una frase
    con il motivo e che cosa fare, che «Elimina» mostra al posto della conferma, la API dà con 409 e Ada come errore. I
    riferimenti PROTECT e RESTRICT del database danno «altri dati vi fanno riferimento», anche dalla API (409, kernel
-   1.26).
+   1.27).
    Pagine proprie: `urls.py` del modulo (montato sotto lo stesso prefisso)
    e template che estendono `core/base_app.html`. Dal kernel 1.2 `urls.py` può dichiarare anche
    `urlpatterns_radice`: indirizzi fuori dal prefisso, per i casi in cui il percorso lo fissa uno
@@ -454,7 +454,7 @@ completate.
     rispondono che non è fatto, con `testo` e l'indirizzo, invece di «Fatto» (kernel 1.23.3);
   - un bottone o un'azione che non riesce (`NonRiuscito` o `ValidationError`) dà un errore dello strumento: la
     proposta è «Non riuscita» con il motivo, niente resta scritto e nel chatter non compare la nota dell'assistente.
-    `elimina_record` dà il motivo di `motivo_non_eliminabile` invece di proporre l'eliminazione (kernel 1.26);
+    `elimina_record` dà il motivo di `motivo_non_eliminabile` invece di proporre l'eliminazione (kernel 1.27);
   - `grafico` (barre, linee, torta) e `tabella`: il modello scrive solo la specifica, i dati li calcola il
     database e il disegno lo fa il kernel in SVG. Si salvano con la stella, si riaprono con i dati di oggi in
     `/ai/artifact/<id>/` e si esportano in CSV;

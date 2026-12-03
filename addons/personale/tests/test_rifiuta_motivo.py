@@ -1,5 +1,5 @@
 """«Rifiuta» di un'assenza chiede il motivo (facoltativo), che va in «Nota» e nei messaggi della richiesta: dalla
-pagina, dalla API e da Ada (kernel 1.26)."""
+pagina, dalla API e da Ada (kernel 1.27)."""
 import datetime
 import json
 

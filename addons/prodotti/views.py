@@ -71,7 +71,7 @@ class ProdottoView(ModelView):
 
     def genera_varianti(self, request, obj):
         """Una variante per ogni combinazione dei valori scelti negli attributi. Se non si può, il ValidationError
-        arriva come errore (kernel 1.26)."""
+        arriva come errore (kernel 1.27)."""
         create, disattivate = varianti.genera(obj)
         testo = f"Varianti create: {create}." if create else "Nessuna variante nuova: c'erano già tutte."
         return testo + (f" Disattivate {disattivate} varianti che non hanno più la loro combinazione." if disattivate else "")

@@ -5,7 +5,7 @@
     "author": "ICHNOBYTE S.R.L.",
     "category": "Produttività",
     "depends": [],
-    "min_core": "1.26",
+    "min_core": "1.27",
     "application": True,
     "nav_label": "Chat",
     "icon": "ai/icon.svg",

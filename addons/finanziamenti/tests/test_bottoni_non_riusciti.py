@@ -1,5 +1,5 @@
 """«Annulla il pagamento» e «Ricalcola il piano» che non riescono: in rosso nella pagina, 400 con il motivo dalla API,
-niente cambia (kernel 1.26)."""
+niente cambia (kernel 1.27)."""
 import datetime
 
 import pytest

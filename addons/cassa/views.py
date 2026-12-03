@@ -105,7 +105,7 @@ class ChiusuraView(ModelView):
         return False if obj is not None else super().has_delete_permission(request, obj)    # si annulla con «Annulla»
 
     def annulla(self, request, obj):
-        """Se la chiusura non si annulla, il ValidationError arriva come errore (kernel 1.26)."""
+        """Se la chiusura non si annulla, il ValidationError arriva come errore (kernel 1.27)."""
         from . import operazioni
         cassa = obj.cassa
         operazioni.annulla_chiusura(obj)

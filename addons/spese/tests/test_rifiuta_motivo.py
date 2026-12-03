@@ -1,5 +1,5 @@
 """«Rifiuta» chiede il motivo (facoltativo) dalla pagina, dalla API e da Ada; un bottone che non riesce arriva come
-errore (kernel 1.26)."""
+errore (kernel 1.27)."""
 import json
 
 import pytest

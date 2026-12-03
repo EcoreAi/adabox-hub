@@ -5,9 +5,9 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-03
 
-- **Pulsanti che non riescono, «Rifiuta» con il motivo, perché un record non si elimina** — kernel 1.26.0; Acquisti
+- **Pulsanti che non riescono, «Rifiuta» con il motivo, perché un record non si elimina** — kernel 1.27.0; Acquisti
   1.6.4, Assistente AI 1.73.3, Cassa 1.0.6, Contratti ricorrenti 1.0.7, Fatturazione 1.7.5, Finanziamenti 1.0.6, Note
-  spese 1.2.1, Personale 1.7.1, Prodotti 1.7.2, Qualità 1.1.2, SDI 1.5.8, Vendite 1.11.4. Nessuna migrazione;
+  spese 1.2.2, Personale 1.7.2, Prodotti 1.7.2, Qualità 1.1.2, SDI 1.5.8, Vendite 1.11.4. Nessuna migrazione;
   `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano kernel e template). Chi usa l'API per premere i
   pulsanti controlli come tratta le risposte 400 e 409 (sotto).
   - **Un pulsante che non riesce lo dice in rosso**: per esempio «Invia per email» di una fattura, di un preventivo

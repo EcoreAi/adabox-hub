@@ -1,5 +1,5 @@
 """«Emetti», «Fattura elettronica (XML)» e «Invia per email» che non riescono: in rosso nella pagina,
-400 con il motivo dalla API, niente di fatto (kernel 1.26)."""
+400 con il motivo dalla API, niente di fatto (kernel 1.27)."""
 import pytest
 from django.contrib.messages import get_messages
 

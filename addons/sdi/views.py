@@ -129,7 +129,7 @@ class FatturaPassivaView(ModelView):
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in ammessi]
 
     def registra(self, request, obj):
-        """Se il confronto con l'ordine non torna, il ValidationError arriva come errore (kernel 1.26)."""
+        """Se il confronto con l'ordine non torna, il ValidationError arriva come errore (kernel 1.27)."""
         passive.registra(obj)
         return f"Fattura {obj.numero} registrata."
     registra.short_description = "Registra"

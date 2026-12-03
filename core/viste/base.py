@@ -255,7 +255,7 @@ class ModelView:
         """Perché questo record non si elimina adesso, anche se il ruolo lo permetterebbe: una frase intera, che dica
         anche che cosa fare (es. «Questo caso è in 2 collaudi: per non usarlo più togli la spunta ad «Attivo».»), o
         None. La leggono la pagina di eliminazione (che la mostra al posto della conferma), la API (409) e Ada (kernel
-        1.26). Per i record che non si eliminano mai, o per un ruolo, resta has_delete_permission."""
+        1.27). Per i record che non si eliminano mai, o per un ruolo, resta has_delete_permission."""
         return None
 
     def permesso_metodo(self, request, metodo):

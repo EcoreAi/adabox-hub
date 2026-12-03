@@ -1,4 +1,4 @@
-"""Ada e i bottoni che non riescono, che chiedono un testo, e i record che non si eliminano (kernel 1.26)."""
+"""Ada e i bottoni che non riescono, che chiedono un testo, e i record che non si eliminano (kernel 1.27)."""
 import pytest
 from django.core.exceptions import ValidationError
 

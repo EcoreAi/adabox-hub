@@ -6,7 +6,7 @@
     "author": "ICHNOBYTE S.R.L.",
     "category": "Vendite",
     "depends": ["prodotti", "contatti"],
-    "min_core": "1.26",
+    "min_core": "1.27",
     "riepilogo": "vendite.riepilogo.voci",
     "application": True,
     "icon": "vendite/icon.svg",

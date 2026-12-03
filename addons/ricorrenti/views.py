@@ -84,7 +84,7 @@ class CanoneView(ModelView):
             ammessi = ammessi - self.BOTTONI_FATTURE
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in ammessi]
 
-    # Quando `operazioni` non lo permette, il suo ValidationError arriva come errore (kernel 1.26): in rosso nella
+    # Quando `operazioni` non lo permette, il suo ValidationError arriva come errore (kernel 1.27): in rosso nella
     # pagina, 400 dalla API, errore dello strumento per Ada. `operazioni` scrive in una transazione.
 
     def attiva(self, request, obj):
