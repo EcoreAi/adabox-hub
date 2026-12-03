@@ -20,6 +20,7 @@ from django.utils import timezone
 from ai import limiti, strumenti
 from ai.models import Artifact, ChiaveAzienda, Conversazione, Profilo, Proposta, Provider, ServerMCP, Turno
 from core.models import Azienda
+from core.viste.azioni import NonRiuscito
 
 
 @pytest.fixture
@@ -250,4 +251,5 @@ def test_un_servizio_voce_di_tutti_lo_prova_solo_il_global_admin(due_aziende):
     servizio = ServizioVoce.objects.create(nome="Cloud di tutti", tipo="openai")
     vista = next(v for v in registry.viste_di("ai") if isinstance(v, ServizioVoceView))
     richiesta = type("R", (), {"user": due_aziende["anna"]})()
-    assert "Global Admin" in vista.prova(richiesta, servizio)
+    with pytest.raises(NonRiuscito, match="Global Admin"):                      # in rosso, non «riuscito» (kernel 1.27)
+        vista.prova(richiesta, servizio)
