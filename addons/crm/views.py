@@ -7,6 +7,7 @@ from django.utils.html import format_html
 from contatti.models import Contatto
 from core.colori import iniziali, tinta_persona
 from core.viste import ModelView, register
+from core.viste.azioni import NonRiuscito
 
 from .models import EtichettaCrm, FaseCrm, ModuloWeb, MotivoPerdita, Opportunita, ObiettivoVendita, TeamVendita
 
@@ -113,7 +114,7 @@ class OpportunitaView(ModelView):
                 or TeamVendita.objects.filter(azienda=request.azienda, membri=request.user, attivo=True).first()
                 or TeamVendita.objects.filter(azienda=request.azienda, attivo=True).first())
         if team is None:
-            return "Nessun team di vendita: crealo prima."
+            raise NonRiuscito("Nessun team di vendita: crealo prima.")
         dati = riassegna_nel_team(list(queryset.filter(stato=Opportunita.APERTA)), team)
         return f"Riassegnate nel team {team}: " + (", ".join(f"{u.get_full_name() or u.username} {n}" for u, n in dati.items()) or "nessuna") + "."
     riassegna_nel_team.short_description = "Riassegna nel team (a chi ha meno lavoro)"
@@ -127,7 +128,7 @@ class OpportunitaView(ModelView):
     def segna_vinta(self, request, obj):
         fase = FaseCrm.objects.filter(vinta=True).first()
         if fase is None:
-            return "Nessuna fase di vittoria configurata."
+            raise NonRiuscito("Nessuna fase di vittoria configurata.")
         obj.fase = fase
         self._salva(request, obj)
         return f"«{obj}» vinta."
@@ -159,9 +160,9 @@ class OpportunitaView(ModelView):
 
     def crea_contatto(self, request, obj):
         if obj.contatto_id:
-            return "L'opportunità ha già un contatto."
+            raise NonRiuscito("L'opportunità ha già un contatto.")
         if not obj.nome_contatto:
-            return "Indica il nome del contatto del lead."
+            raise NonRiuscito("Indica il nome del contatto del lead.")
         obj.contatto = Contatto.objects.create(azienda=obj.azienda, nome=obj.nome_contatto, email=obj.email,
                                                telefono=obj.telefono, cliente=True)
         obj.save(update_fields=["contatto"])

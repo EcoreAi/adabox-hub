@@ -1,11 +1,11 @@
 {
     "name": "CRM",
     "summary": "Opportunità commerciali in pipeline, dal primo contatto al contratto",
-    "version": "1.5.2",
+    "version": "1.5.3",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Vendite",
     "depends": ["contatti"],
-    "min_core": "1.0",
+    "min_core": "1.27",
     "riepilogo": "crm.riepilogo.voci",
     "dashboard": "crm.dashboard.kpi",
     "application": True,
