@@ -53,7 +53,9 @@ installate:
 
 Ogni contatto ha un accesso solo. Se c'è già un utente che ha quell'email come nome utente, per esempio un collega o
 un altro contatto già invitato, l'invito non parte: «Esiste già un utente …: non può diventare un accesso al
-portale.». Per invitare devi anche poter vedere il contatto nei Contatti.
+portale.». Fa eccezione il cliente rimasto senza accesso perché l'accesso o il contatto sono stati eliminati: l'invito
+lo riattiva per questo contatto. La password di prima e gli account Google o Microsoft collegati non valgono più: la
+persona sceglie una password nuova dal link. Per invitare devi anche poter vedere il contatto nei Contatti.
 
 Il nome utente resta l'email del giorno dell'invito. Se poi cambi l'email del contatto, «Rimanda l'invito» manda il
 link al nuovo indirizzo, ma il nome utente resta il vecchio, e Google e Microsoft continuano a cercare la vecchia email.
@@ -65,9 +67,10 @@ link al nuovo indirizzo, ma il nome utente resta il vecchio, e Google e Microsof
 3. Per riaprirlo premi «Riattiva e invita»: l'accesso torna attivo e parte un nuovo invito. Per questo basta il
    permesso di invitare.
 
-Per togliere un accesso sospendilo, non eliminarlo da [Accessi al portale](url:portale:accessi_lista): con «Elimina»
-l'utente del cliente resta, e quel contatto non si può più invitare («Esiste già un utente …»). Lo stesso succede se
-elimini il contatto: un nuovo contatto con quella email non si può invitare.
+Anche «Elimina», in [Accessi al portale](url:portale:accessi_lista), toglie l'accesso: la persona non entra più e
+sparisce dall'elenco. Lo stesso succede se elimini il contatto. Per farla rientrare invita di nuovo il contatto, o un
+nuovo contatto con la stessa email: l'invito la riattiva. Se pensi che tornerà, meglio sospendere: l'accesso resta
+nell'elenco come «sospeso».
 
 ### Aiutare un cliente che non riesce a entrare {permesso: portale.view_accessoportale}
 

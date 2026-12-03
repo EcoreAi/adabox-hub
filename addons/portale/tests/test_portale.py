@@ -94,3 +94,57 @@ def test_invito_e_sospensione_con_i_permessi_del_portale(client, scena):
     client.post(f"/portale/contatto/{scena['anna'].pk}/invita/")
     accesso = AccessoPortale.objects.get(contatto=scena["anna"])
     assert accesso.utente.profilo.esterno
+
+
+# ---------- accessi eliminati, utenti esterni riattivati, livelli del ruolo
+
+def test_eliminare_l_accesso_o_il_contatto_disattiva_l_utente_e_si_puo_reinvitare(client, scena):
+    from portale.models import AccessoPortale, IdentitaEsterna
+    accesso = invita(scena["anna"], scena["interno"])
+    utente = accesso.utente
+    utente.set_password("vecchia-password")
+    utente.save()
+    IdentitaEsterna.objects.create(utente=utente, tipo="google", soggetto="g-1", email="anna@rossi.it")
+    client.force_login(scena["interno"])
+    assert client.post(f"/portale/accessi/{accesso.pk}/elimina/").status_code == 302
+    utente.refresh_from_db()
+    assert not utente.is_active                                     # senza accesso non entra più
+    r = client.post(f"/portale/contatto/{scena['anna'].pk}/invita/", follow=True)
+    assert "Invito al portale mandato a anna@rossi.it." in r.content.decode()
+    nuovo = AccessoPortale.objects.get(contatto=scena["anna"])
+    utente.refresh_from_db()
+    assert nuovo.utente_id == utente.pk and utente.is_active and utente.username == "anna@rossi.it"
+    assert not utente.check_password("vecchia-password") and not IdentitaEsterna.objects.filter(utente=utente).exists()
+    scena["anna"].delete()                                          # eliminando il contatto, lo stesso
+    utente.refresh_from_db()
+    assert not utente.is_active and not AccessoPortale.objects.filter(utente=utente).exists()
+    anna2 = Contatto.objects.create(azienda=scena["azienda"], nome="Anna Rossi", tipo="persona", societa=scena["rossi"],
+                                    email="Anna@Rossi.it")
+    assert invita(anna2, scena["interno"]).utente_id == utente.pk
+    utente.refresh_from_db()
+    assert utente.is_active and utente.email == "Anna@Rossi.it"
+
+
+def test_si_riattiva_solo_un_utente_esterno_senza_altro_accesso(client, scena):
+    from core.models import ProfiloUtente
+    collega = User.objects.create_user("info@bianchi.it", "info@bianchi.it", "x")      # un collega interno
+    with pytest.raises(ValueError, match="Esiste già un utente info@bianchi.it"):
+        invita(scena["bianchi"], scena["interno"])
+    ProfiloUtente.objects.filter(utente=collega).update(esterno=True)
+    for cambia in ({"is_staff": True}, {"is_superuser": True}):
+        User.objects.filter(pk=collega.pk).update(**cambia)
+        with pytest.raises(ValueError, match="Esiste già un utente"):
+            invita(scena["bianchi"], scena["interno"])
+        User.objects.filter(pk=collega.pk).update(is_staff=False, is_superuser=False)
+    collega.groups.add(Group.objects.get_or_create(name="Vendite / Utente")[0])
+    with pytest.raises(ValueError, match="Esiste già un utente"):
+        invita(scena["bianchi"], scena["interno"])
+    accesso = invita(scena["anna"], scena["interno"])                  # già l'accesso di un altro contatto
+    bianca = Contatto.objects.create(azienda=scena["azienda"], nome="Bianca", tipo="persona", email="anna@rossi.it")
+    with pytest.raises(ValueError, match="Esiste già un utente"):
+        invita(bianca, scena["interno"])
+    accesso.refresh_from_db()
+    assert accesso.contatto == scena["anna"] and accesso.utente.is_active
+    collega.refresh_from_db()
+    assert collega.is_active and collega.check_password("x")
+
