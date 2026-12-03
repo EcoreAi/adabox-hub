@@ -25,7 +25,7 @@ class ImportaView(VistaBase):
         vista = self.vista
         return render(request, "core/vista/importa.html", {
             "vista": vista, "urls": urls_di(vista), "campi": importa.campi(vista),
-            "con_chiave": bool(vista.import_key), "chiave": vista.etichetta(vista.import_key) if vista.import_key else "",
+            "con_chiave": bool(vista.import_key), "chiave": " e ".join(vista.etichetta(k) for k in importa.chiavi(vista)),
             **ctx})
 
     def get(self, request):

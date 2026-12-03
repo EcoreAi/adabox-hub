@@ -86,6 +86,22 @@ def test_senza_aggiorna_crea_doppioni(client, superuser, vista):
     assert Azienda.objects.filter(partita_iva="222").count() == 2
 
 
+def test_chiave_di_piu_campi(client, superuser, monkeypatch):
+    """Con `import_key` di più campi si aggiorna solo il record che li ha tutti uguali: lo stesso nome in un'altra città
+    è un'altra azienda, e senza un record uguale la riga ne crea uno nuovo."""
+    monkeypatch.setattr(registry.per_modello(Azienda), "import_key", ("nome", "citta"))
+    roma = Azienda.objects.create(nome="Acme", citta="Roma", partita_iva="111")
+    milano = Azienda.objects.create(nome="Acme", citta="Milano", partita_iva="222")
+    r = _carica(client, _csv("Nome;Città;Partita IVA\nAcme;Milano;333\nAcme;Torino;444\n"))
+    assert "con lo stesso nome e città" in r.content.decode()
+    r = client.post(URL, {"fase": "importa", "aggiorna": "1", **_mappa(r)})
+    assert r.status_code == 302
+    roma.refresh_from_db()
+    milano.refresh_from_db()
+    assert (roma.partita_iva, milano.partita_iva) == ("111", "333")
+    assert Azienda.objects.get(nome="Acme", citta="Torino").partita_iva == "444"
+
+
 def test_xlsx(client, superuser, vista):
     libro = Workbook()
     libro.active.append(["Nome", "Città"])
