@@ -1,5 +1,4 @@
 from django.contrib import messages
-from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
 
 from core.viste import Inline, ModelView, register
@@ -85,16 +84,11 @@ class CanoneView(ModelView):
             ammessi = ammessi - self.BOTTONI_FATTURE
         return [(n, e) for n, e in super().get_buttons(request, obj) if n in ammessi]
 
-    def _esegui(self, request, obj, funzione, *altri):
-        try:
-            return funzione(obj, request.user, *altri), None
-        except ValidationError as e:
-            return None, " ".join(e.messages)
+    # Quando `operazioni` non lo permette, il suo ValidationError arriva come errore (kernel 1.26): in rosso nella
+    # pagina, 400 dalla API, errore dello strumento per Ada. `operazioni` scrive in una transazione.
 
     def attiva(self, request, obj):
-        saltati, errore = self._esegui(request, obj, operazioni.attiva)
-        if errore:
-            return errore
+        saltati = operazioni.attiva(obj, request.user)
         testo = f"{obj} attivato: si fattura dal periodo del {obj.prossimo_periodo:%d/%m/%Y}."
         if saltati:
             testo += " I periodi precedenti non si fatturano: per farlo riporta indietro «prossimo periodo»."
@@ -103,28 +97,28 @@ class CanoneView(ModelView):
     attiva.rischio = "irreversibile"
 
     def fattura_ora(self, request, obj):
-        fattura, errore = self._esegui(request, obj, operazioni.fattura_prossimo)
-        if errore:
-            return errore
+        fattura = operazioni.fattura_prossimo(obj, request.user)
         messages.success(request, f"{fattura} creata in bozza: controllala ed emettila.")
         return redirect("fatturazione:fatture_dettaglio", pk=fattura.pk)
     fattura_ora.short_description = "Fattura ora il prossimo periodo"
 
     def sospendi(self, request, obj):
-        return self._esegui(request, obj, operazioni.sospendi)[1] or f"{obj} sospeso."
+        operazioni.sospendi(obj, request.user)
+        return f"{obj} sospeso."
     sospendi.short_description = "Sospendi"
 
     def riprendi(self, request, obj):
-        errore = self._esegui(request, obj, operazioni.riprendi)[1]
-        return errore or f"{obj} ripreso: si fattura dal periodo del {obj.prossimo_periodo:%d/%m/%Y}."
+        operazioni.riprendi(obj, request.user)
+        return f"{obj} ripreso: si fattura dal periodo del {obj.prossimo_periodo:%d/%m/%Y}."
     riprendi.short_description = "Riprendi"
 
     def disdici(self, request, obj):
-        cessa, errore = self._esegui(request, obj, operazioni.disdici)
-        return errore or f"Disdetta registrata: {obj} prosegue e si fattura fino al {cessa:%d/%m/%Y}."
+        cessa = operazioni.disdici(obj, request.user)
+        return f"Disdetta registrata: {obj} prosegue e si fattura fino al {cessa:%d/%m/%Y}."
     disdici.short_description = "Registra la disdetta di oggi"
     disdici.rischio = "irreversibile"
 
     def revoca_disdetta(self, request, obj):
-        return self._esegui(request, obj, operazioni.revoca_disdetta)[1] or f"Disdetta revocata: {obj} prosegue."
+        operazioni.revoca_disdetta(obj, request.user)
+        return f"Disdetta revocata: {obj} prosegue."
     revoca_disdetta.short_description = "Revoca la disdetta"

@@ -1,11 +1,11 @@
 {
     "name": "Finanziamenti",
     "summary": "Mutui e finanziamenti con il piano delle rate (francese o italiano): rate da pagare, avvisi e debito residuo",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Contabilità",
     "depends": ["contatti"],
-    "min_core": "1.23",
+    "min_core": "1.26",
     "application": True,
     "icon": "finanziamenti/icon.svg",
     "riepilogo": "finanziamenti.riepilogo.voci",

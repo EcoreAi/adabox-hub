@@ -1,4 +1,3 @@
-from django.core.exceptions import ValidationError
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
@@ -71,11 +70,9 @@ class ProdottoView(ModelView):
     stampa_catalogo.permission = "view"
 
     def genera_varianti(self, request, obj):
-        """Una variante per ogni combinazione dei valori scelti negli attributi."""
-        try:
-            create, disattivate = varianti.genera(obj)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        """Una variante per ogni combinazione dei valori scelti negli attributi. Se non si può, il ValidationError
+        arriva come errore (kernel 1.26)."""
+        create, disattivate = varianti.genera(obj)
         testo = f"Varianti create: {create}." if create else "Nessuna variante nuova: c'erano già tutte."
         return testo + (f" Disattivate {disattivate} varianti che non hanno più la loro combinazione." if disattivate else "")
     genera_varianti.short_description = "Genera varianti"

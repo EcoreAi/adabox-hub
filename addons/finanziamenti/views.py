@@ -1,19 +1,16 @@
 from django.contrib import messages
-from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from core.viste import ModelView, register
-from core.viste.azioni import da_completare
+from core.viste.azioni import NonRiuscito, da_completare
 
 from . import piano
 from .models import Finanziamento, RataFinanziamento
 
 
 def _fai(funzione, *args, ok=""):
-    try:
-        esito = funzione(*args)
-    except ValidationError as e:
-        return " ".join(e.messages)
+    """Se il piano non lo permette, il ValidationError arriva come errore (kernel 1.26)."""
+    esito = funzione(*args)
     return ok.format(esito=esito) if ok else None
 
 
@@ -109,12 +106,9 @@ class RataView(ModelView):
 
     def annulla_pagamento(self, request, obj):
         if piano.abbinata_alla_banca(obj) and not request.user.has_perms(piano.PERMESSI_BANCA):
-            return ("La rata è abbinata a un movimento della banca: per annullare il pagamento serve il permesso di "
-                    "abbinare i movimenti in Banca.")
-        try:
-            piano.annulla_pagamento(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+            raise NonRiuscito("La rata è abbinata a un movimento della banca: per annullare il pagamento serve il "
+                              "permesso di abbinare i movimenti in Banca.")
+        piano.annulla_pagamento(obj, request.user)
         return "Pagamento annullato."
     annulla_pagamento.short_description = "Annulla il pagamento"
     annulla_pagamento.rischio = "irreversibile"

@@ -1,11 +1,11 @@
 {
     "name": "Contratti ricorrenti",
     "summary": "Canoni di manutenzione, hosting, licenze e assistenza: fatture a ogni periodo, rinnovi, disdette, ISTAT e ricavi ricorrenti",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Contabilità",
     "depends": ["fatturazione"],
-    "min_core": "1.0",
+    "min_core": "1.26",
     "riepilogo": "ricorrenti.riepilogo.voci",
     "application": True,
     "icon": "ricorrenti/icon.svg",
