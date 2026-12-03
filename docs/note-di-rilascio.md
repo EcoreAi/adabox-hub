@@ -5,6 +5,15 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-03
 
+- **Ricerca di Ada per periodo, cliente e cartella** — Assistente AI 1.75.0, migrazione
+  `ai.0049_frammento_campi_strutturati`. `modulo aggiorna --tutti`, poi ricaricare gunicorn. I filtri valgono dopo il
+  primo giro dell'indicizzazione programmata (o subito con `python manage.py ai_indicizza`), che compila data, cliente
+  o fornitore e cartella dei frammenti già indicizzati senza rifare i vettori: con l'indicizzazione «di notte» o
+  «mai» conviene lanciarla a mano. Ada può cercare nei documenti, nelle note e nei record di un periodo («le note
+  di marzo»), di un cliente o fornitore («cosa abbiamo scritto alla Rossi Srl», con le persone della Rossi) o di una
+  cartella o un tag dei Documenti («nei contratti»). La data è quella del record (per esempio della fattura o del
+  ticket), della nota o del caricamento del documento. Il filtro per cliente vale solo per chi vede i Contatti.
+
 - **Ricerca di Ada: plurali, codici interi, più veloce** — Assistente AI 1.74.0, migrazione
   `ai.0048_frammento_parole`. `modulo aggiorna --tutti` (la migrazione calcola le parole dei frammenti già
   indicizzati, nessun vettore da rifare), poi ricaricare gunicorn. La ricerca nei documenti, nelle note e nei record

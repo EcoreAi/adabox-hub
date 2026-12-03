@@ -518,6 +518,15 @@ completate.
   - i vettori stanno nel database e, per azienda, in memoria in ogni processo (si ricaricano quando l'indice
     cambia); si confrontano con numpy, che c'è nell'immagine con i requisiti dei documenti, altrimenti in Python.
     Su ~50.000 frammenti una ricerca richiede circa 0,1 s (prima 1,4 s); pgvector resta un passo possibile.
+  - campi strutturati per i filtri di `cerca_conoscenza` (`dal`, `al`, `cliente`, `tipo_documento`), compilati
+    all'indicizzazione senza toccare i vettori: la data (record: il campo del calendario della vista, poi quello per
+    cui raggruppa per giorno, mese o anno, poi `data`, `inizio`, `dal`, poi la data di creazione; note: quando sono
+    scritte; documenti: il caricamento), il cliente o fornitore (record: il collegamento diretto a un contatto, prima
+    `cliente`, `fornitore`, `contatto`, altrimenti a un passo, come il cliente del progetto di un compito, o a due
+    lungo collegamenti obbligatori, come il cliente della fattura di un incasso; il contatto stesso; note e documenti
+    allegati: quello del loro record) e, per i documenti, cartella e tag. Il filtro per
+    cliente cerca il nome, il codice o l'id tra i contatti che l'utente vede e prende anche le persone delle aziende
+    trovate. Si filtra nel database, poi la classifica;
   - la classifica si taglia dopo i permessi e l'app della chat: i candidati si scorrono in ordine di punteggio, a
     finestre di 200, con una query per tipo di record, finché non ci sono abbastanza risultati visibili;
   - i PDF si indicizzano pagina per pagina: ogni frammento ha la sua pagina, la citazione apre il documento con
