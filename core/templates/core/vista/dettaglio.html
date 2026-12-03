@@ -10,7 +10,8 @@
   <div class="ui-pagehead-actions">
     {% agganci "core.vista_dettaglio" %}
     {% for nome, etichetta, url in bottoni %}
-    <form method="post" action="{{ url }}">{% csrf_token %}<button type="submit" class="ui-btn ui-btn-secondary">{{ etichetta }}</button></form>
+    {% if nome in bottoni_con_testo %}<a class="ui-btn ui-btn-secondary" href="{{ url }}" hx-get="{{ url }}" hx-target="#modale" hx-swap="innerHTML">{{ etichetta }}</a>
+    {% else %}<form method="post" action="{{ url }}">{% csrf_token %}<button type="submit" class="ui-btn ui-btn-secondary">{{ etichetta }}</button></form>{% endif %}
     {% endfor %}
     {% for nome, url in stampe %}<a class="ui-btn ui-btn-secondary" href="{{ url }}" target="_blank" rel="noopener"><svg><use href="#icon-download"/></svg> {{ nome }}</a>{% endfor %}
     {% if puo_modificare %}<a class="ui-btn ui-btn-primary" href="{{ url_modifica }}"><svg><use href="#icon-edit"/></svg> Modifica</a>{% endif %}

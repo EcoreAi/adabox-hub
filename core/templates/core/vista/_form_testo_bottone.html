@@ -1,0 +1,11 @@
+<form method="post" action="{{ url_bottone }}">
+  {% csrf_token %}
+  <div class="ui-form-group">
+    <label class="ui-label" for="testo-bottone">{{ chiede }}</label>
+    <textarea class="ui-input" id="testo-bottone" name="{{ campo }}" rows="3" maxlength="{{ massimo }}"></textarea>
+  </div>
+  <div class="ui-modal-actions">
+    <a class="ui-btn ui-btn-ghost" href="{{ url_annulla }}" onclick="if (this.closest('#modale')) { this.closest('.ui-modal').remove(); return false; }">Annulla</a>
+    <button type="submit" class="ui-btn ui-btn-primary">{{ etichetta }}</button>
+  </div>
+</form>

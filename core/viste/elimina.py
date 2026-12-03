@@ -14,6 +14,11 @@ def vai(request, url):
     return redirect(url)
 
 
+def riferito(obj):
+    """Il messaggio per un record che il database non lascia eliminare (riferimenti PROTECT o RESTRICT)."""
+    return f"Impossibile eliminare «{obj}»: altri dati vi fanno riferimento."
+
+
 class EliminaView(VistaBase):
     def _oggetto(self, request, pk):
         obj = self.vista.get_object(request, pk)
@@ -25,17 +30,21 @@ class EliminaView(VistaBase):
         vista = self.vista
         obj = self._oggetto(request, pk)
         ctx = {"vista": vista, "urls": urls_di(vista), "obj": obj, "url_elimina": vista.url("elimina", pk=pk),
-               "url_annulla": vista.url("dettaglio", pk=pk)}
+               "url_annulla": vista.url("dettaglio", pk=pk), "motivo": vista.motivo_non_eliminabile(request, obj)}
         return render(request, vista.template_conferma if parziale(request) else "core/vista/conferma.html", ctx)
 
     def post(self, request, pk):
         vista = self.vista
         obj = self._oggetto(request, pk)
         nome = str(obj)
+        motivo = vista.motivo_non_eliminabile(request, obj)
+        if motivo:
+            messages.error(request, str(motivo))
+            return vai(request, vista.url("dettaglio", pk=pk))
         try:
             obj.delete()
         except (ProtectedError, RestrictedError):
-            messages.error(request, f"Impossibile eliminare «{nome}»: altri dati vi fanno riferimento.")
+            messages.error(request, riferito(nome))
             return vai(request, vista.url("dettaglio", pk=pk))
         messages.success(request, f"Eliminazione completata: {vista.verbose_name} «{nome}».")
         return vai(request, vista.url("lista"))

@@ -72,9 +72,10 @@ class Risorsa:
     def elimina(self, pk):
         return self._c.richiesta("DELETE", f"{{self.percorso}}{{pk}}/")
 
-    def azione(self, pk, nome):
-        """Un bottone della pagina di dettaglio (es. "conferma"), con gli stessi permessi."""
-        return self._c.richiesta("POST", f"{{self.percorso}}{{pk}}/azioni/{{nome}}/")
+    def azione(self, pk, nome, testo=None):
+        """Un bottone della pagina di dettaglio (es. "conferma"), con gli stessi permessi. `testo`: quello che il
+        bottone chiede, se lo chiede (es. il motivo di un rifiuto). Se non riesce: ErroreApi 400 con il motivo."""
+        return self._c.richiesta("POST", f"{{self.percorso}}{{pk}}/azioni/{{nome}}/", None if testo is None else {{"testo": testo}})
 
 
 class _Modulo:
