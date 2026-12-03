@@ -90,7 +90,7 @@ def test_pagine_dei_modelli_e_campi_obbligatori(client, superuser, scena):
     client.post("/automazioni/modelli/helpdesk.valutazione/", {"oggetto": "Voto", "corpo": "Vota: {{ link }}"})
     assert ModelloEmail.objects.get(codice="helpdesk.valutazione", azienda=azienda).corpo == "Vota: {{ link }}"
     r = client.post("/automazioni/modelli/anteprima/", {"codice": "helpdesk.valutazione", "oggetto": "{{ numero }} {{ boh }}", "corpo": "<b>{{ link }}</b>"}).json()
-    assert r["oggetto"].startswith("HD/") and r["sconosciuti"] == ["boh"] and "<b>" not in r["html"]
+    assert r["oggetto"].startswith("TK/") and r["sconosciuti"] == ["boh"] and "<b>" not in r["html"]
     client.post("/automazioni/modelli/helpdesk.valutazione/ripristina/")
     assert not ModelloEmail.objects.exists()
 
