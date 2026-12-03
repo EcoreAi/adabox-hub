@@ -1,11 +1,11 @@
 {
     "name": "Contatti",
     "summary": "Anagrafica di aziende e persone: clienti, fornitori, recapiti e dati fiscali",
-    "version": "1.4.2",
+    "version": "1.4.3",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Anagrafiche",
     "depends": [],
-    "min_core": "1.0",
+    "min_core": "1.27",
     "dashboard": "contatti.dashboard.kpi",
     "application": True,
     "icon": "contatti/icon.svg",

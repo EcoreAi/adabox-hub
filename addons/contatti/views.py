@@ -3,6 +3,7 @@ from django.utils import timezone
 from core import chatter
 from core.colori import iniziali, sicuro, tinta_persona
 from core.viste import ModelView, register
+from core.viste.azioni import NonRiuscito
 
 from . import validatori, vies
 
@@ -66,7 +67,7 @@ class ContattoView(ModelView):
         try:
             esito = vies.controlla(obj.nazione, obj.partita_iva)
         except vies.ViesNonDisponibile:
-            return "Il VIES non risponde in questo momento: riprova più tardi."
+            raise NonRiuscito("Il VIES non risponde in questo momento: riprova più tardi.")
         vecchi = chatter.valori(obj, ["vies_valido"])
         obj.vies_valido, obj.vies_il = esito["valido"], timezone.now()
         obj.save(update_fields=["vies_valido", "vies_il"])
