@@ -1,11 +1,11 @@
 {
     "name": "Discuss",
     "summary": "Chat di lavoro in tempo reale: canali, gruppi, reazioni, risposte, presenza, ricerca e posta unica",
-    "version": "1.14.1",
+    "version": "1.14.2",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Produttività",
     "depends": ["contatti"],
-    "min_core": "1.0",
+    "min_core": "1.27",
     "riepilogo": "discuss.riepilogo.voci",
     "application": True,
     "icon": "discuss/icon.svg",

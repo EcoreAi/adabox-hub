@@ -688,10 +688,21 @@ def presenze_di(request):
 
 # --- schede dei record ---
 
+NON_PARTITO = "L'operazione non è riuscita: apri il record per vedere com'è adesso."
+
+
 @login_required
 @permission_required(PERMESSO, raise_exception=True)
 def scheda(request, ct, pk):
-    return render(request, "discuss/_scheda.html", {"s": schede.scheda(request, ct, pk)})
+    """La scheda del record. Con ?esito, dopo un pulsante premuto dalla scheda, anche il suo esito: il messaggio che il
+    pulsante ha lasciato (verde o rosso, come nella scheda del record), letto qui perché lo script non segue il rinvio
+    alla pagina del record, che lo mostrerebbe lei. Senza ?esito i messaggi restano alla pagina dopo."""
+    esiti = []
+    if request.GET.get("esito"):
+        esiti = [(m.level_tag, str(m)) for m in messages.get_messages(request)]
+        if not esiti and request.GET["esito"] == "no":             # pulsante non più disponibile, errore, rete
+            esiti = [("error", NON_PARTITO)]
+    return render(request, "discuss/_scheda.html", {"s": schede.scheda(request, ct, pk), "esiti": esiti})
 
 
 @post_con_accesso

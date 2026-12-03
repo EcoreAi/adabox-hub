@@ -1,11 +1,13 @@
-{% if s.stato == "ok" %}<div class="ds-scheda" data-url="{{ s.url_scheda }}" hx-get="{{ s.url_scheda }}" hx-trigger="every 60s [!this.querySelector('details[open]') && !document.hidden]" hx-swap="outerHTML">
+{% if s.stato == "ok" %}<div class="ds-scheda" data-url="{{ s.url_scheda }}" hx-get="{{ s.url_scheda }}" hx-trigger="every 60s [!this.querySelector('details[open]') && !document.hidden && !document.querySelector('#modale .ui-modal')]" hx-swap="outerHTML">
   <div class="ds-scheda-testa"><div><small>{{ s.tipo }}</small><a class="ds-scheda-titolo" href="{{ s.url }}">{{ s.titolo }}</a></div></div>
   {% if s.campi %}<dl class="ds-scheda-campi">{% for c in s.campi %}<div><dt>{{ c.etichetta }}</dt><dd>{{ c.valore }}</dd></div>{% endfor %}</dl>{% endif %}
   {% if avviso %}<div class="ds-scheda-avviso" role="status">{{ avviso }}</div>{% endif %}
+  {% for livello, testo in esiti %}<div class="ds-scheda-avviso{% if livello == 'error' %} is-errore{% endif %}" role="{% if livello == 'error' %}alert{% else %}status{% endif %}">{{ testo }}</div>{% endfor %}
   <div class="ds-scheda-azioni">
     <a class="ds-scheda-btn" href="{{ s.url }}">Apri</a>
     {% if s.url_modifica %}<a class="ds-scheda-btn" href="{{ s.url_modifica }}">Modifica</a>{% endif %}
-    {% for etichetta, url in s.bottoni %}<button type="button" class="ds-scheda-btn" data-scheda-azione hx-post="{{ url }}" hx-swap="none" hx-confirm="{{ etichetta }}: confermi?">{{ etichetta }}</button>{% endfor %}
+    {% for etichetta, url, chiede in s.bottoni %}{% if chiede %}<button type="button" class="ds-scheda-btn" data-scheda-testo hx-get="{{ url }}" hx-target="#modale" hx-swap="innerHTML">{{ etichetta }}</button>
+    {% else %}<button type="button" class="ds-scheda-btn" data-scheda-azione data-bottone="{{ url }}" data-conferma="{{ etichetta }}: confermi?">{{ etichetta }}</button>{% endif %}{% endfor %}
     {% if s.ha_chatter %}<button type="button" class="ds-scheda-btn" hx-post="{% url 'discuss:scheda_segui' s.ct s.pk %}" hx-target="closest .ds-scheda" hx-swap="outerHTML">{% if s.segue %}Smetti di seguire{% else %}Segui{% endif %}</button>
     <details class="ds-scheda-nota"><summary class="ds-scheda-btn">Aggiungi una nota</summary>
       <form hx-post="{% url 'discuss:scheda_nota' s.ct s.pk %}" hx-target="closest .ds-scheda" hx-swap="outerHTML"><input class="ui-input" name="corpo" required aria-label="Nota sul record" placeholder="La nota finisce sul record"><button class="ui-btn ui-btn-secondary ui-btn-sm" type="submit">Salva</button></form></details>{% endif %}
