@@ -5,6 +5,31 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-03
 
+- **Magazzino, Helpdesk e Riparazioni: pulsanti che non riescono, riparazioni che non si eliminano** — Magazzino
+  1.16.3, Helpdesk 1.3.1, Riparazioni 1.2.1 (tutti con min_core 1.27). Nessuna migrazione; `modulo aggiorna
+  --tutti`, poi ricaricare gunicorn (cambiano le viste). Chi usa l'API per premere questi pulsanti o per eliminare le
+  riparazioni controlli come tratta le risposte 400 e 409 (sotto).
+  - **Magazzino**: un pulsante che non riesce lo dice in rosso e si torna alla scheda, senza che l'operazione sia
+    fatta. Prima il motivo compariva in verde, come se fosse andata. Per esempio «Spedisci (emetti DDT)» di una
+    consegna senza righe, «Nota di credito» di un reso quando AdaBox non trova la fattura, «Applica al costo della
+    merce» senza ricevimenti, «Respinto» senza le note (il messaggio dice ancora di scriverle con «Modifica»),
+    «Scarta» di una non conformità con la quantità sbagliata, «Parti (spedisci le consegne)» di un viaggio senza
+    tappe e, nell'elenco delle consegne, «Crea fattura differita». Vale per i pulsanti di consegne, ricevimenti,
+    resi, costi accessori, controlli qualità, non conformità e viaggi.
+  - **Helpdesk**: «Risolvi» quando nessuna fase chiude il ticket lo dice in rosso, con «Nessuna fase di chiusura
+    configurata: in «Fasi» spunta «Chiude il ticket» sulla fase finale.»; prima lo diceva in verde. Il ticket resta
+    com'è.
+  - **Riparazioni**: i pulsanti che non riescono (per esempio «Pronta» senza merce sufficiente) erano già rossi
+    nella pagina: cambiano l'API e Ada. Una riparazione «Pronta» o «Riconsegnata», con una fattura o con i ricambi
+    già usciti dal magazzino ora ha «Elimina» nella scheda per chi può eliminare (il livello «Responsabile»), che
+    invece della conferma spiega «Questa riparazione non si elimina: …». La riparazione resta, come prima.
+  - **API**: questi pulsanti, quando non riescono, rispondono 400 con il motivo in `detail` (prima 200 con il motivo
+    in `esito` per Magazzino e Helpdesk, 302 verso la scheda per Riparazioni). Eliminare una riparazione che non si
+    elimina risponde 409 con il motivo (prima 403).
+  - **Ada**: una proposta su uno di questi pulsanti che non riesce risulta «Non riuscita» con il motivo (prima
+    «Eseguita»). Se le chiedi di eliminare una riparazione che non si elimina, risponde con il motivo invece di un
+    permesso negato.
+
 - **Portale clienti: progetti chiusi in fondo** — Assistenza clienti 1.3.4, nessuna migrazione; `modulo aggiorna
   --tutti`. In «Progetti» e nel riquadro della pagina iniziale del portale i progetti «Chiuso» vengono dopo quelli
   attivi e sospesi. Restano visibili: l'assistenza su un progetto può continuare dopo la consegna.
