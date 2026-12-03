@@ -2,7 +2,7 @@ from django.apps import apps
 from django.core.exceptions import ValidationError
 
 from core.viste import Inline, ModelView, register, schede
-from core.viste.azioni import da_completare
+from core.viste.azioni import NonRiuscito, da_completare
 
 from . import operazioni
 from .models import Consegna, Magazzino, Movimento, Ricevimento, RigaConsegna, RigaRicevimento, Ubicazione
@@ -83,17 +83,17 @@ class MovimentoView(ModelView):
         super().save_model(request, obj, form, change)
 
 
+# Quando l'operazione non si può fare, il ValidationError delle operazioni (o un NonRiuscito) arriva come errore: in
+# rosso nella pagina, 400 dalla API, errore dello strumento per Ada. Il messaggio di conferma solo a cose fatte.
+
 def _bottone(request, funzione, obj, messaggio):
-    try:
-        funzione(obj, request.user)
-    except ValidationError as e:
-        return " ".join(e.messages)
+    funzione(obj, request.user)
     return messaggio(obj)
 
 
 def _leggi(obj, tipo):
     if obj.stato not in obj.APERTI:
-        return "Il documento non è più da evadere."
+        raise NonRiuscito("Il documento non è più da evadere.")
     titolo = f"Ricevimento da {obj.fornitore}" if tipo == "ricevimento" else f"Consegna a {obj.cliente}"
     return da_completare(f"I codici si leggono dalla pagina «{titolo}», con il telefono o un lettore: il documento "
                          "resta com'è.", "magazzino:lettura_documento", tipo=tipo, pk=obj.pk)
@@ -162,10 +162,7 @@ class ConsegnaView(ModelView):
         from django.shortcuts import redirect
         from django.urls import reverse
         from fatturazione import operazioni as fatturazione
-        try:
-            fattura = fatturazione.da_consegne(list(queryset))
-        except ValidationError as e:
-            return " ".join(e.messages)
+        fattura = fatturazione.da_consegne(list(queryset))
         messages.success(request, f"{fattura} creata con {fattura.ddt.count()} DDT: controllala ed emettila.")
         return redirect(reverse("fatturazione:fatture_dettaglio", args=[fattura.pk]))
     fattura_differita.short_description = "Crea fattura differita"
@@ -181,10 +178,7 @@ class ConsegnaView(ModelView):
         from django.shortcuts import redirect
 
         from . import resi
-        try:
-            r = resi.da_consegna(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        r = resi.da_consegna(obj, request.user)
         return redirect("magazzino:resi_dettaglio", pk=r.pk)
     reso.short_description = "Crea un reso"
     reso.permission = "magazzino.add_reso"
@@ -212,7 +206,7 @@ class ConsegnaView(ModelView):
 
     def annulla(self, request, obj):
         if obj.stato not in Consegna.APERTI:
-            return "Solo una consegna da spedire si annulla."
+            raise NonRiuscito("Solo una consegna da spedire si annulla.")
         obj.stato = Consegna.ANNULLATO
         obj.save(update_fields=["stato"])
         return "Consegna annullata."
@@ -263,7 +257,7 @@ class RicevimentoView(ModelView):
 
     def annulla(self, request, obj):
         if obj.stato != Ricevimento.BOZZA:
-            return "Solo un ricevimento da ricevere si annulla."
+            raise NonRiuscito("Solo un ricevimento da ricevere si annulla.")
         obj.stato = Ricevimento.ANNULLATO
         obj.save(update_fields=["stato"])
         return "Ricevimento annullato."
@@ -424,10 +418,7 @@ class ResoView(ModelView):
         from django.shortcuts import redirect
 
         from . import resi
-        try:
-            nota = resi.nota_di_credito(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        nota = resi.nota_di_credito(obj, request.user)
         messages.success(request, "Nota di credito in bozza con le righe rese: controllala ed emettila.")
         return redirect("fatturazione:fatture_dettaglio", pk=nota.pk)
     nota_di_credito.short_description = "Nota di credito"
@@ -464,20 +455,14 @@ class CostoAccessorioView(ModelView):
 
     def applica(self, request, obj):
         from . import accessori
-        try:
-            righe = accessori.applica(obj)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        righe = accessori.applica(obj)
         return f"Ripartito su {len(righe)} carichi: i costi di magazzino sono ricalcolati."
     applica.short_description = "Applica al costo della merce"
     applica.permission = "magazzino.add_movimento"
 
     def annulla(self, request, obj):
         from . import accessori
-        try:
-            accessori.annulla(obj)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        accessori.annulla(obj)
         return "Annullato: i costi della merce sono tornati quelli di prima."
     annulla.short_description = "Annulla la ripartizione"
     annulla.permission = "magazzino.add_movimento"
@@ -526,10 +511,7 @@ class ControlloQualitaView(ModelView):
 
     def supera(self, request, obj):
         from . import qualita_merce
-        try:
-            qualita_merce.registra(obj, ControlloQualita.SUPERATO, request.user, obj.nota)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        qualita_merce.registra(obj, ControlloQualita.SUPERATO, request.user, obj.nota)
         return "Controllo superato" + (": la merce è in giacenza." if obj.ricevimento_id else ".")
     supera.short_description = "Superato"
 
@@ -538,7 +520,8 @@ class ControlloQualitaView(ModelView):
         try:
             qualita_merce.registra(obj, ControlloQualita.RESPINTO, request.user, obj.nota)
         except ValidationError as e:
-            return " ".join(e.messages) + " (scrivilo nelle note con «Modifica»)"
+            senza_nota = " (scrivilo nelle note con «Modifica»)" if not (obj.nota or "").strip() else ""
+            raise NonRiuscito(" ".join(e.messages) + senza_nota) from e
         if obj.ricevimento_id:
             return "Respinto: la merce resta in quarantena e la non conformità è aperta."
         return "Respinto: la consegna non parte. Sistemata la merce, premi «Rifai il controllo»."
@@ -549,10 +532,7 @@ class ControlloQualitaView(ModelView):
         from django.shortcuts import redirect
 
         from . import qualita_merce
-        try:
-            nuovo = qualita_merce.rifai(obj)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        nuovo = qualita_merce.rifai(obj)
         messages.success(request, "Nuovo controllo da fare.")
         return redirect(self.url("dettaglio", pk=nuovo.pk))
     rifai.short_description = "Rifai il controllo"
@@ -582,11 +562,7 @@ class NonConformitaView(ModelView):
 
     def _azione(self, request, obj, funzione, messaggio):
         from . import qualita_merce
-        try:
-            risultato = getattr(qualita_merce, funzione)(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
-        return messaggio(risultato)
+        return messaggio(getattr(qualita_merce, funzione)(obj, request.user))
 
     def rendi(self, request, obj):
         from django.contrib import messages
@@ -665,10 +641,7 @@ class ViaggioView(ModelView):
 
     def parti(self, request, obj):
         from . import viaggi
-        try:
-            viaggi.parti(obj, request.user)
-        except ValidationError as e:
-            return " ".join(e.messages)
+        viaggi.parti(obj, request.user)
         return "Il viaggio è partito: le consegne sono spedite con il loro DDT."
     parti.short_description = "Parti (spedisci le consegne)"
     parti.rischio = "irreversibile"
