@@ -30,7 +30,11 @@ def _etichetta(f):
 
 
 def specifiche(vista, request):
-    """Per ogni campo di list_filter: {campo, label, tipo, opzioni, valore} (tipo 'scelta' o 'data')."""
+    """Per ogni campo di list_filter: {campo, label, tipo, opzioni, valore} (tipo 'scelta' o 'data').
+
+    Le opzioni di un filtro su una relazione sono i record collegati alle righe che chi guarda vede nella lista (come i
+    valori dei campi semplici): mai i nomi di record che non vede, di un'altra azienda, o che nessuna riga usa. Quelle
+    di un campo personalizzato «utente» sono gli utenti dell'azienda (core.viste.scelte.utenti_azienda)."""
     risultato = []
     for nome in vista.list_filter:
         f = _campo(vista, nome)
@@ -47,7 +51,9 @@ def specifiche(vista, request):
             azienda_id = getattr(getattr(request, "azienda", None), "pk", None)
             if any(c.name == "azienda" for c in f.related_model._meta.get_fields()):
                 qs = qs.none() if azienda_id is None else qs.filter(azienda_id=azienda_id)
-            spec["opzioni"] = [(str(o.pk), str(o)) for o in qs[:LIMITE_OPZIONI]]
+            usati = vista.get_queryset(request).order_by().values(nome)      # solo quelli delle righe che vede
+            chiave = f.target_field.name if f.many_to_one and f.concrete else "pk"
+            spec["opzioni"] = [(str(o.pk), str(o)) for o in qs.filter(**{f"{chiave}__in": usati})[:LIMITE_OPZIONI]]
         elif isinstance(f, (models.DateField, models.DateTimeField)):
             spec.update(tipo="data", valore=None, da=request.GET.get(f"f_{nome}_da", ""),
                         a=request.GET.get(f"f_{nome}_a", ""))
@@ -62,9 +68,9 @@ def specifiche(vista, request):
         elif d.tipo == "scelta":
             opzioni = d.elenco_scelte()
         else:
-            from django.contrib.auth import get_user_model
+            from .scelte import utenti_azienda
             opzioni = [(str(u.pk), u.get_full_name() or u.username)
-                       for u in get_user_model().objects.filter(is_active=True)[:LIMITE_OPZIONI]]
+                       for u in utenti_azienda(getattr(request, "azienda", None))[:LIMITE_OPZIONI]]
         risultato.append({"campo": f"prop_{d.nome}", "label": d.label, "tipo": "scelta", "opzioni": opzioni,
                           "valore": request.GET.get(f"f_prop_{d.nome}", "")})
     return risultato
