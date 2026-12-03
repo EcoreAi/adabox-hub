@@ -11,6 +11,16 @@ def disponibile():
     return apps.is_installed("fatturazione")
 
 
+PERMESSI = ["spese.vedi_tutte_note", "fatturazione.add_fattura"]
+
+
+def voce_visibile(user, azienda):
+    """La voce di menu «Da riaddebitare» (condizione del manifest) compare solo a chi la pagina la apre davvero: con
+    Fatturazione installata, in un'azienda, con il livello «Responsabile» delle Note spese e il permesso di creare le
+    fatture (anche al superutente serve Fatturazione)."""
+    return disponibile() and azienda is not None and user.has_perms(PERMESSI)
+
+
 def da_riaddebitare(azienda):
     """Le spese con un cliente, di note approvate o rimborsate, non ancora in una fattura valida."""
     return (RigaSpesa.objects.filter(nota__azienda=azienda, nota__stato__in=(NotaSpese.APPROVATA, NotaSpese.RIMBORSATA),

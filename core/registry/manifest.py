@@ -19,15 +19,15 @@ CHIAVI = {"su_misura", "name", "summary", "version", "author", "category", "depe
           "icon", "nav_label", "menu", "groups", "data", "demo", "hooks", "ai", "settings_url", "cron", "settings", "sequences",
           "dashboard", "home", "menu_profilo", "email", "riepilogo", "funzioni", "misure", "dipendenze"}
 OBBLIGATORIE = {"name", "version", "min_core"}
-CHIAVI_MENU = {"label", "url_name", "permission", "funzione"}
+CHIAVI_MENU = {"label", "url_name", "permission", "funzione", "condizione"}
 CHIAVI_MENU_PROFILO = {"label", "url_name", "permission", "icon", "conteggio"}
 ICONA_RE = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 CHIAVI_CRON = {"nome", "funzione", "ogni", "alle"}
-CHIAVI_SETTING = {"chiave", "label", "tipo", "default", "per_azienda", "help", "scelte", "funzione"}
+CHIAVI_SETTING = {"chiave", "label", "tipo", "default", "per_azienda", "help", "scelte", "funzione", "min", "max"}
 CHIAVI_FUNZIONE = {"chiave", "label", "help"}
 CHIAVI_SEQUENZA = {"codice", "formato", "azzera"}
 CHIAVI_EMAIL = {"codice", "nome", "gruppo", "oggetto", "corpo", "campi", "obbligatori"}
-TIPI_PARAMETRO = {"testo", "intero", "decimale", "booleano", "scelta", "data", "segreto"}
+TIPI_PARAMETRO = {"testo", "testo_lungo", "intero", "decimale", "booleano", "scelta", "data", "segreto"}
 OGNI_RE = re.compile(r"^[1-9]\d*[mhd]$")
 ALLE_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 NOME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -176,7 +176,24 @@ def _settings(errori, valore):
                 errori.append(f"settings: {v.get('chiave')!r} di tipo scelta senza scelte [[valore, label], ...]")
         if "per_azienda" in v and not isinstance(v["per_azienda"], bool):
             errori.append(f"settings: per_azienda di {v.get('chiave')!r} deve essere True o False")
+        _limiti_setting(errori, v)
     _unici(errori, "settings", voci, "chiave")
+
+
+def _limiti_setting(errori, v):
+    """`min` e `max` (facoltativi) solo per intero e decimale: numeri, min non oltre max (kernel 1.26)."""
+    limiti = {k: v[k] for k in ("min", "max") if k in v}
+    if not limiti:
+        return
+    if v.get("tipo") not in ("intero", "decimale"):
+        errori.append(f"settings: min e max di {v.get('chiave')!r} valgono solo per i tipi intero e decimale")
+        return
+    for k, valore in limiti.items():
+        if isinstance(valore, bool) or not isinstance(valore, (int, float) if v["tipo"] == "decimale" else int):
+            errori.append(f"settings: {k} di {v.get('chiave')!r} deve essere un numero, trovato {valore!r}")
+            return
+    if len(limiti) == 2 and limiti["min"] > limiti["max"]:
+        errori.append(f"settings: min di {v.get('chiave')!r} è maggiore di max")
 
 
 def _funzioni(errori, valore):
@@ -300,6 +317,10 @@ def valida(dati, slug, cartella):
                 p = voce["permission"]
                 if not isinstance(p, str) or not PERM_RE.match(p) or p.endswith("*"):
                     errori.append(f"menu: permission {p!r} non valido (atteso app.codename, senza *)")
+            if "condizione" in voce:            # modulo.funzione(user, azienda) -> bool: la voce solo se vera (kernel 1.26)
+                c = voce["condizione"]
+                if not (isinstance(c, str) and DOTTED_RE.match(c) and "." in c):
+                    errori.append(f"menu: condizione {c!r} non valida (atteso modulo.funzione)")
 
     _menu_profilo(errori, dati.get("menu_profilo", []))
 

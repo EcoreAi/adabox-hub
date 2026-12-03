@@ -46,7 +46,8 @@ le presenze del mese, pronte per il consulente del lavoro.
   «Pausa (minuti)». Un turno con «Alle» prima di «Dalle» passa la mezzanotte.
 - [Timbrature](url:personale:timbrature_lista): ogni entrata e uscita, con «Il», «Dipendente», «Verso», «Da»
   («Chiosco», «Web o telefono» o «Inserita a mano»), «Inserita da» e «Nota». Da qui si correggono: una timbratura
-  «Inserita a mano» la scrive solo chi ha il livello «Responsabile».
+  «Inserita a mano» la scrive solo chi ha il livello «Responsabile». «Raggruppa per» divide per dipendente o per
+  giorno («Il (giorno)», per esempio «lunedì 30 novembre 2026»).
 - [Chiosco](url:personale:chiosco): la pagina «Timbra» da tenere aperta su un tablet all'ingresso: ognuno passa il
   badge o scrive il suo PIN e registra l'entrata o l'uscita.
 - [Organigramma](url:personale:organigramma): l'albero delle persone in servizio, disegnato dal «Responsabile»
@@ -187,7 +188,7 @@ all'ufficio del personale di cambiarlo.» e nessuno timbra con quel codice.
 
 Dal telefono o dal computer: nella pagina «In tasca» (quella con cui si apre l'app sul telefono) premi «Timbra», poi
 «Entrata» o «Uscita». AdaBox conferma, per esempio con «Entrata registrata alle 08:58.». Sotto vedi le timbrature di
-oggi e le «Ore lavorate finora». La voce compare se il tuo utente è collegato a una scheda di dipendente.
+oggi e le «Ore lavorate finora». La voce compare se il tuo utente è collegato a una scheda di dipendente attiva.
 
 Un turno che passa la mezzanotte conta nel giorno dell'entrata. Un'entrata rimasta senza uscita a fine giornata si
 chiude con la timbratura che viene dopo, se è un'uscita entro 14 ore: con l'entrata alle 22 e l'uscita alle 6 del
@@ -205,7 +206,8 @@ tardi non chiude più quell'entrata: restano «manca l'uscita» e «uscita senza
 AdaBox conferma con «Richiesta inviata all'ufficio del personale.»; sotto il modulo vedi lo stato delle tue ultime
 richieste. Se lasci tutto vuoto, AdaBox risponde «Scrivi che cosa va cambiato.». Chi decide le richieste di modifica
 riceve un messaggio con che cosa vuoi cambiare, senza i valori nuovi; quando la decide ricevi tu un messaggio con
-l'esito.
+l'esito. Il link dei messaggi su un tuo documento o sulla tua richiesta (nella posta in arrivo o nell'email) apre
+«Il mio profilo».
 
 ### Assumere una persona: scheda e contratto {permesso: personale.add_dipendente}
 

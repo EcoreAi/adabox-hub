@@ -15,9 +15,8 @@ Chi ha il livello «Responsabile» vede tutti i veicoli dell'azienda. Gli altri 
   «Chilometri», «Assicurazione fino al», «Prossima revisione» e «In uso». Si filtrano per possesso, alimentazione e
   «In uso»; la ricerca trova la targa, il modello e il cognome di chi ha il veicolo.
 - [Costi](url:flotta:costi_lista): i costi dei veicoli con «Data», «Veicolo», «Tipo», «Importo (€)», «Km al momento» e
-  «Chi», e in fondo il totale degli importi. Si filtrano per tipo e per veicolo (con «Sola lettura» e «Lavoro» il
-  filtro è «Targa», con le targhe dei costi che vedi); «Raggruppa per» li divide per tipo, per veicolo o per mese, e
-  c'è anche la vista «Pivot».
+  «Chi», e in fondo il totale degli importi. Si filtrano per tipo e per veicolo (il filtro propone solo i veicoli dei
+  costi che vedi); «Raggruppa per» li divide per tipo, per veicolo o per mese, e c'è anche la vista «Pivot».
 - [Contratti](url:flotta:contratti_lista): i contratti di noleggio a lungo termine e di leasing, con «Veicolo»,
   «Società», «Dal», «Al», «Canone mensile (€)» e «Km compresi». La vista «Gantt» mostra ogni contratto come una barra,
   sei mesi alla volta.

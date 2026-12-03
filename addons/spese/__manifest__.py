@@ -12,7 +12,8 @@
     "dashboard": "spese.dashboard.kpi",
     "menu": [
         {"label": "Note spese", "url_name": "spese:note_lista", "permission": "spese.view_notaspese"},
-        {"label": "Da riaddebitare", "url_name": "spese:riaddebiti", "permission": "spese.vedi_tutte_note"},
+        {"label": "Da riaddebitare", "url_name": "spese:riaddebiti", "permission": "spese.vedi_tutte_note",
+         "condizione": "spese.riaddebito.voce_visibile"},
         {"label": "Categorie", "url_name": "spese:categorie_lista", "permission": "spese.change_categoriaspesa"},
     ],
     "groups": {

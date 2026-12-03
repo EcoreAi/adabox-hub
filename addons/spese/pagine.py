@@ -29,7 +29,7 @@ def ricevuta(request, pk):
 
 
 @login_required
-@permission_required(["spese.vedi_tutte_note", "fatturazione.add_fattura"], raise_exception=True)
+@permission_required(riaddebito.PERMESSI, raise_exception=True)
 def riaddebiti(request):
     """Le spese da rifatturare, per cliente: si scelgono e diventano una fattura in bozza. Mostra le spese di tutti i
     dipendenti: serve vedere tutte le note spese (il livello «Responsabile») oltre a poter creare le fatture."""

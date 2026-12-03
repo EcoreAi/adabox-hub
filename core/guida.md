@@ -31,18 +31,21 @@ La [Dashboard](url:core:dashboard) raccoglie in una pagina i numeri e i grafici 
 
 Ogni app ha le sue liste: clienti, ordini, fatture, attività…
 
-- **Cercare e filtrare**: scrivi nel campo di ricerca della lista e usa i filtri; «Azzera» li toglie.
+- **Cercare e filtrare**: scrivi nel campo di ricerca della lista e usa i filtri; «Azzera» li toglie. Un filtro su
+  un altro elemento (un cliente, una persona) propone solo quelli delle righe che vedi.
 - **Ricerche salvate**: dal pulsante «Ricerche salvate» dai un nome ai filtri che usi spesso e li salvi con
   «Salva»; con «Condividi con l'azienda» li vedono anche i colleghi. La stella ☆ accanto a una ricerca la fa aprire
   da sola quando entri nella lista.
-- **Raggruppare**: «Raggruppa per» divide la lista per stato, cliente, mese…
+- **Raggruppare**: «Raggruppa per» divide la lista per stato, cliente, giorno, mese…
 - **Dati**: da qui esporti la lista in CSV o in Excel, importi righe da un file e fai arrivare la lista per email a
   scadenza regolare.
 - **Nuovo**: crea un nuovo elemento.
 
 ## La scheda di un elemento
 
-Aprendo un elemento della lista vedi la sua scheda, con «Modifica» ed «Elimina» se puoi cambiarlo. In fondo:
+Aprendo un elemento della lista vedi la sua scheda, con «Modifica» ed «Elimina» se puoi cambiarlo. Modificando, i
+campi che scelgono un altro elemento (un cliente, un progetto, una persona) propongono solo quelli che vedi e, per le
+persone, chi lavora nella tua azienda; quello già scelto resta. In fondo:
 
 - **Messaggi e attività**: scrivi un «Messaggio» (lo ricevono le persone che seguono la scheda) o una «Nota interna»
   (solo per i colleghi), allega file e guarda l'attività recente;
@@ -74,7 +77,9 @@ persona vede e che cosa può cambiare.
 
 ## Impostazioni {permesso: core.change_parametro}
 
-Dal menu con il tuo nome, «Impostazioni»: le impostazioni generali e quelle di ogni app.
+Dal menu con il tuo nome, «Impostazioni»: le impostazioni generali e quelle di ogni app. Salvando la scheda di un'app
+cambiano solo le impostazioni che hai toccato, e quelle che hanno il valore di partenza dell'app lo seguono anche quando
+una versione nuova lo cambia.
 
 ## Applicazioni {permesso: core.view_modulo}
 

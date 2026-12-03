@@ -122,6 +122,36 @@ def test_da_riaddebitare_solo_a_chi_vede_tutte_le_note(client, scena):
     assert client.get("/spese/riaddebiti/").status_code == 403 and "Da riaddebitare" not in voci(mario)
     hr = scena["hr_u"]                                             # vede tutte le note ma non crea fatture
     client.force_login(hr)
-    assert client.get("/spese/riaddebiti/").status_code == 403
+    assert client.get("/spese/riaddebiti/").status_code == 403 and "Da riaddebitare" not in voci(hr)
     hr.user_permissions.add(fatture)
     assert client.get("/spese/riaddebiti/").status_code == 200 and "Da riaddebitare" in voci(hr)
+
+
+def test_da_riaddebitare_senza_fatturazione_non_compare_neanche_al_superutente(client, scena, monkeypatch):
+    """Senza Fatturazione la pagina risponde 404: la voce non compare, nemmeno a chi ha l'accesso tecnico completo."""
+    from core.registry import modules
+    from spese import riaddebito
+    root = User.objects.create_superuser("root", "root@example.com", "x")
+
+    def voci():
+        app = next(a for a in modules.app_visibili(User.objects.get(pk=root.pk), scena["azienda"]) if a["slug"] == "spese")
+        return [v["label"] for v in app["menu"]]
+    monkeypatch.setattr(riaddebito, "disponibile", lambda: False)
+    client.force_login(root)
+    assert client.get("/spese/riaddebiti/").status_code == 404 and "Da riaddebitare" not in voci()
+    monkeypatch.setattr(riaddebito, "disponibile", lambda: True)
+    assert "Da riaddebitare" in voci()
+
+
+def test_nuova_nota_spese_in_tasca_solo_a_chi_la_puo_creare(client, scena):
+    """«Nuova nota spese» in «In tasca» compare a chi la pagina la apre: un dipendente attivo dell'azienda (o chi vede
+    tutte le note). Chi ha il permesso ma nessuna scheda di dipendente attiva non la vede (prima: pagina 403)."""
+    estraneo = User.objects.get(pk=scena["mario_u"].pk)
+    client.force_login(estraneo)
+    assert "Nuova nota spese" in client.get("/tasca/").content.decode()
+    scena["mario"].attivo = False
+    scena["mario"].save()
+    assert client.get("/spese/note/nuovo/").status_code == 403
+    assert "Nuova nota spese" not in client.get("/tasca/").content.decode()
+    client.force_login(scena["hr_u"])                                 # «Responsabile»: scrive anche per gli altri
+    assert "Nuova nota spese" in client.get("/tasca/").content.decode()

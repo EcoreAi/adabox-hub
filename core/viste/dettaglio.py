@@ -1,5 +1,6 @@
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import render
+from django.http import Http404
+from django.shortcuts import redirect, render
 
 from core import proprieta as proprieta_srv
 from core import registro
@@ -13,8 +14,17 @@ from .lista import VistaBase, urls_di
 class DettaglioView(VistaBase):
     def get(self, request, pk):
         vista = self.vista
-        obj = vista.get_object(request, pk)
-        if not vista.has_view_permission(request, obj):
+        try:
+            obj = vista.get_object(request, pk)
+        except Http404:
+            obj = None
+        if obj is None or not vista.has_view_permission(request, obj):
+            # chi arriva da una notifica o da un'email a un record che non può aprire: la pagina dove lo trova, se la
+            # vista ne indica una (es. «Il mio profilo» per un cedolino); altrimenti 404 o 403 come sempre
+            if (altrove := vista.url_altrove(request, pk)):
+                return redirect(altrove)
+            if obj is None:
+                raise Http404
             raise PermissionDenied
         definizioni = vista.proprieta(request)
         etichette_prop = {proprieta_srv.nome_campo(d): d.label for d in definizioni}
