@@ -19,12 +19,13 @@ ricambi presi dal magazzino, la riconsegna e la fattura. Se il bene l'avete cons
   quando è coperto e, se c'è, fino a quando lo copre il fornitore; sotto, le condizioni della garanzia. «Apri una
   riparazione» apre una riparazione nuova con cliente, prodotto e numero di serie già scritti.
 - [Garanzie dei prodotti](url:riparazioni:garanzie_lista): per ogni prodotto, quanti mesi di garanzia dai al cliente
-  e quanti ne dà a te il fornitore.
+  e quanti ne dà a te il fornitore. La leggono tutti i livelli; la cambia solo «Responsabile».
 
 Gli stati di una riparazione sono «Ricevuta», «Preventivo inviato», «Approvata» (oppure «Preventivo rifiutato»), «In
 lavorazione», «Pronta» e «Riconsegnata». In cima alla scheda ci sono tre riquadri: «Ricambi», «Manodopera» (ore per
 tariffa) e «Al cliente», la loro somma senza IVA, oppure «In garanzia». Sotto ci sono «Garanzia fino al …» e il link
-«Fattura della riparazione», quando ci sono. Ogni passaggio di stato lascia una nota nei messaggi della scheda.
+«Fattura della riparazione», quando ci sono: il link lo ha chi vede le fatture, gli altri leggono «Riparazione
+fatturata». Ogni passaggio di stato lascia una nota nei messaggi della scheda.
 
 ## Come si fa
 
@@ -39,9 +40,10 @@ tariffa) e «Al cliente», la loro somma senza IVA, oppure «In garanzia». Sott
    «Tecnico».
 4. Premi «Salva». La riparazione prende il numero e lo stato «Ricevuta».
 
-AdaBox cerca la garanzia nella consegna. Con il numero di serie guarda la consegna di quel seriale; senza, l'ultima
-consegna di quel prodotto a quel cliente. Alla data della consegna aggiunge i mesi scritti in
-[Garanzie dei prodotti](url:riparazioni:garanzie_lista) e scrive «Garanzia fino al».
+AdaBox cerca la garanzia nella consegna. Con il numero di serie guarda la consegna di quel seriale del «Prodotto»
+scelto (lo stesso codice può essere il seriale di due prodotti). Senza numero di serie, o con un numero che il
+magazzino non conosce, guarda l'ultima consegna di quel prodotto a quel cliente. Alla data della consegna aggiunge i
+mesi scritti in [Garanzie dei prodotti](url:riparazioni:garanzie_lista) e scrive «Garanzia fino al».
 
 «In garanzia» vale come lo lasci nel form. Se apri la riparazione da «Apri una riparazione», il form te lo propone
 già: spuntato se oggi la garanzia vale ancora. Se il guasto non è coperto (per esempio una caduta), togli la spunta
@@ -51,28 +53,29 @@ o il contrario), ma la spunta resta come l'hai lasciata. Se «In garanzia» è s
 del fornitore, la scheda dice «coperta anche dal fornitore: da recuperare»: è solo un promemoria, AdaBox non apre
 nulla verso il fornitore.
 
-Attenzione a tre cose:
-
-- Un numero di serie che il magazzino non conosce non dà garanzia, anche se il prodotto è stato consegnato a quel
-  cliente: AdaBox non ripiega sulle consegne del prodotto.
-- La garanzia si calcola rispetto a oggi, non alla data «Ricevuta il».
-- Si calcola una volta sola, alla creazione: se dopo correggi prodotto, numero di serie o cliente, «Garanzia fino al»
-  e il promemoria del fornitore non cambiano.
+La garanzia vale alla data «Ricevuta il», non a oggi: una riparazione registrata in ritardo resta in garanzia se il
+bene è arrivato quando la garanzia valeva ancora. Se dopo il salvataggio correggi «Cliente», «Prodotto», «Numero di
+serie» o «Ricevuta il», AdaBox rifà il calcolo: «Garanzia fino al» e il promemoria del fornitore cambiano e, se la
+consegna dice altro rispetto a «In garanzia», compare lo stesso avviso. La spunta resta come l'hai lasciata; se la
+cambi tu, cambia anche il promemoria del fornitore.
 
 ### Fare il preventivo {permesso: riparazioni.change_riparazione}
 
 1. Apri la riparazione e premi «Modifica». Scrivi le «Ore di lavoro» previste e la «Tariffa oraria (€)» (di partenza
-   40). In «Ricambi» metti una riga per pezzo, con «Ricambio», «Quantità» e, se vuoi, «Prezzo (€)»: vuoto vale il
-   prezzo di vendita del prodotto. Premi «Salva».
+   quella delle impostazioni, 40 se nessuno l'ha cambiata). In «Ricambi» metti una riga per pezzo, con «Ricambio»,
+   «Quantità» e, se vuoi, «Prezzo (€)»: vuoto vale il prezzo di vendita del prodotto. Premi «Salva».
 2. Controlla i riquadri in cima: «Al cliente» è l'importo del preventivo, senza IVA.
-3. Premi «Preventivo (o ripara se in garanzia)». Lo stato diventa «Preventivo inviato» e nei messaggi resta la nota
-   «Preventivo di … € comunicato al cliente.». AdaBox non manda e non stampa nulla: il preventivo lo comunichi tu, per
-   telefono o con un messaggio dalla scheda.
-4. Quando il cliente risponde, premi «Il cliente approva» oppure «Il cliente rifiuta».
+3. Premi «Preventivo (o ripara se in garanzia)». Lo stato diventa «Preventivo inviato» e nei messaggi resta una nota
+   con l'importo: «Preventivo di … € senza IVA (ricambi … €, manodopera … €). AdaBox non lo manda: comunicalo tu al
+   cliente.». Il preventivo lo comunichi tu, per telefono o con un messaggio dalla scheda: AdaBox non stampa nulla.
+4. Quando il cliente risponde, premi «Il cliente approva» oppure «Il cliente rifiuta». Approvando, nei messaggi resta
+   l'importo approvato: «Il cliente approva il preventivo: … € senza IVA.».
 
 Se la riparazione è «In garanzia», lo stesso pulsante la porta direttamente ad «Approvata», con la nota «In garanzia:
 nessun preventivo, si ripara.». L'importo non resta fermo: se dopo l'approvazione cambi ore, tariffa o ricambi, «Al
-cliente» e la fattura seguono i valori nuovi.
+cliente» e la fattura seguono i valori nuovi. Ogni cambio resta nei messaggi della scheda: «Ore di lavoro» e «Tariffa
+oraria (€)» con il valore di prima e quello nuovo; i «Ricambi», dopo «Preventivo», con quelli di prima e, se cambia,
+«Al cliente» di prima e di adesso.
 
 > **Esempio.** Schermo nero sul PC di un cliente: 1,5 ore a 40 €/h e una scheda video da 80 €. «Al cliente» fa
 > 140,00 €, ed è la cifra che comunichi.
@@ -115,7 +118,8 @@ sbagliati, correggi la fattura in bozza e la giacenza dal Magazzino (vedi
 2. Si apre la fattura in bozza al cliente, con la causale «Riparazione RIP/…», una riga per ricambio (al prezzo della
    riga o, se è vuoto, al prezzo di vendita del prodotto) e la riga «Manodopera riparazione RIP/… (… ore)» alla
    tariffa oraria.
-3. Scegli il «Pagamento», che è vuoto, controlla l'IVA ed emetti la fattura (vedi
+3. Controlla il «Pagamento»: è quello dell'ultima fattura emessa a quel cliente o, se non ce n'è, è vuoto e lo scegli
+   tu. Controlla l'IVA ed emetti la fattura (vedi
    [la guida di Fatturazione](guida:fatturazione#emettere-la-fattura-e-mandarla-al-cliente)). Nella scheda della
    riparazione compare «Fattura della riparazione».
 
@@ -144,7 +148,8 @@ il totale «Al cliente» e non fa la verifica da un numero di serie: per quella 
 Puoi chiederle di aprire una riparazione («Apri una riparazione per Rossi Srl: il PC non si accende») o di premere un
 pulsante, come «Avvia la lavorazione» o «Riconsegna al cliente». Ada prepara l'operazione e la esegue solo quando premi
 «Conferma». Quando Ada apre una riparazione, «In garanzia» è come lo chiedi tu (se non lo dici, non spuntato): la
-consegna non lo propone, ma la scheda mostra lo stesso «Garanzia fino al».
+consegna non lo propone, ma la scheda mostra lo stesso «Garanzia fino al». La «Tariffa oraria (€)», se non la dici, è
+quella di partenza delle impostazioni.
 
 ## Per chi amministra {permesso: riparazioni.change_garanziaprodotto}
 
@@ -163,6 +168,13 @@ serie» e il seriale scritto sulla riga della consegna (vedi [la guida del Magaz
 > giugno 2026 è «In garanzia» e da recuperare dal fornitore; una aperta a marzo 2027 è ancora «In garanzia», ma non
 > più da recuperare.
 
+### Impostazioni {permesso: core.change_parametro}
+
+Dal menu con il tuo nome, «Impostazioni», scheda «Riparazioni». Vale per l'azienda in cui lavori:
+
+- **Tariffa oraria di partenza (€)**: la «Tariffa oraria (€)» proposta nelle riparazioni nuove, anche quelle aperte da
+  Ada. Di partenza 40. Cambiarla non tocca le riparazioni già aperte; in ognuna la tariffa si cambia con «Modifica».
+
 ### Numerazioni {permesso: core.change_parametro} {permesso: core.change_sequenza}
 
 Le riparazioni prendono il numero da «riparazioni.riparazione» (RIP/2026/0001), da capo ogni anno. Lo cambi da
@@ -172,10 +184,17 @@ Le riparazioni prendono il numero da «riparazioni.riparazione» (RIP/2026/0001)
 
 Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Riparazioni decide che cosa si fa.
 
-- **Sola lettura**: vede le riparazioni con i ricambi e usa Verifica garanzia. Non cambia nulla.
-- **Lavoro**: apre e modifica le riparazioni, con i ricambi fino a «Pronta», e preme i pulsanti del flusso. Non elimina
-  le riparazioni e non ha Garanzie dei prodotti nel menu.
+- **Sola lettura**: vede le riparazioni con i ricambi e le garanzie dei prodotti e usa Verifica garanzia. Non cambia
+  nulla.
+- **Lavoro**: apre e modifica le riparazioni, con i ricambi fino a «Pronta», e preme i pulsanti del flusso. Cambia
+  anche la «Tariffa oraria (€)» e «In garanzia», cioè il prezzo e la gratuità della riparazione: ogni cambio resta nei
+  messaggi della scheda. Legge le garanzie dei prodotti ma non le cambia, e non elimina le riparazioni.
 - **Responsabile**: in più elimina le riparazioni e imposta le garanzie dei prodotti.
+
+Una riparazione aperta per sbaglio si elimina con «Elimina» nella scheda, ma non se è «Pronta» o «Riconsegnata», se
+ha una fattura (anche annullata) o se i suoi ricambi sono già usciti dal magazzino, anche se poi sono rientrati con
+«Riporta in lavorazione». In quei casi la scheda non ha «Elimina» e dice «Questa riparazione non si elimina: …»: la
+riparazione resta, perché i movimenti di magazzino e la fattura portano a lei.
 
 Nessun livello di Riparazioni basta per «Pronta», «Riporta in lavorazione» e «Crea la fattura»: i primi due vogliono
 anche il livello «Lavoro» nel Magazzino, il terzo il permesso di creare fatture nella Fatturazione.
