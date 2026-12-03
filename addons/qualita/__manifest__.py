@@ -1,7 +1,7 @@
 {
     "name": "Qualità",
     "summary": "Collaudi dei progetti: casi di test, ambienti, esecuzioni ed esiti, difetti aperti come compiti",
-    "version": "1.0.2",
+    "version": "1.1.0",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Servizi",
     "depends": ["progetti"],
