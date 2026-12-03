@@ -5,6 +5,34 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-03
 
+- **Altri pulsanti che non riescono lo dicono in rosso; pulsanti dei record nella chat** — Assistente AI 1.75.1,
+  Banca 1.4.8, Connettori 1.4.1, Contatti 1.4.3, CRM 1.5.3, Discuss 1.14.2, Pagamenti online 1.1.7, Progetti 1.3.1,
+  Rivendita 1.6.1, SharePoint 1.0.1, Vendite 1.11.5; tutti chiedono il kernel 1.27. Nessuna migrazione;
+  `modulo aggiorna --tutti`, `collectstatic` (cambiano `discuss/discuss.js` e `discuss/discuss.css`), poi ricaricare
+  gunicorn. Chi usa l'API per premere questi pulsanti controlli come tratta le risposte 400 (sotto).
+  - **Un pulsante che non riesce lo dice in rosso**, come nel kernel 1.27: si torna alla scheda con il motivo in un
+    messaggio rosso, senza che l'operazione sia fatta. Prima il motivo compariva in verde, come se fosse andata.
+    Progetti: «Avvia lo sprint» con un altro sprint ancora in corso, «Segna come completato» di un compito bloccato
+    («Prima vanno completati: …»), «Chiudi lo sprint» e «Rilascia» fuori stato. CRM: «Crea contatto» di
+    un'opportunità che ha già un contatto o senza il nome del contatto, «Vinta» senza una fase di vittoria,
+    «Riassegna nel team (a chi ha meno lavoro)» senza team di vendita. Contatti: «Verifica nel VIES» quando il VIES
+    non risponde (una partita IVA non attiva resta un esito, come prima). Rivendita: «Approva e attiva» di un'app o
+    di una suite non più in vendita. Connettori e SharePoint: «Verifica il collegamento» quando il sistema esterno
+    rifiuta o mancano le credenziali, «Sincronizza ora» con il collegamento spento, «Simula una modifica» (e «Simula
+    una modifica su SharePoint») quando non c'è niente da modificare. Connettori: «Riprova» di una consegna non
+    fallita. Pagamenti online: «Chiedi al fornitore com'è andato» quando il fornitore non risponde.
+  - **Le prove in rosso quando non riescono**: «Prova la chiave» (Pagamenti online), «Prova le chiavi» (Banca),
+    «Prova il servizio» dei servizi voce e «Leggi gli strumenti dal server» dei server MCP (Assistente AI).
+  - **API**: questi pulsanti, quando non riescono, rispondono 400 con il motivo in `detail` (prima 200 con il motivo
+    in `esito`). **Ada**: una proposta su uno di questi pulsanti che non riesce risulta «Non riuscita» con il motivo.
+  - **Conferma dell'ordine** (Vendite): se un'app collegata non permette la conferma, l'ordine resta un preventivo,
+    senza numero d'ordine, e il messaggio rosso dice perché. Prima restava confermato e numerato anche se la pagina
+    diceva che non era riuscito.
+  - **Pulsanti dei record nella chat** (Discuss): nella scheda di un record mandato in una conversazione, un
+    pulsante che chiede un testo, come «Rifiuta» di Note spese e Personale, apre la stessa finestra della scheda del
+    record («Motivo del rifiuto (facoltativo)»); prima rifiutava senza motivo. L'esito di ogni pulsante compare subito
+    nella scheda, in rosso se non è riuscito; prima non si vedeva.
+
 - **Magazzino, Helpdesk e Riparazioni: pulsanti che non riescono, riparazioni che non si eliminano** — Magazzino
   1.16.3, Helpdesk 1.3.1, Riparazioni 1.2.1 (tutti con min_core 1.27). Nessuna migrazione; `modulo aggiorna
   --tutti`, poi ricaricare gunicorn (cambiano le viste). Chi usa l'API per premere questi pulsanti o per eliminare le
