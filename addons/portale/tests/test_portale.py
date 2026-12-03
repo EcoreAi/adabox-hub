@@ -199,3 +199,82 @@ def test_lavoro_invita_ma_non_tocca_google_e_microsoft(client, scena):
     capo.profilo.save()
     ruoli.applica(capo)
     assert User.objects.get(pk=capo.pk).has_perm("portale.change_provideraccesso")
+
+
+# ---------- minori: pagine degli accessi e degli account, cambio di email, posta che non risponde
+
+def test_accessi_senza_modifica_e_account_collegati_dal_menu(client, scena):
+    """«Modifica» apriva un form vuoto (tutti i campi in sola lettura); gli account collegati, l'unica pagina da cui
+    scollegarne uno, non erano nel menu; la descrizione per Ada prometteva dati che non legge."""
+    from core.viste import registry
+    from portale.models import AccessoPortale, IdentitaEsterna
+    accesso = invita(scena["anna"], scena["interno"])
+    IdentitaEsterna.objects.create(utente=accesso.utente, tipo="google", soggetto="g-anna", email="anna@rossi.it")
+    altra = Azienda.objects.create(nome="Altra azienda")                     # un cliente di un'altra azienda
+    luigi = Contatto.objects.create(azienda=altra, nome="Luigi Verdi", tipo="persona", email="luigi@verdi.it")
+    estraneo = invita(luigi, scena["interno"])
+    IdentitaEsterna.objects.create(utente=estraneo.utente, tipo="google", soggetto="g-luigi", email="luigi@verdi.it")
+    client.force_login(scena["interno"])
+    html = client.get(f"/portale/accessi/{accesso.pk}/").content.decode()
+    assert f"/portale/accessi/{accesso.pk}/modifica/" not in html and f"/portale/accessi/{accesso.pk}/elimina/" in html
+    assert client.get(f"/portale/accessi/{accesso.pk}/modifica/").status_code == 403
+    assert "/portale/account_collegati/" in client.get("/portale/accessi/").content.decode()
+    collegati = client.get("/portale/account_collegati/").content.decode()
+    assert "anna@rossi.it" in collegati and "luigi@verdi.it" not in collegati
+    identita = IdentitaEsterna.objects.get(soggetto="g-anna")
+    assert f"/portale/account_collegati/{identita.pk}/modifica/" not in client.get(
+        f"/portale/account_collegati/{identita.pk}/").content.decode()
+    assert client.get(f"/portale/account_collegati/{IdentitaEsterna.objects.get(soggetto='g-luigi').pk}/").status_code == 404
+    descrizione = registry.per_modello(AccessoPortale).ai_descrizione
+    assert "se è attivo, l'ultimo accesso" not in descrizione and "non sono tra i dati leggibili" in descrizione
+
+
+def test_rimanda_l_invito_dopo_un_cambio_di_email(client, scena, mailoutbox):
+    """Il link partiva per il nuovo indirizzo, ma nome utente, email dell'utente, password e account collegati restavano
+    quelli di prima."""
+    from portale.models import IdentitaEsterna
+    accesso = invita(scena["anna"], scena["interno"])
+    accesso.utente.set_password("password-di-prima")
+    accesso.utente.save()
+    IdentitaEsterna.objects.create(utente=accesso.utente, tipo="google", soggetto="g-1", email="anna@rossi.it")
+    Contatto.objects.filter(pk=scena["anna"].pk).update(email="Anna.Bianchi@rossi.it")
+    scena["anna"].refresh_from_db()
+    client.force_login(scena["interno"])
+    r = client.post(f"/portale/contatto/{scena['anna'].pk}/invita/", follow=True)
+    assert "Invito al portale mandato a Anna.Bianchi@rossi.it." in r.content.decode()
+    utente = User.objects.get(pk=accesso.utente_id)
+    assert (utente.username, utente.email) == ("anna.bianchi@rossi.it", "Anna.Bianchi@rossi.it")
+    assert not IdentitaEsterna.objects.filter(utente=utente).exists() and not utente.check_password("password-di-prima")
+    assert mailoutbox[-1].to == ["Anna.Bianchi@rossi.it"] and "anna.bianchi@rossi.it" in mailoutbox[-1].body
+    User.objects.create_user("anna@altrove.it", "anna@altrove.it", "x")       # l'indirizzo nuovo è già un utente
+    Contatto.objects.filter(pk=scena["anna"].pk).update(email="anna@altrove.it")
+    scena["anna"].refresh_from_db()
+    r = client.post(f"/portale/contatto/{scena['anna'].pk}/invita/", follow=True)
+    assert "Esiste già un utente anna@altrove.it" in r.content.decode()
+    utente.refresh_from_db()
+    assert utente.username == "anna.bianchi@rossi.it"
+
+
+def test_se_la_posta_non_risponde_l_invito_non_lascia_niente(client, scena, monkeypatch):
+    """L'utente e l'accesso nascevano prima dell'email: se il server di posta non rispondeva restavano, e la pagina
+    dava errore 500."""
+    from django.core.mail.backends.locmem import EmailBackend
+
+    from portale.models import AccessoPortale
+
+    def non_risponde(self, messaggi):
+        raise ConnectionRefusedError("server di posta spento")
+    monkeypatch.setattr(EmailBackend, "send_messages", non_risponde)
+    client.force_login(scena["interno"])
+    r = client.post(f"/portale/contatto/{scena['anna'].pk}/invita/", follow=True)
+    assert r.status_code == 200 and "invito non è partito: il server di posta non risponde." in r.content.decode()
+    assert not AccessoPortale.objects.exists() and not User.objects.filter(username="anna@rossi.it").exists()
+    monkeypatch.undo()
+    accesso = invita(scena["anna"], scena["interno"])
+    from portale.inviti import sospendi
+    sospendi(accesso)
+    monkeypatch.setattr(EmailBackend, "send_messages", non_risponde)
+    with pytest.raises(ValueError, match="L'invito non è partito"):           # «Riattiva e invita»: resta sospeso
+        invita(scena["anna"], scena["interno"])
+    accesso.utente.refresh_from_db()
+    assert not accesso.utente.is_active

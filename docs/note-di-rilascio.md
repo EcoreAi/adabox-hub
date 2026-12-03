@@ -5,6 +5,34 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-03
 
+- **Qualità e Portale clienti, difetti minori** — Qualità 1.1.1 (serve il kernel 1.25), Portale clienti 1.3.1,
+  Kernel 1.25.0. Nessuna migrazione: `modulo aggiorna --tutti`, poi `collectstatic` (arriva `qualita/conferma.js`)
+  e ricaricare gunicorn (cambiano template).
+  - **Concludere e riaprire un collaudo**: «Concludi il collaudo» chiede conferma e dice quanti casi sono ancora «Da
+    fare». Chi ha il livello «Responsabile» in Qualità riapre un collaudo concluso con «Riapri il collaudo»; nei
+    messaggi resta una nota con i conteggi del momento.
+  - **Casi «Saltato»**: restano fuori dal conto, né superati né falliti, e non entrano nella percentuale eseguita. Un
+    collaudo con soli casi saltati ha esito «non eseguito» (prima risultava «superato» al 100%). La riga dei conteggi
+    li mostra a parte («… da fare su 4 · 1 saltato, fuori dal conto»).
+  - **Pulsanti secondo il livello**: nella scheda del rilascio «Nuovo collaudo» compare solo a chi crea collaudi;
+    nella scheda del collaudo chi non segna esiti ha «Vedi gli esiti» invece di «Esegui i test», e il link per
+    scrivere i casi compare solo a chi li scrive.
+  - **Difetti**: «Trovato dal collaudo», nella scheda del compito, mostra l'esito di oggi del caso con il suo colore
+    (verde se è stato poi «Superato»). Il compito aperto dal collaudo ha «Record creato.» nei messaggi e chi lo apre
+    lo segue; se nessun tipo di lavoro è segnato «È un difetto», AdaBox avvisa che il compito è senza tipo.
+  - **Import dei casi di test**: aggiornando, un caso si riconosce dal «Progetto» e dal «Titolo» insieme (prima dal
+    solo titolo, anche in un altro progetto); per aggiornare il file deve avere tutte e due le colonne. Per chi scrive
+    moduli: `import_key` può essere una tupla di campi.
+  - **Accessi al portale e account collegati**: gli accessi non hanno più «Modifica», che apriva un form vuoto. La
+    pagina «Account collegati» (gli account Google o Microsoft dei clienti, da cui si scollegano) è nel menu del
+    Portale clienti e mostra solo i clienti dell'azienda corrente. La descrizione degli accessi per Ada non promette
+    più se un accesso è attivo e l'ultimo accesso, che Ada non legge.
+  - **Rimanda l'invito dopo un cambio di email**: il nome utente e l'email dell'utente diventano il nuovo indirizzo
+    del contatto; la password di prima e gli account Google o Microsoft collegati non valgono più (la password si
+    sceglie dal link dell'invito, che parte per il nuovo indirizzo).
+  - **Posta che non risponde**: l'invito non crea niente e AdaBox risponde «L'invito non è partito: il server di posta
+    non risponde.» (prima l'utente e l'accesso restavano e la pagina dava errore).
+
 - **Helpdesk e Assistenza clienti: messaggi al cliente, ticket riaperti, indirizzo per azienda, progetto e contratto
   dei ticket** — Kernel 1.24.1, Helpdesk 1.2.0 (migrazione `helpdesk.0003_ticket_riaperto_il`), Assistenza clienti
   1.3.2, Commesse 1.1.8. `modulo aggiorna --tutti` (applica la migrazione), poi riavvio di gunicorn (cambia il

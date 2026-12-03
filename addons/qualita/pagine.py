@@ -59,6 +59,8 @@ def apri_difetto(esecuzione, utente):
         priorita=Compito.ALTA if caso.priorita == caso.ALTA else Compito.NORMALE)
     esecuzione.difetto = compito
     esecuzione.save(update_fields=["difetto"])
+    chatter.scrivi(compito, utente, "Record creato.", tipo="sistema")       # come un compito creato da Progetti
+    chatter.segui(compito, utente)
     chatter.scrivi(compito, utente, f"Difetto aperto dal collaudo «{collaudo}».", tipo="nota")
     return compito
 
@@ -72,6 +74,10 @@ def difetto(request, pk, esecuzione):
     if e.esito not in (Esecuzione.FALLITO, Esecuzione.BLOCCATO):
         messages.error(request, "Il difetto si apre da un caso fallito o bloccato.")
         return redirect("qualita:esegui", pk=pk)
+    gia_aperto = e.difetto_id is not None
     compito = apri_difetto(e, request.user)
     messages.success(request, f"Difetto «{compito}» aperto.")
+    if not gia_aperto and compito.tipo_id is None:
+        messages.warning(request, "Il compito è senza tipo: in Progetti nessun tipo di lavoro è segnato «È un "
+                                  "difetto» (pagina «Tipi di lavoro»).")
     return redirect(f"{redirect('qualita:esegui', pk=pk).url}#e{e.pk}")
