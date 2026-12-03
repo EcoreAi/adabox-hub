@@ -65,14 +65,17 @@ def applica_modello(ordine, modello, utente=None):
 
 
 def conferma(ordine, utente=None):
-    """Numero d'ordine e segnale per magazzino e fatture. Chi chiama controlla che sia confermabile."""
-    togli_opzioni_non_scelte(ordine, utente)
-    vecchi = chatter.valori(ordine, ["stato"])
-    ordine.stato, ordine.confermato_il = OrdineVendita.CONFERMATO, timezone.localdate()
-    ordine.numero_ordine = sequenze.prossimo("vendite.ordine", ordine.azienda)
-    ordine.save(update_fields=["stato", "confermato_il", "numero_ordine"])
-    chatter.traccia(ordine, vecchi, utente)
-    ordine_confermato.send(sender=OrdineVendita, ordine=ordine, utente=utente)
+    """Numero d'ordine e segnale per magazzino e fatture. Chi chiama controlla che sia confermabile.
+    Tutto in una transazione, come l'annullamento: se un'app collegata non lo permette (ValidationError dal segnale),
+    l'ordine non resta confermato né numerato, le opzioni tolte tornano e l'errore arriva a chi ha chiamato."""
+    with transaction.atomic():
+        togli_opzioni_non_scelte(ordine, utente)
+        vecchi = chatter.valori(ordine, ["stato"])
+        ordine.stato, ordine.confermato_il = OrdineVendita.CONFERMATO, timezone.localdate()
+        ordine.numero_ordine = sequenze.prossimo("vendite.ordine", ordine.azienda)
+        ordine.save(update_fields=["stato", "confermato_il", "numero_ordine"])
+        chatter.traccia(ordine, vecchi, utente)
+        ordine_confermato.send(sender=OrdineVendita, ordine=ordine, utente=utente)
 
 
 def impronta(ordine):
