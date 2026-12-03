@@ -83,19 +83,45 @@ def menzionati(corpo):
     return [u for u in get_user_model().objects.filter(is_active=True) if u.username.lower() in nomi]
 
 
+def _richiesta(utente, obj, vista):
+    """Una richiesta finta dell'utente nell'azienda del record, o None se l'utente non lavora in quell'azienda."""
+    from core import azienda
+    azienda_record = getattr(obj, vista.company_field, None) if vista.company_field else None
+    consentite = azienda.consentite(utente)
+    if azienda_record is not None and azienda_record not in consentite:
+        return None
+    return SimpleNamespace(user=utente, azienda=azienda_record or (consentite[0] if consentite else None))
+
+
 def puo_vedere(utente, obj):
     """L'utente vede il record dalla sua vista (azienda, regole del queryset e permesso), come se lo aprisse."""
-    from core import azienda
     from core.viste import registry
     vista = registry.per_modello(type(obj))
     if vista is None or not utente.is_active:
         return False
-    azienda_record = getattr(obj, vista.company_field, None) if vista.company_field else None
-    consentite = azienda.consentite(utente)
-    if azienda_record is not None and azienda_record not in consentite:
+    richiesta = _richiesta(utente, obj, vista)
+    return (richiesta is not None and vista.get_queryset(richiesta).filter(pk=obj.pk).exists()
+            and vista.has_view_permission(richiesta, obj))
+
+
+def esterni_del_record(obj):
+    """Gli indirizzi esterni fissi del record (ModelView.destinatari_esterni, es. l'email del cliente di un ticket):
+    ricevono ogni messaggio del chatter."""
+    from core.viste import registry
+    vista = registry.per_modello(type(obj))
+    return [e for e in (vista.destinatari_esterni(obj) if vista else []) if e and e.strip()]
+
+
+def puo_scrivere_fuori(utente, obj):
+    """L'utente può mandare un messaggio che esce da AdaBox (agli indirizzi esterni del record o a quelli scelti in
+    «Anche a»): serve poter modificare il record. Con il solo permesso di vederlo si scrivono note interne, e messaggi
+    solo dove il record non ha indirizzi esterni."""
+    from core.viste import registry
+    vista = registry.per_modello(type(obj))
+    if vista is None or not utente.is_active:
         return False
-    richiesta = SimpleNamespace(user=utente, azienda=azienda_record or (consentite[0] if consentite else None))
-    return vista.get_queryset(richiesta).filter(pk=obj.pk).exists() and vista.has_view_permission(richiesta, obj)
+    richiesta = _richiesta(utente, obj, vista)
+    return richiesta is not None and vista.has_change_permission(richiesta, obj)
 
 
 def fissa(messaggio, fissato=True):

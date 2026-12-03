@@ -165,8 +165,8 @@ per l'azienda in cui lavori. Le ore si approvano in [Ore](url:timesheet:ore_list
 Quando le ore fatturabili dei ticket arrivano all'80% e poi al 100% del monte ore di un contratto, AdaBox manda
 un'email (una volta per soglia) ai responsabili dell'assistenza e dei progetti che in
 [Supporto dei progetti](url:assistenza:supporto_lista) usano quel contratto: scritto in «Contratto» o, con «Contratto»
-vuoto, perché è quello valido del cliente del progetto. Se non c'è nessuno a cui mandarlo, l'avviso aspetta e parte
-quando c'è. Il testo è il modello «Avviso interno sul monte ore», in [Modelli email](url:automazioni:modelli).
+vuoto o scaduto, perché è quello valido del cliente del progetto. Se non c'è nessuno a cui mandarlo, l'avviso aspetta
+e parte quando c'è. Il testo è il modello «Avviso interno sul monte ore», in [Modelli email](url:automazioni:modelli).
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 

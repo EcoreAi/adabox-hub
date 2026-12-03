@@ -1,3 +1,4 @@
+import datetime
 import re
 from pathlib import Path
 from urllib.parse import urlparse
@@ -7,6 +8,7 @@ from django.contrib.auth.models import User
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.utils import timezone
 
 from assistenza.models import DatiTicket, Supporto
 from portale.inviti import invita
@@ -85,10 +87,14 @@ def test_note_interne_mai_visibili_e_risposta(client, scena):
     assert client.get(f"/assistenza/portale/ticket/{ticket.pk}/file/{interno.pk}/").status_code == 404
     ticket.fase = FaseTicket.objects.get(chiusa=True)
     ticket.save()
+    Ticket.objects.filter(pk=ticket.pk).update(scadenza_sla=timezone.now() - datetime.timedelta(days=2),
+                                               sla_avvisato=True)
     client.post(f"/assistenza/portale/ticket/{ticket.pk}/", {
         "testo": "Ancora non va", "file": SimpleUploadedFile("schermata.png", b"\x89PNG", "image/png")})
     ticket.refresh_from_db()
     assert not ticket.fase.chiusa                                                     # si riapre
+    assert ticket.scadenza_sla == ticket.riaperto_il + datetime.timedelta(hours=24)   # SLA da adesso, non scaduto
+    assert not ticket.sla_avvisato
     risposta = chatter.messaggi_di(ticket).filter(autore=accesso.utente).get()
     allegato = risposta.allegati.get()
     assert risposta.corpo == "Ancora non va" and allegato.nome == "schermata.png"

@@ -2,12 +2,13 @@
 from django.apps import apps
 from django.urls import path
 
-from . import sviluppo, widget
+from . import scelta_progetto, sviluppo, widget
 
 urlpatterns = [
     path("widget/conferma/<str:token>/", widget.conferma_email, name="widget_conferma"),
     path("widget/<str:chiave>/", widget.segnala, name="widget"),
     path("ticket/<int:pk>/compito/", sviluppo.crea_compito_vista, name="crea_compito"),
+    path("ticket/<int:pk>/progetto/", scelta_progetto.scegli, name="ticket_progetto"),
 ]
 
 if apps.is_installed("portale"):                          # le pagine del portale clienti, con il modulo portale

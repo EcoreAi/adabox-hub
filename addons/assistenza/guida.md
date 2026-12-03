@@ -21,10 +21,11 @@ quando è risolto.
 
 Nella scheda di un ticket la sezione «Assistenza» mostra «Progetto», «Tipo» («Problema (bug)», «Richiesta di modifica»
 o «Domanda»), «Arrivato da» («Widget nell'applicazione», «Portale clienti», «Email» o «Inserito internamente»),
-«Prima risposta entro» e, se c'è, il «Compito di sviluppo» con la sua fase. Per i ticket del widget, «Dati tecnici
-dall'applicazione» mostra pagina, browser, schermo, versione, ultimi errori e indirizzo IP di chi ha scritto. Nella
-scheda di un progetto la sezione «Assistenza clienti» dice se l'assistenza è «attiva» o «sospesa», con team,
-responsabile e contratto, oppure propone «Attivala».
+«Prima risposta entro» e, se c'è, il «Compito di sviluppo» con la sua fase; a chi può modificare il ticket anche
+«Progetto del ticket», per sceglierlo. Per i ticket del widget, «Dati tecnici dall'applicazione» mostra pagina,
+browser, schermo, versione, ultimi errori e indirizzo IP di chi ha scritto. Nella scheda di un progetto la sezione
+«Assistenza clienti» dice se l'assistenza è «attiva» o «sospesa», con team, responsabile e contratto, oppure propone
+«Attivala».
 
 ### Che cosa vede il cliente nel portale
 
@@ -34,7 +35,8 @@ Il cliente entra nel portale con l'accesso che gli dai dalla sua scheda in Conta
 - **Richieste**: tutti i ticket della sua azienda e delle sue persone, da qualsiasi canale, con «Numero», «Oggetto»,
   «Aperta da», «Stato» e «Aperta il»; sopra, con le Commesse, le ore usate su quelle incluse di ogni contratto attivo
   con monte ore. Aprendo una richiesta legge la descrizione e i soli messaggi: mai le note interne né le modifiche.
-  Risponde con «Rispondi» e allega file; se la richiesta era chiusa si riapre e torna nella prima fase.
+  Risponde con «Rispondi» e allega file; se la richiesta era chiusa si riapre, torna nella prima fase e i tempi
+  ripartono da quel momento.
 - **Progetti**: tutti i progetti di cui è cliente, anche quelli senza assistenza, con le richieste aperte. Nella pagina
   di un progetto vede «Avanzamento», «Tappe», «Rilasci», le «Attività» segnate «Visibile al cliente» e «Le tue
   richieste su questo progetto».
@@ -58,15 +60,26 @@ progetto scelto; il cliente lo segue e riceve per email i vostri messaggi.
 
 Da qui in poi i ticket del progetto vanno al suo team e al responsabile, e i membri del team li seguono. Un ticket
 aperto per un cliente (o per una persona della sua azienda) che ha un solo progetto con l'assistenza attiva si collega
-da solo a quel progetto; se ne ha due o più, il ticket resta senza progetto. Nei ticket inseriti a mano il team e
-l'assegnatario già scelti non si toccano; quelli dal portale e dal widget vanno sempre al team e al responsabile del
-progetto.
-
-Il progetto di un ticket non si sceglie e non si cambia a mano, nemmeno cambiando il «Cliente» del ticket. Un ticket
-senza progetto non ha «Crea compito di sviluppo» e, con le Commesse, non può ricevere ore.
+da solo a quel progetto; se ne ha due o più, il ticket resta senza progetto e lo scegli tu (vedi sotto). Nei ticket
+inseriti a mano il team e l'assegnatario già scelti non si toccano; quelli dal portale e dal widget vanno sempre al
+team e al responsabile del progetto.
 
 Per sospendere l'assistenza togli la spunta ad «Attivo»: il progetto sparisce dalle scelte di «Nuova segnalazione» e il
 widget smette di funzionare.
+
+### Scegliere il progetto di un ticket {permesso: assistenza.change_datiticket}
+
+1. Apri il ticket e, nella sezione «Assistenza», scegli in «Progetto del ticket» uno dei progetti del cliente del
+   ticket (o dell'azienda di cui la persona fa parte). Ci sono solo i progetti che vedi nei Progetti.
+2. Premi «Salva il progetto». AdaBox conferma con «Ticket collegato al progetto …» e nel ticket resta la modifica.
+
+Serve anche poter modificare i ticket dell'Helpdesk. Se il progetto ha l'assistenza attiva, il ticket prende il team
+e il responsabile del supporto (se non li aveva già) e i tempi del suo contratto. Con il progetto compare «Crea
+compito di sviluppo» e, con le Commesse, il ticket riceve le ore. Per togliere il progetto scegli «— nessuno —»; senza
+«Cliente» nel ticket non c'è nulla da scegliere.
+
+Se cambi il «Cliente» del ticket, un progetto che non è del nuovo cliente si toglie da solo; se il ticket resta senza
+progetto e il nuovo cliente ne ha uno solo con l'assistenza attiva, si collega a quello, come quando nasce.
 
 ### Dare un contratto a un cliente {permesso: assistenza.add_contratto}
 
@@ -75,14 +88,15 @@ widget smette di funzionare.
 3. Scegli le date «Dal» e «Al» (vuota vuol dire senza scadenza) e lascia spuntato «Attivo».
 4. Se il contratto comprende delle ore, scrivile in «Monte ore incluso»; 0 vuol dire nessun monte ore. Premi «Salva».
 
-Il contratto di un ticket è quello scritto in «Contratto» nel supporto del suo progetto. Se lì è vuoto (o il contratto
-scritto non è più «Attivo») è il contratto valido del cliente del progetto; se il ticket non ha progetto, quello del
-cliente del ticket. Valido vuol dire attivo e con oggi tra «Dal» e «Al»; vale anche un contratto dell'azienda di cui
-la persona fa parte e, se sono più d'uno, conta quello con il «Dal» più recente. Senza contratto valgono le ore
-dell'Helpdesk ([guida dell'Helpdesk](guida:helpdesk#le-impostazioni)).
+Il contratto di un ticket è quello scritto in «Contratto» nel supporto del suo progetto, se è valido. Se lì è vuoto o
+il contratto scritto non è valido, è il contratto valido del cliente del progetto; se il ticket non ha progetto,
+quello del cliente del ticket. Valido vuol dire attivo e con oggi tra «Dal» e «Al»; vale anche un contratto
+dell'azienda di cui la persona fa parte e, se sono più d'uno, conta quello con il «Dal» più recente. Senza contratto
+valgono le ore dell'Helpdesk ([guida dell'Helpdesk](guida:helpdesk#le-impostazioni)).
 
-Un contratto scritto nel supporto del progetto vale finché è «Attivo», anche prima di «Dal» e dopo «Al»: quando scade,
-toglilo dal supporto o togli la spunta ad «Attivo», se no continua a dare i suoi tempi e a consumare il suo monte ore.
+Quando il contratto scritto nel supporto scade, smette di valere da solo: i ticket nuovi prendono i tempi del contratto
+valido del cliente (o le ore dell'Helpdesk) e, con le Commesse, le ore non si scalano più dal suo monte ore. Nella
+sezione «Assistenza clienti» del progetto compare il contratto che vale oggi.
 
 #### Il monte ore {app: commesse}
 
@@ -92,7 +106,8 @@ Come si registrano e come si contano lo spiega la
 
 ### Seguire i tempi di prima risposta e di risoluzione {permesso: assistenza.view_datiticket}
 
-Quando un ticket nasce, AdaBox calcola dalla politica del suo contratto due scadenze, contando dall'ora di apertura:
+Quando un ticket nasce, AdaBox calcola dalla politica del suo contratto due scadenze, contando dall'ora di apertura
+(per un ticket riaperto, dall'ora in cui si è riaperto):
 
 1. La **prima risposta**: la vedi in «Prima risposta entro», nella sezione «Assistenza» del ticket. Il primo
    «Messaggio» scritto nel ticket da un collega (non una «Nota interna», non il cliente) è la prima risposta: al
@@ -101,8 +116,10 @@ Quando un ticket nasce, AdaBox calcola dalla politica del suo contratto due scad
    cui l'assegnatario riceve gli avvisi.
 
 La scadenza della prima risposta non manda avvisi e non diventa rossa quando passa: guardala nella scheda del ticket.
-Se cambi la priorità, le due scadenze si ricalcolano, sempre dall'ora di apertura; se cambi il contratto o la politica,
-le scadenze dei ticket già aperti restano. Senza contratto la prima risposta non ha scadenza («—») e la «Scadenza
+Se cambi la priorità, le due scadenze si ricalcolano, sempre dall'ora di apertura (o dell'ultima riapertura). Quando
+il ticket si riapre, perché il cliente risponde a un ticket chiuso o perché lo rimetti in una fase aperta, si
+ricalcolano da quel momento e l'avviso sullo SLA può partire di nuovo. Se cambi il contratto o la politica, le
+scadenze dei ticket già aperti restano. Senza contratto la prima risposta non ha scadenza («—») e la «Scadenza
 SLA» è quella delle ore dell'Helpdesk.
 
 > **Esempio.** Politica «Standard», priorità «Urgente»: prima risposta in 1 ora lavorativa, risoluzione in 8. Un
@@ -125,8 +142,8 @@ SLA» è quella delle ore dell'Helpdesk.
    [la guida dei Progetti](guida:progetti#pubblicare-un-rilascio)), il ticket riceve un altro messaggio per il
    cliente: «La versione … di … è disponibile: contiene la correzione per «…».».
 
-Il messaggio del punto 3 dice al cliente che, se risponde, la richiesta si riapre: è vero se risponde dal portale, non
-se risponde all'email (vedi [Rispondere al cliente](guida:helpdesk#rispondere-al-cliente)). Il messaggio parte a nome
+Il messaggio del punto 3 dice al cliente che, se risponde, la richiesta si riapre: succede sia dal portale sia
+rispondendo all'email (vedi [Rispondere al cliente](guida:helpdesk#rispondere-al-cliente)). Il messaggio parte a nome
 di chi ha il ticket e, se nessuno aveva ancora risposto, vale come prima risposta.
 
 ### Mettere il widget nell'applicazione del cliente {permesso: assistenza.change_supporto}
@@ -191,9 +208,11 @@ monte ore di un contratto arriva all'80% e al 100% vedi
 
 Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per l'Assistenza clienti decide che cosa si fa.
 
-- **Sola lettura** e **Lavoro**: oggi fanno le stesse cose. Vedono Supporto dei progetti e Contratti, la sezione
-  «Assistenza» nei ticket e «Assistenza clienti» nei progetti, ma non creano né cambiano supporti, contratti e
-  politiche. I link «Attivala» e «Modifica» nella scheda del progetto compaiono anche a loro, ma la pagina non si apre.
+- **Sola lettura**: vede Supporto dei progetti e Contratti, la sezione «Assistenza» nei ticket e «Assistenza
+  clienti» nei progetti, ma non crea né cambia supporti, contratti e politiche. I link «Attivala» e «Modifica» nella
+  scheda del progetto compaiono anche a lui, ma la pagina non si apre.
+- **Lavoro**: come «Sola lettura», e in più sceglie il progetto dei ticket in «Progetto del ticket», se nell'Helpdesk
+  può modificare i ticket.
 - **Responsabile**: può fare tutto, anche le Politiche SLA.
 
 «Crea compito di sviluppo» non dipende da questo livello: serve poter creare compiti nei Progetti e modificare i

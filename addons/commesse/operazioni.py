@@ -96,8 +96,8 @@ def _avvisa_monte(contratto):
     soglia = max((s for s in SOGLIE_MONTE if stato["percentuale"] >= s), default=0)
     if soglia <= contratto.monte_avvisato:
         return
-    # i supporti che usano questo contratto: scritto, o vuoto quando vale quello del cliente (contratto_valido)
-    candidati = (Supporto.objects.filter(Q(contratto=contratto) | Q(contratto__isnull=True, progetto__cliente=contratto.cliente))
+    # i supporti che usano questo contratto: scritto, o vuoto (o con uno scaduto) quando vale quello del cliente
+    candidati = (Supporto.objects.filter(Q(contratto=contratto) | Q(progetto__cliente=contratto.cliente))
                  .select_related("responsabile", "progetto__responsabile", "progetto__cliente", "contratto"))
     supporti = [s for s in candidati if s.contratto_id == contratto.pk or s.contratto_valido() == contratto]
     indirizzi = {u.email for s in supporti for u in (s.responsabile, s.progetto.responsabile) if u and u.email}

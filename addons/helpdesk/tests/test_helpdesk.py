@@ -134,3 +134,114 @@ def test_post_install_numera_i_demo(dati):
     hooks.post_install(None)
     assert not Ticket.objects.filter(numero="").exists() and not Ticket.objects.filter(scadenza_sla=None).exists()
     assert Ticket.objects.get(oggetto="Aggiornamento completato?").chiuso_il is not None
+
+
+def _risposta_del_cliente(m, mid, testo="Il problema è tornato"):
+    e = EmailMessage()
+    e["From"], e["To"], e["Subject"] = "cliente@acme.it", "risposte@example.com", "Re"
+    e["Message-ID"], e["In-Reply-To"] = mid, m.message_id
+    e.set_content(testo)
+    return e.as_bytes()
+
+
+def test_risposta_per_email_a_un_ticket_chiuso_lo_riapre(operatore):
+    t = _ticket(email_cliente="cliente@acme.it", assegnatario=operatore)
+    m = chatter.scrivi(t, operatore, "Risolto, ci dica se va")
+    m.refresh_from_db()
+    t.fase = FaseTicket.objects.get(chiusa=True)
+    t.save()
+    Ticket.objects.filter(pk=t.pk).update(scadenza_sla=timezone.now() - datetime.timedelta(days=3), sla_avvisato=True)
+
+    riga = entrata.ricevi(_risposta_del_cliente(m, "<r1@acme>"))
+    t.refresh_from_db()
+    assert riga.stato == "abbinata" and riga.messaggio.autore_email == "cliente@acme.it"
+    assert t.fase == FaseTicket.objects.get(nome="Nuovo") and t.chiuso_il is None and t.riaperto_il is not None
+    adesso = timezone.now()
+    assert abs(t.scadenza_sla - (adesso + datetime.timedelta(hours=24))) < datetime.timedelta(minutes=1)
+    assert not t.sla_avvisato                                       # l'avviso SLA potrà ripartire
+    voce = chatter.messaggi_di(t).filter(tipo="sistema").first()
+    assert voce.corpo.startswith("Il cliente ha risposto a un ticket chiuso: riaperto in «Nuovo».")
+
+    t.priorita = "alta"                                             # da qui la priorità conta dalla riapertura
+    t.save()
+    assert abs(t.scadenza_sla - (t.riaperto_il + datetime.timedelta(hours=8))) < datetime.timedelta(seconds=5)
+
+
+def test_la_risposta_di_un_collega_non_riapre(operatore):
+    t = _ticket(email_cliente="cliente@acme.it")
+    m = chatter.scrivi(t, operatore, "Chiudo")
+    t.fase = FaseTicket.objects.get(chiusa=True)
+    t.save()
+    m.refresh_from_db()
+    e = EmailMessage()
+    e["From"], e["To"], e["Subject"] = operatore.email, "risposte@example.com", "Re"
+    e["Message-ID"], e["In-Reply-To"] = "<o1@example.com>", m.message_id
+    e.set_content("Visto")
+    assert entrata.ricevi(e.as_bytes()).stato == "abbinata"
+    t.refresh_from_db()
+    assert t.fase.chiusa and t.riaperto_il is None
+
+
+def test_riaperto_a_mano_lo_sla_riparte(dati):
+    t = _ticket(priorita="urgente")
+    t.fase = FaseTicket.objects.get(chiusa=True)
+    t.save()
+    Ticket.objects.filter(pk=t.pk).update(scadenza_sla=timezone.now() - datetime.timedelta(days=1), sla_avvisato=True)
+    t.refresh_from_db()
+    t.fase = FaseTicket.objects.get(nome="In lavorazione")
+    t.save()
+    t.refresh_from_db()
+    assert abs(t.scadenza_sla - (timezone.now() + datetime.timedelta(hours=4))) < datetime.timedelta(minutes=1)
+    assert not t.sla_avvisato and t.riaperto_il is not None
+
+
+def _email_nuova(a, mid, da="info@rossi.it"):
+    e = EmailMessage()
+    e["From"], e["To"], e["Subject"], e["Message-ID"] = da, a, f"Richiesta {mid}", mid
+    e.set_content("Non funziona")
+    return e.as_bytes()
+
+
+def _persona_di(nome, azienda):
+    u = User.objects.create_user(nome, f"{nome}@example.com", "x")
+    u.profilo.aziende.set([azienda])
+    return u
+
+
+def test_email_all_azienda_del_suo_indirizzo(dati):
+    alfa = Azienda.objects.get(pk=1)
+    beta = Azienda.objects.create(nome="Beta", partita_iva="02")
+    parametri.scrivi("helpdesk.indirizzo_helpdesk", "help@alfa.it", azienda=alfa)
+    parametri.scrivi("helpdesk.indirizzo_helpdesk", "help@beta.it", azienda=beta)
+    Team.objects.get(pk=1).membri.add(_persona_di("aldo", alfa))          # il primo team: solo persone di Alfa
+    team_beta = Team.objects.create(nome="Assistenza Beta")
+    team_beta.membri.add(_persona_di("bea", beta))
+    Contatto.objects.create(azienda=alfa, nome="Rossi (Alfa)", email="info@rossi.it")
+    rossi_beta = Contatto.objects.create(azienda=beta, nome="Rossi (Beta)", email="info@rossi.it")
+
+    entrata.ricevi(_email_nuova("help@beta.it", "<b1@rossi>"))
+    t = Ticket.objects.get(oggetto="Richiesta <b1@rossi>")
+    assert t.azienda == beta and t.contatto == rossi_beta and t.team == team_beta
+
+    entrata.ricevi(_email_nuova("Help <help@beta.it>", "<b2@ignoto>", da="nuovo@ignoto.it"))
+    t = Ticket.objects.get(oggetto="Richiesta <b2@ignoto>")
+    assert t.azienda == beta and t.contatto is None and t.team == team_beta     # mai nella prima azienda attiva
+
+    entrata.ricevi(_email_nuova("help@alfa.it", "<a1@rossi>"))
+    t = Ticket.objects.get(oggetto="Richiesta <a1@rossi>")
+    assert t.azienda == alfa and t.contatto.nome == "Rossi (Alfa)" and t.team_id == 1
+
+
+def test_indirizzo_salvato_prima_vale_per_tutte_le_aziende(dati):
+    alfa = Azienda.objects.get(pk=1)
+    beta = Azienda.objects.create(nome="Beta", partita_iva="02")
+    parametri.scrivi("helpdesk.indirizzo_helpdesk", "assistenza@example.com")   # quello comune, di prima
+    bianchi = Contatto.objects.create(azienda=beta, nome="Bianchi", email="it@bianchi.it")
+    entrata.ricevi(_email_nuova("assistenza@example.com", "<c1@bianchi>", da="it@bianchi.it"))
+    t = Ticket.objects.get(oggetto="Richiesta <c1@bianchi>")
+    assert t.azienda == beta and t.contatto == bianchi                         # l'azienda dove è un contatto
+    entrata.ricevi(_email_nuova("assistenza@example.com", "<c2@ignoto>", da="nuovo@ignoto.it"))
+    assert Ticket.objects.get(oggetto="Richiesta <c2@ignoto>").azienda == alfa
+    parametri.scrivi("helpdesk.indirizzo_helpdesk", "", azienda=alfa)             # Alfa lo spegne: resta a Beta
+    entrata.ricevi(_email_nuova("assistenza@example.com", "<c3@ignoto>", da="nuovo@ignoto.it"))
+    assert Ticket.objects.get(oggetto="Richiesta <c3@ignoto>").azienda == beta

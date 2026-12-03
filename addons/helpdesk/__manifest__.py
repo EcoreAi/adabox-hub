@@ -1,7 +1,7 @@
 {
     "name": "Helpdesk",
     "summary": "Richieste di assistenza dei clienti, anche per email, con tempi di risposta (SLA)",
-    "version": "1.1.3",
+    "version": "1.2.0",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Servizi",
     "depends": ["contatti"],
@@ -34,7 +34,9 @@
         {"chiave": "chiedi_valutazione", "label": "Chiedi una valutazione alla chiusura", "tipo": "booleano", "default": True,
          "per_azienda": True, "help": "Il cliente riceve un'email con il link per dare un voto da 1 a 5"},
         {"chiave": "indirizzo_helpdesk", "label": "Indirizzo email dell'helpdesk", "tipo": "testo", "default": "",
-         "help": "Le email nuove a questo indirizzo (che arrivano nella casella delle risposte) aprono un ticket"},
+         "per_azienda": True,
+         "help": "Le email nuove a questo indirizzo (che arrivano nella casella delle risposte) aprono un ticket in "
+                 "questa azienda; con più aziende, un indirizzo diverso per ognuna"},
         {"chiave": "ore_urgente", "label": "SLA urgente (ore)", "tipo": "intero", "default": 4, "per_azienda": True},
         {"chiave": "ore_alta", "label": "SLA alta (ore)", "tipo": "intero", "default": 8, "per_azienda": True},
         {"chiave": "ore_media", "label": "SLA media (ore)", "tipo": "intero", "default": 24, "per_azienda": True},
