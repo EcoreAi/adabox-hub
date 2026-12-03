@@ -11,6 +11,8 @@ class QualitaConfig(AppConfig):
 
         from . import segnali  # noqa: F401  (casi del progetto aggiunti ai collaudi nuovi)
         hooks.sezione_dettaglio("qualita.Collaudo", "qualita/_collaudo.html", order=5)
+        hooks.sezione_dettaglio("qualita.CasoTest", "qualita/_caso_non_si_elimina.html", order=1,
+                                permission="qualita.delete_casotest")
         hooks.sezione_dettaglio("progetti.Rilascio", "qualita/_rilascio.html", order=20,
                                 permission="qualita.view_collaudo")
         hooks.sezione_dettaglio("progetti.Compito", "qualita/_difetto.html", order=20,

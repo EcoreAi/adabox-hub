@@ -1,7 +1,9 @@
 from pathlib import Path
 
 import pytest
+from django.apps import apps
 from django.contrib.auth.models import Group, User
+from django.core.exceptions import PermissionDenied
 from django.core.management import call_command
 
 import progetti
@@ -9,6 +11,7 @@ import qualita
 from core.models import Azienda
 from core.registry import manifest
 from core.registry.groups import crea_gruppi
+from core.viste import registry
 from progetti.models import Compito, FaseCompito, Progetto, Rilascio
 from qualita.models import Ambiente, CasoTest, Collaudo, Esecuzione
 
@@ -95,3 +98,67 @@ def test_viste(client, scena):
                 "/qualita/collaudi/nuovo/"):
         assert client.get(url).status_code == 200, url
     assert Esecuzione.objects.count() == 0
+
+
+def _collaudo_con_esiti(scena, concluso=False):
+    c = Collaudo.objects.create(azienda=scena["azienda"], progetto=scena["progetto"], nome="Collaudo 2.4.0")
+    c.esecuzioni.filter(caso=scena["login"]).update(esito=Esecuzione.SUPERATO)
+    c.esecuzioni.filter(caso=scena["stampa"]).update(esito=Esecuzione.SUPERATO)
+    if concluso:
+        Collaudo.objects.filter(pk=c.pk).update(stato=Collaudo.CONCLUSO)
+        c.refresh_from_db()
+    return c
+
+
+def test_caso_usato_in_un_collaudo_non_si_elimina(client, scena):
+    """Eliminare un caso portava via i suoi esiti da tutti i collaudi, anche conclusi: ora si toglie «attivo»."""
+    from django.db.models import RestrictedError
+
+    from core.models import TokenApi
+    c = _collaudo_con_esiti(scena, concluso=True)
+    assert c.esito() == "superato"
+    root = User.objects.create_superuser("root", "r@example.com", "x")
+    client.force_login(root)
+    login = scena["login"]
+    html = client.get(f"/qualita/casi/{login.pk}/").content.decode()
+    assert "Questo caso non si elimina: è in 1 collaudo" in html and "togli la spunta ad «Attivo»" in html
+    assert f"/qualita/casi/{login.pk}/elimina/" not in html
+    assert client.get(f"/qualita/casi/{login.pk}/elimina/").status_code == 403
+    assert client.post(f"/qualita/casi/{login.pk}/elimina/").status_code == 403
+    _, token = TokenApi.genera(root, "t")
+    assert client.delete(f"/api/v1/qualita/casi/{login.pk}/", HTTP_AUTHORIZATION=f"Bearer {token}").status_code == 403
+    with pytest.raises(RestrictedError):                       # anche fuori dalle pagine: il database lo impedisce
+        login.delete()
+    assert CasoTest.objects.filter(pk=login.pk).exists() and c.esito() == "superato" and c.riepilogo()["totale"] == 2
+    vecchio = CasoTest.objects.get(titolo="Vecchio")           # in nessun collaudo: si elimina
+    assert "Questo caso non si elimina" not in client.get(f"/qualita/casi/{vecchio.pk}/").content.decode()
+    assert client.post(f"/qualita/casi/{vecchio.pk}/elimina/").status_code == 302
+    assert not CasoTest.objects.filter(pk=vecchio.pk).exists()
+
+
+@pytest.mark.skipif(not apps.is_installed("ai"), reason="serve l'Assistente AI")
+def test_ada_non_elimina_un_caso_usato(scena):
+    from ai import strumenti
+    from ai.strumenti import scritture
+    _collaudo_con_esiti(scena)
+    contesto = strumenti.Contesto(utente=User.objects.create_superuser("root", "r@example.com", "x"),
+                                  azienda=scena["azienda"])
+    with pytest.raises(PermissionDenied):
+        scritture.anteprima_elimina(contesto, "qualita.casi", scena["login"].pk)
+    with pytest.raises(PermissionDenied):
+        scritture.elimina_record(contesto, "qualita.casi", scena["login"].pk)
+    assert CasoTest.objects.filter(pk=scena["login"].pk).exists()
+    assert "si toglie «attivo»" in registry.per_modello(CasoTest).ai_descrizione
+
+
+def test_eliminare_progetto_o_collaudo_porta_via_le_esecuzioni(client, scena):
+    c = _collaudo_con_esiti(scena, concluso=True)
+    root = User.objects.create_superuser("root", "r@example.com", "x")
+    client.force_login(root)
+    assert client.post(f"/qualita/collaudi/{c.pk}/elimina/").status_code == 302
+    assert not Esecuzione.objects.exists() and CasoTest.objects.filter(pk=scena["login"].pk).exists()
+    _collaudo_con_esiti(scena)
+    assert client.post(f"/progetti/progetti/{scena['progetto'].pk}/elimina/").status_code == 302
+    assert not Progetto.objects.filter(pk=scena["progetto"].pk).exists()
+    assert not (Collaudo.objects.exists() or CasoTest.objects.exists() or Esecuzione.objects.exists())
+

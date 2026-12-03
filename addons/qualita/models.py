@@ -55,6 +55,10 @@ class CasoTest(AziendaMixin):
     def elenco_passi(self):
         return [p.strip() for p in self.passi.splitlines() if p.strip()]
 
+    def collaudi_usati(self):
+        """Quanti collaudi hanno questo caso: se almeno uno, il caso non si elimina (si toglie «attivo»)."""
+        return self.esecuzioni.count()
+
 
 class Collaudo(AziendaMixin):
     APERTO, CONCLUSO = "aperto", "concluso"
@@ -121,7 +125,9 @@ class Esecuzione(models.Model):
              (SALTATO, "Saltato")]
     collaudo = models.ForeignKey(Collaudo, on_delete=models.CASCADE, related_name="esecuzioni",
                                  verbose_name="collaudo")
-    caso = models.ForeignKey(CasoTest, on_delete=models.CASCADE, related_name="esecuzioni", verbose_name="caso")
+    # RESTRICT: un caso usato in un collaudo non si elimina (se ne andrebbero i suoi esiti, anche dai collaudi
+    # conclusi); eliminando il progetto o il collaudo le esecuzioni se ne vanno invece con loro
+    caso = models.ForeignKey(CasoTest, on_delete=models.RESTRICT, related_name="esecuzioni", verbose_name="caso")
     esito = models.CharField("esito", max_length=8, choices=ESITI, default=DA_FARE)
     note = models.TextField("note", blank=True)
     eseguito_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
