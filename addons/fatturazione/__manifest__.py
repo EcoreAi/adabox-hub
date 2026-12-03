@@ -1,11 +1,11 @@
 {
     "name": "Fatturazione",
     "summary": "Fatture e note di credito, scadenze e incassi, fattura elettronica XML e registro IVA",
-    "version": "1.7.4",
+    "version": "1.7.5",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Contabilità",
     "depends": ["vendite", "fiscale"],
-    "min_core": "1.22",
+    "min_core": "1.26",
     "riepilogo": "fatturazione.riepilogo.voci",
     "application": True,
     "icon": "fatturazione/icon.svg",
