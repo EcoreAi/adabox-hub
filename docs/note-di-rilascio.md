@@ -32,6 +32,34 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     sceglie dal link dell'invito, che parte per il nuovo indirizzo).
   - **Posta che non risponde**: l'invito non crea niente e AdaBox risponde «L'invito non è partito: il server di posta
     non risponde.» (prima l'utente e l'accesso restavano e la pagina dava errore).
+
+- **Riparazioni: garanzia, ricambi dal magazzino e fattura** — Riparazioni 1.1.0 (migrazione
+  `riparazioni.0002_lotti_ricambi`), Magazzino 1.16.2. `modulo aggiorna --tutti` (applica la migrazione), poi
+  ricaricare gunicorn (cambiano viste e template). **Dopo l'aggiornamento** i ricambi delle riparazioni già «Pronta» o
+  «Riconsegnata» non si cambiano più. Se in una riparazione «Pronta» avete aggiunto, cambiato o tolto ricambi dopo
+  «Pronta» (prima si poteva, ma il magazzino non li seguiva), premete «Riporta in lavorazione» e poi di nuovo
+  «Pronta»: rientra ciò che era uscito ed escono i ricambi scritti nella riparazione.
+  - **In garanzia**: vale come lo lascia chi crea la riparazione, nel form come da Ada, dall'API o con
+    un'importazione; la consegna non lo cambia più dopo il salvataggio. Aprendo la riparazione da «Apri una
+    riparazione» in «Verifica garanzia» il form lo propone già, dalla consegna. Se la consegna dice altro, dopo il
+    salvataggio compare un avviso. «Da recuperare dal fornitore» si segna solo se la riparazione è «In garanzia».
+  - **Ricambi seguiti per numero di serie o a lotti**: nella tabella «Ricambi» c'è la colonna «Lotti o seriali», dove
+    si scrive quali escono (per esempio SN001, oppure L24A:2); «Pronta» li usa. Gli errori dei pulsanti, come «… si
+    segue per numero di serie: scrivi sulla riga quali escono.», compaiono in rosso e non più come conferma.
+  - **«Pronta» scarica come una spedizione**: rispetta «Consenti giacenze negative» («Merce insufficiente: …»), fa
+    uscire un kit come i suoi componenti e non prende la merce in quarantena. Se si ferma, non esce nulla.
+  - **Ricambi dopo «Pronta»**: si leggono soltanto, anche da Ada e dalle importazioni; in «Modifica» la tabella non
+    c'è più. Il pulsante nuovo «Riporta in lavorazione» riporta la riparazione «In lavorazione» e fa rientrare in
+    magazzino i ricambi scaricati, con la causale «Rientro dei ricambi di RIP/…»; al nuovo «Pronta» escono di nuovo.
+    Non c'è se la riparazione ha una fattura non annullata. Lo vede, come «Pronta», chi nel Magazzino muove la merce.
+  - **Fattura**: «Crea la fattura» torna se la fattura è annullata o se la bozza è stata eliminata; il link «Fattura
+    della riparazione» non porta più a una pagina che non c'è e, per una fattura annullata, dice «(annullata)».
+  - **IVA della manodopera**: la riga «Manodopera riparazione …» prende l'aliquota del cliente come i ricambi: senza
+    IVA con una dichiarazione d'intento valida, quella che la posizione fiscale dà ai servizi (per esempio a
+    un'impresa di un altro paese UE).
+  - **Magazzino**: niente di nuovo da vedere. Lo scarico della spedizione e lo storno dei movimenti sono funzioni
+    comuni, che ora usano anche le Riparazioni.
+
 - **Qualità e Portale clienti, difetti gravi** — Qualità 1.1.0 (migrazione `qualita.0002_esecuzione_caso_protetto`),
   Portale clienti 1.3.0 (gruppo nuovo «Portale / Utente»), Privacy 1.0.1. `modulo aggiorna --tutti`: applica la
   migrazione, crea il gruppo e riallinea chi ha un ruolo; poi ricaricare gunicorn (cambiano template). **Dopo
