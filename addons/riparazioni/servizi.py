@@ -22,48 +22,59 @@ def _piu_mesi(data, mesi):
     return data.replace(year=anno, month=mese, day=min(data.day, calendar.monthrange(anno, mese)[1]))
 
 
-def garanzia(azienda, prodotto=None, seriale="", cliente=None):
-    """{consegnato_il, fino_al, attiva, fornitore_fino_al, consegna} dalla consegna del seriale (o, senza seriale,
-    dall'ultima consegna del prodotto al cliente). None se non si trova la consegna o il prodotto non ha garanzia."""
+def garanzia(azienda, prodotto=None, seriale="", cliente=None, al=None):
+    """{consegnato_il, fino_al, attiva, fornitore_fino_al, consegna, prodotto, condizioni} dalla consegna del seriale
+    (del prodotto scelto, se c'è) o, senza seriale o con un seriale che il magazzino non conosce, dall'ultima consegna
+    del prodotto al cliente. «attiva» è rispetto alla data `al` (di solito «Ricevuta il»; senza, oggi). None se non si
+    trova la consegna o il prodotto consegnato non ha garanzia."""
     from magazzino.models import Consegna, Lotto, Movimento
     ct = ContentType.objects.get_for_model(Consegna)
     movimenti = Movimento.objects.filter(azienda=azienda, content_type=ct, quantita__lt=0)
-    if seriale:
-        lotto = Lotto.objects.filter(azienda=azienda, codice=seriale).select_related("prodotto").first()
-        if lotto is None:
-            return None
-        prodotto = prodotto or lotto.prodotto
-        movimenti = movimenti.filter(lotto=lotto)
-    elif prodotto is not None:
+    lotti = Lotto.objects.filter(azienda=azienda, codice=seriale) if seriale else Lotto.objects.none()
+    if prodotto is not None:
+        lotti = lotti.filter(prodotto=prodotto)       # lo stesso codice può essere il seriale di due prodotti
+    if lotti.exists():
+        movimenti = movimenti.filter(lotto__in=lotti)
+    elif prodotto is not None and (not seriale or cliente is not None):
         movimenti = movimenti.filter(prodotto=prodotto)
+        if cliente is not None:
+            movimenti = movimenti.filter(object_id__in=Consegna.objects.filter(cliente=cliente).values_list("pk", flat=True))
     else:
         return None
-    if cliente is not None and not seriale:
-        movimenti = movimenti.filter(object_id__in=Consegna.objects.filter(cliente=cliente).values_list("pk", flat=True))
-    m = movimenti.order_by("-data").first()
-    termini = GaranziaProdotto.objects.filter(prodotto=prodotto).first() if prodotto else None
-    if m is None or termini is None:
+    m = movimenti.select_related("prodotto").order_by("-data", "-pk").first()
+    if m is None:
+        return None
+    prodotto = m.prodotto                             # i termini sono quelli del prodotto consegnato davvero
+    termini = GaranziaProdotto.objects.filter(prodotto=prodotto).first()
+    if termini is None:
         return None
     consegna = Consegna.objects.filter(pk=m.object_id).first()
     data = consegna.data if consegna else timezone.localtime(m.data).date()
     fino = _piu_mesi(data, termini.mesi)
-    return {"consegnato_il": data, "fino_al": fino, "attiva": timezone.localdate() <= fino, "consegna": consegna, "prodotto": prodotto,
-            "fornitore_fino_al": _piu_mesi(data, termini.mesi_fornitore) if termini.mesi_fornitore else None, "condizioni": termini.condizioni}
+    fornitore = _piu_mesi(data, termini.mesi_fornitore) if termini.mesi_fornitore else None
+    return {"consegnato_il": data, "fino_al": fino, "attiva": (al or timezone.localdate()) <= fino, "consegna": consegna,
+            "prodotto": prodotto, "fornitore_fino_al": fornitore, "condizioni": termini.condizioni}
+
+
+def aggiorna_garanzia(riparazione):
+    """«Garanzia fino al» dalla consegna e, se la riparazione è in garanzia, il recupero dal fornitore, alla data
+    «Ricevuta il»: alla creazione e quando cambiano cliente, prodotto, numero di serie, «Ricevuta il» o «In garanzia».
+    «In garanzia» resta com'è: la consegna lo propone soltanto, nel form. Restituisce la garanzia trovata (vedi
+    garanzia) o None."""
+    r = riparazione
+    g = garanzia(r.azienda, r.prodotto, r.seriale, r.cliente, al=r.ricevuta_il)
+    r.garanzia_fino_al = g["fino_al"] if g else None
+    r.recupero_fornitore = bool(g and r.in_garanzia and g["fornitore_fino_al"] and r.ricevuta_il <= g["fornitore_fino_al"])
+    r.save(update_fields=["garanzia_fino_al", "recupero_fornitore"])
+    return g
 
 
 def accetta(riparazione):
-    """All'ingresso: numero, «Garanzia fino al» dalla consegna e, se la riparazione è in garanzia, il recupero dal
-    fornitore. «In garanzia» resta com'è: la consegna lo propone soltanto, nel form. Restituisce la garanzia trovata
-    (vedi garanzia) o None."""
+    """All'ingresso: il numero e la garanzia dalla consegna (vedi aggiorna_garanzia)."""
     if not riparazione.numero:
         riparazione.numero = sequenze.prossimo("riparazioni.riparazione", riparazione.azienda)
-    g = garanzia(riparazione.azienda, riparazione.prodotto, riparazione.seriale, riparazione.cliente)
-    if g:
-        riparazione.garanzia_fino_al = g["fino_al"]
-        riparazione.recupero_fornitore = bool(riparazione.in_garanzia and g["fornitore_fino_al"]
-                                              and timezone.localdate() <= g["fornitore_fino_al"])
-    riparazione.save(update_fields=["numero", "garanzia_fino_al", "recupero_fornitore"])
-    return g
+        riparazione.save(update_fields=["numero"])
+    return aggiorna_garanzia(riparazione)
 
 
 def _passa(r, da, a, utente, testo):

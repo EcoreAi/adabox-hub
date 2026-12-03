@@ -311,3 +311,72 @@ def test_la_manodopera_prende_l_aliquota_del_cliente(s):
     altra = _in_lavorazione(s)
     servizi.pronta(altra)
     assert servizi.fattura(altra).righe.get().aliquota.natura == "N3.5"
+
+
+# ---------- minori: garanzia alla data di ricevuta, ricalcolata quando cambiano i dati ----------
+
+def _consegnato_il(s, giorni_fa):
+    Consegna.objects.filter(pk=s["consegna"].pk).update(data=datetime.date.today() - datetime.timedelta(days=giorni_fa))
+
+
+def test_garanzia_alla_data_di_ricevuta_non_a_oggi(s):
+    """Una riparazione registrata in ritardo: la garanzia si valuta al giorno in cui il bene è arrivato («Ricevuta il»),
+    non a oggi. Prima, con la garanzia scaduta nel frattempo, risultava fuori garanzia e senza recupero dal fornitore."""
+    GaranziaProdotto.objects.filter(prodotto=s["monitor"]).update(mesi=24, mesi_fornitore=24)
+    _consegnato_il(s, 800)                                                   # 24 mesi sono scaduti da circa 70 giorni
+    ricevuta = datetime.date.today() - datetime.timedelta(days=100)          # ancora coperta il giorno dell'arrivo
+    assert servizi.garanzia(s["azienda"], seriale="SN001")["attiva"] is False
+    assert servizi.garanzia(s["azienda"], seriale="SN001", al=ricevuta)["attiva"] is True
+    r = Riparazione.objects.create(azienda=s["azienda"], cliente=s["cliente"], prodotto=s["monitor"], seriale="SN001",
+                                   difetto="Non si accende", magazzino=s["magazzino"], ricevuta_il=ricevuta, in_garanzia=True)
+    servizi.accetta(r)
+    r.refresh_from_db()
+    assert r.garanzia_fino_al is not None and r.recupero_fornitore
+
+
+def test_garanzia_ricalcolata_quando_cambiano_prodotto_e_numero_di_serie(client, s):
+    """Correggendo prodotto e numero di serie, «Garanzia fino al» e il recupero dal fornitore seguono la consegna nuova
+    (prima restavano quelli calcolati alla creazione) e, se la consegna dice altro, compare l'avviso. «In garanzia»
+    resta come lo lascia chi modifica."""
+    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    client.post("/riparazioni/riparazioni/nuovo/", _form_nuova(s, prodotto="", seriale="", descrizione_bene="Monitor"))
+    r = Riparazione.objects.get()
+    assert r.garanzia_fino_al is None and not r.in_garanzia
+    dati = _dati_modifica(r, prodotto=s["monitor"].pk, seriale="SN001", **{
+        "righe0-TOTAL_FORMS": "0", "righe0-INITIAL_FORMS": "0", "righe0-MIN_NUM_FORMS": "0", "righe0-MAX_NUM_FORMS": "1000"})
+    risposta = client.post(f"/riparazioni/riparazioni/{r.pk}/modifica/", dati)
+    assert risposta.status_code == 302
+    r.refresh_from_db()
+    assert r.garanzia_fino_al == s["consegna"].data.replace(year=s["consegna"].data.year + 2) and not r.in_garanzia
+    assert any("«In garanzia» non è spuntato" in str(m) for m in get_messages(risposta.wsgi_request))
+    dati["in_garanzia"] = "on"                                               # solo «In garanzia»: il recupero lo segue
+    client.post(f"/riparazioni/riparazioni/{r.pk}/modifica/", dati)
+    r.refresh_from_db()
+    assert r.in_garanzia and r.recupero_fornitore
+
+
+# ---------- minori: il seriale del prodotto scelto, e senza seriale noto le consegne del prodotto al cliente ----------
+
+def test_seriale_uguale_su_due_prodotti_e_seriale_sconosciuto(s):
+    """Lo stesso codice è il seriale di due prodotti: conta quello del prodotto scelto, con i suoi termini (prima il
+    lotto si prendeva a caso tra i due). Un seriale che il magazzino non conosce ripiega sull'ultima consegna del
+    prodotto al cliente (prima: nessuna garanzia)."""
+    from contatti.models import Contatto
+    tablet = Prodotto.objects.create(azienda=s["azienda"], nome="Alfa tablet", prezzo_vendita=Decimal("300"))
+    Tracciamento.objects.create(prodotto=tablet, tipo=Tracciamento.SERIALE)
+    GaranziaProdotto.objects.create(azienda=s["azienda"], prodotto=tablet, mesi=6)
+    _ricevi(s, tablet, 1, "SN001")
+    bianchi = Contatto.objects.create(azienda=s["azienda"], nome="Bianchi Snc", cliente=True)
+    c = Consegna.objects.create(azienda=s["azienda"], magazzino=s["magazzino"], cliente=bianchi)
+    RigaConsegna.objects.create(consegna=c, prodotto=tablet, quantita=1, lotti="SN001")
+    operazioni.spedisci(c)
+    del_monitor = servizi.garanzia(s["azienda"], s["monitor"], "SN001", s["cliente"])
+    del_tablet = servizi.garanzia(s["azienda"], tablet, "SN001", bianchi)
+    assert del_monitor["prodotto"] == s["monitor"] and del_monitor["consegna"] == s["consegna"]
+    assert del_monitor["fino_al"] == s["consegna"].data.replace(year=s["consegna"].data.year + 2)
+    assert del_tablet["prodotto"] == tablet and del_tablet["consegna"] == c
+    assert servizi.garanzia(s["azienda"], seriale="SN001")["consegna"] == c       # senza prodotto: la consegna più recente
+    ripiego = servizi.garanzia(s["azienda"], s["monitor"], "NON-REGISTRATO", s["cliente"])
+    assert ripiego is not None and ripiego["consegna"] == s["consegna"]
+    assert servizi.garanzia(s["azienda"], s["monitor"], "NON-REGISTRATO", bianchi) is None     # non l'ha avuto lui
+    assert servizi.garanzia(s["azienda"], seriale="NON-REGISTRATO") is None

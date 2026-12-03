@@ -1,3 +1,5 @@
+import datetime
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
@@ -19,6 +21,18 @@ def _fai(vista, funzione, request, obj, ok):
     return ok
 
 
+GARANZIA_DA = {"cliente", "prodotto", "seriale", "ricevuta_il"}      # i campi da cui dipende la garanzia della consegna
+
+
+def _data(valore):
+    if isinstance(valore, datetime.date):
+        return valore
+    try:
+        return datetime.date.fromisoformat(str(valore or ""))
+    except ValueError:
+        return None
+
+
 def _garanzia_proposta(azienda, iniziali):
     """La garanzia dalla consegna per i valori iniziali del form di una riparazione nuova (es. da «Apri una
     riparazione» in Verifica garanzia), o None."""
@@ -31,7 +45,19 @@ def _garanzia_proposta(azienda, iniziali):
     prodotto, seriale = scelto(Prodotto, "prodotto"), str(iniziali.get("seriale") or "").strip()
     if azienda is None or not (prodotto or seriale):
         return None
-    return servizi.garanzia(azienda, prodotto, seriale, scelto(Contatto, "cliente"))
+    return servizi.garanzia(azienda, prodotto, seriale, scelto(Contatto, "cliente"), al=_data(iniziali.get("ricevuta_il")))
+
+
+def _avvisa_garanzia(request, obj, g):
+    """Quando la consegna dice altro rispetto a «In garanzia»: un avviso, la spunta resta com'è."""
+    if g and g["attiva"] and not obj.in_garanzia:
+        messages.warning(request, f"Dalla consegna del {g['consegnato_il']:%d/%m/%Y} la garanzia vale fino al "
+                                  f"{g['fino_al']:%d/%m/%Y}, ma «In garanzia» non è spuntato. Se il guasto è coperto, "
+                                  "spuntalo con «Modifica».", fail_silently=True)
+    elif g and not g["attiva"] and obj.in_garanzia:
+        messages.warning(request, f"Dalla consegna del {g['consegnato_il']:%d/%m/%Y} la garanzia è scaduta il "
+                                  f"{g['fino_al']:%d/%m/%Y}, ma «In garanzia» è spuntato: la riparazione non si "
+                                  "fattura. Se non è voluto, toglilo con «Modifica».", fail_silently=True)
 
 
 @register
@@ -81,18 +107,16 @@ class RiparazioneView(ModelView):
         return coppie
 
     def save_model(self, request, obj, form, change):
-        nuova = not change
+        """Alla creazione il numero e la garanzia dalla consegna; dopo, la garanzia si ricalcola quando cambiano i campi da
+        cui dipende."""
         super().save_model(request, obj, form, change)
-        if nuova:
-            g = servizi.accetta(obj)
-            if g and g["attiva"] and not obj.in_garanzia:
-                messages.warning(request, f"Dalla consegna del {g['consegnato_il']:%d/%m/%Y} la garanzia vale fino al "
-                                          f"{g['fino_al']:%d/%m/%Y}, ma «In garanzia» non è spuntato. Se il guasto è coperto, "
-                                          "spuntalo con «Modifica».", fail_silently=True)
-            elif g and not g["attiva"] and obj.in_garanzia:
-                messages.warning(request, f"Dalla consegna del {g['consegnato_il']:%d/%m/%Y} la garanzia è scaduta il "
-                                          f"{g['fino_al']:%d/%m/%Y}, ma «In garanzia» è spuntato: la riparazione non si "
-                                          "fattura. Se non è voluto, toglilo con «Modifica».", fail_silently=True)
+        cambiati = set(form.changed_data)
+        if not change:
+            _avvisa_garanzia(request, obj, servizi.accetta(obj))
+        elif cambiati & (GARANZIA_DA | {"in_garanzia"}):
+            g = servizi.aggiorna_garanzia(obj)
+            if cambiati & GARANZIA_DA:          # chi cambia solo «In garanzia» ha già deciso: nessun avviso
+                _avvisa_garanzia(request, obj, g)
 
     def kanban_queryset(self, qs):
         return qs.select_related("cliente", "prodotto")
