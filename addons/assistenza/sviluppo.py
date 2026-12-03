@@ -10,13 +10,27 @@ from django.shortcuts import get_object_or_404, redirect
 from core.decoratori import post_con_accesso
 from core import chatter
 from core.dashboard import queryset
+from core.viste import registry
 from helpdesk.models import FaseTicket, Ticket
-from progetti.models import Compito, TipoCompito
+from progetti.models import Compito, Progetto, TipoCompito
 from progetti.segnali import rilascio_pubblicato
 
 from .models import DatiTicket
+from .segnali import messaggi_automatici
 
 PRIORITA_ALTA = {Ticket.ALTA, Ticket.URGENTE}
+# come si chiama, per il cliente, il lavoro fatto nel compito: dipende dal tipo del ticket
+LAVORO = {DatiTicket.BUG: "la correzione", DatiTicket.RICHIESTA: "la modifica richiesta",
+          DatiTicket.DOMANDA: "la soluzione"}
+
+
+def puo_creare_compito(request, ticket, dati):
+    """Serve poter creare compiti nei Progetti, poter modificare il ticket nell'Helpdesk e vedere il progetto del
+    ticket, dove nasce il compito."""
+    vista = registry.per_modello(Ticket)
+    return bool(dati is not None and dati.progetto_id and request.user.has_perm("progetti.add_compito")
+                and vista is not None and vista.has_change_permission(request, ticket)
+                and queryset(request, Progetto).filter(pk=dati.progetto_id).exists())
 
 
 def crea_compito(ticket, utente):
@@ -44,9 +58,13 @@ def crea_compito(ticket, utente):
 
 @post_con_accesso
 def crea_compito_vista(request, pk):
-    if not (request.user.has_perm("progetti.add_compito") and request.user.has_perm("helpdesk.change_ticket")):
-        raise PermissionDenied
     ticket = get_object_or_404(queryset(request, Ticket), pk=pk)
+    dati = DatiTicket.objects.filter(ticket=ticket).first()
+    if dati is None or dati.progetto_id is None:
+        messages.error(request, "Il ticket non è collegato a un progetto.")
+        return redirect("helpdesk:ticket_dettaglio", pk=pk)
+    if not puo_creare_compito(request, ticket, dati):
+        raise PermissionDenied
     try:
         compito = crea_compito(ticket, request.user)
     except ValueError as e:
@@ -72,14 +90,29 @@ def compito_salvato(sender, instance, raw=False, **_):
     risolto = FaseTicket.objects.filter(chiusa=True).order_by("ordine", "pk").first()
     for dati in DatiTicket.objects.filter(compito=instance, ticket__fase__chiusa=False).select_related("ticket"):
         ticket = dati.ticket
-        quando = (f"con la versione {instance.rilascio.versione}" if instance.rilascio_id
-                  and instance.rilascio.stato != instance.rilascio.RILASCIATO else "con il prossimo rilascio")
-        chatter.scrivi(ticket, ticket.assegnatario,
-                       f"Buone notizie: la correzione per «{ticket.oggetto}» è pronta e sarà disponibile {quando}. "
-                       "Se il problema si ripresenta rispondi pure a questo messaggio: la richiesta si riapre.")
+        with messaggi_automatici():
+            chatter.scrivi(ticket, ticket.assegnatario, messaggio_pronto(instance, dati))
         if risolto is not None:
             ticket.fase = risolto
             ticket.save(update_fields=["fase"])
+
+
+def messaggio_pronto(compito, dati):
+    """Il messaggio al cliente quando il compito è completato: quando arriva (già uscito, con una versione da
+    pubblicare o con il prossimo rilascio), con le parole giuste per il tipo del ticket."""
+    lavoro, oggetto = LAVORO.get(dati.tipo, "la correzione"), dati.ticket.oggetto
+    rilascio = compito.rilascio if compito.rilascio_id else None
+    if rilascio is not None and rilascio.stato == rilascio.RILASCIATO:
+        quando = f"è già disponibile nella versione {rilascio.versione}"
+    elif rilascio is not None:
+        quando = f"è pronta e sarà disponibile con la versione {rilascio.versione}"
+    else:
+        quando = "è pronta e sarà disponibile con il prossimo rilascio"
+    if dati.tipo == DatiTicket.BUG:
+        dopo = "Se il problema si ripresenta rispondi pure a questo messaggio: la richiesta si riapre."
+    else:
+        dopo = "Se qualcosa non va rispondi pure a questo messaggio: la richiesta si riapre."
+    return f"Buone notizie: {lavoro} per «{oggetto}» {quando}. {dopo}"
 
 
 @receiver(rilascio_pubblicato, dispatch_uid="assistenza.rilascio_pubblicato")
@@ -91,6 +124,7 @@ def rilascio(sender, rilascio, utente=None, **_):
     for dati in (DatiTicket.objects.filter(compito__rilascio=rilascio, compito__fase__chiusa=True)
                  .select_related("ticket", "ticket__assegnatario")):
         ticket = dati.ticket
-        chatter.scrivi(ticket, ticket.assegnatario or utente,
-                       f"La versione {rilascio.versione} di {rilascio.progetto} è disponibile: contiene la correzione "
-                       f"per «{ticket.oggetto}».")
+        with messaggi_automatici():
+            chatter.scrivi(ticket, ticket.assegnatario or utente,
+                           f"La versione {rilascio.versione} di {rilascio.progetto} è disponibile: contiene "
+                           f"{LAVORO.get(dati.tipo, 'la correzione')} per «{ticket.oggetto}».")

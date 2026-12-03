@@ -132,7 +132,7 @@ def _ticket():
 
     return Dominio(
         "ticket", "Ticket", "helpdesk",
-        {"ticket": ("Il ticket", "HD/2026/0042 Non riesco a stampare"), "numero": ("Numero", "HD/2026/0042"),
+        {"ticket": ("Il ticket", "TK/2026/00042 Non riesco a stampare"), "numero": ("Numero", "TK/2026/00042"),
          "oggetto_ticket": ("Oggetto", "Non riesco a stampare"), "cliente": ("Cliente", "Rossi Srl"), "priorita": ("Priorità", "Alta"),
          "assegnatario": ("Assegnatario", "Sara Bianchi"), "link_interno": ("Link interno al ticket", "https://hub.example.it/helpdesk/ticket/42/")},
         valori,

@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.core import signing
 from django.core.mail import get_connection
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -32,20 +33,38 @@ def chiedi_valutazione(ticket_id):
         [ticket.email_cliente]).send(fail_silently=True)
 
 
+def destinatari_sla(ticket):
+    """A chi va l'avviso SLA: l'assegnatario, se è attivo e ha l'email; altrimenti i membri attivi del team con
+    l'email. [] se non c'è nessuno: il ticket resta da avvisare e l'avviso parte quando qualcuno lo riceve."""
+    if ticket.assegnatario_id and ticket.assegnatario.is_active and ticket.assegnatario.email:
+        return [ticket.assegnatario.email]
+    if ticket.team_id:
+        return sorted(set(ticket.team.membri.filter(is_active=True).exclude(email="").values_list("email", flat=True)))
+    return []
+
+
 def avvisi_sla():
-    """Ogni ora: avvisa l'assegnatario dei ticket aperti che scadono entro 2 ore o sono già scaduti (una volta)."""
-    limite = timezone.now() + timedelta(hours=2)
-    ticket = (Ticket.objects.filter(fase__chiusa=False, sla_avvisato=False, scadenza_sla__lte=limite)
-              .exclude(assegnatario=None).exclude(assegnatario__email="").select_related("assegnatario", "azienda"))
+    """Ogni ora: per i ticket aperti, «sta per superare» quando mancano meno di 2 ore alla scadenza e «ha superato»
+    quando è passata, una volta ciascuno, all'assegnatario o (se non c'è) ai membri del team."""
+    adesso = timezone.now()
+    limite = adesso + timedelta(hours=2)
+    ticket = (Ticket.objects.filter(fase__chiusa=False, scadenza_sla__lte=limite)
+              .filter(Q(sla_scaduto_avvisato=False, scadenza_sla__lte=adesso)
+                      | Q(sla_avvisato=False, scadenza_sla__gt=adesso))
+              .select_related("assegnatario", "team", "azienda"))
     avvisati = 0
     with get_connection() as connessione:
         for t in ticket:
-            scaduto = t.scadenza_sla <= timezone.now()
+            destinatari = destinatari_sla(t)
+            if not destinatari:
+                continue
+            scaduto = t.scadenza_sla <= adesso
             modelli_email.messaggio("helpdesk.sla", t.azienda, {
                 "ticket": str(t), "stato": "scaduto" if scaduto else "in scadenza",
                 "azione": "ha superato" if scaduto else "sta per superare",
                 "scadenza": f"{timezone.localtime(t.scadenza_sla):%d/%m/%Y %H:%M}",
-                "link": f"{settings.SITO_URL}{url_record(t) or ''}"}, [t.assegnatario.email], connection=connessione).send()
-            Ticket.objects.filter(pk=t.pk).update(sla_avvisato=True)
+                "link": f"{settings.SITO_URL}{url_record(t) or ''}"}, destinatari, connection=connessione).send()
+            Ticket.objects.filter(pk=t.pk).update(**({"sla_avvisato": True, "sla_scaduto_avvisato": True} if scaduto
+                                                     else {"sla_avvisato": True}))
             avvisati += 1
     return avvisati

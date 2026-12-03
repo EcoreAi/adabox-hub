@@ -1,7 +1,9 @@
 import datetime
 import secrets
+from urllib.parse import urlsplit
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -38,6 +40,23 @@ class PoliticaSLA(models.Model):
 
     def elenco_giorni(self):
         return {int(g) for g in self.giorni.split(",") if g.strip().isdigit() and 0 <= int(g) <= 6}
+
+    def clean(self):
+        """«Giorni lavorativi»: numeri da 0 a 6 separati da virgole, almeno uno; la «Fine della giornata» dopo
+        l'«Inizio». Senza questi controlli la politica contava da lunedì a venerdì o tutte le ore, senza dirlo."""
+        errori = {}
+        voci = [g.strip() for g in (self.giorni or "").split(",") if g.strip()]
+        sbagliati = [g for g in voci if not (g.isdigit() and 0 <= int(g) <= 6)]
+        if sbagliati:
+            errori["giorni"] = (f"Non sono giorni: {', '.join(sbagliati)}. Scrivi numeri da 0 (lunedì) a 6 "
+                                "(domenica), separati da virgole.")
+        elif not voci:
+            errori["giorni"] = "Scrivi almeno un giorno: da 0 (lunedì) a 6 (domenica), separati da virgole."
+        if self.ore_lavorative and self.inizio_giornata and self.fine_giornata \
+                and self.fine_giornata <= self.inizio_giornata:
+            errori["fine_giornata"] = "La fine della giornata deve venire dopo l'inizio."
+        if errori:
+            raise ValidationError(errori)
 
 
 class Contratto(AziendaMixin):
@@ -83,6 +102,20 @@ def _chiave():
     return secrets.token_urlsafe(18)
 
 
+def sito_valido(indirizzo):
+    """L'origine di un sito, come «https://app.cliente.it» o «http://localhost:8080»: schema, nome, porta facoltativa."""
+    if any(c.isspace() for c in indirizzo):
+        return False
+    try:
+        parti = urlsplit(indirizzo)
+        parti.port                                       # una porta non numerica solleva ValueError
+    except ValueError:
+        return False
+    return (parti.scheme in ("http", "https") and bool(parti.hostname) and not parti.username and not parti.password
+            and parti.path in ("", "/") and not parti.query and not parti.fragment and "?" not in indirizzo
+            and "#" not in indirizzo)
+
+
 class Supporto(AziendaMixin):
     """L'assistenza di un progetto: chi riceve i ticket, con quale contratto, da quali siti arriva il widget."""
     progetto = models.OneToOneField("progetti.Progetto", on_delete=models.CASCADE, related_name="supporto",
@@ -108,6 +141,14 @@ class Supporto(AziendaMixin):
 
     def elenco_domini(self):
         return [d.strip().rstrip("/").lower() for d in self.domini.splitlines() if d.strip()]
+
+    def clean(self):
+        """Ogni sito ammesso è l'inizio di un indirizzo, come lo manda il browser: https:// (o http://), il nome e, se
+        serve, la porta; niente pagine, parametri o spazi. Altrimenti il widget risponde «sito non ammesso»."""
+        sbagliati = [d for d in self.elenco_domini() if not sito_valido(d)]
+        if sbagliati:
+            raise ValidationError({"domini": f"Non sono indirizzi di un sito: {', '.join(sbagliati)}. Scrivi solo "
+                                             "l'inizio dell'indirizzo, per esempio https://app.cliente.it, uno per riga."})
 
     def contratto_valido(self, giorno=None):
         """Il contratto scritto nel supporto, se è valido (attivo e nel suo periodo); altrimenti quello valido del

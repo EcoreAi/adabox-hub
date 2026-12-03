@@ -1,0 +1,9 @@
+{% load helpdesk_extra %}{% guida_online obj as online %}
+<section class="ui-card is-revealed ui-section">
+  <div class="ui-card-head"><div class="ui-card-title">Guida online</div></div>
+  <div class="ui-card-body">
+    <p>{% if online.articolo %}Questo articolo si legge senza accesso: <a class="ui-link" href="{{ online.articolo }}" target="_blank" rel="noopener">{{ online.articolo }}</a>.
+      {% else %}Questo articolo non è nella guida online: serve «Pubblicato» con «Visibile a tutti».{% endif %}</p>
+    <p class="ui-help">La guida online di questa azienda, da dare ai clienti: <a class="ui-link" href="{{ online.guida }}" target="_blank" rel="noopener">{{ online.guida }}</a></p>
+  </div>
+</section>

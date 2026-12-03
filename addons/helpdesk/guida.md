@@ -55,8 +55,9 @@ widget della [Dashboard](url:core:dashboard) ci sono «ticket aperti», «SLA sc
    le ore della sua priorità (all'inizio 4 per «Urgente», 8 per «Alta», 24 per «Media», 72 per «Bassa»). Sono ore di
    orologio: contano anche la notte e i giorni di festa. I membri del team diventano follower del ticket.
 
-L'«Email del cliente» si copia solo quando il ticket nasce: se poi cambi il «Cliente», cambia anche l'email, se no i
-messaggi continuano ad arrivare all'indirizzo di prima. Se il cliente entra nel portale clienti, vede il ticket con
+Se poi cambi il «Cliente», l'«Email del cliente» passa a quella del nuovo cliente, se era quella del cliente di prima o
+era vuota; un indirizzo scritto a mano resta. Le due modifiche restano tra i messaggi del ticket. Se il nuovo cliente
+non ha un'email, l'«Email del cliente» si svuota. Se il cliente entra nel portale clienti, vede il ticket con
 oggetto, descrizione, priorità e fase: nella «Descrizione» non scrivere ciò che deve restare interno. Con l'Assistenza
 clienti un ticket di un cliente con un solo progetto con assistenza si collega da solo a quel progetto e prende team,
 responsabile e tempi del suo contratto.
@@ -69,15 +70,17 @@ responsabile e tempi del suo contratto.
 3. Quando hai finito premi «Risolvi»: il ticket va nella prima fase che chiude («Risolto») e AdaBox scrive la data in
    «Chiuso il». Il messaggio è «… risolto.».
 
-Per prendere più ticket insieme, in [Elenco](url:helpdesk:ticket_lista) spuntali e premi «Assegna a me»: cambia solo
-l'assegnatario, non la fase. Un ticket si chiude anche spostandolo, in qualsiasi modo, in una fase che chiude; se il
-ticket ha l'«Email del cliente», al cliente parte la richiesta di valutazione. Per riaprirlo rimettilo in una fase
-aperta: «Chiuso il» si svuota, «Riaperto il» dice quando l'hai riaperto e lo SLA riparte da quel momento, con le ore
-della sua priorità.
+«Prendi in carico» e «Risolvi» ci sono solo sui ticket aperti. Per prendere più ticket insieme, in
+[Elenco](url:helpdesk:ticket_lista) spuntali e premi «Assegna a me»: cambia solo l'assegnatario, non la fase. Un
+ticket si chiude anche spostandolo, in qualsiasi modo, in una fase che chiude; se il ticket ha l'«Email del cliente»,
+al cliente parte la richiesta di valutazione. Per riaprirlo rimettilo in una fase aperta: «Chiuso il» si svuota,
+«Riaperto il» dice quando l'hai riaperto e lo SLA riparte da quel momento, con le ore della sua priorità.
 
 La fase «In attesa del cliente» è solo una colonna: lo SLA intanto continua a correre. Se cambi la «Priorità», la
-scadenza si ricalcola con le ore della nuova priorità ma sempre dall'ora di apertura (o dell'ultima riapertura), non
-da adesso: un ticket aperto ieri che diventa «Urgente» risulta subito «scaduto».
+scadenza si ricalcola con le ore della nuova priorità, sempre dall'ora di apertura (o dell'ultima riapertura) e non
+da adesso: è voluto, lo SLA misura il tempo da quando il cliente ha chiesto. Così un ticket aperto ieri che diventa
+«Urgente» risulta subito «scaduto», e al giro successivo parte l'avviso «ha superato» (vedi
+[Gli avvisi sullo SLA](guida:helpdesk#gli-avvisi-sullo-sla)).
 
 > **Esempio.** Ticket aperto lunedì alle 9:00 con priorità «Media»: SLA entro martedì alle 9:00. Lunedì alle 15:00 lo
 > porti ad «Alta»: la scadenza diventa lunedì alle 17:00.
@@ -93,8 +96,9 @@ da adesso: un ticket aperto ieri che diventa «Urgente» risulta subito «scadut
    follower la ricevono per email.
 
 Per scrivere ai colleghi usa «Nota interna»: il cliente non la vede mai, né per email né nel portale. Un «Messaggio»
-invece lo riceve sempre anche il cliente, se il ticket ha un'email. Se a rispondere per email a un messaggio del
-ticket è un collega con «Sola lettura», la sua risposta entra come nota interna e al cliente non arriva.
+invece lo riceve sempre anche il cliente, se il ticket ha un'email, e chi del cliente ha scritto nel ticket dal portale
+clienti: a loro arriva come al cliente, con i file e senza link alle pagine di AdaBox. Se a rispondere per email a un
+messaggio del ticket è un collega con «Sola lettura», la sua risposta entra come nota interna e al cliente non arriva.
 
 Se il cliente risponde a un ticket già chiuso, per email o dal portale clienti, il ticket si riapre da solo: torna
 nella prima fase aperta («Nuovo»), nel ticket compare «Il cliente ha risposto a un ticket chiuso: riaperto in …» con
@@ -109,25 +113,36 @@ la nuova scadenza, e lo SLA riparte da quel momento. Le risposte dei colleghi no
 
 Dalla lista puoi spuntare più articoli e premere «Pubblica per i clienti». Gli articoli pubblicati compaiono anche in
 «Dalla guida» nei ticket e tra i suggerimenti che il cliente vede mentre scrive l'oggetto di una richiesta nel portale.
-«Visite» conta ogni apertura dal portale e dalla guida online. La guida online sta all'indirizzo di AdaBox seguito da
-`/helpdesk/guida/`: non c'è un link nelle pagine dell'app, va dato ai clienti.
+«Visite» conta ogni apertura dal portale e dalla guida online.
+
+Ogni azienda ha la sua guida online, con i suoi articoli «Online» e la sua grafica. L'indirizzo da dare ai clienti è
+nella sezione «Guida online» della scheda di ogni articolo, insieme a quello dell'articolo se è «Online»: è l'indirizzo
+di AdaBox seguito da `/helpdesk/guida/?azienda=` e il numero dell'azienda. Senza il numero si apre la guida della prima
+azienda.
 
 ### Leggere le valutazioni dei clienti {permesso: helpdesk.view_valutazione}
 
 Quando un ticket con l'«Email del cliente» si chiude, il cliente riceve l'email «Com'è andata?» con un link valido 90
 giorni. Sceglie da 1 a 5 stelle, può aggiungere un commento in «Vuoi aggiungere qualcosa?» e preme «Invia». Con lo
-stesso link può cambiare il voto.
+stesso link può cambiare il voto. Se il ticket si riapre e si chiude di nuovo, l'email riparte solo se il cliente non
+ha ancora votato.
 
 1. Apri [Valutazioni](url:helpdesk:valutazioni_lista): i voti più recenti sono in alto. Filtra per voto o team.
 2. Il voto si vede anche nella scheda del ticket, in «Giudizio del cliente», nel gradimento di ogni team e nel numero
    «gradimento» della Dashboard.
-3. Con 1 o 2 stelle, al primo voto, AdaBox scrive nel ticket la nota «Valutazione del cliente: …» e pianifica
-   un'attività «Richiama il cliente: valutazione …/5» per l'assegnatario (o, se manca, per un membro del team). La
-   trovi in [Le mie attività](url:core:attivita).
+3. Ogni voto lascia nel ticket la nota «Valutazione del cliente: …»; se il cliente lo cambia, la nota «Il cliente ha
+   cambiato la valutazione: da … a …».
+4. Con 1 o 2 stelle AdaBox pianifica l'attività «Richiama il cliente: valutazione …/5», di tipo «Chiamata», per
+   l'assegnatario o, se manca o non è più attivo, per il primo membro attivo del team. La trovi in
+   [Le mie attività](url:core:attivita). Con 4 o 5 stelle la stessa persona riceve l'email «Valutazione …/5: …». Con
+   3 stelle niente.
 
-Con 3 stelle la pagina dice al cliente «Ci dispiace: qualcuno di noi ti ricontatterà presto.», ma nessuna attività
-viene creata; con 4 o 5 dice «lo diremo a chi ti ha seguito», ma nessuno viene avvisato. Anche un voto cambiato dopo
-in 1 o 2 non crea l'attività. Guarda quindi le [Valutazioni](url:helpdesk:valutazioni_lista) ogni tanto.
+Un voto cambiato crea l'attività o manda l'email solo quando passa da una fascia all'altra: da 4 a 1 nasce l'attività,
+da 1 a 2 no, perché c'è già. La pagina dice al cliente solo ciò che succede: con 1 o 2 stelle «Ci dispiace: qualcuno
+di noi ti ricontatterà presto.» se c'è qualcuno a cui dare l'attività, con 3 «Grazie per il tuo giudizio: ci aiuta a
+migliorare.», con 4 o 5 «Ci fa molto piacere: lo diremo a chi ti ha seguito.» se quella persona ha un'email. Un
+ticket senza assegnatario e senza team non avvisa nessuno: guarda le [Valutazioni](url:helpdesk:valutazioni_lista)
+ogni tanto.
 
 ## Chiedilo ad Ada {app: ai}
 
@@ -189,14 +204,14 @@ stesso indirizzo, il ticket va a quella in cui chi scrive è tra i contatti, alt
 3. Premi «Salva».
 
 I membri di un team diventano follower di ogni ticket nuovo del team e ricevono per email i suoi messaggi. Se cambi il
-team di un ticket già aperto, i membri del nuovo team non lo seguono da soli. All'installazione c'è il team
-«Assistenza», senza membri. I team sono gli stessi per tutte le aziende: per i ticket dalle email di un'azienda conta
-chi c'è dentro (vedi sopra).
+team di un ticket, anche i membri del nuovo team lo seguono; quelli del team di prima restano. All'installazione c'è
+il team «Assistenza», senza membri. I team sono gli stessi per tutte le aziende: per i ticket dalle email di
+un'azienda conta chi c'è dentro (vedi sopra).
 
 ### Le fasi {permesso: helpdesk.change_faseticket}
 
-La pagina delle fasi non è nel menu: nella scheda di un ticket premi il nome della fase, poi, in alto, «Fasi». Lì
-premi «Nuovo» e scrivi «Nome», «Ordine» e, per le fasi finali, spunta «Chiude il ticket».
+Apri [Fasi](url:helpdesk:fasi_lista), premi «Nuovo» e scrivi «Nome», «Ordine» e, per le fasi finali, spunta «Chiude
+il ticket».
 
 All'inizio ci sono «Nuovo» (10), «In lavorazione» (20), «In attesa del cliente» (30) e «Risolto» (40, chiude). I
 ticket nuovi partono dalla fase con l'«Ordine» più basso; «Prendi in carico» porta dalla prima alla seconda fase
@@ -204,10 +219,9 @@ aperta; «Risolvi» porta alla prima fase che chiude. Una fase con dei ticket no
 
 ### Le categorie della guida {permesso: helpdesk.add_categoriaarticolo}
 
-Anche questa pagina non è nel menu: la apri dal nome della categoria nella scheda di un articolo, poi «Categorie della
-guida» in alto, oppure dall'indirizzo di AdaBox seguito da `/helpdesk/categorie-guida/`. Ogni categoria ha «Nome»,
-«Descrizione» e «Ordine»: nel portale e nella guida online gli articoli si raggruppano per categoria, quelli senza
-categoria in «Altri articoli».
+Apri [Categorie della guida](url:helpdesk:categorie-guida_lista). Ogni categoria ha «Nome», «Descrizione» e «Ordine»:
+nel portale e nella guida online gli articoli si raggruppano per categoria, quelli senza categoria in «Altri
+articoli».
 
 ### Il numero dei ticket {permesso: core.change_sequenza}
 
@@ -216,11 +230,14 @@ nuovi. Di partenza è TK/anno/numero a cinque cifre, e il numero riparte ogni an
 
 ### Gli avvisi sullo SLA
 
-Ogni ora AdaBox manda un'email all'assegnatario dei ticket aperti che scadono entro 2 ore o sono già scaduti, una volta
-sola per ticket: torna a mandarla solo se cambia la priorità o se il ticket si riapre. I ticket senza assegnatario, o
-con un assegnatario senza email, non ricevono avvisi: tienili d'occhio con il numero «da assegnare» della Dashboard.
-I testi delle email sono i modelli «Avviso interno di SLA in scadenza» e «Richiesta di valutazione alla chiusura», in
-[Modelli email](url:automazioni:modelli).
+Ogni ora AdaBox controlla i ticket aperti e manda due email, una volta ciascuna: «sta per superare» quando mancano
+meno di 2 ore alla scadenza dello SLA, «ha superato» quando la scadenza è passata. L'email va all'assegnatario; se il
+ticket non ce l'ha, o l'assegnatario non è più attivo o non ha l'email, va ai membri attivi del team. Un ticket senza
+nessuno dei due non avvisa nessuno finché non ha un team o un assegnatario: tienili d'occhio con il numero «da
+assegnare» della Dashboard. Gli avvisi ripartono se cambia la priorità o se il ticket si riapre.
+
+I testi delle email sono i modelli «Avviso interno di SLA in scadenza», «Richiesta di valutazione alla chiusura» e
+«Avviso interno di una valutazione buona», in [Modelli email](url:automazioni:modelli).
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 

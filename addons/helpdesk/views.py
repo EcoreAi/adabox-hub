@@ -1,5 +1,6 @@
 from django.db.models import Avg, Count
 from django.utils import timezone
+from django.utils.formats import number_format
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
@@ -32,7 +33,7 @@ class TicketView(ModelView):
     graph = {"tipi": ["barre", "torta", "linee"], "misure": ["count"],
              "per": ["fase", "priorita", "team", "assegnatario", "creato:mese"]}
     chatter = True
-    tracked_fields = ["fase", "priorita", "assegnatario", "team"]
+    tracked_fields = ["fase", "priorita", "assegnatario", "team", "contatto", "email_cliente"]
     actions = ["assegna_a_me"]
     buttons = ["prendi_in_carico", "risolvi"]
     api = True
@@ -40,6 +41,10 @@ class TicketView(ModelView):
 
     def kanban_queryset(self, qs):
         return qs.select_related("contatto", "assegnatario", "fase")
+
+    def get_buttons(self, request, obj):
+        """«Prendi in carico» e «Risolvi» solo sui ticket aperti: un ticket chiuso si riapre cambiando la fase."""
+        return super().get_buttons(request, obj) if not obj.fase.chiusa else []
 
     def _esito_sla(self, obj):
         if obj.fase.chiusa:
@@ -61,14 +66,31 @@ class TicketView(ModelView):
         return {"colore": "verde"} if FaseTicket.objects.filter(pk=valore, chiusa=True).exists() else {}
 
     def destinatari_esterni(self, obj):
-        return [obj.email_cliente] if obj.email_cliente else []
+        """L'«Email del cliente» e chi, da fuori (il portale clienti), ha scritto nel ticket: ricevono i messaggi come
+        il cliente, con i file e senza link alle pagine interne."""
+        indirizzi = [obj.email_cliente] if obj.email_cliente else []
+        if obj.pk:
+            from core.generici import ct_di
+            from core.models import Messaggio
+            indirizzi += list(Messaggio.objects.filter(
+                content_type=ct_di(obj), object_id=obj.pk, tipo=Messaggio.MESSAGGIO, autore__is_active=True,
+                autore__profilo__esterno=True).exclude(autore__email="").order_by()
+                .values_list("autore__email", flat=True).distinct())
+        return indirizzi
 
     def save_model(self, request, obj, form, change):
+        prima = Ticket.objects.filter(pk=obj.pk).values("contatto_id", "contatto__email", "team_id").first() \
+            if change else None
         if not change and not obj.email_cliente and obj.contatto_id and obj.contatto.email:
             obj.email_cliente = obj.contatto.email
+        elif prima is not None and obj.contatto_id and obj.contatto_id != prima["contatto_id"]:
+            # cambiato il cliente: l'email lo segue se era quella del cliente di prima (o se era vuota)
+            vecchia = (prima["contatto__email"] or "").strip().lower()
+            if not obj.email_cliente or (vecchia and obj.email_cliente.strip().lower() == vecchia):
+                obj.email_cliente = obj.contatto.email or ""
         super().save_model(request, obj, form, change)
-        if not change:
-            segui_team(obj)
+        if not change or (prima is not None and obj.team_id and obj.team_id != prima["team_id"]):
+            segui_team(obj)                                # anche i membri del nuovo team seguono il ticket
 
     def col_cliente(self, obj):
         return obj.contatto or obj.email_cliente or "—"
@@ -126,7 +148,7 @@ class TeamView(ModelView):
 
     def col_gradimento(self, obj):
         dati = Valutazione.objects.filter(ticket__team=obj).aggregate(m=Avg("voto"), n=Count("pk"))
-        return f"{dati['m']:.1f} ★ su {dati['n']} valutazioni" if dati["n"] else "—"
+        return f"{number_format(dati['m'], 1, use_l10n=True)} ★ su {dati['n']} valutazioni" if dati["n"] else "—"
     col_gradimento.short_description = "Gradimento dei clienti"
 
 

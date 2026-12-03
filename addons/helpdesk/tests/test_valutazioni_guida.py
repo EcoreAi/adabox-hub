@@ -85,7 +85,7 @@ def test_media_nel_team_e_nel_ticket(client, superuser, scena):
     team = Team.objects.create(nome="Supporto")
     t = _chiuso(azienda, chiusa, team=team)
     Valutazione.objects.create(ticket=t, voto=4)
-    assert "4.0 ★" in client.get("/helpdesk/team/").content.decode()
+    assert "4,0 ★" in client.get("/helpdesk/team/").content.decode()               # con la virgola
     assert "Giudizio del cliente" in client.get(f"/helpdesk/ticket/{t.pk}/").content.decode()
     assert client.get("/helpdesk/valutazioni/").status_code == 200
     assert client.get(f"/helpdesk/valutazioni/{t.valutazione.pk}/modifica/").status_code in (403, 404)
@@ -139,3 +139,87 @@ def test_gestione_articoli(client, superuser, scena):
     assert client.get("/helpdesk/articoli/").status_code == 200
     r = client.post("/helpdesk/articoli/nuovo/", {"titolo": "Nuovo", "corpo": "Testo", "pubblicato": "on"})
     assert r.status_code == 302 and Articolo.objects.get().autore == superuser
+
+
+def test_gradimento_con_la_virgola_nella_dashboard(rf, superuser, scena):
+    from helpdesk.dashboard import kpi
+    azienda, chiusa = scena
+    for voto in (4, 5):
+        Valutazione.objects.create(ticket=_chiuso(azienda, chiusa), voto=voto)
+    request = rf.get("/")
+    request.user, request.azienda = superuser, azienda
+    assert {k["etichetta"]: k["valore"] for k in kpi(request)["kpi"]}["gradimento"] == "4,5 ★"
+
+
+def _attivita(t):
+    from core import attivita
+    return list(attivita.di(t))
+
+
+def test_tre_stelle_senza_promesse(client, scena):
+    azienda, chiusa = scena
+    t = _chiuso(azienda, chiusa, assegnatario=User.objects.create_user("anna", "a@example.com", "x"))
+    html = client.post(_link(), {"voto": "3"}).content.decode()
+    assert "ricontatterà" not in html and "lo diremo" not in html and "Grazie per il tuo giudizio" in html
+    assert not _attivita(t)
+
+
+def test_voto_buono_avvisa_chi_ha_seguito(client, scena):
+    azienda, chiusa = scena
+    t = _chiuso(azienda, chiusa, assegnatario=User.objects.create_user("anna", "a@example.com", "x"))
+    html = client.post(_link(), {"voto": "5", "commento": "Velocissimi"}).content.decode()
+    assert "lo diremo a chi ti ha seguito" in html
+    avviso = [m for m in mail.outbox if "Valutazione 5/5" in m.subject]
+    assert len(avviso) == 1 and avviso[0].to == ["a@example.com"] and "Velocissimi" in avviso[0].body
+    client.post(_link(), {"voto": "4"})                               # resta buono: nessun altro avviso
+    assert len([m for m in mail.outbox if "Valutazione" in m.subject]) == 1
+    nessuno = _chiuso(azienda, chiusa)                                # nessuno da avvisare: nessuna promessa
+    html = client.post(_link(), {"voto": "5"}).content.decode()
+    assert "lo diremo" not in html and "Ci fa molto piacere" in html
+    assert Messaggio.objects.filter(object_id=nessuno.pk, tipo=Messaggio.NOTA, corpo__contains="★★★★★").exists()
+
+
+def test_voto_cambiato_in_basso_crea_l_attivita_e_resta_traccia(client, scena):
+    azienda, chiusa = scena
+    team = Team.objects.create(nome="Supporto")
+    spento = User.objects.create_user("spento", "s@example.com", "x", is_active=False)
+    bruno = User.objects.create_user("bruno", "b@example.com", "x")
+    team.membri.add(spento, bruno)
+    t = _chiuso(azienda, chiusa, team=team)                           # senza assegnatario: il primo membro attivo
+    link = _link()
+    client.post(link, {"voto": "4"})
+    assert not _attivita(t)
+    html = client.post(link, {"voto": "1", "commento": "Ci ho ripensato"}).content.decode()
+    assert "ricontatterà" in html
+    (voce,) = _attivita(t)
+    assert voce.assegnatario == bruno and voce.tipo.nome == "Chiamata" and "1/5" in voce.riepilogo
+    client.post(link, {"voto": "2"})                                  # resta basso: una sola attività
+    assert len(_attivita(t)) == 1
+    note = list(Messaggio.objects.filter(object_id=t.pk, tipo=Messaggio.NOTA).order_by("pk").values_list("corpo", flat=True))
+    assert note[0].startswith("Valutazione del cliente: ★★★★☆")
+    assert note[1].startswith("Il cliente ha cambiato la valutazione: da ★★★★☆ a ★☆☆☆☆")
+
+
+def test_voto_basso_senza_tipi_di_attivita(client, scena):
+    azienda, chiusa = scena
+    TipoAttivita.objects.all().delete()
+    t = _chiuso(azienda, chiusa, assegnatario=User.objects.create_user("anna", "a@example.com", "x"))
+    client.post(_link(), {"voto": "2"})
+    assert _attivita(t)[0].tipo.nome == "Chiamata"
+
+
+def test_guida_online_di_una_sola_azienda(client, superuser, scena):
+    alfa, _ = scena
+    beta = Azienda.objects.create(nome="Beta", partita_iva="02")
+    di_alfa, di_beta = _articolo(alfa, "Stampare in Alfa"), _articolo(beta, "Stampare in Beta")
+    pagina = client.get("/helpdesk/guida/").content.decode()
+    assert di_alfa.titolo in pagina and di_beta.titolo not in pagina    # con più aziende: la prima, da sola
+    pagina = client.get("/helpdesk/guida/", {"azienda": beta.pk}).content.decode()
+    assert di_beta.titolo in pagina and di_alfa.titolo not in pagina
+    assert f'name="azienda" value="{beta.pk}"' in pagina               # la ricerca resta nella stessa guida
+    risultati = client.get("/helpdesk/guida/cerca/", {"q": "stampare", "azienda": beta.pk}).json()["articoli"]
+    assert [a["titolo"] for a in risultati] == ["Stampare in Beta"]
+    assert client.get("/helpdesk/guida/", {"azienda": 999}).status_code == 404
+    assert f"/helpdesk/guida/?azienda={beta.pk}" in client.get(f"/helpdesk/guida/{di_beta.pk}/").content.decode()
+    html = client.get(f"/helpdesk/articoli/{di_alfa.pk}/").content.decode()     # il link nell'app
+    assert "Guida online" in html and f"/helpdesk/guida/?azienda={alfa.pk}" in html

@@ -1,11 +1,13 @@
 {
     "name": "Assistenza clienti",
     "summary": "Assistenza per progetto: richieste e progetti nel portale clienti, widget di segnalazione, contratti SLA, ticket e compiti",
-    "version": "1.3.2",
+    "version": "1.3.3",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Servizi",
     "depends": ["helpdesk", "progetti", "portale"],
     "min_core": "1.0",
+    "riepilogo": "assistenza.riepilogo.voci",
+    "dashboard": "assistenza.dashboard.kpi",
     "application": True,
     "icon": "assistenza/icon.svg",
     "menu": [
@@ -25,7 +27,7 @@
         {"codice": "assistenza.ricevuta", "nome": "Conferma di ricezione dal widget", "gruppo": "Assistenza",
          "oggetto": "Segnalazione ricevuta: {{ numero }}",
          "corpo": "Abbiamo ricevuto la tua segnalazione «{{ oggetto_ticket }}» con il numero {{ numero }}.\nTi scriveremo a questo indirizzo.\n\nSe hai l'accesso al portale clienti e vuoi seguirla da lì, conferma che l'indirizzo è tuo:\n{{ link }}\n",
-         "campi": {"numero": ["Numero del ticket", "HD/2026/0042"], "oggetto_ticket": ["Oggetto", "Il pulsante non funziona"],
+         "campi": {"numero": ["Numero del ticket", "TK/2026/00042"], "oggetto_ticket": ["Oggetto", "Il pulsante non funziona"],
                     "link": ["Link per confermare l'indirizzo", "https://hub.example.it/assistenza/widget/conferma/abc/"]},
          "obbligatori": ["link"]},
     ],
