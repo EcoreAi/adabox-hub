@@ -28,7 +28,7 @@ class CasoTestView(DelProgettoVisibile):
     list_group_by = ["progetto", "area", "priorita"]
     company_field = "azienda"
     chatter = True
-    import_key = "titolo"
+    import_key = ("progetto", "titolo")    # lo stesso titolo in un altro progetto è un altro caso
     ai_descrizione = ("I casi di test dei collaudi: titolo, area, passi, risultato atteso, priorità, attivo. Un caso già "
                       "usato in un collaudo non si elimina: per non usarlo nei collaudi nuovi si toglie «attivo».")
 
@@ -54,7 +54,7 @@ class CollaudoView(DelProgettoVisibile):
     kanban_colori = {"aperto": "azzurro", "concluso": "verde"}
     chatter = True
     tracked_fields = ["stato"]
-    buttons = ["aggiungi", "concludi"]
+    buttons = ["aggiungi", "concludi", "riapri"]
 
 
     def kanban_queryset(self, qs):
@@ -80,7 +80,10 @@ class CollaudoView(DelProgettoVisibile):
             obj.rifai_casi()
 
     def get_buttons(self, request, obj):
-        return [] if obj.stato == Collaudo.CONCLUSO else super().get_buttons(request, obj)
+        """Aperto: «Aggiungi i casi nuovi» e «Concludi il collaudo» (che nella pagina chiede conferma, vedi
+        qualita/_collaudo.html). Concluso: solo «Riapri il collaudo»."""
+        fuori = {"aggiungi", "concludi"} if obj.stato == Collaudo.CONCLUSO else {"riapri"}
+        return [(n, e) for n, e in super().get_buttons(request, obj) if n not in fuori]
 
     def aggiungi(self, request, obj):
         n = obj.aggiungi_casi()
@@ -98,3 +101,17 @@ class CollaudoView(DelProgettoVisibile):
                                           f"eseguiti su {r['totale']}.", tipo="nota")
         return f"Collaudo concluso: esito {obj.esito()}."
     concludi.short_description = "Concludi il collaudo"
+
+    def riapri(self, request, obj):
+        """Il responsabile riapre un collaudo concluso: gli esiti tornano modificabili. La nota tiene i conteggi del
+        momento, perché dopo possono cambiare."""
+        vecchi = chatter.valori(obj, self.tracked_fields)
+        obj.stato = Collaudo.APERTO
+        obj.save(update_fields=["stato"])
+        chatter.traccia(obj, vecchi, request.user)
+        r = obj.riepilogo()
+        chatter.scrivi(obj, request.user, f"Collaudo riaperto. Alla riapertura: {r['superato']} superati, "
+                                          f"{r['fallito']} falliti, {r['bloccato']} bloccati, {r['saltato']} saltati, "
+                                          f"{r['da_fare']} non eseguiti su {r['totale']}.", tipo="nota")
+        return "Collaudo riaperto: gli esiti si possono di nuovo cambiare."
+    riapri.short_description = "Riapri il collaudo"

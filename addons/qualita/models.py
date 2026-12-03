@@ -120,22 +120,27 @@ class Collaudo(AziendaMixin):
         return len(nuovi)
 
     def riepilogo(self):
-        """{esito: numero} per tutti gli esiti, più totale e percentuale eseguita."""
+        """{esito: numero} per tutti gli esiti, più totale (tutti i casi), nel_conto (i casi tranne i saltati) e
+        percentuale eseguita. I casi «Saltato» restano fuori dal conto: né superati né falliti, e fuori dalla
+        percentuale."""
         conteggi = dict(self.esecuzioni.values_list("esito").annotate(n=Count("pk")))
         r = {e: conteggi.get(e, 0) for e, _ in Esecuzione.ESITI}
         r["totale"] = sum(conteggi.values())
-        eseguiti = r["totale"] - r[Esecuzione.DA_FARE]
-        r["percentuale"] = round(100 * eseguiti / r["totale"]) if r["totale"] else 0
+        r["nel_conto"] = r["totale"] - r[Esecuzione.SALTATO]
+        eseguiti = r["nel_conto"] - r[Esecuzione.DA_FARE]
+        r["percentuale"] = round(100 * eseguiti / r["nel_conto"]) if r["nel_conto"] else 0
         return r
 
     def esito(self):
-        """«superato», «fallito», «in corso» o «vuoto»."""
+        """«superato», «fallito», «in corso», «non eseguito» (solo casi saltati) o «vuoto» (nessun caso)."""
         r = self.riepilogo()
         if not r["totale"]:
             return "vuoto"
         if r[Esecuzione.FALLITO] or r[Esecuzione.BLOCCATO]:
             return "fallito"
-        return "in corso" if r[Esecuzione.DA_FARE] else "superato"
+        if r[Esecuzione.DA_FARE]:
+            return "in corso"
+        return "superato" if r[Esecuzione.SUPERATO] else "non eseguito"
 
 
 class Esecuzione(models.Model):

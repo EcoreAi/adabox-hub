@@ -11,7 +11,7 @@
 <section class="ui-card is-revealed ui-section" id="e{{ e.pk }}">
   <div class="ui-card-head"><div><div class="ui-card-title">{{ e.caso.titolo }}</div>
     <div class="ui-card-sub">{% if e.caso.area %}{{ e.caso.area }} · {% endif %}priorità {{ e.caso.get_priorita_display|lower }}{% if e.eseguito_da %} · {{ e.eseguito_da }} il {{ e.eseguito_il|date:"d/m H:i" }}{% endif %}</div></div>
-    <div class="spacer"></div><span class="ui-pill {% if e.esito == 'superato' %}ui-pill-ok{% elif e.esito == 'fallito' %}ui-pill-danger{% elif e.esito == 'bloccato' %}ui-pill-warn{% else %}ui-pill-neutral{% endif %}">{{ e.get_esito_display }}</span></div>
+    <div class="spacer"></div><span class="ui-pill {{ e.esito|pill_caso }}">{{ e.get_esito_display }}</span></div>
   <div class="ui-card-body">
     {% if e.caso.precondizioni %}<p><strong>Precondizioni:</strong> {{ e.caso.precondizioni|linebreaksbr }}</p>{% endif %}
     <ol>{% for p in e.caso.elenco_passi %}<li>{{ p }}</li>{% endfor %}</ol>
