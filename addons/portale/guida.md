@@ -11,7 +11,11 @@ Microsoft.
 
 - [Accessi al portale](url:portale:accessi_lista): le persone dei clienti che hanno un accesso, con «Utente» (il nome
   utente, cioè l'email dell'invito), «Contatto», «Attivo» («sì» o «sospeso»), «Ultimo accesso» («mai» se non è
-  ancora entrata) e «Invitato il». Qui non c'è «Nuovo»: si invita dalla scheda del contatto.
+  ancora entrata) e «Invitato il». Qui non c'è «Nuovo»: si invita dalla scheda del contatto. Non c'è nemmeno
+  «Modifica»: un accesso si sospende, si riattiva o si elimina.
+- [Account collegati](url:portale:account_collegati_lista): gli account Google o Microsoft con cui i clienti entrano,
+  con «Utente», «Servizio», «Email», «Collegata il» e «Ultimo accesso». Da qui si scollega un account con «Elimina»: al
+  prossimo accesso la persona lo ricollega.
 - [Google e Microsoft](url:portale:provider_lista): i servizi con cui i clienti possono entrare senza password.
 
 Nella scheda di un contatto, la sezione «Portale clienti» dice se ha un accesso: «Accesso attivo», con l'ultimo
@@ -57,8 +61,14 @@ portale.». Fa eccezione il cliente rimasto senza accesso perché l'accesso o il
 lo riattiva per questo contatto. La password di prima e gli account Google o Microsoft collegati non valgono più: la
 persona sceglie una password nuova dal link. Per invitare devi anche poter vedere il contatto nei Contatti.
 
-Il nome utente resta l'email del giorno dell'invito. Se poi cambi l'email del contatto, «Rimanda l'invito» manda il
-link al nuovo indirizzo, ma il nome utente resta il vecchio, e Google e Microsoft continuano a cercare la vecchia email.
+Se poi cambi l'email del contatto, premi «Rimanda l'invito»: il nome utente diventa il nuovo indirizzo, l'email
+dell'invito parte lì e da lì in poi Google, Microsoft e le email di conferma usano quello. Come quando il contatto
+passa a un'altra persona, la password di prima e gli account Google o Microsoft collegati non valgono più: la persona
+sceglie una password nuova dal link e ricollega gli account al prossimo accesso. Finché non rimandi l'invito, l'accesso
+resta con l'indirizzo e la password di prima.
+
+Se il server di posta non risponde, l'invito non parte e non cambia niente: AdaBox risponde «L'invito non è partito:
+il server di posta non risponde.». Riprova più tardi.
 
 ### Sospendere o riattivare un accesso {permesso: portale.delete_accessoportale}
 
@@ -86,8 +96,8 @@ che vale 24 ore: lo apre, preme «Conferma», poi accede di nuovo. Dalla volta d
 ## Chiedilo ad Ada {app: ai}
 
 Ada legge gli accessi al portale: quale persona di quale cliente ha un accesso, chi l'ha invitata e quando. A chi può
-vederli, legge anche i servizi Google e Microsoft impostati, senza il segreto, e gli account collegati. Non sa se un
-accesso è attivo o sospeso né quando la persona è entrata l'ultima volta: guardalo in
+vederli, legge anche i servizi Google e Microsoft impostati, senza il segreto, e gli account collegati dei clienti della
+tua azienda. Non sa se un accesso è attivo o sospeso né quando la persona è entrata l'ultima volta: guardalo in
 [Accessi al portale](url:portale:accessi_lista). Non invita e non sospende: lo fai dalla scheda del contatto.
 
 > **Esempio.** «Quali persone di Rossi Srl hanno l'accesso al portale?» · «Chi abbiamo invitato al portale questo
@@ -120,10 +130,10 @@ password, e «Conferma dell'account Google o Microsoft», con il link di conferm
 
 Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per il Portale clienti decide che cosa si fa.
 
-- **Sola lettura**: vede Accessi al portale. Non ha la sezione «Portale clienti» nei contatti, quindi non invita e
-  non sospende.
-- **Lavoro**: in più invita, sospende ed elimina gli accessi. Non vede e non cambia Google e Microsoft: client ID e
-  client secret valgono per tutte le aziende dell'istanza.
+- **Sola lettura**: vede Accessi al portale e Account collegati. Non ha la sezione «Portale clienti» nei contatti,
+  quindi non invita e non sospende.
+- **Lavoro**: in più invita, sospende ed elimina gli accessi e vede e scollega gli account collegati. Non vede e non
+  cambia Google e Microsoft: client ID e client secret valgono per tutte le aziende dell'istanza.
 - **Responsabile**: può fare tutto, anche impostare Google e Microsoft.
 
 Ciò che un cliente vede nel portale non dipende dai ruoli: lo decidono il suo accesso e le app installate.
