@@ -387,3 +387,19 @@ def test_le_ore_sul_ticket_di_un_compito_padre_restano_sul_ticket(scena):
     riga = operazioni.registra_su_ticket(t, scena["anna"], D(2), data=GIORNO)
     assert riga.compito_id is None and riga.progetto == scena["progetto"]
     assert OreTicket.objects.get(riga=riga).ticket == t
+
+
+def test_un_contratto_scaduto_nel_supporto_non_consuma_il_suo_monte(scena):
+    """Il contratto scritto nel supporto vale solo nel suo periodo: scaduto, le ore vanno sul contratto valido del
+    cliente, e l'avviso del monte arriva anche a chi ha quel supporto."""
+    scaduto = Contratto.objects.create(azienda=scena["azienda"], nome="Base 2024", cliente=scena["cliente"],
+                                       ore_incluse=D(20), politica=PoliticaSLA.objects.create(nome="P2024"),
+                                       inizio=datetime.date(2024, 1, 1), fine=datetime.date(2024, 12, 31))
+    in_corso = _contratto(scena, 10)
+    Supporto.objects.create(azienda=scena["azienda"], progetto=scena["progetto"], contratto=scaduto)
+    t = _ticket(scena)
+    operazioni.registra_su_ticket(t, scena["anna"], D(8), data=GIORNO)
+    assert OreTicket.objects.get().contratto == in_corso
+    assert operazioni.monte_ore(scaduto)["usate"] == 0 and operazioni.monte_ore(in_corso)["usate"] == 8
+    avvisi = [m for m in mail.outbox if "Monte ore" in m.subject]
+    assert len(avvisi) == 1 and avvisi[0].to == ["capo@example.com"]
