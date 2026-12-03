@@ -477,19 +477,32 @@ def test_garanzie_dei_prodotti_nel_menu_di_lavoro_e_sola_lettura(s):
 
 def test_non_si_elimina_dopo_pronta_con_fattura_o_con_ricambi_scaricati(client, s):
     """Dopo «Pronta» i movimenti dei ricambi resterebbero senza la riparazione e si perderebbe il legame con la fattura:
-    non si elimina, e la scheda dice perché. Prima di «Pronta», senza movimenti, sì."""
-    client.force_login(User.objects.create_superuser("root", "r@x.it", "x"))
+    non si elimina, e la scheda dice perché. «Elimina» ripete il motivo, la API risponde 409 con lo stesso motivo
+    (prima: permesso negato, senza motivo, anche per Ada). Prima di «Pronta», senza movimenti, si elimina."""
+    from core.models import TokenApi
+    root = User.objects.create_superuser("root", "r@x.it", "x")
+    client.force_login(root)
+    _, token = TokenApi.genera(root, "t")
     nuova = _in_lavorazione(s)
     assert client.get(f"/riparazioni/riparazioni/{nuova.pk}/").context["puo_eliminare"]
     r = _in_lavorazione(s)
     RigaRicambio.objects.create(riparazione=r, prodotto=s["scheda"], quantita=1)
     servizi.pronta(r)
+    motivo = ("Questa riparazione non si elimina: è «Pronta». Dopo «Pronta», con una fattura o con i ricambi usciti dal "
+              "magazzino una riparazione resta, perché i movimenti di magazzino e la fattura portano a lei.")
     pagina = client.get(f"/riparazioni/riparazioni/{r.pk}/")
-    assert not pagina.context["puo_eliminare"] and "Questa riparazione non si elimina: è «Pronta»" in pagina.content.decode()
-    assert client.post(f"/riparazioni/riparazioni/{r.pk}/elimina/").status_code == 403
+    assert pagina.context["puo_eliminare"] and motivo in pagina.content.decode()            # l'avviso nella scheda
+    finestra = client.get(f"/riparazioni/riparazioni/{r.pk}/elimina/", HTTP_HX_REQUEST="true").content.decode()
+    assert motivo in finestra and "hx-post" not in finestra
+    risposta = client.post(f"/riparazioni/riparazioni/{r.pk}/elimina/", follow=True)
+    assert risposta.redirect_chain == [(f"/riparazioni/riparazioni/{r.pk}/", 302)]
+    assert [(m.level_tag, str(m)) for m in risposta.context["messages"]] == [("error", motivo)]
+    risposta = client.delete(f"/api/v1/riparazioni/riparazioni/{r.pk}/", HTTP_AUTHORIZATION=f"Bearer {token}")
+    assert risposta.status_code == 409 and risposta.json() == {"detail": motivo}
     servizi.riapri(r)                                                          # di nuovo in lavorazione, ma i movimenti ci sono
     assert "i suoi ricambi sono già usciti dal magazzino" in client.get(f"/riparazioni/riparazioni/{r.pk}/").content.decode()
-    assert client.post(f"/riparazioni/riparazioni/{r.pk}/elimina/").status_code == 403
+    risposta = client.delete(f"/api/v1/riparazioni/riparazioni/{r.pk}/", HTTP_AUTHORIZATION=f"Bearer {token}")
+    assert risposta.status_code == 409 and "i suoi ricambi sono già usciti dal magazzino" in risposta.json()["detail"]
     assert Riparazione.objects.filter(pk=r.pk).exists()
     client.post(f"/riparazioni/riparazioni/{nuova.pk}/elimina/")
     assert not Riparazione.objects.filter(pk=nuova.pk).exists()

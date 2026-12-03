@@ -193,8 +193,9 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Riparazio
 
 Una riparazione aperta per sbaglio si elimina con «Elimina» nella scheda, ma non se è «Pronta» o «Riconsegnata», se
 ha una fattura (anche annullata) o se i suoi ricambi sono già usciti dal magazzino, anche se poi sono rientrati con
-«Riporta in lavorazione». In quei casi la scheda non ha «Elimina» e dice «Questa riparazione non si elimina: …»: la
-riparazione resta, perché i movimenti di magazzino e la fattura portano a lei.
+«Riporta in lavorazione». In quei casi la scheda dice «Questa riparazione non si elimina: …» e «Elimina», invece di
+chiedere conferma, ripete il motivo: la riparazione resta, perché i movimenti di magazzino e la fattura portano a lei.
+Anche Ada, se le chiedi di eliminarla, risponde con lo stesso motivo.
 
 Nessun livello di Riparazioni basta per «Pronta», «Riporta in lavorazione» e «Crea la fattura»: i primi due vogliono
 anche il livello «Lavoro» nel Magazzino, il terzo il permesso di creare fatture nella Fatturazione.
