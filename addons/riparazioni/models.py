@@ -2,6 +2,7 @@
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -39,7 +40,8 @@ class Riparazione(AziendaMixin):
     magazzino = models.ForeignKey("magazzino.Magazzino", on_delete=models.PROTECT, related_name="+", verbose_name="ricambi da")
     tecnico = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="tecnico")
     stato = models.CharField("stato", max_length=12, choices=STATI, default=RICEVUTA, editable=False)
-    in_garanzia = models.BooleanField("in garanzia", default=False, help_text="proposta dalla data di consegna, si può cambiare")
+    in_garanzia = models.BooleanField("in garanzia", default=False,
+                                      help_text="vale come lo lasci; da «Apri una riparazione» in Verifica garanzia lo propone la consegna")
     garanzia_fino_al = models.DateField("garanzia fino al", null=True, blank=True, editable=False)
     recupero_fornitore = models.BooleanField("da recuperare dal fornitore", default=False, editable=False)
     ore = models.DecimalField("ore di lavoro", max_digits=6, decimal_places=2, default=0)
@@ -68,18 +70,69 @@ class Riparazione(AziendaMixin):
     def totale(self):
         return Decimal(0) if self.in_garanzia else self.ricambi + self.manodopera
 
+    @property
+    def ricambi_modificabili(self):
+        """Dopo «Pronta» i ricambi sono usciti dal magazzino: si leggono soltanto, finché non si riporta la riparazione
+        «In lavorazione»."""
+        return self.stato not in (self.PRONTA, self.RICONSEGNATA)
+
+    @property
+    def fattura_collegata(self):
+        """La fattura della riparazione, se c'è ancora (una bozza si può eliminare), anche annullata."""
+        if not self.fattura_id:
+            return None
+        from fatturazione.models import Fattura
+        return Fattura.objects.filter(pk=self.fattura_id, azienda_id=self.azienda_id).first()
+
+    @property
+    def fatturata(self):
+        """La fattura c'è e non è annullata: non se ne fa un'altra e i ricambi non si cambiano più."""
+        f = self.fattura_collegata
+        return f is not None and f.stato != f.ANNULLATA
+
 
 class RigaRicambio(models.Model):
     riparazione = models.ForeignKey(Riparazione, on_delete=models.CASCADE, related_name="righe", verbose_name="riparazione")
     prodotto = models.ForeignKey("prodotti.Prodotto", on_delete=models.PROTECT, related_name="+", verbose_name="ricambio")
     quantita = models.DecimalField("quantità", max_digits=10, decimal_places=3, default=1)
     prezzo = models.DecimalField("prezzo (€)", max_digits=10, decimal_places=2, null=True, blank=True, help_text="vuoto = prezzo del prodotto")
+    lotti = models.TextField("lotti o seriali", blank=True,
+                             help_text="per i ricambi seguiti per numero di serie o per lotto: quali escono, es. SN001 oppure "
+                                       "L24A:2 (più codici separati da virgole); per i lotti, vuoto = quelli che scadono prima")
     scaricato = models.BooleanField("scaricato", default=False, editable=False)
 
     class Meta:
         verbose_name = "ricambio"
         verbose_name_plural = "ricambi"
         ordering = ["pk"]
+
+    def _controlla_modificabile(self):
+        stato = Riparazione.objects.filter(pk=self.riparazione_id).values_list("stato", flat=True).first()
+        if stato in (Riparazione.PRONTA, Riparazione.RICONSEGNATA):
+            raise ValidationError("Dopo «Pronta» i ricambi si leggono soltanto: per cambiarli premi «Riporta in lavorazione».")
+
+    def clean(self):
+        if self.riparazione_id:
+            self._controlla_modificabile()
+        if not self.lotti.strip() or not self.prodotto_id or self.quantita is None:
+            return
+        from magazzino import lotti
+        from magazzino.models import tracciamento
+        if not tracciamento(self.prodotto):
+            raise ValidationError({"lotti": f"{self.prodotto} non si segue per lotto né per numero di serie: lascia vuoto."})
+        try:
+            lotti.leggi(self.lotti, self.quantita, self.prodotto)
+        except ValidationError as e:
+            raise ValidationError({"lotti": e.messages}) from None
+
+    def save(self, *args, **kwargs):
+        if self.riparazione_id:               # anche fuori dal form (importazione, codice): mai dopo «Pronta»
+            self._controlla_modificabile()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        self._controlla_modificabile()
+        return super().delete(*args, **kwargs)
 
     @property
     def importo(self):
