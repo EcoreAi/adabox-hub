@@ -1,15 +1,18 @@
-"""Raggruppamenti della lista (?g=campo o campo:mese|anno) e totali dei campi numerici (list_sum)."""
+"""Raggruppamenti della lista (?g=campo o campo:giorno|mese|anno) e totali dei campi numerici (list_sum)."""
+import datetime
 from types import SimpleNamespace
 
 from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 from django.db.models import Count, F
-from django.db.models.functions import TruncMonth, TruncYear
-from django.utils import formats
+from django.db.models.functions import TruncDay, TruncMonth, TruncYear
+from django.utils import formats, timezone
 
 MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre",
         "ottobre", "novembre", "dicembre"]
+GIORNI = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
 VUOTO = "—"
+PARTI = {"giorno": " (giorno)", "mese": " (mese)", "anno": " (anno)"}     # raggruppamenti delle date
 
 
 def _campo(vista, nome):
@@ -25,14 +28,15 @@ def _etichetta_campo(f):
 
 
 def raggruppabili(vista):
-    """[(chiave, etichetta)] dei raggruppamenti ammessi: list_group_by, con 'campo:mese' e 'campo:anno' per le date."""
+    """[(chiave, etichetta)] dei raggruppamenti ammessi: list_group_by, con 'campo:giorno', 'campo:mese' e
+    'campo:anno' per le date (anche con l'ora). Una parte sconosciuta non si offre."""
     risultato = []
     for chiave in vista.list_group_by:
         nome, _, parte = chiave.partition(":")
         f = _campo(vista, nome)
-        if f is None or (parte and not isinstance(f, (models.DateField, models.DateTimeField))):
+        if f is None or (parte and (parte not in PARTI or not isinstance(f, (models.DateField, models.DateTimeField)))):
             continue
-        risultato.append((chiave, _etichetta_campo(f) + {"": "", "mese": " (mese)", "anno": " (anno)"}.get(parte, "")))
+        risultato.append((chiave, _etichetta_campo(f) + PARTI.get(parte, "")))
     return risultato
 
 
@@ -42,7 +46,10 @@ def raggruppabili_grafico(vista):
 
 
 def espressione(vista, chiave):
+    """Il valore del gruppo; per giorno, mese e anno la data troncata (nel fuso orario locale per le date con l'ora)."""
     nome, _, parte = chiave.partition(":")
+    if parte == "giorno":
+        return TruncDay(nome)
     if parte == "mese":
         return TruncMonth(nome)
     if parte == "anno":
@@ -62,6 +69,9 @@ def etichette(vista, chiave, valori):
     for v in valori:
         if v is None or v == "":
             risultato[v] = VUOTO
+        elif parte == "giorno":
+            giorno = timezone.localtime(v).date() if isinstance(v, datetime.datetime) and timezone.is_aware(v) else v
+            risultato[v] = f"{GIORNI[giorno.weekday()]} {giorno.day} {MESI[giorno.month - 1]} {giorno.year}"
         elif parte == "mese":
             risultato[v] = f"{MESI[v.month - 1]} {v.year}"
         elif parte == "anno":

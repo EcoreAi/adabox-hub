@@ -44,7 +44,7 @@ class ModelView:
     search_fields = ()
     ordering = ()
     per_page = 50
-    list_group_by = ()            # raggruppamenti ammessi: "campo", "data:mese", "data:anno"
+    list_group_by = ()            # raggruppamenti ammessi: "campo", "data:giorno", "data:mese", "data:anno"
     list_sum = ()                 # campi numerici con i totali (per gruppo e in fondo)
     campi_con_segno = ()          # importi che nelle somme contano col segno meno sulle righe di `segno_meno`…
     segno_meno = None             # …un Q, es. le note di credito: totali, grafici, pivot e Ada le sottraggono
