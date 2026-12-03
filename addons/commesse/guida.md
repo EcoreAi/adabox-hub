@@ -93,8 +93,10 @@ messaggio dice che cosa correggere. Una tappa da 0 € non si fattura.
 
 Il ticket deve essere collegato a un progetto: lo vedi in «Progetto», nella sezione «Assistenza» del ticket. Se il
 contratto di assistenza del cliente ha un «Monte ore incluso», le ore si scalano da lì nell'ordine in cui sono
-registrate: quelle comprese nel monte non si fatturano, quelle oltre sì. Una registrazione con una data passata arriva
-per ultima e non toglie ore del monte a quelle registrate prima. Le ore senza «Fatturabile» non consumano il monte.
+registrate: quelle comprese nel monte non si fatturano, quelle oltre sì. Il contratto è quello valido nel giorno delle
+ore: un'ora registrata con una data passata va sul contratto valido quel giorno, anche se ora è scaduto. Una
+registrazione con una data passata arriva per ultima e non toglie ore del monte a quelle registrate prima. Le ore
+senza «Fatturabile» non consumano il monte.
 In «Fattura le ore» una registrazione coperta solo in parte ha accanto «in parte nel monte ore».
 
 > **Esempio.** Contratto «Premium 2026» con 40 ore incluse: dopo 38 ore di ticket ne restano 2. Un intervento da 3 ore

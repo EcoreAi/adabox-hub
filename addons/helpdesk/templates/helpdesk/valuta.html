@@ -6,7 +6,9 @@
   <div class="ui-login-header"><h1>Link non valido</h1><p>Il link è scaduto o non è corretto.</p></div>
   {% elif grazie %}
   <div class="ui-login-header hd-grazie"><div class="hd-grande" aria-hidden="true">{{ esistente.stelle }}</div><h1>Grazie!</h1>
-    <p>{% if esistente.voto >= 4 %}Ci fa molto piacere: lo diremo a chi ti ha seguito.{% else %}Ci dispiace: qualcuno di noi ti ricontatterà presto.{% endif %}</p></div>
+    <p>{% if esistente.voto <= 2 %}{% if seguito %}Ci dispiace: qualcuno di noi ti ricontatterà presto.{% else %}Ci dispiace: grazie per avercelo detto, ne terremo conto.{% endif %}
+      {% elif esistente.voto == 3 %}Grazie per il tuo giudizio: ci aiuta a migliorare.
+      {% elif avvisato %}Ci fa molto piacere: lo diremo a chi ti ha seguito.{% else %}Ci fa molto piacere: grazie!{% endif %}</p></div>
   {% else %}
   <div class="ui-login-header"><h1>Com'è andata?</h1><p>{{ ticket.numero }} · {{ ticket.oggetto }}</p></div>
   <form method="post" class="ui-login-body">{% csrf_token %}

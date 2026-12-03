@@ -14,3 +14,4 @@ class HelpdeskConfig(AppConfig):
         from .email import apri_ticket
         entrata.registra_gestore(apri_ticket)
         hooks.sezione_dettaglio("helpdesk.Ticket", "helpdesk/_ticket.html", order=8)
+        hooks.sezione_dettaglio("helpdesk.Articolo", "helpdesk/_articolo.html", order=8)

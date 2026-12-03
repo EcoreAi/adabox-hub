@@ -130,3 +130,54 @@ def test_script_e_istruzioni_nella_scheda(client, scena):
     client.force_login(User.objects.create_superuser("root", "r@example.com", "x"))
     html = client.get(f"/assistenza/supporto/{scena['supporto'].pk}/").content.decode()
     assert f'data-chiave="{scena["supporto"].chiave}"' in html and "assistenza/widget.js" in html
+
+
+def test_limite_sull_indirizzo_vero_anche_con_x_forwarded_for(client, scena, monkeypatch, settings):
+    settings.AXES_IPWARE_PROXY_COUNT = 0                                   # come in produzione, dietro nginx
+    settings.AXES_IPWARE_META_PRECEDENCE_ORDER = ["HTTP_X_FORWARDED_FOR", "REMOTE_ADDR"]
+    monkeypatch.setattr(widget, "LIMITE_ORA", 2)
+    chiave = scena["supporto"].chiave
+    stati = [client.post(f"/assistenza/widget/{chiave}/", {"oggetto": "x", "email": "a@rossi.it"}, HTTP_ORIGIN=SITO,
+                         HTTP_X_FORWARDED_FOR=f"10.0.0.{n}, 203.0.113.7").status_code for n in range(3)]
+    assert stati == [200, 200, 429]                                        # il primo valore cambia, l'ultimo no
+    assert DatiTicket.objects.filter(tecnici__ip="203.0.113.7").count() == 2
+
+
+def test_conferma_mai_sul_contatto_di_un_altro_cliente(client, scena):
+    azienda = scena["cliente"].azienda
+    bianchi = Contatto.objects.create(azienda=azienda, nome="Bianchi Spa", cliente=True)
+    Contatto.objects.create(azienda=azienda, nome="Anna di Bianchi", tipo="persona", societa=bianchi,
+                            email="anna@rossi.it")                        # stessa email, altro cliente
+    _invia(client, scena["supporto"].chiave)
+    client.post("/" + _link(Ticket.objects.get()))
+    ticket = Ticket.objects.get()
+    assert ticket.contatto.societa == scena["cliente"] and ticket.contatto.nome == "Anna Rossi"
+
+
+def test_conferma_raccoglie_solo_le_segnalazioni_dello_stesso_cliente(client, scena):
+    azienda = scena["cliente"].azienda
+    bianchi = Contatto.objects.create(azienda=azienda, nome="Bianchi Spa", cliente=True)
+    altro = Supporto.objects.create(azienda=azienda, domini=SITO, progetto=Progetto.objects.create(
+        azienda=azienda, nome="Sito Bianchi", cliente=bianchi))
+    _invia(client, altro.chiave, oggetto="Per Bianchi")
+    _invia(client, scena["supporto"].chiave)
+    client.post("/" + _link(Ticket.objects.get(oggetto="Il salvataggio non va")))
+    assert Ticket.objects.get(oggetto="Per Bianchi").contatto is None
+
+
+def test_siti_ammessi_controllati(client, scena):
+    from django.core.exceptions import ValidationError
+    supporto = scena["supporto"]
+    for sbagliato in ("app.rossi.it", "https://app.rossi.it/ordini", "https://app.rossi.it:porta", "ftp://app.rossi.it",
+                      "https://app.rossi.it?x=1"):
+        supporto.domini = f"https://staging.rossi.it\n{sbagliato}"
+        with pytest.raises(ValidationError) as errore:
+            supporto.full_clean()
+        assert sbagliato.lower() in errore.value.message_dict["domini"][0]
+    supporto.domini = "https://app.rossi.it/\nhttp://localhost:8080\n\nHTTPS://Staging.Rossi.it"
+    supporto.full_clean()
+    client.force_login(User.objects.create_superuser("root", "r@example.com", "x"))
+    r = client.post(f"/assistenza/supporto/{supporto.pk}/modifica/", {
+        "progetto": supporto.progetto_id, "attivo": "on", "team": scena["team"].pk, "responsabile": scena["sara"].pk,
+        "domini": "www.rossi.it"})
+    assert r.status_code == 200 and "Non sono indirizzi di un sito: www.rossi.it" in r.content.decode()

@@ -29,6 +29,54 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     «Questo caso non si elimina: è in … collaudi …» e suggerisce di togliere la spunta ad «Attivo». Ada e l'API
     ricevono lo stesso motivo (l'API con 409) invece di un permesso negato. Il caso resta, come prima.
 
+- **Helpdesk e Assistenza clienti: avvisi, valutazioni, guida online, prima risposta, festività e widget** — Helpdesk
+  1.3.0 (migrazione `helpdesk.0004_ticket_avviso_sla_scaduto`), Assistenza clienti 1.3.3, Commesse 1.1.9,
+  Automazioni 1.1.1. `modulo aggiorna --tutti` (applica la migrazione), poi ricaricare gunicorn (cambiano viste e
+  template). Il kernel non cambia. **Dopo l'aggiornamento** non c'è niente da fare; con più aziende, date ai clienti
+  l'indirizzo della guida online della loro azienda (sezione «Guida online» nella scheda di un articolo).
+  - **Avvisi sullo SLA**: le email sono due, «sta per superare» (meno di 2 ore alla scadenza) e «ha superato» (scadenza
+    passata), una volta ciascuna. Vanno all'assegnatario o, se il ticket non ce l'ha (o non è attivo o non ha
+    l'email), ai membri attivi del team. I ticket già avvisati con la scadenza passata non ricevono un'altra email
+    dopo l'aggiornamento.
+  - **Ticket**: cambiando il «Cliente», l'«Email del cliente» passa a quella del nuovo cliente se era quella del
+    cliente di prima (o vuota); un indirizzo scritto a mano resta, e le due modifiche restano tra i messaggi.
+    Cambiando il team, anche i membri del nuovo team seguono il ticket. «Prendi in carico» e «Risolvi» non ci sono più
+    sui ticket chiusi. Il gradimento si scrive con la virgola («4,5 ★»). Alzando la priorità lo SLA resta calcolato
+    dall'apertura (o dall'ultima riapertura), come prima: la guida ora lo spiega.
+  - **Valutazioni**: ogni voto, anche cambiato, lascia una nota nel ticket. Con 1 o 2 stelle nasce l'attività «Richiama
+    il cliente», di tipo «Chiamata», anche se il voto scende dopo; va all'assegnatario o al primo membro attivo del
+    team. Con 4 o 5 stelle la stessa persona riceve l'email «Valutazione …/5: …» (modello nuovo «Avviso interno di una
+    valutazione buona»). La pagina del voto dice al cliente solo ciò che succede davvero.
+  - **Fasi e categorie della guida** sono nel menu dell'Helpdesk, per chi le gestisce.
+  - **Guida online**: ogni azienda ha la sua, con i suoi articoli «Online» e la sua grafica, all'indirizzo che la scheda
+    di ogni articolo mostra nella sezione nuova «Guida online». Senza l'azienda nell'indirizzo si apre quella della
+    prima azienda, come prima con una sola.
+  - **Esempi dei modelli email**: i numeri dei ticket sono scritti come quelli veri, TK/2026/00042.
+  - **Prima risposta** (Assistenza clienti): passata la scadenza senza risposta è in rosso nella scheda del ticket, e il
+    ticket si conta nel riepilogo («ticket con la prima risposta scaduta») e nella Dashboard («prima risposta
+    scaduta», «in attesa della prima risposta»). Non valgono più come prima risposta i messaggi che AdaBox scrive da
+    sola («Buone notizie: …», «La versione … è disponibile») né quelli di chi ha aperto il ticket. Quando il ticket si
+    riapre, la prima risposta si aspetta di nuovo.
+  - **Scadenze senza contratto**: se un ticket perde il contratto (cambia il progetto o il «Cliente», o il contratto è
+    scaduto quando cambia la priorità) tornano le ore dell'Helpdesk e la prima risposta non ha scadenza. Un ticket
+    senza progetto prende i tempi del contratto valido del cliente già quando nasce.
+  - **Festività**: le politiche SLA con le ore lavorative saltano le festività nazionali, Pasquetta compresa, e con
+    il Personale il santo patrono dell'azienda. Il form della politica controlla i «Giorni lavorativi» (almeno uno, da
+    0 a 6) e che la «Fine della giornata» venga dopo l'«Inizio». Le scadenze già calcolate non cambiano.
+  - **Compiti di sviluppo**: «Crea compito di sviluppo» compare solo a chi può modificare il ticket e vede il progetto.
+    Il messaggio al cliente dice «è già disponibile nella versione …» se la versione è uscita, e «la modifica
+    richiesta» o «la soluzione» per le richieste di modifica e le domande.
+  - **Scheda del progetto**: «Modifica» e «Attivala» della sezione «Assistenza clienti» compaiono solo a chi può
+    modificare o creare il supporto.
+  - **Portale clienti**: la barra del monte ore mostra solo i contratti in corso; in «Progetti» le «Richieste aperte»
+    contano solo i ticket che il cliente vede. Chi apre una richiesta dal portale, o vi risponde, riceve i messaggi
+    come il cliente, con i file e senza link alle pagine interne, invece della notifica interna.
+  - **Widget**: «Siti ammessi per il widget» si controlla quando salvi (solo l'inizio dell'indirizzo, con https:// o
+    http://). Il limite di 10 segnalazioni l'ora conta l'indirizzo che AdaBox vede davvero, come il blocco degli
+    accessi. Alla conferma dell'email il ticket si lega solo a un contatto del cliente del progetto (o a una persona
+    nuova del cliente), mai a quello di un altro cliente con la stessa email.
+  - **Ore sui ticket** (Commesse): un'ora registrata con una data passata va sul contratto valido quel giorno.
+
 - **Liste, form e impostazioni: scelte, filtri, «Raggruppa per» giorno, voci di menu** — kernel 1.26.0,
   Reception 1.1.2, Personale 1.7.1, Note spese 1.2.1, Parco auto 1.2.1 (chiedono il kernel 1.26), Timesheet 1.1.8.
   Nessuna migrazione. `modulo aggiorna --tutti` (la Reception toglie dalle impostazioni l'informativa privacy salvata
