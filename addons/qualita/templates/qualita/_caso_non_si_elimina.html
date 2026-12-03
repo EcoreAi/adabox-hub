@@ -1,0 +1,1 @@
+{% with n=obj.collaudi_usati %}{% if n %}<div class="ui-alert ui-alert-info ui-section">Questo caso non si elimina: è in {{ n }} collaud{{ n|pluralize:"o,i" }}, e i suoi esiti se ne andrebbero con lui. Per non usarlo nei collaudi nuovi, con «Modifica» togli la spunta ad «Attivo».</div>{% endif %}{% endwith %}

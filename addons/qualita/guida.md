@@ -44,8 +44,10 @@ L'esito di un collaudo è:
    atteso».
 4. Lascia acceso «Attivo» e premi «Salva».
 
-Un caso con «Attivo» spento non entra nei collaudi nuovi; in quelli che lo hanno già resta. Meglio spegnerlo che
-eliminarlo: eliminando un caso spariscono anche i suoi esiti da tutti i collaudi, pure da quelli conclusi.
+Un caso con «Attivo» spento non entra nei collaudi nuovi; in quelli che lo hanno già resta. Un caso già entrato in un
+collaudo non si elimina, perché se ne andrebbero i suoi esiti: nella sua scheda non c'è «Elimina» e un avviso dice
+«Questo caso non si elimina»; per non usarlo più, con «Modifica» togli la spunta ad «Attivo». Si elimina solo un caso
+che non è in nessun collaudo.
 
 Molti casi insieme si portano da un foglio di calcolo con «Dati», importando un file (vedi
 [le basi comuni](guida:adabox#le-liste)). Se scegli di aggiornare quelli che ci sono, AdaBox li riconosce dal
@@ -61,6 +63,10 @@ Molti casi insieme si portano da un foglio di calcolo con «Dati», importando u
 
 Se scrivi altri casi dopo, nella scheda del collaudo premi «Aggiungi i casi nuovi»: AdaBox risponde «Aggiunti … casi.»
 o «Nessun caso nuovo da aggiungere.». Se il collaudo non ha casi, la sezione «Esecuzione» lo dice e porta a scriverli.
+
+Il «Progetto» si cambia con «Modifica» finché nessun caso ha un esito, delle note o un difetto: escono i casi del
+progetto di prima ed entrano quelli attivi del nuovo. Dopo, AdaBox risponde «Il collaudo ha già degli esiti: il progetto
+non si cambia.»: per provare un altro progetto crea un collaudo nuovo.
 
 #### L'ambiente {permesso: qualita.add_ambiente}
 
@@ -99,8 +105,8 @@ il nuovo esito: il collegamento al difetto resta.
 1. Nella scheda del collaudo premi «Concludi il collaudo». AdaBox risponde «Collaudo concluso: esito …».
 2. Nei messaggi del collaudo resta una nota con quanti casi sono superati, falliti, bloccati, saltati e non eseguiti.
 
-AdaBox non chiede conferma, anche se ci sono casi ancora da fare, e un collaudo concluso non si riapre: per rifare le
-prove crea un collaudo nuovo.
+AdaBox non chiede conferma, anche se ci sono casi ancora da fare. Un collaudo concluso non si riapre e non si modifica
+più: nella scheda non c'è «Modifica». Per rifare le prove crea un collaudo nuovo.
 
 ## Chiedilo ad Ada {app: ai}
 
@@ -129,6 +135,6 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Qualità 
 - **Sola lettura**: vede collaudi, casi, ambienti ed esiti. Non segna esiti e non apre difetti.
 - **Lavoro**: in più scrive e corregge i casi di test, segna gli esiti e apre i difetti. Non crea collaudi né
   ambienti e non preme «Aggiungi i casi nuovi» né «Concludi il collaudo».
-- **Responsabile**: può fare tutto, anche eliminare casi, collaudi e ambienti.
+- **Responsabile**: può fare tutto, anche eliminare collaudi, ambienti e i casi che non sono in nessun collaudo.
 
 Per seguire i difetti aperti serve anche Progetti: il compito si vede e si porta avanti da lì.

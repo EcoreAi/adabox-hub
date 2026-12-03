@@ -18,6 +18,25 @@ def link_password(utente):
     return settings.SITO_URL + reverse("password_reset_confirm", args=[uid, default_token_generator.make_token(utente)])
 
 
+def solo_esterno(utente):
+    """Vero per un utente che è solo un cliente del portale: esterno, non staff né superutente, senza gruppi. Solo un
+    utente così si disattiva quando perde l'accesso e si riattiva con un nuovo invito."""
+    if utente.is_staff or utente.is_superuser or utente.groups.exists():
+        return False
+    return ProfiloUtente.objects.filter(utente=utente, esterno=True).exists()
+
+
+def _riprendi(utente, contatto):
+    """L'utente esterno rimasto senza accesso (accesso o contatto eliminati) torna per il nuovo contatto: password e
+    account Google o Microsoft di prima non valgono più, la password si sceglie dal link dell'invito."""
+    from .models import IdentitaEsterna
+    utente.set_password(get_random_string(32))
+    utente.email, utente.first_name, utente.last_name = contatto.email, contatto.nome[:150], ""
+    utente.save()
+    IdentitaEsterna.objects.filter(utente=utente).delete()
+    return utente
+
+
 def invita(contatto, da_utente):
     """Crea (o riattiva) l'utente esterno del contatto e gli manda il link per scegliere la password."""
     if not contatto.email:
@@ -25,11 +44,15 @@ def invita(contatto, da_utente):
     Utente = get_user_model()
     accesso = AccessoPortale.objects.filter(contatto=contatto).select_related("utente").first()
     if accesso is None:
-        if Utente.objects.filter(username__iexact=contatto.email).exists():
-            raise ValueError(f"Esiste già un utente {contatto.email}: non può diventare un accesso al portale.")
-        utente = Utente.objects.create_user(contatto.email.lower(), contatto.email, get_random_string(32),
-                                            first_name=contatto.nome[:150])
-        ProfiloUtente.objects.update_or_create(utente=utente, defaults={"esterno": True})
+        esistente = Utente.objects.filter(username__iexact=contatto.email).first()
+        if esistente is not None:
+            if not solo_esterno(esistente) or AccessoPortale.objects.filter(utente=esistente).exists():
+                raise ValueError(f"Esiste già un utente {contatto.email}: non può diventare un accesso al portale.")
+            utente = _riprendi(esistente, contatto)
+        else:
+            utente = Utente.objects.create_user(contatto.email.lower(), contatto.email, get_random_string(32),
+                                                first_name=contatto.nome[:150])
+            ProfiloUtente.objects.update_or_create(utente=utente, defaults={"esterno": True})
         accesso = AccessoPortale.objects.create(utente=utente, contatto=contatto, invitato_da=da_utente)
     utente = accesso.utente
     if not utente.is_active:

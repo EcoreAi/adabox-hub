@@ -55,6 +55,10 @@ class CasoTest(AziendaMixin):
     def elenco_passi(self):
         return [p.strip() for p in self.passi.splitlines() if p.strip()]
 
+    def collaudi_usati(self):
+        """Quanti collaudi hanno questo caso: se almeno uno, il caso non si elimina (si toglie «attivo»)."""
+        return self.esecuzioni.count()
+
 
 class Collaudo(AziendaMixin):
     APERTO, CONCLUSO = "aperto", "concluso"
@@ -85,8 +89,27 @@ class Collaudo(AziendaMixin):
             errori["rilascio"] = "Scegli un rilascio dello stesso progetto."
         if self.ambiente_id and self.progetto_id and self.ambiente.progetto_id != self.progetto_id:
             errori["ambiente"] = "Scegli un ambiente dello stesso progetto."
+        if self.cambia_progetto() and self.ha_esiti():
+            errori["progetto"] = ("Il collaudo ha già degli esiti: il progetto non si cambia. Per provare un altro "
+                                  "progetto crea un collaudo nuovo.")
         if errori:
             raise ValidationError(errori)
+
+    def cambia_progetto(self):
+        """Vero se il progetto scelto non è quello salvato (collaudo già esistente)."""
+        if self.pk is None or self.progetto_id is None:
+            return False
+        prima = Collaudo.objects.filter(pk=self.pk).values_list("progetto_id", flat=True).first()
+        return prima is not None and prima != self.progetto_id
+
+    def ha_esiti(self):
+        """Almeno un caso segnato, con delle note o con un difetto: da lì il progetto non si cambia."""
+        return self.esecuzioni.exclude(esito=Esecuzione.DA_FARE, note="", difetto__isnull=True).exists()
+
+    def rifai_casi(self):
+        """Dopo un cambio di progetto (senza esiti): via i casi del progetto di prima, dentro quelli attivi del nuovo."""
+        self.esecuzioni.filter(esito=Esecuzione.DA_FARE, note="", difetto__isnull=True).delete()
+        return self.aggiungi_casi()
 
     def aggiungi_casi(self):
         """Aggiunge i casi attivi del progetto non ancora presenti; restituisce quanti."""
@@ -121,7 +144,9 @@ class Esecuzione(models.Model):
              (SALTATO, "Saltato")]
     collaudo = models.ForeignKey(Collaudo, on_delete=models.CASCADE, related_name="esecuzioni",
                                  verbose_name="collaudo")
-    caso = models.ForeignKey(CasoTest, on_delete=models.CASCADE, related_name="esecuzioni", verbose_name="caso")
+    # RESTRICT: un caso usato in un collaudo non si elimina (se ne andrebbero i suoi esiti, anche dai collaudi
+    # conclusi); eliminando il progetto o il collaudo le esecuzioni se ne vanno invece con loro
+    caso = models.ForeignKey(CasoTest, on_delete=models.RESTRICT, related_name="esecuzioni", verbose_name="caso")
     esito = models.CharField("esito", max_length=8, choices=ESITI, default=DA_FARE)
     note = models.TextField("note", blank=True)
     eseguito_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,

@@ -1,7 +1,7 @@
 {
     "name": "Portale clienti",
     "summary": "L'area riservata dei clienti: preventivi, ordini, fatture, richieste di assistenza e progetti, ognuna dalla sua app",
-    "version": "1.2.1",
+    "version": "1.3.0",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Vendite e clienti",
     "depends": ["contatti"],
@@ -13,6 +13,10 @@
         {"label": "Google e Microsoft", "url_name": "portale:provider_lista", "permission": "portale.change_provideraccesso"},
     ],
     "groups": {
+        # «Lavoro»: invita, sospende ed elimina gli accessi, vede e scollega gli account dei clienti; Google e Microsoft
+        # (client ID e segreto, unici per tutta l'istanza) restano al Gestore, cioè al «Responsabile»
+        "Portale / Utente": ["portale.view_accessoportale", "portale.add_accessoportale", "portale.delete_accessoportale",
+                             "portale.view_identitaesterna", "portale.delete_identitaesterna"],
         "Portale / Gestore": ["portale.*"],
     },
     "email": [
