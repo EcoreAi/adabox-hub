@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from django.contrib.auth.models import Group, User
+from django.contrib.messages import get_messages
 from django.core import mail
 from django.core.management import call_command
 from django.utils import timezone
@@ -13,7 +14,7 @@ from contatti.models import Contatto
 from core import chatter, parametri
 from core.chatter import email as posta
 from core.chatter import entrata
-from core.models import Azienda
+from core.models import Azienda, TokenApi
 from core.registry import manifest
 from core.registry.groups import crea_gruppi
 from helpdesk import lavori
@@ -76,6 +77,22 @@ def test_bottoni(client, operatore):
     client.post(f"/helpdesk/ticket/{t.pk}/bottone/risolvi/")
     t.refresh_from_db()
     assert t.fase.chiusa and t.chiuso_il
+
+
+def test_risolvi_senza_fase_di_chiusura_non_riesce(client, operatore):
+    """Nessuna fase chiude il ticket: «Risolvi» è in rosso nella pagina, 400 con il motivo dalla API, e il ticket resta
+    aperto (kernel 1.27). Prima il motivo arrivava come esito riuscito, in verde e con 200."""
+    motivo = "Nessuna fase di chiusura configurata: in «Fasi» spunta «Chiude il ticket» sulla fase finale."
+    t = _ticket()
+    FaseTicket.objects.filter(chiusa=True).update(chiusa=False)
+    r = client.post(f"/helpdesk/ticket/{t.pk}/bottone/risolvi/")
+    assert r.status_code == 302 and r["Location"] == f"/helpdesk/ticket/{t.pk}/"
+    assert [(m.level_tag, str(m)) for m in get_messages(r.wsgi_request)] == [("error", motivo)]
+    _, token = TokenApi.genera(operatore, "t")
+    r = client.post(f"/api/v1/helpdesk/ticket/{t.pk}/azioni/risolvi/", HTTP_AUTHORIZATION=f"Bearer {token}")
+    assert r.status_code == 400 and r.json() == {"detail": motivo}
+    t.refresh_from_db()
+    assert not t.fase.chiusa and t.chiuso_il is None
 
 
 def test_messaggi_al_cliente_e_risposta(client, operatore):
