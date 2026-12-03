@@ -42,8 +42,8 @@ Il cliente entra nel portale con l'accesso che gli dai dalla sua scheda in Conta
   oggi con monte ore (un contratto scaduto non compare). Aprendo una richiesta legge la descrizione e i soli
   messaggi: mai le note interne né le modifiche. Risponde con «Rispondi» e allega file; se la richiesta era chiusa si
   riapre, torna nella prima fase e i tempi ripartono da quel momento.
-- **Progetti**: tutti i progetti di cui è cliente, anche quelli senza assistenza o chiusi, con le sue richieste
-  aperte: si contano solo quelle che vede nel portale. Nella pagina di un progetto vede «Avanzamento», «Tappe»,
+- **Progetti**: tutti i progetti di cui è cliente, anche quelli senza assistenza o chiusi (questi in fondo, anche
+  nella pagina iniziale del portale), con le sue richieste aperte: si contano solo quelle che vede nel portale. Nella pagina di un progetto vede «Avanzamento», «Tappe»,
   «Rilasci», le «Attività» segnate «Visibile al cliente» e «Le tue richieste su questo progetto».
 - **Guida**: gli articoli pubblicati della guida dell'Helpdesk, sia «Solo clienti» sia «Online».
 

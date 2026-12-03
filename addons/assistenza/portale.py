@@ -10,7 +10,7 @@ from django.contrib.auth.tokens import default_token_generator
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import Case, F, IntegerField, Q, Value, When
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -42,7 +42,10 @@ def _ticket(accesso):
 
 
 def _progetti(accesso):
-    return Progetto.objects.filter(cliente=accesso.cliente).order_by("nome")
+    """I progetti del cliente, i chiusi in fondo: restano visibili, perché l'assistenza può continuare dopo la consegna
+    e al cliente servono come storico."""
+    chiusi_in_fondo = Case(When(stato=Progetto.CHIUSO, then=Value(1)), default=Value(0), output_field=IntegerField())
+    return Progetto.objects.filter(cliente=accesso.cliente).order_by(chiusi_in_fondo, "nome")
 
 
 def _contesto(request, **altro):
