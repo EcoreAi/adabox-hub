@@ -3,6 +3,42 @@
 Ciò che chi aggiorna un'istanza deve sapere: cambi di comportamento, azioni da fare, migrazioni. Il dettaglio è nei
 commit; qui solo ciò che si vede o che chiede un intervento.
 
+## 2026-12-03
+
+- **Helpdesk e Assistenza clienti: messaggi al cliente, ticket riaperti, indirizzo per azienda, progetto e contratto
+  dei ticket** — Kernel 1.24.1, Helpdesk 1.2.0 (migrazione `helpdesk.0003_ticket_riaperto_il`), Assistenza clienti
+  1.3.2, Commesse 1.1.8. `modulo aggiorna --tutti` (applica la migrazione), poi riavvio di gunicorn (cambia il
+  kernel). **Dopo l'aggiornamento**, con più aziende: in «Impostazioni», scheda «Helpdesk», scrivete in ogni azienda il
+  suo «Indirizzo email dell'helpdesk». L'indirizzo salvato prima resta valido per ogni azienda che non ne salva uno
+  suo, e finché più aziende hanno lo stesso indirizzo il ticket va a quella in cui chi scrive è tra i contatti (o alla
+  prima), come prima. Con una sola azienda non c'è niente da fare.
+  - **Chatter, messaggi fuori da AdaBox** (tutte le schede): chi può solo vedere una scheda scrive note interne, e
+    messaggi solo dove la scheda non ha indirizzi esterni. Un «Messaggio» che arriva a un indirizzo esterno, come
+    l'«Email del cliente» di un ticket o quelli scelti in «Anche a un indirizzo esterno», richiede di poter modificare
+    la scheda. Nel ticket, a chi ha «Sola lettura» dell'Helpdesk, il pannello offre solo «Nota interna» e dice a chi
+    arriverebbero i messaggi; se risponde per email a un messaggio del ticket, la sua risposta entra come nota interna
+    e al cliente non parte niente.
+  - **Ticket riaperti**: la risposta del cliente per email a un ticket chiuso lo riapre, come già dal portale: torna
+    nella prima fase aperta, con la voce «Il cliente ha risposto a un ticket chiuso: riaperto in …». Le risposte dei
+    colleghi non lo riaprono. Quando un ticket si riapre (dal cliente o rimesso a mano in una fase aperta) lo SLA
+    riparte da quel momento, con le ore della priorità o i tempi del contratto, e l'avviso sullo SLA può partire di
+    nuovo; la scheda mostra «Riaperto il». Il messaggio «Buone notizie: …» dei compiti di sviluppo ora dice il vero
+    anche a chi risponde all'email.
+  - **Indirizzo email dell'helpdesk per azienda**: l'email nuova va all'azienda il cui indirizzo è tra i destinatari;
+    il «Cliente» si cerca tra i contatti di quell'azienda e un mittente sconosciuto non finisce più nella prima azienda.
+    Il team di riserva (quando l'Assistenza non instrada il ticket) è il primo team creato, saltando i team fatti solo
+    di persone che non lavorano in quell'azienda.
+  - **Progetto del ticket** (Assistenza clienti): nella sezione «Assistenza» del ticket, «Progetto del ticket» e «Salva
+    il progetto» scelgono o correggono il progetto tra quelli del cliente che vedete; serve il livello «Lavoro» di
+    Assistenza clienti e di Helpdesk. Così i ticket rimasti senza progetto hanno «Crea compito di sviluppo» e, con le
+    Commesse, ricevono le ore. Cambiando il «Cliente» del ticket, un progetto che non è del nuovo cliente si toglie (e
+    si collega da solo l'unico progetto con assistenza del nuovo cliente, se c'è).
+  - **Contratto scaduto nel supporto**: il contratto scritto nel supporto di un progetto vale solo se è attivo e con
+    oggi tra «Dal» e «Al». Scaduto, i ticket nuovi prendono i tempi del contratto valido del cliente (o le ore
+    dell'Helpdesk), le ore dei ticket non si scalano più dal suo monte ore e la sezione del progetto mostra il
+    contratto che vale oggi. L'avviso sul monte ore arriva anche ai responsabili dei supporti con un contratto scaduto
+    che usano quello del cliente. Le scadenze e le ore già registrate non cambiano.
+
 ## 2026-12-02
 
 - **Calcoli del Personale: giorni lavorati, patrono, saldi e presenze** — Personale 1.7.0, con una migrazione.
