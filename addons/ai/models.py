@@ -502,6 +502,12 @@ class Frammento(models.Model):
     parole = models.TextField("parole", blank=True, default="",
                               help_text="le parole di titolo e testo come le confronta la ricerca (radici, codici "
                                         "interi), separate da spazi e con uno spazio in testa e in coda")
+    data = models.DateField("data", null=True, blank=True,
+                            help_text="la data del record (es. della fattura), della nota o del caricamento del documento")
+    contatto_id = models.PositiveBigIntegerField("cliente o fornitore", null=True, blank=True, db_index=True,
+                                                 help_text="il contatto a cui è legato il record, la nota o il documento")
+    tipo_documento = models.CharField("tipo di documento", max_length=250, blank=True,
+                                      help_text="la cartella e i tag del documento")
     aggiornato = models.DateTimeField("aggiornato il", auto_now=True)
 
     class Meta:
@@ -509,7 +515,7 @@ class Frammento(models.Model):
         verbose_name_plural = "frammenti"
         constraints = [models.UniqueConstraint(fields=["fonte", "content_type", "object_id", "chiave"],
                                                name="ai_frammento_unico")]
-        indexes = [models.Index(fields=["azienda", "fonte"])]
+        indexes = [models.Index(fields=["azienda", "fonte"]), models.Index(fields=["azienda", "data"])]
 
     def __str__(self):
         return self.titolo

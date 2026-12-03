@@ -7,9 +7,12 @@
   resta la ricerca per parole chiave.
 - Parole chiave ridotte alla radice italiana, con i codici interi (`radici.py`, lo stesso algoritmo della full-text
   di PostgreSQL): calcolate all'indicizzazione nel campo `parole`, così la ricerca non rilegge i testi.
+- Campi strutturati, per i filtri della ricerca: la data del record, della nota o del caricamento del documento, il
+  cliente o fornitore collegato e, per i documenti, cartella e tag. Si filtrano nel database, prima della classifica.
 - L'indicizzazione è incrementale: ogni frammento ha un'impronta del testo, si ricalcola solo se cambia; i
   frammenti di record, note o documenti spariti si tolgono.
 """
+import datetime
 import hashlib
 import io
 import json
@@ -155,11 +158,114 @@ def _viste_indicizzabili():
                 yield vista, campi
 
 
+# ---------- campi strutturati: data, cliente o fornitore, tipo di documento ----------
+
+CONTATTI_PREFERITI = ("cliente", "fornitore", "contatto")
+_STRUTTURA = {}                       # modello -> (campo della data, percorsi fino al contatto)
+
+
+def _modello_contatti():
+    from django.apps import apps
+    try:
+        return apps.get_model("contatti", "Contatto")
+    except LookupError:
+        return None
+
+
+def _campo_data(modello):
+    """Il campo con la data del record: quello del calendario della vista, quello per cui la vista raggruppa per
+    giorno, mese o anno, un campo «data», «inizio» o «dal» (progetti, contratti), o la data di creazione; None se il
+    modello non ne ha."""
+    from core.viste import registry
+    registry.autodiscover(["core", *settings.ADDONS_ATTIVI])
+    vista = registry.per_modello(modello)
+    date = {f.name: f for f in modello._meta.concrete_fields if isinstance(f, models.DateField)}   # anche DateTimeField
+    raggruppamenti = [g.partition(":")[0] for g in getattr(vista, "list_group_by", ()) if ":" in g]
+    for nome in (getattr(vista, "calendar_date", None), *raggruppamenti, "data", "inizio", "dal"):
+        if nome in date:
+            return nome
+    return next((n for n, f in date.items() if getattr(f, "auto_now_add", False)), None)
+
+
+def _al_contatto(modello, contatto):
+    """I percorsi dal record al suo cliente o fornitore, da provare in ordine (vale il primo non vuoto), al massimo
+    tre: [("pk",)] per un contatto; i collegamenti diretti (prima cliente, fornitore e contatto); quelli a un passo,
+    prima lungo i collegamenti obbligatori (le ore di un progetto sono del cliente del progetto); quelli a due passi
+    lungo collegamenti obbligatori (l'incasso → la scadenza → la fattura → il cliente). [] se non ce n'è."""
+    if contatto is None:
+        return []
+    if modello is contatto:
+        return [("pk",)]
+
+    def diretti(m):
+        campi = [f for f in m._meta.concrete_fields if f.many_to_one and f.related_model is contatto]
+        campi.sort(key=lambda f: CONTATTI_PREFERITI.index(f.name) if f.name in CONTATTI_PREFERITI else len(CONTATTI_PREFERITI))
+        return [f.name for f in campi]
+
+    def collegamenti(m):
+        return sorted((f for f in m._meta.concrete_fields if f.many_to_one and f.related_model not in (m, contatto)),
+                      key=lambda f: f.null)                                     # prima gli obbligatori
+
+    percorsi = [(nome,) for nome in diretti(modello)]
+    percorsi += [(f.name, nome) for f in collegamenti(modello) for nome in diretti(f.related_model)[:1]]
+    percorsi += [(f.name, g.name, nome) for f in collegamenti(modello) if not f.null
+                 for g in collegamenti(f.related_model) if not g.null and g.related_model is not modello
+                 for nome in diretti(g.related_model)[:1]]
+    return percorsi[:3]
+
+
+def _struttura(modello):
+    if modello not in _STRUTTURA:
+        _STRUTTURA[modello] = (_campo_data(modello), _al_contatto(modello, _modello_contatti()))
+    return _STRUTTURA[modello]
+
+
+def _giorno(valore):
+    if isinstance(valore, datetime.datetime):
+        return timezone.localtime(valore).date() if timezone.is_aware(valore) else valore.date()
+    return valore if isinstance(valore, datetime.date) else None
+
+
+def _contatto_di(obj):
+    """L'id del cliente o fornitore di un record (None se non ne ha)."""
+    for percorso in _struttura(type(obj))[1]:
+        if percorso == ("pk",):
+            return obj.pk
+        collegato = obj
+        for passo in percorso[:-1]:
+            collegato = getattr(collegato, passo, None)
+            if collegato is None:
+                break
+        else:
+            if (contatto_id := getattr(collegato, f"{percorso[-1]}_id", None)) is not None:
+                return contatto_id
+    return None
+
+
+def struttura_record(obj):
+    """{data, contatto_id} dei frammenti di un record."""
+    campo = _struttura(type(obj))[0]
+    return {"data": _giorno(getattr(obj, campo, None)) if campo else None, "contatto_id": _contatto_di(obj)}
+
+
+def struttura_documento(d):
+    """{data, contatto_id, tipo_documento} dei frammenti di un documento: la data di caricamento, il cliente o
+    fornitore del record a cui è allegato, la cartella e i tag."""
+    record = d.record if d.content_type_id and d.object_id else None
+    tag = [t.nome for t in d.tag.all()]
+    return {"data": _giorno(d.creato), "contatto_id": _contatto_di(record) if record is not None else None,
+            "tipo_documento": " · ".join([d.cartella.percorso(), *tag])[:250]}
+
+
 def frammenti_record():
     """(chiave, dati del frammento) per ogni record delle ModelView con campi di testo."""
     for vista, campi in _viste_indicizzabili():
         ct = ContentType.objects.get_for_model(vista.model)
-        for obj in vista.model._default_manager.all().iterator(chunk_size=500):
+        qs = vista.model._default_manager.all()
+        lontani = ["__".join(p[:-1]) for p in _struttura(vista.model)[1] if len(p) > 1]
+        if lontani:                                              # il contatto a uno o due passi, senza query per record
+            qs = qs.select_related(*lontani)
+        for obj in qs.iterator(chunk_size=500):
             yield from frammenti_di_un_record(vista, campi, ct, obj)
 
 
@@ -167,8 +273,10 @@ def frammenti_di_un_record(vista, campi, ct, obj):
     """Un frammento per record (i campi di testo, fino a MAX_TESTO_RECORD); le viste con `conoscenza_sezioni`
     (es. le pagine della wiki) danno invece quel campo per intero, un frammento per sezione."""
     azienda_id = getattr(obj, f"{vista.company_field}_id", None) if vista.company_field else None
+    struttura = struttura_record(obj)
     if getattr(vista, "conoscenza_sezioni", None) and any(f.name == vista.conoscenza_sezioni for f in campi):
-        yield from _frammenti_a_sezioni(vista, campi, ct, obj, azienda_id)
+        for dati in _frammenti_a_sezioni(vista, campi, ct, obj, azienda_id):
+            yield {**dati, **struttura}
         return
     righe = [f"{vista.verbose_name}: {obj}"]
     for f in campi:
@@ -176,7 +284,8 @@ def frammenti_di_un_record(vista, campi, ct, obj):
         if valore and str(valore) != str(obj):
             righe.append(f"{f.verbose_name}: {valore}")
     yield {"fonte": Frammento.RECORD, "content_type": ct, "object_id": obj.pk, "chiave": "", "azienda_id": azienda_id,
-           "titolo": f"{str(vista.verbose_name).capitalize()} «{obj}»"[:250], "testo": "\n".join(righe)[:MAX_TESTO_RECORD]}
+           "titolo": f"{str(vista.verbose_name).capitalize()} «{obj}»"[:250], "testo": "\n".join(righe)[:MAX_TESTO_RECORD],
+           **struttura}
 
 
 def _frammenti_a_sezioni(vista, campi, ct, obj, azienda_id):
@@ -217,6 +326,7 @@ def frammenti_note():
     """Note e messaggi del chatter (non i tracciamenti né gli eventi di sistema), legati al loro record."""
     from core.models import Messaggio
     dimenticati = _documenti_dimenticati()
+    contatti = {}                                            # (tipo, id) del record -> il suo cliente o fornitore
     for m in (Messaggio.objects.filter(tipo__in=[Messaggio.NOTA, Messaggio.MESSAGGIO]).exclude(corpo="")
               .select_related("content_type", "autore").iterator(chunk_size=500)):
         if (m.content_type_id, m.object_id) in dimenticati:  # le note di un documento fatto dimenticare restano fuori
@@ -225,10 +335,13 @@ def frammenti_note():
         if record is None:
             continue
         autore = (m.autore.get_full_name() or m.autore.username) if m.autore else (m.autore_email or "esterno")
+        if (m.content_type_id, m.object_id) not in contatti:  # le note dello stesso record: una volta sola
+            contatti[(m.content_type_id, m.object_id)] = _contatto_di(record)
         yield {"fonte": Frammento.NOTA, "content_type": m.content_type, "object_id": m.object_id,
                "chiave": str(m.pk), "azienda_id": getattr(record, "azienda_id", None),
                "titolo": f"{m.get_tipo_display()} di {autore} del {m.creato:%d/%m/%Y} su «{record}»"[:250],
-               "testo": m.corpo[:MAX_TESTO_RECORD]}
+               "testo": m.corpo[:MAX_TESTO_RECORD], "data": _giorno(m.creato),
+               "contatto_id": contatti[(m.content_type_id, m.object_id)]}
 
 
 def frammenti_documenti():
@@ -237,7 +350,8 @@ def frammenti_documenti():
     from documenti.models import Documento
     ct = ContentType.objects.get_for_model(Documento)
     vivi = set()
-    for d in Documento.objects.filter(cestinato_il__isnull=True).iterator(chunk_size=200):
+    for d in (Documento.objects.filter(cestinato_il__isnull=True).select_related("cartella").prefetch_related("tag")
+              .iterator(chunk_size=200)):
         vivi.add(d.pk)
         yield from frammenti_di_un_documento(d, ct)
     spariti = [pk for pk in IndiceDocumento.objects.values_list("documento_id", flat=True) if pk not in vivi]
@@ -255,20 +369,23 @@ def frammenti_di_un_documento(d, ct, analisi=None):
     if analisi is None:
         return
     pagine, stato = analisi["pagine"], analisi["indice"]
+    struttura = struttura_documento(d)
     n = 0
     if d.descrizione:
         yield {"fonte": Frammento.DOCUMENTO, "content_type": ct, "object_id": d.pk, "chiave": "descrizione", "pagina": None,
-               "azienda_id": d.azienda_id, "titolo": f"Documento «{d.nome}», descrizione"[:250], "testo": d.descrizione[:MAX_TESTO_RECORD]}
+               "azienda_id": d.azienda_id, "titolo": f"Documento «{d.nome}», descrizione"[:250],
+               "testo": d.descrizione[:MAX_TESTO_RECORD], **struttura}
     for pagina, testo in pagine:
         for i, pezzo in enumerate(pezzi(testo)):
             chiave = f"p{pagina}.{i}" if pagina else str(i)
             dove = f", p. {pagina}" if pagina else (f", parte {i + 1}" if i else "")
             yield {"fonte": Frammento.DOCUMENTO, "content_type": ct, "object_id": d.pk, "chiave": chiave, "pagina": pagina,
-                   "azienda_id": d.azienda_id, "titolo": f"Documento «{d.nome}»{dove}"[:250], "testo": pezzo}
+                   "azienda_id": d.azienda_id, "titolo": f"Documento «{d.nome}»{dove}"[:250], "testo": pezzo, **struttura}
             n += 1
     if stato.riassunto and stato.impronta_riassunto == stato.impronta:
         yield {"fonte": Frammento.DOCUMENTO, "content_type": ct, "object_id": d.pk, "chiave": "riassunto", "pagina": None,
-               "azienda_id": d.azienda_id, "titolo": f"Documento «{d.nome}», riassunto"[:250], "testo": stato.riassunto}
+               "azienda_id": d.azienda_id, "titolo": f"Documento «{d.nome}», riassunto"[:250], "testo": stato.riassunto,
+               **struttura}
     if stato.frammenti != n:
         IndiceDocumento.objects.filter(pk=stato.pk).update(frammenti=n)
 
@@ -383,23 +500,29 @@ def _da_binario(dati):
 
 def _allinea(esistenti_qs, sorgente, conti):
     """Allinea i frammenti di `esistenti_qs` a quelli prodotti da `sorgente`: nuovi, cambiati (vettore da rifare),
-    spariti."""
+    spariti. Se cambiano solo data, cliente o tipo di documento, il vettore resta."""
     esistenti = {(f.content_type_id, f.object_id, f.chiave): f for f in
-                 esistenti_qs.only("pk", "content_type_id", "object_id", "chiave", "impronta", "azienda_id", "titolo")}
+                 esistenti_qs.only("pk", "content_type_id", "object_id", "chiave", "impronta", "azienda_id", "titolo",
+                                   "data", "contatto_id", "tipo_documento")}
     visti = set()
     for dati in sorgente:
         chiave = (dati["content_type"].pk, dati["object_id"], dati["chiave"])
         visti.add(chiave)
         impronta = _impronta(dati["titolo"] + "\n" + dati["testo"])
+        struttura = {"data": dati.get("data"), "contatto_id": dati.get("contatto_id"),
+                     "tipo_documento": dati.get("tipo_documento", "")}
         f = esistenti.get(chiave)
         if f is None:
-            Frammento.objects.create(impronta=impronta, **dati)                         # le parole le fa save()
+            Frammento.objects.create(impronta=impronta, **{**dati, **struttura})        # le parole le fa save()
             conti["nuovi"] += 1
         elif f.impronta != impronta or f.azienda_id != dati["azienda_id"]:
             Frammento.objects.filter(pk=f.pk).update(impronta=impronta, titolo=dati["titolo"], testo=dati["testo"],
                                                      azienda_id=dati["azienda_id"], pagina=dati.get("pagina"), vettore=None,
                                                      parole=radici.campo(dati["titolo"], dati["testo"]),
-                                                     aggiornato=timezone.now())
+                                                     aggiornato=timezone.now(), **struttura)
+            conti["aggiornati"] += 1
+        elif any(getattr(f, k) != v for k, v in struttura.items()):
+            Frammento.objects.filter(pk=f.pk).update(aggiornato=timezone.now(), **struttura)
             conti["aggiornati"] += 1
     spariti = [f.pk for k, f in esistenti.items() if k not in visti]
     for i in range(0, len(spariti), 500):
@@ -687,9 +810,10 @@ class _Vettori:
         else:
             self.vettori = [_da_binario(r[4]) for r in righe]
 
-    def classifica(self, domanda_v, copertura, fonti, tipi, documenti):
+    def classifica(self, domanda_v, copertura, fonti, tipi, documenti, ammessi=None):
         """[(pk, punteggio > 0)] dal più alto: i frammenti con vettore che passano i filtri valgono 0,8 × coseno +
-        0,2 × copertura; quelli trovati per parole ma senza vettore, la sola copertura."""
+        0,2 × copertura; quelli trovati per parole ma senza vettore, la sola copertura. `ammessi`: i pk che passano i
+        filtri dei campi strutturati, già scelti nel database (None = nessun filtro)."""
         senza_vettore = [(pk, c) for pk, c in copertura.items() if pk not in self.riga]
         if numpy is not None:
             punti = PESO_VETTORI * (self.matrice @ numpy.asarray(domanda_v, dtype=numpy.float32)).astype(numpy.float64)
@@ -704,6 +828,8 @@ class _Vettori:
             if documenti is not None:
                 tieni &= ((self.fonte_n == Frammento.DOCUMENTO) & (self.tipo_n == documenti[0].pk)
                           & numpy.isin(self.oggetto_n, documenti[1]))
+            if ammessi is not None:
+                tieni &= numpy.isin(self.pk_n, numpy.asarray(ammessi, dtype=numpy.int64))
             scelte = numpy.nonzero(tieni)[0]
             pk = numpy.concatenate([self.pk_n[scelte], numpy.asarray([x[0] for x in senza_vettore], dtype=numpy.int64)])
             punti = numpy.concatenate([punti[scelte], numpy.asarray([x[1] for x in senza_vettore], dtype=numpy.float64)])
@@ -711,10 +837,12 @@ class _Vettori:
             return list(zip(pk[ordine].tolist(), punti[ordine].tolist()))
         tipi = set(tipi) if tipi is not None else None
         oggetti = set(documenti[1]) if documenti is not None else None
+        ammessi = set(ammessi) if ammessi is not None else None
         risultato = []
         for pk, fonte, tipo, oggetto, v in zip(self.pk, self.fonte, self.tipo, self.oggetto, self.vettori):
             if (fonti and fonte not in fonti) or (tipi is not None and tipo not in tipi) or (oggetti is not None and (
-                    fonte != Frammento.DOCUMENTO or tipo != documenti[0].pk or oggetto not in oggetti)):
+                    fonte != Frammento.DOCUMENTO or tipo != documenti[0].pk or oggetto not in oggetti)) or (
+                    ammessi is not None and pk not in ammessi):
                 continue
             punti = PESO_VETTORI * _coseno(domanda_v, v) + (1 - PESO_VETTORI) * copertura.get(pk, 0.0)
             if punti > 0:
@@ -743,9 +871,11 @@ def svuota_memoria():
     _MEMORIA.clear()
 
 
-def _classifica(domanda, azienda, fonti, tipi, documenti):
+def _classifica(domanda, azienda, fonti, tipi, documenti, dal=None, al=None, contatti=None, tipo_documento=""):
     """[(pk, punteggio)] di tutti i frammenti pertinenti, dal più alto: 0,8 × coseno + 0,2 × quota delle parole della
-    domanda che il frammento contiene; senza vettore (frammento o domanda) conta solo la quota delle parole."""
+    domanda che il frammento contiene; senza vettore (frammento o domanda) conta solo la quota delle parole.
+    Con `dal`, `al`, `contatti` o `tipo_documento` restano solo i frammenti che li hanno: chi non ha una data non
+    passa un filtro per data."""
     termini = radici.parole(domanda)
     qs = Frammento.objects.filter(_di_azienda(azienda))
     if fonti:
@@ -754,6 +884,19 @@ def _classifica(domanda, azienda, fonti, tipi, documenti):
         qs = qs.filter(content_type_id__in=tipi)
     if documenti is not None:
         qs = qs.filter(fonte=Frammento.DOCUMENTO, content_type=documenti[0], object_id__in=documenti[1])
+    ammessi = None
+    if dal or al or contatti is not None or tipo_documento:
+        if dal:
+            qs = qs.filter(data__gte=dal)
+        if al:
+            qs = qs.filter(data__lte=al)
+        if contatti is not None:
+            qs = qs.filter(contatto_id__in=contatti)
+        if tipo_documento:
+            qs = qs.filter(fonte=Frammento.DOCUMENTO, tipo_documento__icontains=tipo_documento)
+        ammessi = list(qs.values_list("pk", flat=True))
+        if not ammessi:
+            return [], False
     copertura = {}
     if termini:
         contiene = models.Q()
@@ -763,13 +906,15 @@ def _classifica(domanda, azienda, fonti, tipi, documenti):
             copertura[pk] = len(termini & set(testo.split())) / len(termini)
     vettore = embedding([domanda], "query")
     if vettore:
-        return _vettori_in_memoria(azienda).classifica(vettore[0], copertura, fonti, tipi, documenti), True
+        return _vettori_in_memoria(azienda).classifica(vettore[0], copertura, fonti, tipi, documenti, ammessi), True
     return sorted(copertura.items(), key=lambda c: (-c[1], c[0])), False
 
 
-def cerca(domanda, utente, azienda=None, fonti=None, app="", limite=8, visibile=None, documenti=None):
+def cerca(domanda, utente, azienda=None, fonti=None, app="", limite=8, visibile=None, documenti=None, dal=None, al=None,
+          contatti=None, tipo_documento=""):
     """[(frammento, punteggio)] più pertinenti tra quelli che `visibile(frammento)` lascia vedere. Con `documenti`
-    (id dell'app Documenti) si cerca solo in quei documenti.
+    (id dell'app Documenti) si cerca solo in quei documenti; con `dal`/`al` (date), `contatti` (id dei clienti o
+    fornitori) e `tipo_documento` (parte della cartella o di un tag) solo nei frammenti che li hanno.
 
     L'app e i permessi si applicano prima di tagliare la classifica: i candidati si scorrono in ordine di punteggio,
     a finestre, finché non ci sono `limite` risultati visibili. Se tanti frammenti di altre app o non visibili
@@ -777,8 +922,9 @@ def cerca(domanda, utente, azienda=None, fonti=None, app="", limite=8, visibile=
     if documenti is not None:
         from documenti.models import Documento
         documenti = (ContentType.objects.get_for_model(Documento), list(documenti))
-    candidati, _ = _classifica(domanda, azienda, fonti, _tipi_di(app) if app else None, documenti)
-    campi = ("pk", "fonte", "content_type_id", "object_id", "titolo", "testo", "vettore", "chiave", "pagina")
+    candidati, _ = _classifica(domanda, azienda, fonti, _tipi_di(app) if app else None, documenti, dal, al, contatti,
+                               tipo_documento)
+    campi = ("pk", "fonte", "content_type_id", "object_id", "titolo", "testo", "vettore", "chiave", "pagina", "data")
     risultati, per_record = [], {}
     for inizio in range(0, len(candidati), FINESTRA):
         pezzo = candidati[inizio:inizio + FINESTRA]

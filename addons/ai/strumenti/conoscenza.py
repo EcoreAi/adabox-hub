@@ -1,6 +1,7 @@
 """Strumenti della conoscenza: ricerca nei testi (record, note, documenti) con citazioni, lettura di documenti e
 fogli Excel/CSV. Sempre con i permessi di chi chiede: un risultato si vede solo se la sua ModelView lo mostra."""
 import csv
+import datetime
 import io
 
 from django.conf import settings
@@ -12,6 +13,7 @@ from .registro import ErroreStrumento, Strumento, registra
 LUNGHEZZA_ESTRATTO = 700
 PAGINA_DOCUMENTO = 12000
 MAX_RIGHE_FOGLIO = 200
+MAX_CONTATTI = 10                     # contatti che un filtro per cliente può prendere insieme
 
 
 def _visibilita(contesto):
@@ -70,11 +72,62 @@ def _documenti_di(contesto, dove):
     return {d.pk for d in archivio.documenti_in(contesto.utente, contesto.azienda, radice)}
 
 
-def cerca_conoscenza(contesto, domanda, fonti=None, app="", limite=8, dove="ovunque"):
+def _giorno(valore, nome):
+    if not str(valore or "").strip():
+        return None
+    try:
+        return datetime.date.fromisoformat(str(valore).strip()[:10])
+    except ValueError:
+        raise ErroreStrumento(f"«{nome}» dev'essere una data nella forma AAAA-MM-GG, non «{valore}».")
+
+
+def _contatti_di(contesto, cliente):
+    """Gli id dei contatti che corrispondono a `cliente` (id, codice o parte del nome) tra quelli che l'utente vede,
+    con le persone delle aziende trovate: i ticket di Mario Rossi sono anche della Rossi Srl."""
+    from django.apps import apps
+    from django.db.models import Q
+
+    from core.viste.interroga import viste_accessibili
+    try:
+        Contatto = apps.get_model("contatti", "Contatto")
+    except LookupError:
+        raise ErroreStrumento("L'app Contatti non è installata: cerca senza il filtro per cliente.")
+    request = richiesta.per(contesto)
+    vista = next((v for v in viste_accessibili(request, modulo="contatti") if v.model is Contatto), None)
+    if vista is None:
+        raise ErroreStrumento("Per filtrare per cliente o fornitore l'utente deve poter vedere i Contatti: cerca senza quel filtro.")
+    testo = str(cliente).strip()
+    corrisponde = Q(codice__iexact=testo) | Q(nome__icontains=testo)
+    if testo.isdigit():
+        corrisponde |= Q(pk=int(testo))
+    trovati = list(vista.get_queryset(request).filter(corrisponde).values_list("pk", flat=True)[:MAX_CONTATTI + 1])
+    if not trovati:
+        raise ErroreStrumento(f"Nessun cliente o fornitore «{testo}» tra i contatti che l'utente vede: controlla il nome "
+                              "o cerca il contatto con cerca_record.")
+    if len(trovati) > MAX_CONTATTI:
+        raise ErroreStrumento(f"«{testo}» corrisponde a più di {MAX_CONTATTI} contatti: scrivi il nome per intero o "
+                              "passa l'id del contatto.")
+    persone = Contatto._default_manager.filter(societa_id__in=trovati).values_list("pk", flat=True)
+    return sorted({*trovati, *persone}), len(trovati)
+
+
+def cerca_conoscenza(contesto, domanda, fonti=None, app="", limite=8, dove="ovunque", dal="", al="", cliente="",
+                     tipo_documento=""):
     from .. import conoscenza
     from ..models import Frammento
     if not (domanda or "").strip():
         raise ErroreStrumento("Indica la domanda o le parole da cercare.")
+    dal, al = _giorno(dal, "dal"), _giorno(al, "al")
+    if dal and al and dal > al:
+        raise ErroreStrumento("«dal» viene dopo «al»: scambiale.")
+    filtri = {k: v.isoformat() for k, v in (("dal", dal), ("al", al)) if v}
+    contatti = None
+    if str(cliente or "").strip():
+        contatti, quanti = _contatti_di(contesto, cliente)
+        filtri["cliente"] = f"{str(cliente).strip()} ({quanti} contatt{'o' if quanti == 1 else 'i'})"
+    tipo_documento = str(tipo_documento or "").strip()
+    if tipo_documento:
+        filtri["tipo_documento"] = tipo_documento
     documenti = _documenti_di(contesto, dove) if dove in ("miei_documenti", "cartella_area") else None
     ammesse = dict(Frammento.FONTI)
     fonti = [f for f in (fonti or []) if f in ammesse] or None
@@ -86,13 +139,17 @@ def cerca_conoscenza(contesto, domanda, fonti=None, app="", limite=8, dove="ovun
     visibile = _visibilita(contesto)
     if documenti is not None:                          # i documenti sono dell'app Documenti: l'ambito della chat non li esclude
         ambito = app = ""
-    trovati = conoscenza.cerca(domanda, contesto.utente, contesto.azienda, fonti, ambito or app, limite, visibile, documenti=documenti)
-    if not trovati and ambito:
+    trovati = conoscenza.cerca(domanda, contesto.utente, contesto.azienda, fonti, ambito or app, limite, visibile,
+                               documenti=documenti, dal=dal, al=al, contatti=contatti, tipo_documento=tipo_documento)
+    if not trovati and ambito and not filtri:
         conoscenza.senza_risultati(ambito, contesto.azienda, domanda)
     if not trovati:
         dove_testo = {"miei_documenti": " nei documenti personali", "cartella_area": " nella cartella dell'area"}.get(dove, "")
-        return {"risultati": [], "nota": f"Nessun testo pertinente{dove_testo} tra quelli che l'utente può vedere. Dillo, senza "
-                                         "inventare; se serve prova con altre parole o con cerca_record."}
+        con_filtri = " con questi filtri" if filtri else ""
+        vuoto = {"risultati": [], "nota": f"Nessun testo pertinente{dove_testo}{con_filtri} tra quelli che l'utente può "
+                                          "vedere. Dillo, senza inventare; se serve prova con altre parole"
+                                          + (", senza qualche filtro" if filtri else "") + " o con cerca_record."}
+        return {**vuoto, "filtri": filtri} if filtri else vuoto
     risultati = []
     for n, (f, punteggio) in enumerate(trovati, start=1):
         vista = visibile.cache[(f.content_type_id, f.object_id)]
@@ -109,13 +166,18 @@ def cerca_conoscenza(contesto, domanda, fonti=None, app="", limite=8, dove="ovun
                 "vista": f"{vista.modulo}.{vista.slug}", "id": f.object_id, "estratto": estratto, "pertinenza": punteggio}
         if f.pagina:
             voce["pagina"] = f.pagina
+        if f.data:
+            voce["data"] = f.data.isoformat()
         risultati.append(voce)
     semantica = bool(conoscenza.url_servizio())
-    return {"risultati": risultati, "ricerca": "semantica e per parole chiave" if semantica else "per parole chiave",
-            "istruzioni": "Rispondi solo con quello che dicono questi estratti e cita ogni informazione con il "
-                          "numero della fonte come link Markdown con il suo url, es. [1](url), nella stessa frase "
-                          "dell'informazione: ogni frase citata viene verificata sull'estratto. Se gli estratti non "
-                          "bastano, dillo."}
+    esito = {"risultati": risultati, "ricerca": "semantica e per parole chiave" if semantica else "per parole chiave"}
+    if filtri:
+        esito["filtri"] = filtri
+    esito["istruzioni"] = ("Rispondi solo con quello che dicono questi estratti e cita ogni informazione con il numero "
+                           "della fonte come link Markdown con il suo url, es. [1](url), nella stessa frase "
+                           "dell'informazione: ogni frase citata viene verificata sull'estratto. Se gli estratti non "
+                           "bastano, dillo.")
+    return esito
 
 
 def _documento(contesto, id):
@@ -231,7 +293,8 @@ registra(Strumento(
 registra(Strumento(
     "cerca_conoscenza", "Cerca nei testi dell'azienda che l'utente può vedere: contenuto dei documenti (PDF, Word, "
                         "Excel, testo), note e messaggi del chatter, campi di testo dei record. Per domande su cosa dice "
-                        "un contratto, una nota, una descrizione. Restituisce estratti numerati con il link da citare.",
+                        "un contratto, una nota, una descrizione. Filtri facoltativi per periodo, cliente o fornitore e "
+                        "cartella dei documenti. Restituisce estratti numerati con il link da citare.",
     {"type": "object", "properties": {
         "domanda": {"type": "string", "description": "la domanda o le parole da cercare"},
         "fonti": {"type": "array", "items": {"type": "string", "enum": ["documento", "nota", "record"]},
@@ -240,6 +303,13 @@ registra(Strumento(
         "dove": {"type": "string", "enum": ["ovunque", "miei_documenti", "cartella_area"],
                  "description": "ovunque (default); miei_documenti: solo lo spazio personale dell'utente nei Documenti, quando "
                                 "chiede dei «suoi» documenti; cartella_area: solo la cartella dei Documenti dell'area di lavoro della chat"},
+        "dal": {"type": "string", "description": "solo testi con data da questo giorno (AAAA-MM-GG): la data del record "
+                                                 "(es. della fattura o del ticket), della nota o del caricamento del documento"},
+        "al": {"type": "string", "description": "solo testi con data fino a questo giorno compreso (AAAA-MM-GG)"},
+        "cliente": {"type": "string", "description": "solo testi legati a questo cliente o fornitore (nome, codice o id "
+                                                     "del contatto): i suoi record, le loro note e i documenti allegati"},
+        "tipo_documento": {"type": "string", "description": "solo documenti della cartella o con il tag che contiene "
+                                                            "questo testo (es. «contratti», «DDT»)"},
         "limite": {"type": "integer", "description": "risultati (max 15, default 8)"}},
      "required": ["domanda"]}, cerca_conoscenza))
 registra(Strumento(
