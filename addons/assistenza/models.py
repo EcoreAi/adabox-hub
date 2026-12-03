@@ -62,6 +62,11 @@ class Contratto(AziendaMixin):
     def __str__(self):
         return f"{self.nome} · {self.cliente}"
 
+    def valido(self, giorno=None):
+        """Attivo e con il giorno (di partenza oggi) tra «Dal» e «Al»."""
+        giorno = giorno or timezone.localdate()
+        return self.attivo and self.inizio <= giorno and (self.fine is None or self.fine >= giorno)
+
     @classmethod
     def valido_per(cls, contatto, giorno=None):
         """Il contratto valido oggi del cliente (o dell'azienda della persona)."""
@@ -104,10 +109,12 @@ class Supporto(AziendaMixin):
     def elenco_domini(self):
         return [d.strip().rstrip("/").lower() for d in self.domini.splitlines() if d.strip()]
 
-    def contratto_valido(self):
-        if self.contratto_id and self.contratto.attivo:
+    def contratto_valido(self, giorno=None):
+        """Il contratto scritto nel supporto, se è valido (attivo e nel suo periodo); altrimenti quello valido del
+        cliente del progetto. Lo usano le scadenze SLA e il monte ore delle Commesse."""
+        if self.contratto_id and self.contratto.valido(giorno):
             return self.contratto
-        return Contratto.valido_per(self.progetto.cliente)
+        return Contratto.valido_per(self.progetto.cliente, giorno)
 
 
 class DatiTicket(models.Model):
