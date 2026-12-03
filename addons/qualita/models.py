@@ -89,8 +89,27 @@ class Collaudo(AziendaMixin):
             errori["rilascio"] = "Scegli un rilascio dello stesso progetto."
         if self.ambiente_id and self.progetto_id and self.ambiente.progetto_id != self.progetto_id:
             errori["ambiente"] = "Scegli un ambiente dello stesso progetto."
+        if self.cambia_progetto() and self.ha_esiti():
+            errori["progetto"] = ("Il collaudo ha già degli esiti: il progetto non si cambia. Per provare un altro "
+                                  "progetto crea un collaudo nuovo.")
         if errori:
             raise ValidationError(errori)
+
+    def cambia_progetto(self):
+        """Vero se il progetto scelto non è quello salvato (collaudo già esistente)."""
+        if self.pk is None or self.progetto_id is None:
+            return False
+        prima = Collaudo.objects.filter(pk=self.pk).values_list("progetto_id", flat=True).first()
+        return prima is not None and prima != self.progetto_id
+
+    def ha_esiti(self):
+        """Almeno un caso segnato, con delle note o con un difetto: da lì il progetto non si cambia."""
+        return self.esecuzioni.exclude(esito=Esecuzione.DA_FARE, note="", difetto__isnull=True).exists()
+
+    def rifai_casi(self):
+        """Dopo un cambio di progetto (senza esiti): via i casi del progetto di prima, dentro quelli attivi del nuovo."""
+        self.esecuzioni.filter(esito=Esecuzione.DA_FARE, note="", difetto__isnull=True).delete()
+        return self.aggiungi_casi()
 
     def aggiungi_casi(self):
         """Aggiunge i casi attivi del progetto non ancora presenti; restituisce quanti."""

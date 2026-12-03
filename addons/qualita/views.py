@@ -64,10 +64,20 @@ class CollaudoView(DelProgettoVisibile):
         esito = (*schede.FATTO, "Concluso") if obj.stato == Collaudo.CONCLUSO else ("azzurro", "icon-info", "In corso")
         return schede.scheda(esito, sottotitolo=obj.progetto.nome, righe=[f"Rilascio {obj.rilascio}"] if obj.rilascio_id else None, persona=schede.persona(obj.responsabile))
 
+    def kanban_spostabile(self):
+        return False            # lo stato cambia solo con «Concludi il collaudo», che scrive la nota con i conteggi
+
+    def has_change_permission(self, request, obj=None):
+        """Un collaudo concluso non si modifica (nome, progetto, rilascio, ambiente, responsabile): resta com'era alla
+        chiusura, con i suoi esiti e la nota con i conteggi."""
+        return super().has_change_permission(request, obj) and (obj is None or obj.stato != Collaudo.CONCLUSO)
+
     def save_model(self, request, obj, form, change):
         if not change and obj.responsabile_id is None:
             obj.responsabile = request.user
         super().save_model(request, obj, form, change)
+        if change and "progetto" in form.changed_data:      # senza esiti (lo controlla clean): i casi del progetto nuovo
+            obj.rifai_casi()
 
     def get_buttons(self, request, obj):
         return [] if obj.stato == Collaudo.CONCLUSO else super().get_buttons(request, obj)

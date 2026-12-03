@@ -64,6 +64,10 @@ Molti casi insieme si portano da un foglio di calcolo con «Dati», importando u
 Se scrivi altri casi dopo, nella scheda del collaudo premi «Aggiungi i casi nuovi»: AdaBox risponde «Aggiunti … casi.»
 o «Nessun caso nuovo da aggiungere.». Se il collaudo non ha casi, la sezione «Esecuzione» lo dice e porta a scriverli.
 
+Il «Progetto» si cambia con «Modifica» finché nessun caso ha un esito, delle note o un difetto: escono i casi del
+progetto di prima ed entrano quelli attivi del nuovo. Dopo, AdaBox risponde «Il collaudo ha già degli esiti: il progetto
+non si cambia.»: per provare un altro progetto crea un collaudo nuovo.
+
 #### L'ambiente {permesso: qualita.add_ambiente}
 
 In [Ambienti](url:qualita:ambienti_lista) premi «Nuovo»: «Nome», «Progetto», «Tipo», l'«Indirizzo» da aprire e la
@@ -101,8 +105,8 @@ il nuovo esito: il collegamento al difetto resta.
 1. Nella scheda del collaudo premi «Concludi il collaudo». AdaBox risponde «Collaudo concluso: esito …».
 2. Nei messaggi del collaudo resta una nota con quanti casi sono superati, falliti, bloccati, saltati e non eseguiti.
 
-AdaBox non chiede conferma, anche se ci sono casi ancora da fare, e un collaudo concluso non si riapre: per rifare le
-prove crea un collaudo nuovo.
+AdaBox non chiede conferma, anche se ci sono casi ancora da fare. Un collaudo concluso non si riapre e non si modifica
+più: nella scheda non c'è «Modifica». Per rifare le prove crea un collaudo nuovo.
 
 ## Chiedilo ad Ada {app: ai}
 

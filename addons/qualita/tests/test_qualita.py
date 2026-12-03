@@ -162,3 +162,43 @@ def test_eliminare_progetto_o_collaudo_porta_via_le_esecuzioni(client, scena):
     assert not Progetto.objects.filter(pk=scena["progetto"].pk).exists()
     assert not (Collaudo.objects.exists() or CasoTest.objects.exists() or Esecuzione.objects.exists())
 
+
+def test_collaudo_concluso_non_si_modifica_piu(client, scena):
+    from core.models import TokenApi
+    c = _collaudo_con_esiti(scena, concluso=True)
+    root = User.objects.create_superuser("root", "r@example.com", "x")
+    client.force_login(root)
+    assert f"/qualita/collaudi/{c.pk}/modifica/" not in client.get(f"/qualita/collaudi/{c.pk}/").content.decode()
+    assert client.get(f"/qualita/collaudi/{c.pk}/modifica/").status_code == 403
+    assert client.post(f"/qualita/collaudi/{c.pk}/modifica/", {"nome": "Rinominato", "progetto": scena["progetto"].pk}
+                       ).status_code == 403
+    assert client.post(f"/qualita/collaudi/{c.pk}/sposta/", {"valore": "aperto"}).status_code == 403
+    _, token = TokenApi.genera(root, "t")
+    r = client.patch(f"/api/v1/qualita/collaudi/{c.pk}/", '{"nome": "Rinominato"}', content_type="application/json",
+                     HTTP_AUTHORIZATION=f"Bearer {token}")
+    assert r.status_code == 403
+    c.refresh_from_db()
+    assert c.nome == "Collaudo 2.4.0" and c.stato == Collaudo.CONCLUSO
+    aperto = Collaudo.objects.create(azienda=scena["azienda"], progetto=scena["progetto"], nome="Aperto")
+    assert client.post(f"/qualita/collaudi/{aperto.pk}/sposta/", {"valore": "concluso"}).status_code == 403
+    assert client.post(f"/qualita/collaudi/{aperto.pk}/modifica/", {"nome": "Aperto 2", "progetto": scena["progetto"].pk}
+                       ).status_code == 302
+
+
+def test_progetto_del_collaudo_non_si_cambia_se_ha_esiti(client, scena):
+    """Cambiando progetto le esecuzioni restavano sui casi del progetto di prima, visibili ai membri del nuovo."""
+    c = Collaudo.objects.create(azienda=scena["azienda"], progetto=scena["progetto"], nome="Collaudo 2.4.0")
+    altro = Progetto.objects.create(azienda=scena["azienda"], nome="Sito")
+    nuovo_caso = CasoTest.objects.create(azienda=scena["azienda"], progetto=altro, titolo="Home", passi="Apri",
+                                         atteso="Si vede")
+    root = User.objects.create_superuser("root", "r@example.com", "x")
+    client.force_login(root)
+    c.esecuzioni.filter(caso=scena["login"]).update(note="Lento ad aprire")         # una nota conta come esito
+    r = client.post(f"/qualita/collaudi/{c.pk}/modifica/", {"nome": c.nome, "progetto": altro.pk})
+    assert r.status_code == 200 and "Il collaudo ha già degli esiti: il progetto non si cambia." in r.content.decode()
+    c.refresh_from_db()
+    assert c.progetto == scena["progetto"] and c.esecuzioni.count() == 2
+    c.esecuzioni.update(note="")                                                     # senza esiti: si cambia
+    assert client.post(f"/qualita/collaudi/{c.pk}/modifica/", {"nome": c.nome, "progetto": altro.pk}).status_code == 302
+    c.refresh_from_db()
+    assert c.progetto == altro and list(c.esecuzioni.values_list("caso", flat=True)) == [nuovo_caso.pk]
