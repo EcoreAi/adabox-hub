@@ -1,11 +1,11 @@
 {
     "name": "Helpdesk",
     "summary": "Richieste di assistenza dei clienti, anche per email, con tempi di risposta (SLA)",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Servizi",
     "depends": ["contatti"],
-    "min_core": "1.0",
+    "min_core": "1.27",
     "riepilogo": "helpdesk.riepilogo.voci",
     "dashboard": "helpdesk.dashboard.kpi",
     "application": True,

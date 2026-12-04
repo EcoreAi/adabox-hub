@@ -6,6 +6,7 @@ from django.utils.safestring import mark_safe
 
 from core import chatter
 from core.viste import ModelView, register, schede
+from core.viste.azioni import NonRiuscito
 
 from .email import segui_team
 from .models import Articolo, CategoriaArticolo, FaseTicket, Team, Ticket, Valutazione
@@ -132,8 +133,9 @@ class TicketView(ModelView):
 
     def risolvi(self, request, obj):
         fase = FaseTicket.objects.filter(chiusa=True).first()
-        if fase is None:
-            return "Nessuna fase di chiusura configurata."
+        if fase is None:                     # in rosso, 400 dalla API, errore per Ada: il ticket resta com'è
+            raise NonRiuscito("Nessuna fase di chiusura configurata: in «Fasi» spunta «Chiude il ticket» "
+                              "sulla fase finale.")
         obj.fase = fase
         self._salva(request, obj)
         return f"{obj} risolto."

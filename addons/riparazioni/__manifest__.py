@@ -1,11 +1,11 @@
 {
     "name": "Riparazioni",
     "summary": "Garanzie dalla consegna (anche per numero di serie) e ordini di riparazione con preventivo, ricambi dal magazzino, manodopera, riconsegna e fattura",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Assistenza",
     "depends": ["magazzino", "fatturazione"],
-    "min_core": "1.0",
+    "min_core": "1.27",
     "application": True,
     "icon": "riparazioni/icon.svg",
     "menu": [

@@ -2,7 +2,6 @@ import datetime
 from decimal import Decimal
 
 from django.contrib import messages
-from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
 
 from core import chatter, parametri
@@ -13,15 +12,10 @@ from . import servizi
 from .models import GaranziaProdotto, Riparazione, RigaRicambio
 
 
-def _fai(vista, funzione, request, obj, ok):
-    """Il pulsante: l'errore del servizio arriva come errore, non come messaggio di conferma. `ok` è il testo di
-    conferma, o una funzione che lo scrive a cose fatte."""
-    try:
-        funzione(obj, request.user)
-    except ValidationError as e:
-        for m in e.messages:
-            messages.error(request, m)
-        return redirect(vista.url("dettaglio", pk=obj.pk))
+def _fai(funzione, request, obj, ok):
+    """Il pulsante: il ValidationError del servizio arriva al kernel come errore (in rosso nella pagina, 400 dalla API,
+    errore dello strumento per Ada). `ok` è il testo di conferma, o una funzione che lo scrive a cose fatte."""
+    funzione(obj, request.user)
     return ok() if callable(ok) else ok
 
 
@@ -154,10 +148,15 @@ class RiparazioneView(ModelView):
                               "dopo": f"{obj.totale:.2f} €"})
         chatter.scrivi(obj, request.user, tipo=Messaggio.TRACCIAMENTO, modifiche=modifiche)
 
-    def has_delete_permission(self, request, obj=None):
+    def motivo_non_eliminabile(self, request, obj):
         """Non si elimina una riparazione «Pronta» o «Riconsegnata», con una fattura o con movimenti di magazzino dei
-        ricambi: lo dice l'avviso nella scheda (Riparazione.perche_non_si_elimina)."""
-        return super().has_delete_permission(request, obj) and (obj is None or not obj.perche_non_si_elimina)
+        ricambi (Riparazione.perche_non_si_elimina). Il motivo lo leggono la pagina «Elimina», la API e Ada; lo dice
+        anche l'avviso nella scheda (riparazioni/_non_si_elimina.html)."""
+        perche = obj.perche_non_si_elimina
+        if not perche:
+            return None
+        return (f"Questa riparazione non si elimina: {perche}. Dopo «Pronta», con una fattura o con i ricambi usciti "
+                "dal magazzino una riparazione resta, perché i movimenti di magazzino e la fattura portano a lei.")
 
     def kanban_queryset(self, qs):
         return qs.select_related("cliente", "prodotto")
@@ -177,44 +176,39 @@ class RiparazioneView(ModelView):
         return [b for b in super().get_buttons(request, obj) if b[0] in ammessi]
 
     def preventivo(self, request, obj):
-        return _fai(self, servizi.preventivo, request, obj,
+        return _fai(servizi.preventivo, request, obj,
                     lambda: "In garanzia: approvata, nessun preventivo." if obj.in_garanzia
                     else f"Preventivo di {obj.totale:.2f} € registrato: AdaBox non lo manda, comunicalo tu al cliente.")
     preventivo.short_description = "Preventivo (o ripara se in garanzia)"
 
     def approva(self, request, obj):
-        return _fai(self, servizi.approva, request, obj, "Preventivo approvato.")
+        return _fai(servizi.approva, request, obj, "Preventivo approvato.")
     approva.short_description = "Il cliente approva"
 
     def rifiuta(self, request, obj):
-        return _fai(self, servizi.rifiuta, request, obj, "Preventivo rifiutato.")
+        return _fai(servizi.rifiuta, request, obj, "Preventivo rifiutato.")
     rifiuta.short_description = "Il cliente rifiuta"
 
     def avvia(self, request, obj):
-        return _fai(self, servizi.avvia, request, obj, "In lavorazione.")
+        return _fai(servizi.avvia, request, obj, "In lavorazione.")
     avvia.short_description = "Avvia la lavorazione"
 
     def pronta(self, request, obj):
-        return _fai(self, servizi.pronta, request, obj, "Pronta: i ricambi sono scaricati dal magazzino.")
+        return _fai(servizi.pronta, request, obj, "Pronta: i ricambi sono scaricati dal magazzino.")
     pronta.short_description = "Pronta"
     pronta.permission = "magazzino.add_movimento"
 
     def riapri(self, request, obj):
-        return _fai(self, servizi.riapri, request, obj, "Di nuovo in lavorazione: i ricambi già scaricati sono rientrati in magazzino.")
+        return _fai(servizi.riapri, request, obj, "Di nuovo in lavorazione: i ricambi già scaricati sono rientrati in magazzino.")
     riapri.short_description = "Riporta in lavorazione"
     riapri.permission = "magazzino.add_movimento"
 
     def riconsegna(self, request, obj):
-        return _fai(self, servizi.riconsegna, request, obj, "Riconsegnata.")
+        return _fai(servizi.riconsegna, request, obj, "Riconsegnata.")
     riconsegna.short_description = "Riconsegna al cliente"
 
     def fattura(self, request, obj):
-        try:
-            f = servizi.fattura(obj, request.user)
-        except ValidationError as e:
-            for m in e.messages:
-                messages.error(request, m)
-            return redirect(self.url("dettaglio", pk=obj.pk))
+        f = servizi.fattura(obj, request.user)
         return redirect("fatturazione:fatture_dettaglio", pk=f.pk)
     fattura.short_description = "Crea la fattura"
     fattura.permission = "fatturazione.add_fattura"
