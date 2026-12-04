@@ -1,0 +1,4 @@
+{# I suggerimenti sotto la casella (ai.suggerimenti.zona): si ricaricano da soli dopo ogni modifica nella finestra. #}
+<div class="ai-suggerimenti-zona" id="ai-suggerimenti-zona"{% if z.area %} hx-get="{% url 'ai:suggerimenti_zona' z.area.pk %}?pagina={{ z.pagina }}" hx-trigger="ai-suggerimenti-cambiati from:body" hx-swap="innerHTML"{% endif %}>
+  {% include "ai/_suggerimenti_zona_dentro.html" %}
+</div>

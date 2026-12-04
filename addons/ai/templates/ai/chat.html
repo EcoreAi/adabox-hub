@@ -235,10 +235,9 @@
 
         {% if progetto_aperto %}
         <p class="ai-progetto-guida">Chat, documenti, grafici e file dell'area di lavoro sono nella sua cartella, nella colonna di sinistra.</p>
-        {% elif not conversazione %}
-        <ul class="ai-suggerimenti" data-suggerimenti aria-label="Domande suggerite">
-          {% for s in suggerimenti %}<li><button type="button" class="ai-sugg" data-sugg>{{ s }}</button></li>{% endfor %}
-        </ul>
+        {% endif %}
+        {% if zona_suggerimenti %}{% include "ai/_suggerimenti_zona.html" with z=zona_suggerimenti %}{% endif %}
+        {% if not progetto_aperto and not conversazione %}
         {% if app %}
         <section class="ai-ambiti" aria-labelledby="ai-ambiti-titolo">
           <h2 id="ai-ambiti-titolo"><button type="button" class="ai-ambiti-interruttore" data-interruttore-ambiti
@@ -254,7 +253,6 @@
           </div>
         </section>
         {% endif %}
-        {{ suggerimenti_per_app|json_script:"ai-suggerimenti-app" }}
         {% endif %}
       </div>
     </div>
@@ -265,6 +263,10 @@
   {% if documento %}{% include "ai/_tela.html" %}{% endif %}
   {# la fonte di una citazione cliccata nella risposta, con il passaggio evidenziato (chat.js) #}
   <aside class="ai-tela ai-fonte" id="ai-fonte" data-url-fonte="{% url 'ai:fonte' 0 %}" aria-label="Fonte citata" hidden></aside>
+  {% if not sola_lettura %}
+  {# la finestra «Modifica suggerimenti»: il contenuto arriva con HTMX (ai.pagine_suggerimenti), chat.js la apre #}
+  <dialog class="ai-sugg-dialogo" id="ai-sugg-dialogo" aria-labelledby="ai-sugg-titolo"><div id="ai-sugg-corpo"></div></dialog>
+  {% endif %}
   {% if cartelle_scrivibili %}
   <dialog class="ai-salva-doc" id="ai-salva-doc" aria-labelledby="ai-salva-doc-titolo">
     <form method="dialog" class="ai-salva-doc-corpo" data-salva-doc>

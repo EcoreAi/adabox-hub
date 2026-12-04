@@ -19,7 +19,8 @@ def test_pagina_del_progetto(client, s):
     for testo in ("Sviluppo AdaV3", "Rispondi breve.", 'name="progetto" value="%d"' % p.pk, reverse("ai:progetti_modifica", args=[p.pk]),
                   "ai-progetto-guida", reverse("ai:albero_progetto", args=[p.pk])):
         assert testo in pagina, testo
-    assert "ai-progetto-sezioni" not in pagina and 'data-suggerimenti' not in pagina
+    assert "ai-progetto-sezioni" not in pagina
+    assert "data-sugg " not in pagina and "Modifica suggerimenti" in pagina   # niente domande generiche: solo dell'area
 
 
 def test_progetto_di_altri_o_di_un_altra_azienda(client, s):

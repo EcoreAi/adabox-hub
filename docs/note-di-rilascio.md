@@ -3,6 +3,23 @@
 Ciò che chi aggiorna un'istanza deve sapere: cambi di comportamento, azioni da fare, migrazioni. Il dettaglio è nei
 commit; qui solo ciò che si vede o che chiede un intervento.
 
+## 2026-12-04
+
+- **Suggerimenti della chat per area di lavoro** — Assistente AI 1.76.0, migrazione `ai.0050`. `modulo aggiorna
+  --tutti`, `collectstatic` (cambiano `ai/chat.js` e `ai/chat.css`), poi ricaricare gunicorn.
+  - Le domande sotto il campo di una chat nuova ora sono **di ogni area di lavoro**, anche «Il mio spazio»: si
+    vede un titolo breve, un clic mette nel campo il testo completo (anche lungo), da ritoccare e mandare; quelle con
+    «Invia subito» partono da sole. Finché un'area non ha una lista sua valgono le domande di prima (generali o
+    dell'app scelta); alla prima modifica diventano la lista dell'area.
+  - **«Modifica suggerimenti»** sotto le domande apre una finestra per aggiungere, modificare, ordinare ed eliminare
+    (al massimo 8). Nelle aree condivise li cambia solo chi ha creato l'area; i colleghi li vedono e li usano. Sotto
+    i propri messaggi c'è **«Salva come suggerimento»**.
+  - Nei posti liberi compaiono, con l'orologio, **le domande che l'utente fa più spesso** nell'area: quelle con
+    cui ha cominciato almeno due chat in 90 giorni, mai quelle dei colleghi, di «Chiedi ad Ada» o delle attività
+    pianificate. Dalla finestra si fissano
+    con «Fissa» o si tolgono con «Non suggerire più».
+  - Nella pagina di un'area compaiono le sue domande e le più usate, non quelle generiche.
+
 ## 2026-12-03
 
 - **Altri pulsanti che non riescono lo dicono in rosso; pulsanti dei record nella chat** — Assistente AI 1.75.1,

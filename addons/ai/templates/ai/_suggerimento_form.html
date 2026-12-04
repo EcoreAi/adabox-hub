@@ -1,0 +1,21 @@
+{# Aggiungi o modifica un suggerimento dell'area, dentro la finestra «Modifica suggerimenti» (ai.pagine_suggerimenti). #}
+<div class="ai-sugg-testa">
+  <h2 id="ai-sugg-titolo">{% if nuovo %}Nuovo suggerimento{% else %}Modifica il suggerimento{% endif %}</h2>
+  <button type="button" class="ai-sugg-chiudi" data-chiudi-sugg aria-label="Chiudi"><svg><use href="#icon-x"/></svg></button>
+</div>
+<p class="ai-sugg-nota">Area «{{ area.nome }}».</p>
+<form method="post" action="{{ azione }}" hx-post="{{ azione }}" hx-target="#ai-sugg-corpo" class="ai-sugg-form" data-sugg-form>{% csrf_token %}
+  {% if form.non_field_errors %}<p class="ai-sugg-errore" role="alert">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+  {% for campo in form %}
+  <div class="ai-sugg-campo{% if campo.field.widget.input_type == 'checkbox' %} ai-sugg-spunta{% endif %}">
+    {% if campo.field.widget.input_type == 'checkbox' %}{{ campo }} <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+    {% else %}<label for="{{ campo.id_for_label }}">{{ campo.label }}</label>{{ campo }}{% endif %}
+    {% if campo.help_text %}<small>{{ campo.help_text }}</small>{% endif %}
+    {% for errore in campo.errors %}<p class="ai-sugg-errore" role="alert">{{ errore }}</p>{% endfor %}
+  </div>
+  {% endfor %}
+  <div class="ai-sugg-piede">
+    <button type="button" class="ui-btn ui-btn-sm ui-btn-secondary" hx-get="{% url 'ai:suggerimenti_area' area.pk %}" hx-target="#ai-sugg-corpo">Annulla</button>
+    <button type="submit" class="ui-btn ui-btn-sm ui-btn-primary">Salva</button>
+  </div>
+</form>

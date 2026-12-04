@@ -113,14 +113,16 @@
     }
   });
 
-  // --- suggerimenti: un clic li mette nel composer ---
-  const lista = chat.querySelector('[data-suggerimenti]');
+  // --- suggerimenti dell'area: un clic mette il testo completo nella casella (si vede solo il titolo); quelli con
+  //     «Invia subito» lo mandano. La zona si ricarica dopo ogni modifica (ai-suggerimenti-cambiati) ---
+  const listaSugg = () => chat.querySelector('[data-suggerimenti]');
   const collegaSuggerimenti = () => {
+    const lista = listaSugg();
     if (!lista) return;
     lista.querySelectorAll('[data-sugg]').forEach((b) => b.addEventListener('click', () => {
-      input.value = b.textContent.trim();
+      input.value = 'testo' in b.dataset ? b.dataset.testo : b.textContent.trim();
       aggiorna();
-      input.focus();
+      if ('invia' in b.dataset) form.requestSubmit(); else input.focus();
     }));
   };
   collegaSuggerimenti();
@@ -140,22 +142,68 @@
 
   // --- app a cui limitare la chat: dalle icone sotto il campo (chat nuova) o dal bottone «App» nel campo (sempre).
   //     Una sola alla volta, mostrata dal chip; in una chat già avviata vale dal messaggio successivo ---
-  const datiApp = document.getElementById('ai-suggerimenti-app');
-  const suggerimentiApp = datiApp ? JSON.parse(datiApp.textContent) : {};
+  // i suggerimenti per ogni app stanno nel JSON della zona, riletto ogni volta: la zona può essere stata ricaricata
+  const datiSuggerimenti = () => {
+    const dati = document.getElementById('ai-suggerimenti-app');
+    try { return dati ? JSON.parse(dati.textContent) : {}; } catch (err) { return {}; }
+  };
+  const SVG = 'http://www.w3.org/2000/svg';
+  const bottoneSugg = (v) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = v.tipo === 'usato' ? 'ai-sugg ai-sugg-usato' : 'ai-sugg';
+    b.dataset.sugg = '';
+    b.dataset.testo = v.testo;
+    if (v.invia) b.dataset.invia = '';
+    if (v.testo !== v.titolo) b.title = v.testo.length > 300 ? `${v.testo.slice(0, 299)}…` : v.testo;
+    if (v.tipo === 'usato') {                         // le domande che fai spesso: il segno dell'orologio
+      const icona = document.createElementNS(SVG, 'svg');
+      icona.setAttribute('aria-hidden', 'true');
+      const uso = document.createElementNS(SVG, 'use');
+      uso.setAttribute('href', '#ai-storico');
+      icona.appendChild(uso);
+      b.appendChild(icona);
+    }
+    b.append(v.titolo);
+    return b;
+  };
   const campoAmbito = form.querySelector('[data-ambito]');
   const chip = form.querySelector('[data-chip-ambito]');
   const mostraSuggerimenti = (slug) => {
+    const lista = listaSugg();
     if (!lista) return;
-    const voci = suggerimentiApp[slug] || suggerimentiApp[''] || [];
-    lista.replaceChildren(...voci.map((testo) => {
+    const dati = datiSuggerimenti();
+    const voci = dati[slug] || dati[''] || [];
+    lista.replaceChildren(...voci.map((v) => {
       const li = document.createElement('li');
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'ai-sugg'; b.dataset.sugg = ''; b.textContent = testo;
-      li.appendChild(b);
+      li.appendChild(bottoneSugg(v));
       return li;
     }));
+    lista.hidden = !voci.length;
     collegaSuggerimenti();
   };
+  // dopo una modifica nella finestra la zona torna dal server: si ridisegna per l'app scelta
+  document.body.addEventListener('htmx:afterSwap', (e) => {
+    if (e.detail.target && e.detail.target.id === 'ai-suggerimenti-zona') mostraSuggerimenti(campoAmbito ? campoAmbito.value : '');
+  });
+  // finestra «Modifica suggerimenti»: il contenuto arriva con HTMX in #ai-sugg-corpo e la apre; nei form il primo campo
+  // prende il fuoco. Si chiude con Chiudi, la X, Esc o un clic fuori
+  const dialogoSugg = document.getElementById('ai-sugg-dialogo');
+  if (dialogoSugg) {
+    document.body.addEventListener('htmx:afterSwap', (e) => {
+      if (!e.detail.target || e.detail.target.id !== 'ai-sugg-corpo') return;
+      if (!dialogoSugg.open) dialogoSugg.showModal();
+      const campo = dialogoSugg.querySelector('[data-sugg-form] input:not([type=hidden]):not([type=checkbox]), [data-sugg-form] textarea');
+      if (campo) campo.focus();
+    });
+    // fuori si chiude solo con un clic che comincia e finisce sullo sfondo: una selezione partita nel testo e finita
+    // fuori non deve far perdere quello che si sta scrivendo
+    let giuSulloSfondo = false;
+    dialogoSugg.addEventListener('mousedown', (e) => { giuSulloSfondo = e.target === dialogoSugg; });
+    dialogoSugg.addEventListener('click', (e) => {
+      if ((e.target === dialogoSugg && giuSulloSfondo) || e.target.closest('[data-chiudi-sugg]')) dialogoSugg.close();
+    });
+  }
   const scegli = (slug, focus = true) => {
     campoAmbito.value = slug;
     chat.querySelectorAll('[data-ambito-app]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ambitoApp === slug)));
