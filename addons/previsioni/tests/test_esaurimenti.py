@@ -264,6 +264,87 @@ def test_la_regola_di_riga_della_vista_vale_anche_nel_riquadro_e_nella_pagina(cl
     assert "Cagliari" in pagina and "Sassari" not in pagina
 
 
+def _due_magazzini(azienda, prodotto):
+    """Cagliari e Sassari, con i movimenti: il Monitor si muove in tutti e due, la Tastiera solo a Cagliari, il Mouse
+    solo a Sassari. Le previsioni salvate, calcolate su tutta l'azienda, ci sono per tutti (Monitor anche per
+    magazzino)."""
+    from magazzino.models import Magazzino, Movimento
+    from prodotti.models import Prodotto
+
+    cagliari = Magazzino.objects.create(azienda=azienda, nome="Cagliari")
+    sassari = Magazzino.objects.create(azienda=azienda, nome="Sassari")
+    tastiera = Prodotto.objects.create(azienda=azienda, nome="Tastiera")
+    mouse = Prodotto.objects.create(azienda=azienda, nome="Mouse")
+    for articolo, magazzino in ((prodotto, cagliari), (prodotto, sassari), (tastiera, cagliari), (mouse, sassari)):
+        Movimento.objects.create(azienda=azienda, prodotto=articolo, magazzino=magazzino, quantita=Decimal("50"),
+                                 tipo=Movimento.CARICO)
+    _riga(azienda, "Monitor", _giorni(10), prodotto_pk=prodotto.pk, partenza=Decimal("100"))
+    _riga(azienda, "Monitor", _giorni(11), prodotto_pk=prodotto.pk, magazzino="Cagliari", magazzino_pk=cagliari.pk,
+          partenza=Decimal("50"))
+    _riga(azienda, "Monitor", _giorni(12), prodotto_pk=prodotto.pk, magazzino="Sassari", magazzino_pk=sassari.pk,
+          partenza=Decimal("50"))
+    _riga(azienda, "Tastiera", _giorni(13), prodotto_pk=tastiera.pk, partenza=Decimal("50"))
+    _riga(azienda, "Mouse", _giorni(14), prodotto_pk=mouse.pk, partenza=Decimal("50"))
+
+
+REGOLE_SOLO_CAGLIARI = {"magazzini": [("magazzino.magazzini", "nome")],
+                        "movimenti": [("magazzino.movimenti", "magazzino__nome")],
+                        "tutte e due": [("magazzino.magazzini", "nome"), ("magazzino.movimenti", "magazzino__nome")]}
+
+
+@serve_magazzino
+@pytest.mark.parametrize("regole", list(REGOLE_SOLO_CAGLIARI))
+def test_chi_in_magazzino_vede_un_solo_magazzino_vede_solo_le_sue_previsioni(client, prodotto, regole):
+    """Le regole sulle righe di Magazzino (come nelle Giacenze) valgono anche per le previsioni: chi vede solo
+    Cagliari vede la riga del Monitor a Cagliari e il totale della Tastiera (che sta solo lì), non le righe di Sassari
+    né i totali che le contengono. Nella lista, nella scheda «Magazzino», nel riquadro del prodotto e per Ada."""
+    azienda = Azienda.objects.get(pk=1)
+    _due_magazzini(azienda, prodotto)
+    ruolo = Ruolo.objects.create(nome="Solo Cagliari", livello_base="lavoro")
+    for vista, campo in REGOLE_SOLO_CAGLIARI[regole]:
+        RegolaRiga.objects.create(vista=vista, ruolo=ruolo, campo=campo, operatore="uguale", valore="Cagliari")
+    u = _utente(client, azienda, "previsioni.view_previsionearticolo", "magazzino.view_movimento",
+                "magazzino.view_magazzino", "prodotti.view_prodotto", ruolo=ruolo)
+    lista = client.get(reverse("previsioni:esaurimenti_lista")).content.decode()
+    assert "Tastiera" in lista and "Cagliari" in lista
+    assert "Sassari" not in lista and "Mouse" not in lista and "Tutti i magazzini" in lista   # quello della Tastiera
+    righe = PrevisioneArticolo.objects.filter(azienda=azienda)
+    vista = interroga.vista_per_nome("previsioni.esaurimenti", richiesta_di(u, azienda))
+    vede = {(r.prodotto, r.magazzino) for r in vista.get_queryset(richiesta_di(u, azienda))}
+    assert vede == {("Monitor", "Cagliari"), ("Tastiera", "")}
+    assert interroga.aggrega(vista, richiesta_di(u, azienda), misura="sum:partenza")["totale"] == 100   # 50 + 50
+    pagina = client.get(reverse("previsioni:pagina"), {"scheda": "magazzino"}).content.decode()
+    assert "Tastiera" in pagina and "Cagliari" in pagina and "Sassari" not in pagina and "Mouse" not in pagina
+    scheda = _scheda(client, prodotto)
+    assert "Cagliari" in scheda and "Sassari" not in scheda and "Tutti i magazzini" not in scheda
+    # chi vede tutti i magazzini (senza regole) vede tutte le righe, totali compresi
+    RegolaRiga.objects.filter(ruolo=ruolo).delete()
+    assert vista.get_queryset(richiesta_di(u, azienda)).count() == righe.count() == 5
+
+
+@serve_magazzino
+def test_il_totale_con_merce_in_arrivo_in_un_magazzino_che_non_si_vede_resta_nascosto(client, prodotto):
+    """La giacenza prevista del totale conta anche la merce in arrivo o impegnata: se è in un magazzino che non vede,
+    quel totale non fa per lui."""
+    from contatti.models import Contatto
+    from magazzino.models import Magazzino, Ricevimento, RigaRicevimento
+
+    azienda = Azienda.objects.get(pk=1)
+    _due_magazzini(azienda, prodotto)
+    tastiera = PrevisioneArticolo.objects.get(prodotto="Tastiera").prodotto_pk
+    ricevimento = Ricevimento.objects.create(azienda=azienda, magazzino=Magazzino.objects.get(nome="Sassari"),
+                                             fornitore=Contatto.objects.create(azienda=azienda, nome="Grossista",
+                                                                               fornitore=True))
+    RigaRicevimento.objects.create(ricevimento=ricevimento, prodotto_id=tastiera, quantita=10)
+    ruolo = Ruolo.objects.create(nome="Solo Cagliari", livello_base="lavoro")
+    RegolaRiga.objects.create(vista="magazzino.magazzini", ruolo=ruolo, campo="nome", operatore="uguale",
+                              valore="Cagliari")
+    u = _utente(client, azienda, "previsioni.view_previsionearticolo", "magazzino.view_movimento",
+                "magazzino.view_magazzino", ruolo=ruolo)
+    vista = interroga.vista_per_nome("previsioni.esaurimenti", richiesta_di(u, azienda))
+    assert {(r.prodotto, r.magazzino) for r in vista.get_queryset(richiesta_di(u, azienda))} == {("Monitor", "Cagliari")}
+
+
 @serve_magazzino
 def test_righe_di_un_altra_azienda_mai_nella_sezione_ne_nel_riquadro(client, capo, prodotto):
     _riga(Azienda.objects.create(nome="Altra Srl"), "Monitor", _giorni(3), prodotto_pk=prodotto.pk, magazzino="Segreto")

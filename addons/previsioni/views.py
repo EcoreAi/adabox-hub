@@ -105,8 +105,11 @@ class ArticoliInEsaurimentoView(ModelView):
     template_tabella = "previsioni/_esaurimenti_tabella.html"
 
     def get_queryset(self, request):
-        """Per data di riordino, senza data in fondo; `?entro=N` (7, 30, 90) tiene chi va riordinato entro N giorni."""
-        qs = super().get_queryset(request).order_by(F("riordino").asc(nulls_last=True), "pk")
+        """Per data di riordino, senza data in fondo; `?entro=N` (7, 30, 90) tiene chi va riordinato entro N giorni.
+        Solo le righe che le regole sulle righe di Magazzino lasciano vedere (esaurimenti.visibili): da qui passano
+        lista, pagina, riquadro del prodotto e Ada."""
+        qs = esaurimenti.visibili(request, super().get_queryset(request))
+        qs = qs.order_by(F("riordino").asc(nulls_last=True), "pk")
         entro = request.GET.get("entro", "")
         if entro in ENTRO:
             qs = qs.filter(riordino__lte=timezone.localdate() + datetime.timedelta(days=int(entro)))
