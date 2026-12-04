@@ -5,6 +5,25 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-04
 
+- **Discuss: «Sola lettura» legge e basta, modelli WhatsApp fermi dopo l'invio, pagina Canali solo per i canali** —
+  Discuss 1.15.0, migrazione `discuss.0017`. `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano viste e
+  template, niente `collectstatic`).
+  - **Chi ha il livello «Sola lettura»** in Discuss legge e basta: non entra più nei canali, non aggiunge persone, non
+    apre messaggi diretti o gruppi nuovi, non reagisce, non fissa messaggi, non avvia chiamate, non modifica i suoi
+    messaggi, non crea attività o record dai messaggi e non prende in carico né chiude le chat dei clienti. Anche se
+    in un canale è amministratore o moderatore, non lo gestisce più. I pulsanti di queste azioni non gli compaiono;
+    entra ancora nelle chiamate avviate da altri. Chi deve fare queste cose ha bisogno del livello «Lavoro».
+  - **«Crea attività o record…»** da un messaggio crea un'attività solo sui record che si possono modificare, come
+    «Pianifica un'attività» nella pagina del record. Prima bastava poterli vedere.
+  - **Modelli WhatsApp**: un modello nuovo è «Da inviare a Meta»; inviato (in attesa o approvato) non si cambiano più
+    «Connessione», «Nome», «Lingua» e «Testo», così il cliente riceve lo stesso testo che resta nella conversazione.
+    Per un testo diverso si crea un modello nuovo. I modelli già «In attesa di Meta» contano come inviati; la
+    «Categoria» si corregge sempre e un modello rifiutato si corregge e si manda di nuovo.
+  - **Pagina Canali**: «Nuovo» fa scegliere il «Tipo» solo tra «Pubblico» e «Privato» e mette chi crea il canale tra
+    i membri, come amministratore; dopo la creazione il tipo si cambia da «Impostazioni del canale» nella
+    conversazione. Le chat con i clienti (sito, WhatsApp, Telegram) non sono più nell'elenco e restano private: nelle
+    loro impostazioni il tipo non c'è, e si chiudono con «Chiudi la chat».
+
 - **Le guide di To-Do, Calendario, Discuss, Documenti, Wiki, Riepilogo giornaliero e Automazioni** — To-Do 1.3.5,
   Calendario 1.2.2, Discuss 1.14.3, Documenti 1.3.1, Wiki 1.1.1, Riepilogo giornaliero 1.1.1, Automazioni 1.1.2
   (nessuna migrazione). Nella pagina «Guida» e per Ada, a chi vede le app; `modulo aggiorna --tutti` aggiorna le
