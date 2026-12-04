@@ -97,9 +97,31 @@ def test_azione_e_bottone(client, membro, aziende):
     client.post(f"/todo/attivita/{a.pk}/bottone/segna_fatta/")
     a.refresh_from_db()
     assert a.stato == Attivita.FATTA
-    client.post("/todo/attivita/azione/archivia/", {"pk": [a.pk]})
+    client.post("/todo/attivita/azione/annulla/", {"pk": [a.pk]})
     a.refresh_from_db()
-    assert a.stato == Attivita.ANNULLATA
+    assert a.stato == Attivita.FATTA                         # una fatta resta fatta
+
+
+def test_annulla_cambia_solo_le_aperte_e_in_corso(client, membro):
+    """«Annulla» (prima «Archivia») portava ad «Annullata» anche le attività fatte, e il fatto che fossero finite si
+    perdeva: ora cambia solo quelle aperte o in corso, e il messaggio dice quante."""
+    azienda = membro.profilo.azienda_predefinita
+    attivita = {stato: Attivita.objects.create(azienda=azienda, titolo=stato, stato=stato, creato_da=membro)
+                for stato in (Attivita.APERTA, Attivita.IN_CORSO, Attivita.FATTA, Attivita.ANNULLATA)}
+    lista = client.get("/todo/attivita/").content.decode()
+    assert "/todo/attivita/azione/annulla/" in lista and "Archivia" not in lista
+    r = client.post("/todo/attivita/azione/annulla/", {"pk": [a.pk for a in attivita.values()]}, follow=True)
+    assert [str(m) for m in r.context["messages"]] == [
+        "Attività annullate: 2. Restano come sono le 2 già fatte o annullate."]
+    assert {a.titolo: a.stato for a in Attivita.objects.all()} == {
+        Attivita.APERTA: Attivita.ANNULLATA, Attivita.IN_CORSO: Attivita.ANNULLATA,
+        Attivita.FATTA: Attivita.FATTA, Attivita.ANNULLATA: Attivita.ANNULLATA}
+    nuova = Attivita.objects.create(azienda=azienda, titolo="Nuova", creato_da=membro)
+    r = client.post("/todo/attivita/azione/annulla/", {"pk": [nuova.pk]}, follow=True)
+    assert [str(m) for m in r.context["messages"]] == ["Attività annullate: 1."]
+    r = client.post("/todo/attivita/azione/annulla/", {"pk": [attivita[Attivita.FATTA].pk]}, follow=True)
+    assert [str(m) for m in r.context["messages"]] == [
+        "Attività annullate: 0. Resta com'è quella già fatta o annullata."]
 
 
 def test_launcher_e_nav(client, membro):
