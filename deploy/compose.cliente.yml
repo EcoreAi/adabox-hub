@@ -35,7 +35,7 @@ services:
     expose:
       - "8001"
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.30-alpine
     restart: unless-stopped
     depends_on: [web]
     ports:

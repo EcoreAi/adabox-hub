@@ -62,7 +62,7 @@ services:
       - "8001"
 
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.30-alpine
     container_name: adabox_hub_nginx
     restart: unless-stopped
     depends_on:
