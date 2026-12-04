@@ -1,7 +1,7 @@
 {
     "name": "Rivendita",
     "summary": "Il portale di chi vende adabox: clienti e istanze, piani, suite per dipartimento, moduli pubblicati, licenze firmate e richieste dal catalogo",
-    "version": "1.6.1",
+    "version": "1.6.2",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Direzione",
     "depends": [],
