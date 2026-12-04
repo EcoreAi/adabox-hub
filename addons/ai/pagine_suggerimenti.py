@@ -12,7 +12,7 @@ from core.decoratori import post_con_accesso
 
 from . import aree, suggerimenti
 from .forms import SuggerimentoForm
-from .models import SuggerimentoArea, SuggerimentoNascosto
+from .models import MessaggioChat, SuggerimentoArea, SuggerimentoNascosto
 
 CAMBIATI = "ai-suggerimenti-cambiati"          # la zona sotto la casella lo ascolta e si ricarica
 PIENA = (f"Ci sono già {suggerimenti.MAX_PROPRI} suggerimenti, il massimo: togline uno prima di aggiungerne "
@@ -82,6 +82,23 @@ def _elenco(request, area, cambiato=False):
     return risposta
 
 
+def _iniziale(request, area):
+    """Il form di un suggerimento nuovo già riempito: da un messaggio mandato dall'utente in una sua chat dell'area
+    («Salva come suggerimento», `?messaggio=`) o da una sua domanda frequente («Fissa», `?usato=`)."""
+    if (pk := request.GET.get("messaggio")) is not None:
+        if not pk.isdigit():
+            raise Http404
+        testo = get_object_or_404(MessaggioChat, pk=pk, ruolo=MessaggioChat.UTENTE, conversazione__utente=request.user,
+                                  conversazione__progetto=area, conversazione__nascosta=False).testo.strip()
+    elif (k := request.GET.get("usato")) is not None:
+        testo = next((u.testo for u in suggerimenti.piu_usati(request.user, area) if u.chiave == k), None)
+        if testo is None:
+            raise Http404
+    else:
+        return {}
+    return {"titolo": suggerimenti.titolo_da(testo), "testo": testo}
+
+
 def _form(request, area, form, azione, nuovo):
     return render(request, "ai/_suggerimento_form.html", {"area": area, "form": form, "azione": azione, "nuovo": nuovo})
 
@@ -108,7 +125,7 @@ def nuovo(request, pk):
     area = _area_gestita(request, pk)
     azione = request.path
     if request.method != "POST":
-        return _form(request, area, SuggerimentoForm(), azione, True)
+        return _form(request, area, SuggerimentoForm(initial=_iniziale(request, area)), azione, True)
     form = SuggerimentoForm(request.POST)
     if not form.is_valid():
         return _form(request, area, form, azione, True)

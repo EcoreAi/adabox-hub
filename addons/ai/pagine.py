@@ -251,6 +251,7 @@ def chat(request, pk=None, progetto=None):
         "zona_suggerimenti": suggerimenti.zona(request.user, progetto_nuova, _ambito_nuova(progetto_nuova, app),
                                                con_predefiniti=progetto_aperto is None)
         if conversazione is None else None,
+        "salva_suggerimento_area": None if sola_lettura else _salva_suggerimento(request, conversazione),
         "progetti": progetti, "progetto_aperto": progetto_aperto, "area_corrente": area_corrente,
         # chiamata dal template solo per chi ha più aziende (il contesto del kernel lo sa già): nessuna query per gli altri
         "aree_altre_aziende": partial(_aree_delle_altre_aziende, request) if con_aree else [],
@@ -270,6 +271,13 @@ def chat(request, pk=None, progetto=None):
         "parla_telefono": parla.apri_sul_telefono(azienda) and request.user.has_perm("ai.add_conversazione"),
         **_salva_nei_documenti(request, azienda, conversazione, progetto_aperto),
     })
+
+
+def _salva_suggerimento(request, conversazione):
+    """L'area in cui salvare un messaggio della chat come suggerimento («Salva come suggerimento»), se l'utente la
+    gestisce; altrimenti None e il bottone non c'è."""
+    area = conversazione.progetto if conversazione is not None and conversazione.progetto_id else None
+    return area.pk if suggerimenti.gestisce(request.user, area) else None
 
 
 def _ambito_nuova(progetto, app):
@@ -427,7 +435,8 @@ def invia(request, pk=None):
             return HttpResponse(status=204, headers={"HX-Redirect": url})
         turno.refresh_from_db()
         return render(request, "ai/_messaggi.html", {
-            "messaggi": conversazione.messaggi.filter(pk__gt=primo), "turno": None if turno.concluso else turno})
+            "messaggi": conversazione.messaggi.filter(pk__gt=primo), "turno": None if turno.concluso else turno,
+            "salva_suggerimento_area": _salva_suggerimento(request, conversazione)})
     return redirect(url)
 
 

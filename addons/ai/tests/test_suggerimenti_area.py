@@ -342,3 +342,57 @@ def test_il_proprietario_puo_fissare(client, s):
 def test_finestra_nella_pagina(client, s):
     html = client.get(reverse("ai:chat")).content.decode()
     assert 'id="ai-sugg-dialogo"' in html and 'id="ai-sugg-corpo"' in html
+
+
+# ---------- «Salva come suggerimento dell'area» e «Fissa» ----------
+
+def test_salva_come_suggerimento_da_un_messaggio(client, s):
+    a = aree.personale(s["u"], s["az"])
+    c = _chiede(s["u"], a, "Prepara il riepilogo delle offerte aperte per cliente con importo e scadenza")
+    m = c.messaggi.filter(ruolo=MessaggioChat.UTENTE).get()
+    url = reverse("ai:suggerimenti_nuovo", args=[a.pk])
+    pagina = client.get(reverse("ai:conversazione", args=[c.pk])).content.decode()
+    assert f"{url}?messaggio={m.pk}" in pagina and "Salva come suggerimento" in pagina
+    assert pagina.count("Salva come suggerimento") == 1                          # solo sui messaggi dell'utente
+    form = client.get(url, {"messaggio": m.pk}).content.decode()
+    assert m.testo in form and f'value="{suggerimenti.titolo_da(m.testo)}"' in form
+    client.post(url, {"titolo": "Offerte aperte", "testo": m.testo})
+    assert SuggerimentoArea.objects.filter(area=a, titolo="Offerte aperte", testo=m.testo).exists()
+
+
+def test_salva_come_suggerimento_dopo_l_invio(client, s, settings):
+    settings.AI_TURNI_SINCRONI = True
+    a = aree.personale(s["u"], s["az"])
+    c = _chiede(s["u"], a, "Prima domanda")
+    r = client.post(reverse("ai:invia_conversazione", args=[c.pk]), {"testo": "Seconda domanda"}, HTTP_HX_REQUEST="true")
+    nuovo = MessaggioChat.objects.get(testo="Seconda domanda")
+    assert f'{reverse("ai:suggerimenti_nuovo", args=[a.pk])}?messaggio={nuovo.pk}' in r.content.decode()
+
+
+def test_niente_bottone_per_il_membro_e_messaggi_altrui_404(client, a):
+    MembroArea.objects.create(progetto=a["area"], utente=a["bruno"])
+    c = _chiede(a["bruno"], a["area"], "Domanda di Bruno")
+    client.force_login(a["bruno"])
+    assert "Salva come suggerimento" not in client.get(reverse("ai:conversazione", args=[c.pk])).content.decode()
+    client.force_login(a["u"])                                       # il proprietario non prende i messaggi di Bruno
+    m = c.messaggi.filter(ruolo=MessaggioChat.UTENTE).get()
+    assert client.get(reverse("ai:suggerimenti_nuovo", args=[a["area"].pk]), {"messaggio": m.pk}).status_code == 404
+    risposta = c.messaggi.filter(ruolo=MessaggioChat.ASSISTENTE).get()
+    mia = _chiede(a["u"], a["area"], "Mia")
+    altra_area = _chiede(a["u"], aree.personale(a["u"], a["az"]), "Di un'altra area").messaggi.first()
+    for pk in (risposta.pk, altra_area.pk, "x"):
+        assert client.get(reverse("ai:suggerimenti_nuovo", args=[a["area"].pk]), {"messaggio": pk}).status_code == 404
+    assert client.get(reverse("ai:suggerimenti_nuovo", args=[a["area"].pk]), {"messaggio": mia.messaggi.first().pk}).status_code == 200
+
+
+def test_fissa_un_piu_usato(client, s):
+    a = aree.personale(s["u"], s["az"])
+    _chiede(s["u"], a, "Quanto ho venduto ieri?", 2)
+    k = suggerimenti.chiave("Quanto ho venduto ieri?")
+    url = reverse("ai:suggerimenti_nuovo", args=[a.pk])
+    assert "Quanto ho venduto ieri?" in client.get(url, {"usato": k}).content.decode()
+    assert client.get(url, {"usato": "0" * 64}).status_code == 404
+    client.post(url, {"titolo": "Vendite di ieri", "testo": "Quanto ho venduto ieri?"})
+    voci = suggerimenti.da_mostrare(s["u"], ProgettoChat.objects.get(pk=a.pk))
+    assert [v.titolo for v in voci if v.tipo == "area"][-1] == "Vendite di ieri"
+    assert all(v.tipo != "usato" for v in voci)                      # non compare due volte
