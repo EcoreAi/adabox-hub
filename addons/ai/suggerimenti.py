@@ -1,4 +1,10 @@
-"""Domande suggerite sotto il composer: generali, o dell'app a cui la chat è limitata."""
+"""Domande suggerite sotto la casella della chat. Ogni area di lavoro (anche «Il mio spazio») può avere la sua lista,
+che cambia chi ha creato l'area; finché non ce l'ha valgono i predefiniti qui sotto, generali o dell'app a cui la chat
+è limitata. Sotto la casella se ne vedono al massimo MAX_VISIBILI: prima quelli dell'area, poi le domande che l'utente
+fa più spesso nell'area, poi i predefiniti se l'area non ha una lista sua."""
+import hashlib
+import unicodedata
+from dataclasses import asdict, dataclass
 
 GENERALI = [
     "Riassumi cosa c'è da fare oggi",
@@ -19,6 +25,86 @@ PER_APP = {
     "timesheet": ["Quante ore ho registrato questa settimana?", "Ore per progetto nel mese",
                   "Quali giorni mi mancano nel timesheet?"],
 }
+
+MAX_VISIBILI = 8          # sotto la casella
+MAX_PROPRI = 8            # nella lista di un'area
+MAX_TITOLO = 60
+MAX_TESTO = 4000
+
+
+@dataclass(frozen=True)
+class Voce:
+    """Un suggerimento da mostrare. `tipo`: «area» (della lista dell'area), «usato» (domanda frequente dell'utente),
+    «predefinito». `chiave`: il pk per quelli dell'area, `p<n>` per i predefiniti generali, l'impronta del testo per
+    i più usati."""
+    titolo: str
+    testo: str
+    invia_subito: bool = False
+    tipo: str = "predefinito"
+    chiave: str = ""
+
+    def come_dict(self):
+        d = asdict(self)
+        return {"titolo": d["titolo"], "testo": d["testo"], "invia": d["invia_subito"], "tipo": d["tipo"]}
+
+
+def normalizza(testo):
+    """Il testo per riconoscere la stessa domanda: minuscole, senza punteggiatura, spazi compressi."""
+    senza = "".join(" " if unicodedata.category(c).startswith("P") else c for c in str(testo or "").lower())
+    return " ".join(senza.split())
+
+
+def chiave(testo):
+    return hashlib.sha256(normalizza(testo).encode()).hexdigest()
+
+
+def titolo_da(testo):
+    """Il titolo breve di una domanda: il suo inizio, tagliato a una parola intera entro MAX_TITOLO caratteri."""
+    riga = " ".join(str(testo or "").split())
+    if len(riga) <= MAX_TITOLO:
+        return riga
+    taglio = riga[:MAX_TITOLO - 1]
+    if " " in taglio:
+        taglio = taglio[:taglio.rindex(" ")]
+    return taglio.rstrip(" ,;:.-") + "…"
+
+
+def predefiniti(ambito=""):
+    if ambito in PER_APP:
+        return [Voce(t, t) for t in PER_APP[ambito]]
+    return [Voce(t, t, chiave=f"p{i}") for i, t in enumerate(GENERALI)]
+
+
+def dell_area(area):
+    """La lista dell'area come si vede nella finestra «Modifica suggerimenti»: la sua, o i predefiniti generali."""
+    if area is not None and area.suggerimenti_propri:
+        return [Voce(s.titolo, s.testo, s.invia_subito, "area", str(s.pk)) for s in area.suggerimenti.all()]
+    return predefiniti("")
+
+
+def assicura_propri(area):
+    """Alla prima modifica i predefiniti generali diventano la lista dell'area, così si cambiano o si tolgono anche
+    quelli. Restituisce i pk creati, in ordine; nessuno se la lista era già dell'area (anche con due richieste
+    insieme: il flag si accende una volta sola)."""
+    from .models import ProgettoChat, SuggerimentoArea
+    if not ProgettoChat.objects.filter(pk=area.pk, suggerimenti_propri=False).update(suggerimenti_propri=True):
+        area.suggerimenti_propri = True
+        return []
+    area.suggerimenti_propri = True
+    return [SuggerimentoArea.objects.create(area=area, titolo=t[:MAX_TITOLO], testo=t, ordine=i).pk
+            for i, t in enumerate(GENERALI)]
+
+
+def da_mostrare(utente, area, ambito="", con_predefiniti=True, usati=None):
+    """I suggerimenti sotto la casella: quelli dell'area, poi i più usati dall'utente nell'area, poi i predefiniti
+    (generali o dell'app `ambito`) se l'area non ha una lista sua; senza doppioni, al massimo MAX_VISIBILI."""
+    propri = area is not None and area.suggerimenti_propri
+    fissati = dell_area(area) if propri else []
+    altri = predefiniti(ambito) if con_predefiniti and not propri else []
+    if usati is None:
+        usati = []
+    visti = {chiave(v.testo) for v in (*fissati, *altri)}
+    return [*fissati, *(u for u in usati if u.chiave not in visti), *altri][:MAX_VISIBILI]
 
 
 def per(ambito=""):

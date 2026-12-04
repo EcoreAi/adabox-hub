@@ -687,6 +687,9 @@ class ProgettoChat(models.Model):
                                      help_text="nelle app scelte compare «Aree di lavoro» con quest'area; Ada lavora di preferenza con loro")
     personale = models.BooleanField("area personale", default=False, editable=False,
                                     help_text="l'area di ognuno: privata, non si elimina; il nome si cambia")
+    suggerimenti_propri = models.BooleanField("suggerimenti propri", default=False, editable=False,
+                                              help_text="l'area ha la sua lista di suggerimenti (anche vuota): i "
+                                                        "predefiniti non riempiono più i posti liberi")
     creato = models.DateTimeField("creato il", auto_now_add=True)
 
     class Meta:
@@ -896,6 +899,38 @@ class MembroArea(models.Model):
         verbose_name_plural = "membri dell'area di lavoro"
         ordering = ["pk"]
         constraints = [models.UniqueConstraint(fields=["progetto", "utente"], name="ai_membro_area_unico")]
+
+
+class SuggerimentoArea(models.Model):
+    """Una domanda pronta sotto la casella della chat, propria di un'area di lavoro: sotto la casella si vede il titolo,
+    Ada riceve il testo. La lista la cambia chi ha creato l'area; i membri la usano."""
+    area = models.ForeignKey(ProgettoChat, on_delete=models.CASCADE, related_name="suggerimenti", verbose_name="area di lavoro")
+    titolo = models.CharField("titolo", max_length=60, help_text="quello che si vede sotto la casella")
+    testo = models.TextField("testo", help_text="quello che va nella casella e che riceve Ada")
+    ordine = models.PositiveIntegerField("ordine", default=0)
+    invia_subito = models.BooleanField("invia subito", default=False,
+                                       help_text="un clic lo manda ad Ada, senza passare dalla casella")
+
+    class Meta:
+        verbose_name = "suggerimento dell'area"
+        verbose_name_plural = "suggerimenti dell'area"
+        ordering = ["ordine", "pk"]
+
+    def __str__(self):
+        return self.titolo
+
+
+class SuggerimentoNascosto(models.Model):
+    """Una domanda che l'utente non vuole più tra le sue più usate in un'area (la chiave è quella di
+    ai.suggerimenti.chiave: il testo normalizzato, in sha256)."""
+    utente = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+", verbose_name="utente")
+    area = models.ForeignKey(ProgettoChat, on_delete=models.CASCADE, related_name="+", verbose_name="area di lavoro")
+    chiave = models.CharField("chiave", max_length=64)
+
+    class Meta:
+        verbose_name = "suggerimento nascosto"
+        verbose_name_plural = "suggerimenti nascosti"
+        constraints = [models.UniqueConstraint(fields=["utente", "area", "chiave"], name="ai_suggerimento_nascosto_unico")]
 
 
 class AreaCorrente(models.Model):
