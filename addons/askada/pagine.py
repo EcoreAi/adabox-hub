@@ -102,7 +102,8 @@ def chiedi(request):
     turno = motore.avvia(conversazione, testo, request.user, getattr(request, "azienda", None),
                          nota=_nota(url), materiale=_materiale(titolo, contesto, pagina), web=web)
     conversazione.save(update_fields=["aggiornata"])
-    Domanda.objects.create(utente=request.user, url=url, titolo=titolo, testo=testo, conversazione=conversazione)
+    Domanda.objects.create(utente=request.user, azienda=getattr(request, "azienda", None), url=url, titolo=titolo,
+                           testo=testo, conversazione=conversazione)
     turno.refresh_from_db()
     return render(request, "askada/_risposta.html", {"messaggi": conversazione.messaggi.filter(pk__gt=primo),
                                                       "turno": None if turno.concluso else turno, "conversazione": conversazione})

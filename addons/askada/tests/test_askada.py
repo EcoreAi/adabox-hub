@@ -136,3 +136,65 @@ def test_il_titolo_della_pagina_va_nel_materiale(scena, client):
                     HTTP_HX_REQUEST="true")
     domanda = chiamate[0]["messaggi"][0]["testo"]
     assert "Direttore Generale" not in domanda.split("</contesto>", 1)[0]
+
+
+# ---------- «Domande fatte» divise per azienda ----------
+
+def test_la_domanda_ricorda_l_azienda_in_cui_e_stata_fatta(scena, client):
+    from core.models import Azienda
+    with finto.con_copione([["Ecco."]]):
+        client.post("/askada/chiedi/", {"testo": "Che cos'è?", "url": "/todo/attivita/", "titolo": "Attività"})
+    assert Domanda.objects.get().azienda == Azienda.objects.get(pk=1)
+
+
+def test_domande_fatte_solo_dell_azienda_corrente_anche_per_ada(scena, client):
+    """Il Responsabile vede (e Ada legge per lui) solo le domande dell'azienda in cui lavora; quelle rimaste senza
+    azienda solo il Global Admin."""
+    from core.models import Azienda
+    from core.viste import interroga
+    from core.viste.interroga import richiesta_di
+    qui, altra = Azienda.objects.get(pk=1), Azienda.objects.create(nome="Altra Srl")
+    Domanda.objects.create(utente=scena, azienda=qui, url="/x/", titolo="Ordine 7", testo="Domanda di qui")
+    Domanda.objects.create(utente=scena, azienda=altra, url="/y/", titolo="Cliente Segreto", testo="Domanda dell'altra")
+    Domanda.objects.create(utente=scena, url="/z/", titolo="Di prima", testo="Domanda senza azienda")
+    scena.groups.add(Group.objects.get(name="Chiedi ad Ada / Responsabile"))
+    responsabile = User.objects.get(pk=scena.pk)
+    client.force_login(responsabile)
+    html = client.get("/askada/domande/").content.decode()
+    assert "Domanda di qui" in html and "Cliente Segreto" not in html and "Domanda senza azienda" not in html
+    richiesta = richiesta_di(responsabile, qui)
+    vista = interroga.vista_per_nome("askada.domande", richiesta)
+    assert [d.testo for d in vista.get_queryset(richiesta)] == ["Domanda di qui"]
+    capo = User.objects.create_superuser("capo", "capo@example.com", "x")
+    client.force_login(capo)
+    html = client.get("/askada/domande/").content.decode()
+    assert "Domanda di qui" in html and "Domanda senza azienda" in html and "Cliente Segreto" not in html
+
+
+def test_le_domande_di_prima_prendono_l_azienda_dalla_conversazione(scena):
+    """Migrazione 0002: l'azienda del turno che ha risposto, altrimenti quella dell'area della conversazione; con
+    più aziende e niente da cui ricavarla la domanda resta senza azienda. Con una sola azienda, quella."""
+    import importlib
+
+    from django.apps import apps
+
+    from ai.models import ProgettoChat, Turno
+    from core.models import Azienda
+    migrazione = importlib.import_module("askada.migrations.0002_domanda_azienda")
+    qui = Azienda.objects.get(pk=1)
+    sola = Domanda.objects.create(utente=scena, url="/x/", testo="Senza conversazione")
+    migrazione.attribuisci(apps, None)
+    assert Domanda.objects.get(pk=sola.pk).azienda == qui                      # una sola azienda nell'istanza
+    Domanda.objects.update(azienda=None)
+    altra = Azienda.objects.create(nome="Altra Srl")
+    con_turno = Conversazione.objects.create(utente=scena, titolo="Con turno")
+    Turno.objects.create(conversazione=con_turno, utente=scena, azienda=altra)
+    risposta = Domanda.objects.create(utente=scena, url="/y/", testo="Con turno", conversazione=con_turno)
+    area = ProgettoChat.objects.create(utente=scena, azienda=altra, nome="Area")
+    in_area = Domanda.objects.create(utente=scena, url="/z/", testo="Nell'area",
+                                     conversazione=Conversazione.objects.create(utente=scena, progetto=area))
+    migrazione.attribuisci(apps, None)
+    assert Domanda.objects.get(pk=risposta.pk).azienda == altra
+    assert Domanda.objects.get(pk=in_area.pk).azienda == altra
+    assert Domanda.objects.get(pk=sola.pk).azienda is None
+
