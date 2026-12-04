@@ -155,7 +155,7 @@ calendario e l'operatore riceve «Appuntamento annullato: …», con il motivo. 
    riceve «Appuntamento annullato: …» con il file per toglierlo dal suo calendario e il link per prenotarne un altro.
 
 Con «Modifica» cambi solo «Operatore», «Telefono», «Azienda» e «Note»; «Operatore» non si lascia vuoto. Se cambi
-l'operatore, l'evento passa a lui: diventa organizzatore e partecipante al posto di quello di prima, il suo
+l'operatore, nell'evento il nuovo prende il posto di quello di prima, come organizzatore e partecipante: il suo
 calendario risulta occupato in quell'orario e quello di prima torna libero. Gli altri partecipanti restano. Nessuno
 riceve un'email: avvisa tu il nuovo operatore e, se serve, il cliente. Per cambiare giorno o ora annulla la
 prenotazione: il cliente riceve il link per prenotarne un'altra.
