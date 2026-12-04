@@ -8,7 +8,7 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 - **Analisi: «Modifica la query» tiene i filtri, numeri dell'azienda giusta, «Ripristina» solo nelle schede delle
   app** — Analisi 1.17.0, migrazione `grafici.0005`. `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano
   viste e template, niente `collectstatic`). Alla prima apertura dopo l'aggiornamento i grafici si ricalcolano una
-  volta: i numeri tenuti da parte prima non hanno un'azienda.
+  volta: i numeri tenuti da parte prima non hanno un'azienda (se il ricalcolo non riesce restano, come in un guasto).
   - «Modifica la query» → «Salva le modifiche» cambia solo quello che il costruttore mostra: i filtri e la ricerca
     messi da Ada, i filtri scelti con «Filtra», il periodo dei pulsanti e «Confronta» restano. Il costruttore li
     elenca sotto i «Filtri» («Restano anche, senza comparire qui») e l'«Anteprima» li conta. Cambiando vista, i

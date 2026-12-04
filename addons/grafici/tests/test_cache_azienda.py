@@ -74,6 +74,21 @@ def test_dopo_il_cambio_di_azienda_il_grafico_si_ricalcola_per_quella_azienda(cl
 
 
 @pytest.mark.django_db
+def test_un_istantanea_senza_azienda_non_e_mai_fresca_ma_resta_in_un_guasto(superuser, due_aziende, monkeypatch):
+    prima, _ = due_aziende
+    g = Grafico.objects.create(utente=superuser, titolo="Quante", tipo="kpi", spec={"vista": "todo.attivita", "misura": "count"},
+                               dati={"valore": 99}, aggiornato=timezone.now())         # salvata prima della 1.17
+    assert motore.aggiorna(g, _richiesta(superuser, prima))[0]["valore"] == 3
+    Grafico.objects.filter(pk=g.pk).update(azienda_dati=None, dati={"valore": 99})
+    g.refresh_from_db()
+
+    def guasto(*args, **kwargs):
+        raise ErroreInterrogazione("guasto")
+    monkeypatch.setattr(motore, "dati_di", guasto)
+    assert motore.aggiorna(g, _richiesta(superuser, prima)) == ({"valore": 99}, "guasto")
+
+
+@pytest.mark.django_db
 def test_la_card_e_il_csv_dopo_il_cambio_di_azienda(client, superuser, due_aziende):
     prima, seconda = due_aziende
     p = Pagina.objects.create(utente=superuser, titolo="Direzione")
