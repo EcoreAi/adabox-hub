@@ -87,7 +87,8 @@ def test_pagina_nuova_grafico_dalla_vista_e_disposizione_dei_widget(client, supe
     r = client.get(reverse("grafici:pagina", args=[p.pk]))
     assert [(w["id"], w["w"]) for w in r.context["widget"]] == [(f"g:{lib.pk}", 4), (f"g:{g.pk}", 1)]
     assert client.post(reverse("grafici:layout", args=[p.pk]), "[1]", content_type="application/json").status_code == 400
-    assert client.post(reverse("grafici:ripristina", args=[p.pk])).status_code == 302 and Pagina.objects.get(pk=p.pk).layout == {}
+    # una pagina libera non ha una disposizione di partenza: «Ripristina» non la svuota
+    assert client.post(reverse("grafici:ripristina", args=[p.pk])).status_code == 403 and Pagina.objects.get(pk=p.pk).n_widget == 2
     # rinomina, condividi, elimina (i grafici restano in libreria)
     client.post(reverse("grafici:modifica", args=[p.pk]), {"titolo": "Direzione 2026", "icona": "briefcase"})
     client.post(reverse("grafici:condividi", args=[p.pk]))

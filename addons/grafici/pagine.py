@@ -228,7 +228,11 @@ def sposta(request, pk):
 @post_con_accesso
 @permission_required(MODIFICA)
 def ripristina(request, pk):
+    """La scheda di un'app torna ai widget dell'app. Una pagina libera non ha una disposizione di partenza: svuotarla
+    toglierebbe tutti i suoi grafici."""
     p = _mia(request, pk)
+    if not p.app:
+        raise PermissionDenied("Una pagina libera non ha una disposizione di partenza.")
     p.layout = {}
     p.save(update_fields=["layout", "aggiornata"])
     messages.success(request, "Disposizione riportata a quella di partenza.")
