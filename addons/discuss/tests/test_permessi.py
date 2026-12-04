@@ -1,4 +1,4 @@
-"""Chi può fare che cosa: «Sola lettura» legge e basta."""
+"""Chi può fare che cosa: «Sola lettura» legge e basta; la pagina Canali crea solo canali veri, con chi li crea dentro."""
 import pytest
 from django.contrib.auth.models import Group, Permission, User
 from django.urls import reverse
@@ -125,3 +125,48 @@ def test_sola_lettura_ascolta_una_chiamata_ma_non_entra_nel_canale(client, scena
     client.force_login(scena["lia"])
     assert client.post(reverse("discuss:chiamata_entra", args=[c.token])).status_code == 200
     assert servizi.iscrizione(scena["lia"], scena["pubblico"]) is None
+
+
+# --- la pagina Canali ---
+
+@pytest.fixture
+def responsabile(db):
+    return _utente("rita", "view_canale", "add_canale", "change_canale", "delete_canale", "view_messaggio", "add_messaggio")
+
+
+def test_canali_nuovo_solo_tipi_veri_e_chi_crea_ne_e_amministratore(client, responsabile):
+    client.force_login(responsabile)
+    html = client.get(reverse("discuss:canali_nuovo")).content.decode()
+    assert 'value="privato"' in html and 'value="diretto"' not in html
+    r = client.post(reverse("discuss:canali_nuovo"), {"nome": "diretto finto", "tipo": Canale.DIRETTO})
+    assert r.status_code == 200 and not Canale.objects.exists()
+    r = client.post(reverse("discuss:canali_nuovo"), {"nome": "progetti", "tipo": Canale.PRIVATO})
+    canale = Canale.objects.get(nome="progetti")
+    assert r.status_code == 302 and canale.creato_da == responsabile
+    assert servizi.iscrizione(responsabile, canale).ruolo == Iscrizione.AMMINISTRATORE
+    assert client.get(reverse("discuss:canale", args=[canale.pk])).status_code == 200      # privato, ma lo apre
+
+
+def test_canali_il_tipo_non_cambia_dopo(client, responsabile):
+    canale = servizi.crea_canale("riservato", Canale.PRIVATO, responsabile)
+    client.force_login(responsabile)
+    for tipo in (Canale.PUBBLICO, Canale.DIRETTO):
+        client.post(reverse("discuss:canali_modifica", args=[canale.pk]), {"nome": "riservato 2", "tipo": tipo})
+        canale.refresh_from_db()
+        assert canale.tipo == Canale.PRIVATO and canale.nome == "riservato 2"
+
+
+def test_le_chat_con_i_clienti_non_sono_tra_i_canali_e_restano_private(client, responsabile):
+    sportello = Sportello.objects.create(nome="Assistenza")
+    sportello.operatori.add(responsabile)
+    chat = livechat.crea_conversazione(sportello, "Mario Rossi", "sito", False).canale
+    servizi.crea_canale("piazza", Canale.PUBBLICO, responsabile)
+    client.force_login(responsabile)
+    elenco = client.get(reverse("discuss:canali_lista")).content.decode()
+    assert "piazza" in elenco and "Mario Rossi" not in elenco
+    assert client.get(reverse("discuss:canali_modifica", args=[chat.pk])).status_code == 404
+    # nemmeno dalle impostazioni nella conversazione una chat con un cliente diventa pubblica
+    assert "Pubblico: chiunque può entrare" not in client.get(reverse("discuss:info", args=[chat.pk])).content.decode()
+    client.post(reverse("discuss:impostazioni", args=[chat.pk]), {"nome": chat.nome, "tipo": Canale.PUBBLICO})
+    chat.refresh_from_db()
+    assert chat.tipo == Canale.PRIVATO

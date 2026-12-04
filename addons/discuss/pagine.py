@@ -612,7 +612,8 @@ def impostazioni(request, pk):
     if nome:
         canale.nome = nome
     canale.descrizione = request.POST.get("descrizione", "").strip()[:250]
-    canale.tipo = Canale.PRIVATO if request.POST.get("tipo") == Canale.PRIVATO else Canale.PUBBLICO
+    if not canale.livechat:                           # una chat con un cliente resta privata: ha i suoi dati
+        canale.tipo = Canale.PRIVATO if request.POST.get("tipo") == Canale.PRIVATO else Canale.PUBBLICO
     canale.gestito = bool(request.POST.get("gestito"))
     canale.archiviato = bool(request.POST.get("archiviato"))
     canale.lista_email = bool(request.POST.get("lista_email"))
