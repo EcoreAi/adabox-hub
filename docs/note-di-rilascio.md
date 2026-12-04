@@ -5,6 +5,10 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-04
 
+- **Le guide di Privacy, Connettori, Connettore AI, SharePoint e Studio** — Privacy 1.0.2, Connettori 1.4.2,
+  Connettore AI 1.2.1, SharePoint 1.0.2, Studio 1.0.1 (nessuna migrazione). Nella pagina «Guida» e per Ada, a chi vede
+  le app; `modulo aggiorna --tutti` aggiorna le versioni, poi ricaricare gunicorn perché le guide nuove compaiano.
+
 - **Suggerimenti della chat: «Ripristina i predefiniti» e cinque ritocchi** — Assistente AI 1.77.0, nessuna
   migrazione. `modulo aggiorna --tutti`; cambiano solo viste e template, niente `collectstatic`.
   - Nella finestra «Modifica suggerimenti» c'è **«Ripristina i predefiniti»**: la lista dell'area si cancella e
