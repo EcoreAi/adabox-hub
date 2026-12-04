@@ -34,7 +34,7 @@ MAX_TITOLO = 60
 MAX_TESTO = 4000
 GIORNI_PIU_USATI = 90
 MIN_RIPETIZIONI = 2
-MESSAGGI_LETTI = 1000     # i più recenti dell'utente nell'area, per contare le ripetizioni
+MESSAGGI_LETTI = 1000     # le prime domande delle chat più recenti dell'utente nell'area
 SOLO_ALLEGATO = "Guarda l'allegato."  # il testo dei messaggi mandati con un file e nient'altro (pagine.invia)
 
 
@@ -114,17 +114,27 @@ def da_mostrare(utente, area, ambito="", con_predefiniti=True, usati=None):
 
 
 def piu_usati(utente, area):
-    """Le domande che l'utente ha fatto almeno MIN_RIPETIZIONI volte negli ultimi GIORNI_PIU_USATI giorni nelle sue chat
-    dell'area, mai quelle dei colleghi (le loro chat possono essere private). Stessa domanda = stesso testo
-    normalizzato; si propone il testo dell'ultima volta. Fuori le chat interne, quelle delle attività pianificate (lo
-    stesso testo ogni giorno), i testi troppo lunghi per un suggerimento e quelle che l'utente ha nascosto."""
+    """Le domande con cui l'utente ha aperto almeno MIN_RIPETIZIONI chat dell'area negli ultimi GIORNI_PIU_USATI giorni,
+    mai quelle dei colleghi (le loro chat possono essere private). Conta solo la prima domanda di ogni chat: le
+    risposte e i seguiti («sì», «grazie», «e a novembre?») non sono domande da cui partire. Stessa domanda = stesso
+    testo normalizzato; si propone il testo dell'ultima volta. Fuori le chat interne, quelle delle attività
+    pianificate (anche eliminate: restano i loro turni), quelle di «Chiedi ad Ada» (domande sulla pagina aperta), i
+    testi troppo lunghi per un suggerimento e quelli che l'utente ha nascosto."""
+    from django.apps import apps as django_apps
+    from django.db.models import Exists, OuterRef, Subquery
     from django.utils import timezone
 
-    from .models import MessaggioChat, Pianificata, SuggerimentoNascosto
+    from .models import Conversazione, MessaggioChat, Pianificata, SuggerimentoNascosto, Turno
+    da = timezone.now() - timedelta(days=GIORNI_PIU_USATI)
+    chat = (Conversazione.objects.filter(utente=utente, progetto=area, nascosta=False, creata__gte=da)
+            .exclude(pk__in=Pianificata.objects.exclude(conversazione=None).values("conversazione_id"))
+            .exclude(Exists(Turno.objects.filter(conversazione=OuterRef("pk"), compito="pianificate"))))
+    if django_apps.is_installed("askada"):            # ai non dipende da «Chiedi ad Ada»: le sue chat solo se c'è
+        domande = django_apps.get_model("askada", "Domanda")
+        chat = chat.exclude(pk__in=domande.objects.exclude(conversazione=None).values("conversazione_id"))
+    prima = MessaggioChat.objects.filter(conversazione=OuterRef("pk"), ruolo=MessaggioChat.UTENTE).order_by("pk").values("pk")[:1]
     testi = (MessaggioChat.objects
-             .filter(ruolo=MessaggioChat.UTENTE, conversazione__utente=utente, conversazione__progetto=area,
-                     conversazione__nascosta=False, creato__gte=timezone.now() - timedelta(days=GIORNI_PIU_USATI))
-             .exclude(conversazione_id__in=Pianificata.objects.exclude(conversazione=None).values("conversazione_id"))
+             .filter(pk__in=chat.annotate(prima=Subquery(prima)).values("prima"), creato__gte=da)
              .order_by("-pk").values_list("testo", flat=True)[:MESSAGGI_LETTI])
     nascosti = set(SuggerimentoNascosto.objects.filter(utente=utente, area=area).values_list("chiave", flat=True))
     conteggi, ultimo = Counter(), {}

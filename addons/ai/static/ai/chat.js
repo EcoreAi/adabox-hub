@@ -196,8 +196,12 @@
       const campo = dialogoSugg.querySelector('[data-sugg-form] input:not([type=hidden]):not([type=checkbox]), [data-sugg-form] textarea');
       if (campo) campo.focus();
     });
+    // fuori si chiude solo con un clic che comincia e finisce sullo sfondo: una selezione partita nel testo e finita
+    // fuori non deve far perdere quello che si sta scrivendo
+    let giuSulloSfondo = false;
+    dialogoSugg.addEventListener('mousedown', (e) => { giuSulloSfondo = e.target === dialogoSugg; });
     dialogoSugg.addEventListener('click', (e) => {
-      if (e.target === dialogoSugg || e.target.closest('[data-chiudi-sugg]')) dialogoSugg.close();
+      if ((e.target === dialogoSugg && giuSulloSfondo) || e.target.closest('[data-chiudi-sugg]')) dialogoSugg.close();
     });
   }
   const scegli = (slug, focus = true) => {

@@ -79,13 +79,20 @@ def test_al_massimo_otto(s):
 # ---------- le domande che l'utente fa più spesso ----------
 
 def _chiede(utente, area, testo, volte=1, giorni_fa=0, **chat):
-    c = Conversazione.objects.create(utente=utente, progetto=area, **chat)
+    """`testo` come prima domanda di `volte` chat nuove dell'area; restituisce l'ultima."""
     for _ in range(volte):
+        c = Conversazione.objects.create(utente=utente, progetto=area, **chat)
         m = MessaggioChat.objects.create(conversazione=c, ruolo=MessaggioChat.UTENTE, testo=testo)
         MessaggioChat.objects.create(conversazione=c, ruolo=MessaggioChat.ASSISTENTE, testo="Risposta.")
         if giorni_fa:
             MessaggioChat.objects.filter(pk=m.pk).update(creato=timezone.now() - timedelta(days=giorni_fa))
     return c
+
+
+def _segue(c, testo):
+    """Un messaggio dell'utente più avanti nella chat (una risposta, un seguito)."""
+    MessaggioChat.objects.create(conversazione=c, ruolo=MessaggioChat.UTENTE, testo=testo)
+    MessaggioChat.objects.create(conversazione=c, ruolo=MessaggioChat.ASSISTENTE, testo="Risposta.")
 
 
 def test_piu_usati_solo_dell_utente_e_ripetuti(a):
@@ -109,12 +116,43 @@ def test_piu_usati_in_ordine_di_ripetizioni(s):
     assert [v.testo for v in suggerimenti.piu_usati(s["u"], area)] == ["Tre volte", "Due volte"]
 
 
+def test_piu_usati_solo_la_prima_domanda_di_ogni_chat(s):
+    """Le risposte e i seguiti («sì», «grazie», «e a novembre?») non sono domande da cui partire in una chat nuova."""
+    area = aree.personale(s["u"], s["az"])
+    for _ in range(3):
+        c = _chiede(s["u"], area, "Quanto ho venduto ieri?")
+        _segue(c, "Sì")
+        _segue(c, "grazie")
+    assert [v.testo for v in suggerimenti.piu_usati(s["u"], area)] == ["Quanto ho venduto ieri?"]
+
+
+def test_piu_usati_senza_le_chat_di_chiedi_ad_ada(s):
+    from askada.models import Domanda
+    area = aree.personale(s["u"], s["az"])
+    for pagina in ("/vendite/ordini/", "/crm/opportunita/"):
+        c = _chiede(s["u"], area, "Spiegami questa pagina")
+        Domanda.objects.create(utente=s["u"], url=pagina, testo="Spiegami questa pagina", conversazione=c)
+    assert suggerimenti.piu_usati(s["u"], area) == []
+
+
+def test_piu_usati_senza_le_pianificate_anche_eliminate(s):
+    from ai.models import Turno
+    area = aree.personale(s["u"], s["az"])
+    for _ in range(2):                                  # due attività con le stesse istruzioni, poi eliminate
+        c = _chiede(s["u"], area, "Riepilogo del mattino")
+        Turno.objects.create(conversazione=c, utente=s["u"], azienda=s["az"], compito="pianificate")
+    assert suggerimenti.piu_usati(s["u"], area) == []
+
+
 def test_piu_usati_esclusioni(s):
     area = aree.personale(s["u"], s["az"])
     _chiede(s["u"], area, "Domanda interna", 2, nascosta=True)
-    c = _chiede(s["u"], area, "Riepilogo del mattino", 5)
+    c = _chiede(s["u"], area, "Riepilogo del mattino", 1)
+    for _ in range(4):
+        _segue(c, "Riepilogo del mattino")
     Pianificata.objects.create(utente=s["u"], azienda=s["az"], nome="Mattino", istruzioni="Riepilogo del mattino",
                                alle=ora(8), conversazione=c)
+    _chiede(s["u"], area, "Riepilogo del mattino", 1)   # una volta in una chat qualunque: con la pianificata fanno 1
     _chiede(s["u"], area, "Guarda l'allegato.", 3)
     _chiede(s["u"], area, "x" * 4001, 2)
     assert suggerimenti.piu_usati(s["u"], area) == []
