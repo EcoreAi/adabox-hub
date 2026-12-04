@@ -228,7 +228,11 @@ def sposta(request, pk):
 @post_con_accesso
 @permission_required(MODIFICA)
 def ripristina(request, pk):
+    """La scheda di un'app torna ai widget dell'app. Una pagina libera non ha una disposizione di partenza: svuotarla
+    toglierebbe tutti i suoi grafici."""
     p = _mia(request, pk)
+    if not p.app:
+        raise PermissionDenied("Una pagina libera non ha una disposizione di partenza.")
     p.layout = {}
     p.save(update_fields=["layout", "aggiornata"])
     messages.success(request, "Disposizione riportata a quella di partenza.")
@@ -484,7 +488,7 @@ def salva_da_artifact(request):
     spec = {k: v for k, v in a.spec.items() if k not in ("tipo", "grafico")}
     g = Grafico.objects.create(
         utente=request.user,
-        titolo=a.titolo, tipo=tipo, spec=spec, dati=dati,
+        titolo=a.titolo, tipo=tipo, spec=spec, dati=dati, azienda_dati_id=a.azienda_id,
         aggiornato=a.aggiornato or a.creato, origine=Grafico.CHAT,
         origine_url=reverse("ai:conversazione", args=[a.conversazione_id]) if a.conversazione_id else "")
     titolo, url = _metti(request, g, request.POST.get("destinazione"), request.POST.get("titolo_nuova"))
@@ -515,7 +519,7 @@ def salva_da_vista(request):
     g = Grafico.objects.create(
         utente=request.user,
         titolo=titolo, tipo=tipo if tipo in Grafico.INTERCAMBIABILI else Grafico.BARRE, spec=spec, dati=dati,
-        origine=Grafico.VISTA, origine_url=(request.META.get("HTTP_REFERER") or "")[:300])
+        azienda_dati=request.azienda, origine=Grafico.VISTA, origine_url=(request.META.get("HTTP_REFERER") or "")[:300])
     from django.utils import timezone
     g.aggiornato = timezone.now()
     g.save(update_fields=["aggiornato"])

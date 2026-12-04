@@ -99,8 +99,8 @@ quali pagine» le pagine che vuoi, anche «Dashboard», e premi «Salva le pagin
 pagine. Nella [Dashboard](url:core:dashboard) i tuoi grafici sono anche tra quelli di «Aggiungi widget» (vedi
 [la guida di AdaBox](guida:adabox#la-dashboard)).
 
-In una tua pagina «Ripristina» toglie dalla pagina tutti i widget, senza chiedere conferma: i grafici restano nella
-Libreria, ma vanno rimessi uno per uno. Nella scheda di un'app, invece, rimette i KPI e i grafici di partenza dell'app.
+Nella scheda di un'app che hai personalizzato c'è anche «Ripristina»: rimette i KPI e i grafici di partenza dell'app,
+senza chiedere conferma. Le tue pagine non hanno una disposizione di partenza, e lì «Ripristina» non c'è.
 
 ### Cambiare tipo, periodo e filtri {permesso: grafici.change_grafico}
 
@@ -114,9 +114,12 @@ Sui tuoi grafici, nella pagina o aperti in grande:
 - **Filtri**: «Filtra» apre un menu per ogni filtro, con i valori che ci sono nei dati. Il filtro scelto compare
   accanto, e la «×» lo toglie.
 - **La query**: «Modifica la query» riapre il costruttore con le scelte del grafico; cambi quello che serve e premi
-  «Salva le modifiche». Il costruttore però non conosce i filtri scelti con «Filtra», il periodo, «Confronta» e i
-  filtri messi da Ada: salvando, il grafico li perde. Sui grafici che Ada fa sulle misure dell'azienda (fatturato,
-  ordinato…) il costruttore si apre senza vista e non salva.
+  «Salva le modifiche». Il resto resta com'è, anche quello che il costruttore non mostra: i filtri e la ricerca messi
+  da Ada, i filtri scelti con «Filtra», il periodo e «Confronta». Il costruttore li elenca sotto i «Filtri» («Restano
+  anche, senza comparire qui») e l'«Anteprima» ne tiene già conto. Se cambi vista, i filtri e la ricerca della vista
+  di prima non valgono più: AdaBox li toglie e te lo dice dopo il salvataggio; lo stesso fa con il periodo e il
+  confronto se il grafico non è più raggruppato per una data. Sulle previsioni, sui grafici che Ada fa sulle misure
+  dell'azienda (fatturato, ordinato…) e sulle tabelle salvate dalla chat «Modifica la query» non c'è.
 
 Il grafico è uno solo: quello che cambi vale in tutte le pagine in cui sta, anche per i colleghi con cui l'hai
 condiviso. Il titolo e il «Ricalcolo automatico» si cambiano in «Impostazioni», nella pagina del grafico, con «Salva».
@@ -127,11 +130,13 @@ Un tuo grafico tiene gli ultimi numeri calcolati, con la loro ora. Quando apri u
 vecchi di 15 minuti (o di quanto ha scelto l'azienda) si ricalcolano; [[icona icon-refresh|Aggiorna]] e «Aggiorna ora»
 lo fanno subito, e «Aggiorna» in alto lo fa per tutti i tuoi grafici della pagina. Con il «Ricalcolo automatico»
 («Ogni ora», «Ogni 6 ore», «Ogni giorno» o «Ogni settimana»), che scegli nel costruttore o nelle «Impostazioni» del
-grafico, AdaBox lo ricalcola anche da solo, con i tuoi permessi e nella tua azienda predefinita. I grafici dei
-colleghi invece si calcolano ogni volta che li apri.
+grafico, AdaBox lo ricalcola anche da solo, con i tuoi permessi. I grafici dei colleghi invece si calcolano ogni volta
+che li apri.
 
-I numeri tenuti da parte non sanno in che azienda sono stati calcolati: se lavori per più aziende, subito dopo il
-cambio di azienda un tuo grafico può mostrare ancora i numeri dell'altra. Premi «Aggiorna ora».
+I numeri tenuti da parte valgono per l'azienda in cui sono stati calcolati: se lavori per più aziende, dopo il cambio
+di azienda un tuo grafico si ricalcola per quella, anche in «Scarica CSV». Il «Ricalcolo automatico» lavora
+nell'azienda in cui hai aperto o salvato il grafico l'ultima volta (se non ci lavori più, nella tua azienda
+predefinita).
 
 ### Condividere con i colleghi {permesso: grafici.change_grafico}
 
@@ -211,11 +216,11 @@ Dal menu con il tuo nome, «Impostazioni», scheda «Analisi»:
 ### Il ricalcolo automatico {permesso: core.change_pianificazione}
 
 In «Impostazioni», «Lavori pianificati», il lavoro «Ricalcolo dei grafici di Analisi» passa ogni 15 minuti e
-ricalcola i grafici con un «Ricalcolo automatico» scaduto, al massimo 200 per volta, ognuno con i permessi e
-l'azienda predefinita di chi l'ha creato; quelli delle persone disattivate no. Un grafico che non si riesce a
-calcolare tiene i numeri di prima, ma la sua ora diventa quella del tentativo, e riprova alla scadenza dopo. «Fallo
-adesso» lo lancia subito; «Spegni» lo ferma, e finché non lo riaccendi i grafici si ricalcolano solo quando qualcuno
-li apre.
+ricalcola i grafici con un «Ricalcolo automatico» scaduto, al massimo 200 per volta, ognuno con i permessi di chi
+l'ha creato, nell'azienda dei suoi ultimi numeri (o nella sua predefinita, se lì non lavora più); quelli delle persone
+disattivate no. Un grafico che non si riesce a calcolare tiene i numeri di prima, ma la sua ora diventa quella del
+tentativo, e riprova alla scadenza dopo. «Fallo adesso» lo lancia subito; «Spegni» lo ferma, e finché non lo
+riaccendi i grafici si ricalcolano solo quando qualcuno li apre.
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 
