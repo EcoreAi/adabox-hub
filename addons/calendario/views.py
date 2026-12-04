@@ -1,3 +1,5 @@
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import redirect
@@ -33,6 +35,51 @@ class EventoView(ModelView):
     tracked_fields = ["titolo", "inizio", "fine", "luogo"]
     buttons = ["scarica_ics", "invia_invito"]
     api = True
+    ORARIO = ("inizio", "fine", "tutto_il_giorno")          # nell'evento di una prenotazione li decide la prenotazione
+    AIUTO_ORARIO = ("È l'appuntamento di una prenotazione: l'orario si gestisce dalla prenotazione, non da qui. "
+                    "Per un altro orario annullala con «Annulla e avvisa il cliente»: il cliente riceve il link per "
+                    "prenotarne un altro.")
+
+    def get_form_class(self, request=None):
+        """Nell'evento di una prenotazione inizio, fine e «Tutto il giorno» sono bloccati: spostato da qui, la
+        prenotazione restava all'orario di prima e quello nuovo non risultava occupato. Il browser non manda i campi
+        bloccati; se arrivano diversi (dalla API, da Ada) è un errore, non un cambio ignorato in silenzio."""
+        base = super().get_form_class(request)
+        campi, aiuto = self.ORARIO, self.AIUTO_ORARIO
+
+        class OrarioDellaPrenotazione(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                prenotato = prenotazioni.di_evento(self.instance) is not None
+                self.orario_bloccato = [n for n in campi if n in self.fields] if prenotato else []
+                for nome in self.orario_bloccato:
+                    self.fields[nome].disabled = True
+                    self.fields[nome].help_text = aiuto
+
+            def clean(self):
+                dati = super().clean()
+                for nome in self.orario_bloccato:
+                    chiave = self.add_prefix(nome)
+                    if chiave not in self.data:
+                        continue
+                    campo = self.fields[nome]
+                    try:
+                        valore = campo.to_python(campo.widget.value_from_datadict(self.data, self.files, chiave))
+                    except ValidationError:
+                        valore = None
+                    if valore != getattr(self.instance, nome):
+                        self.add_error(nome, aiuto)
+                return dati
+        return OrarioDellaPrenotazione
+
+    def motivo_non_eliminabile(self, request, obj):
+        """L'evento di una prenotazione confermata non si elimina: la prenotazione resterebbe «Confermata» senza
+        evento, con il promemoria al cliente, e il suo orario tornerebbe prenotabile da un altro cliente."""
+        p = prenotazioni.di_evento(obj)
+        if p is None:
+            return None
+        return (f"Questo evento è l'appuntamento «{p.tipo.nome}» prenotato da {p.nome}: non si elimina dal Calendario. "
+                "Per toglierlo annulla la prenotazione, in Prenotazioni, con «Annulla e avvisa il cliente».")
 
     def get_queryset(self, request):
         """Gli eventi privati li vedono solo organizzatore e partecipanti."""
@@ -107,6 +154,28 @@ class PrenotazioneView(ModelView):
     graph = {"tipi": ["barre", "linee"], "misure": ["count"], "per": ["inizio:mese", "tipo", "operatore"]}
     chatter = True
     buttons = ["annulla"]
+
+    def has_add_permission(self, request):
+        """Le prenotazioni nascono solo dalla pagina pubblica, che sceglie un orario libero, crea l'evento e manda la
+        conferma al cliente: qui il form non ha l'orario, e nemmeno la API e Ada le creano."""
+        return False
+
+    def get_form_class(self, request=None):
+        """«Operatore» non resta vuoto: senza, l'appuntamento non occuperebbe il calendario di nessuno."""
+        base = super().get_form_class(request)
+
+        class ConOperatore(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                if "operatore" in self.fields:
+                    self.fields["operatore"].required = True
+        return ConOperatore
+
+    def save_model(self, request, obj, form, change):
+        """Il cambio di «Operatore» arriva all'evento (prenotazioni.allinea_evento)."""
+        with transaction.atomic():
+            super().save_model(request, obj, form, change)
+            prenotazioni.allinea_evento(obj)
 
     def get_buttons(self, request, obj):
         return super().get_buttons(request, obj) if obj and obj.stato == Prenotazione.CONFERMATA else []

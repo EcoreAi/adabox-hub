@@ -20,7 +20,8 @@ prenotano da soli, da una pagina pubblica, negli orari liberi delle persone che 
 - [Prenotazioni](url:calendario:prenotazioni_lista): gli appuntamenti che i clienti hanno prenotato dalla pagina
   pubblica, con «Inizio», «Tipo», «Nome», «Email», «Operatore» (chi riceve il cliente) e «Stato»: «Confermata» o
   «Annullata». Si filtrano per stato, tipo, operatore e data e si cercano per nome, email, azienda e telefono; ci sono
-  anche le viste «Calendario», «Grafico» e «Pivot».
+  anche le viste «Calendario», «Grafico» e «Pivot». Qui non c'è «Nuovo»: le prenotazioni nascono solo dalla pagina
+  pubblica.
 - [Tipi di appuntamento](url:calendario:tipi-appuntamento_lista): gli appuntamenti che i clienti possono prenotare,
   con «Nome», «Indirizzo», «Durata (minuti)» e «Attivo». La pagina la vede chi li prepara (livello «Responsabile»).
 
@@ -63,16 +64,16 @@ L'invito parte da solo una volta, quando crei l'evento, e solo ai partecipanti: 
 partecipanti, e mai ai contatti. A un cliente o a un fornitore manda tu il file: nella scheda premi «Scarica .ics» e
 allegalo a un'email.
 
-Spunta «Tutto il giorno» per un impegno di una giornata intera o di più giorni: nell'invito l'evento occupa i giorni
-da «Inizio» a «Fine», senza orari, e basta scrivere le date. Spunta «Privato» perché lo vedano solo organizzatore e
-partecipanti.
+Spunta «Tutto il giorno» per un impegno di una giornata intera o di più giorni: l'evento occupa i giorni da «Inizio» a
+«Fine», ultimo compreso, nell'invito e per le prenotazioni online, e basta scrivere le date. Spunta «Privato» perché
+lo vedano solo organizzatore e partecipanti.
 
 Il promemoria arriva per email all'organizzatore e ai partecipanti, una volta sola: AdaBox controlla ogni 5 minuti,
 quindi può arrivare qualche minuto dopo. Se sposti l'inizio, il promemoria riparte per il nuovo orario.
 
-> **Esempio.** Ferie di Bruno dal 22 al 24 dicembre: «Inizio» 22/12/2026, «Fine» 24/12/2026 23:59, spunta «Tutto
-> il giorno» e «Promemoria» «Nessuno». In calendario l'evento compare il 22, il giorno in cui comincia; con l'ora
-> nella fine, anche il 24 resta occupato per le prenotazioni online (vedi sotto).
+> **Esempio.** Ferie di Bruno dal 22 al 24 dicembre: «Inizio» 22/12/2026, «Fine» 24/12/2026, spunta «Tutto il
+> giorno» e «Promemoria» «Nessuno». In calendario l'evento compare il 22, il giorno in cui comincia; per le
+> prenotazioni online Bruno è occupato tutti e tre i giorni (vedi sotto).
 
 ### Spostare o annullare un evento {permesso: calendario.change_evento}
 
@@ -85,7 +86,8 @@ quindi può arrivare qualche minuto dopo. Se sposti l'inizio, il promemoria ripa
 Un evento lo cambia o lo elimina chiunque abbia il livello «Lavoro» e lo veda, anche se l'ha organizzato un collega.
 I partecipanti aggiunti dopo ricevono l'invito solo quando premi «Invia di nuovo l'invito».
 
-Non spostare e non eliminare da qui gli eventi nati da una prenotazione: vedi
+Gli eventi nati da una prenotazione non si spostano e non si eliminano da qui: in «Modifica» «Inizio», «Fine» e
+«Tutto il giorno» sono bloccati, e «Elimina» spiega che va annullata la prenotazione. Vedi
 [Annullare o correggere una prenotazione](guida:calendario#annullare-o-correggere-una-prenotazione).
 
 ### Preparare un appuntamento prenotabile dai clienti {permesso: calendario.add_tipoappuntamento}
@@ -114,9 +116,9 @@ ha meno prenotazioni confermate.
 > può scegliere le 9:00, le 9:40, le 10:20 e le 11:00.
 
 Gli orari proposti sono veri solo se gli operatori tengono il calendario aggiornato. Un evento «Tutto il giorno»
-scritto con le sole date va dalla mezzanotte del primo giorno alla mezzanotte dell'ultimo: l'ultimo giorno resta
-prenotabile, e un evento di un giorno solo non toglie nessun orario. Per le ferie di un operatore scrivi la fine alle
-23:59 dell'ultimo giorno. Un tipo con delle prenotazioni non si elimina: togli la spunta ad «Attivo».
+toglie le giornate intere, da quella di «Inizio» a quella di «Fine» compresa, anche se scrivi solo le date: per le
+ferie di un operatore basta un evento così dal primo all'ultimo giorno. Un tipo con delle prenotazioni non si elimina:
+togli la spunta ad «Attivo».
 
 #### Con il CRM {app: crm}
 
@@ -152,13 +154,16 @@ calendario e l'operatore riceve «Appuntamento annullato: …», con il motivo. 
 3. La prenotazione diventa «Annullata» e l'evento sparisce dal calendario. L'operatore riceve l'avviso; il cliente
    riceve «Appuntamento annullato: …» con il file per toglierlo dal suo calendario e il link per prenotarne un altro.
 
-Con «Modifica» cambi solo «Operatore», «Telefono», «Azienda» e «Note». Il nuovo operatore non riceve l'evento: resta
-nel calendario di quello di prima. Per cambiare giorno, ora o operatore annulla la prenotazione e chiedi al cliente
-di prenotarne un'altra.
+Con «Modifica» cambi solo «Operatore», «Telefono», «Azienda» e «Note»; «Operatore» non si lascia vuoto. Se cambi
+l'operatore, l'evento passa a lui: diventa organizzatore e partecipante al posto di quello di prima, il suo
+calendario risulta occupato in quell'orario e quello di prima torna libero. Gli altri partecipanti restano. Nessuno
+riceve un'email: avvisa tu il nuovo operatore e, se serve, il cliente. Per cambiare giorno o ora annulla la
+prenotazione: il cliente riceve il link per prenotarne un'altra.
 
-Non spostare e non eliminare dal calendario l'evento di una prenotazione: la prenotazione resta «Confermata» con
-l'orario di prima, il cliente riceve il promemoria per quell'orario e, se hai eliminato l'evento, quell'orario torna
-libero per un altro cliente. Per toglierla usa sempre «Annulla e avvisa il cliente».
+La prenotazione comanda il suo evento: dal Calendario, anche con Ada o dalla API, l'evento non si sposta e non si
+elimina. Nella sua «Modifica» «Inizio», «Fine» e «Tutto il giorno» sono bloccati (gli altri campi si cambiano), e
+«Elimina» dice che l'evento non si elimina dal Calendario e che per toglierlo va annullata la prenotazione. Annullando
+la prenotazione l'evento sparisce.
 
 ## Chiedilo ad Ada {app: ai}
 
@@ -177,7 +182,8 @@ Gli appuntamenti non sono le attività da fare: per quelle Ada guarda il To-Do (
 
 Puoi chiederle, per esempio, «Fissa una riunione con Bruno giovedì alle 10 per un'ora»: Ada prepara l'evento e lo
 salva solo quando confermi, e come dalla pagina parte l'invito ai partecipanti. Può anche spostare un evento e premere
-«Invia di nuovo l'invito» o, sulle prenotazioni, «Annulla e avvisa il cliente», se puoi farlo tu.
+«Invia di nuovo l'invito» o, sulle prenotazioni, «Annulla e avvisa il cliente», se puoi farlo tu. Come dalla pagina,
+non sposta e non elimina l'evento di una prenotazione e non crea prenotazioni.
 
 ### Prima di ogni appuntamento {funzione: ai.pianificate} {permesso: ai.add_pianificata}
 
@@ -212,9 +218,11 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per il Calend
 
 - **Sola lettura**: vede il calendario, gli eventi (tranne quelli privati dei colleghi) e le prenotazioni, e scarica
   il file .ics. Non crea e non cambia nulla.
-- **Lavoro**: in più crea gli eventi, li cambia e li elimina, anche quelli organizzati dai colleghi che vede; corregge
-  le prenotazioni e le annulla. Non ha la pagina dei tipi di appuntamento.
-- **Responsabile**: può fare tutto: anche preparare i tipi di appuntamento ed eliminare le prenotazioni.
+- **Lavoro**: in più crea gli eventi, li cambia e li elimina, anche quelli organizzati dai colleghi che vede (degli
+  eventi delle prenotazioni non cambia l'orario e non li elimina); corregge le prenotazioni e le annulla. Non ha la
+  pagina dei tipi di appuntamento.
+- **Responsabile**: in più prepara i tipi di appuntamento ed elimina le prenotazioni. Le prenotazioni non le crea
+  nessuno dall'interno: nascono dalla pagina pubblica.
 
 All'installazione tutte le persone attive ricevono il livello «Lavoro», tranne chi ha un ruolo: per loro vale il
 livello del ruolo.
