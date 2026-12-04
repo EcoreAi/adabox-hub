@@ -4,7 +4,9 @@ che cambia chi ha creato l'area; finché non ce l'ha valgono i predefiniti qui s
 fa più spesso nell'area, poi i predefiniti se l'area non ha una lista sua."""
 import hashlib
 import unicodedata
+from collections import Counter
 from dataclasses import asdict, dataclass
+from datetime import timedelta
 
 GENERALI = [
     "Riassumi cosa c'è da fare oggi",
@@ -30,6 +32,10 @@ MAX_VISIBILI = 8          # sotto la casella
 MAX_PROPRI = 8            # nella lista di un'area
 MAX_TITOLO = 60
 MAX_TESTO = 4000
+GIORNI_PIU_USATI = 90
+MIN_RIPETIZIONI = 2
+MESSAGGI_LETTI = 1000     # i più recenti dell'utente nell'area, per contare le ripetizioni
+SOLO_ALLEGATO = "Guarda l'allegato."  # il testo dei messaggi mandati con un file e nient'altro (pagine.invia)
 
 
 @dataclass(frozen=True)
@@ -102,9 +108,48 @@ def da_mostrare(utente, area, ambito="", con_predefiniti=True, usati=None):
     fissati = dell_area(area) if propri else []
     altri = predefiniti(ambito) if con_predefiniti and not propri else []
     if usati is None:
-        usati = []
+        usati = piu_usati(utente, area) if area is not None else []
     visti = {chiave(v.testo) for v in (*fissati, *altri)}
     return [*fissati, *(u for u in usati if u.chiave not in visti), *altri][:MAX_VISIBILI]
+
+
+def piu_usati(utente, area):
+    """Le domande che l'utente ha fatto almeno MIN_RIPETIZIONI volte negli ultimi GIORNI_PIU_USATI giorni nelle sue chat
+    dell'area, mai quelle dei colleghi (le loro chat possono essere private). Stessa domanda = stesso testo
+    normalizzato; si propone il testo dell'ultima volta. Fuori le chat interne, quelle delle attività pianificate (lo
+    stesso testo ogni giorno), i testi troppo lunghi per un suggerimento e quelle che l'utente ha nascosto."""
+    from django.utils import timezone
+
+    from .models import MessaggioChat, Pianificata, SuggerimentoNascosto
+    testi = (MessaggioChat.objects
+             .filter(ruolo=MessaggioChat.UTENTE, conversazione__utente=utente, conversazione__progetto=area,
+                     conversazione__nascosta=False, creato__gte=timezone.now() - timedelta(days=GIORNI_PIU_USATI))
+             .exclude(conversazione_id__in=Pianificata.objects.exclude(conversazione=None).values("conversazione_id"))
+             .order_by("-pk").values_list("testo", flat=True)[:MESSAGGI_LETTI])
+    nascosti = set(SuggerimentoNascosto.objects.filter(utente=utente, area=area).values_list("chiave", flat=True))
+    conteggi, ultimo = Counter(), {}
+    for testo in testi:
+        testo = testo.strip()
+        if not testo or len(testo) > MAX_TESTO or testo == SOLO_ALLEGATO:
+            continue
+        k = chiave(testo)
+        if k in nascosti:
+            continue
+        conteggi[k] += 1
+        ultimo.setdefault(k, testo)                       # dal più recente: il primo visto è l'ultima volta
+    recente = {k: i for i, k in enumerate(ultimo)}        # a parità di ripetizioni, la più recente prima
+    scelte = sorted((k for k, n in conteggi.items() if n >= MIN_RIPETIZIONI), key=lambda k: (-conteggi[k], recente[k]))
+    return [Voce(titolo_da(ultimo[k]), ultimo[k], tipo="usato", chiave=k) for k in scelte]
+
+
+def per_ambiti(utente, area, con_predefiniti=True):
+    """I suggerimenti per ogni app a cui si può limitare la chat, per lo script della casella: `""` per tutte le app
+    (e per le app senza predefiniti propri). Un'area con la sua lista mostra la stessa per ogni app."""
+    usati = piu_usati(utente, area) if area is not None else []
+    ambiti = [""]
+    if con_predefiniti and not (area is not None and area.suggerimenti_propri):
+        ambiti += list(PER_APP)
+    return {a: [v.come_dict() for v in da_mostrare(utente, area, a, con_predefiniti, usati)] for a in ambiti}
 
 
 def per(ambito=""):

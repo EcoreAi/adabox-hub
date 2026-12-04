@@ -1,10 +1,13 @@
 """Suggerimenti sotto la casella della chat per area di lavoro: una lista per area (anche «Il mio spazio») che il
 proprietario cambia, i predefiniti finché l'area non ne ha di suoi, le domande che l'utente fa più spesso nei posti
 liberi."""
+from datetime import time as ora, timedelta
+
 from django.contrib.auth.models import Permission, User
+from django.utils import timezone
 
 from ai import aree, suggerimenti
-from ai.models import ProgettoChat, SuggerimentoArea
+from ai.models import Conversazione, MembroArea, MessaggioChat, Pianificata, ProgettoChat, SuggerimentoArea, SuggerimentoNascosto
 from ai.tests.test_chat_gruppo2 import s  # noqa: F401  (fixture)
 from core.models import Azienda
 
@@ -70,3 +73,77 @@ def test_al_massimo_otto(s):
     for i in range(10):
         SuggerimentoArea.objects.create(area=area, titolo=f"S{i}", testo=f"S{i}", ordine=i)
     assert len(suggerimenti.da_mostrare(s["u"], area)) == 8
+
+
+# ---------- le domande che l'utente fa più spesso ----------
+
+def _chiede(utente, area, testo, volte=1, giorni_fa=0, **chat):
+    c = Conversazione.objects.create(utente=utente, progetto=area, **chat)
+    for _ in range(volte):
+        m = MessaggioChat.objects.create(conversazione=c, ruolo=MessaggioChat.UTENTE, testo=testo)
+        MessaggioChat.objects.create(conversazione=c, ruolo=MessaggioChat.ASSISTENTE, testo="Risposta.")
+        if giorni_fa:
+            MessaggioChat.objects.filter(pk=m.pk).update(creato=timezone.now() - timedelta(days=giorni_fa))
+    return c
+
+
+def test_piu_usati_solo_dell_utente_e_ripetuti(a):
+    MembroArea.objects.create(progetto=a["area"], utente=a["bruno"])
+    _chiede(a["u"], a["area"], "Fatturato di ottobre per cliente?", 2)
+    _chiede(a["u"], a["area"], "fatturato di OTTOBRE per cliente")              # stessa domanda normalizzata: 3
+    _chiede(a["u"], a["area"], "Domanda fatta una volta")
+    _chiede(a["bruno"], a["area"], "Domanda di Bruno", 3)
+    _chiede(a["u"], a["area"], "Vecchia domanda", 2, giorni_fa=91)
+    _chiede(a["u"], aree.personale(a["u"], a["az"]), "Domanda di un'altra area", 2)
+    usati = suggerimenti.piu_usati(a["u"], a["area"])
+    assert [v.testo for v in usati] == ["fatturato di OTTOBRE per cliente"]     # il testo dell'ultima volta
+    assert usati[0].tipo == "usato" and usati[0].chiave == suggerimenti.chiave("Fatturato di ottobre per cliente")
+    assert [v.testo for v in suggerimenti.piu_usati(a["bruno"], a["area"])] == ["Domanda di Bruno"]
+
+
+def test_piu_usati_in_ordine_di_ripetizioni(s):
+    area = aree.personale(s["u"], s["az"])
+    _chiede(s["u"], area, "Due volte", 2)
+    _chiede(s["u"], area, "Tre volte", 3)
+    assert [v.testo for v in suggerimenti.piu_usati(s["u"], area)] == ["Tre volte", "Due volte"]
+
+
+def test_piu_usati_esclusioni(s):
+    area = aree.personale(s["u"], s["az"])
+    _chiede(s["u"], area, "Domanda interna", 2, nascosta=True)
+    c = _chiede(s["u"], area, "Riepilogo del mattino", 5)
+    Pianificata.objects.create(utente=s["u"], azienda=s["az"], nome="Mattino", istruzioni="Riepilogo del mattino",
+                               alle=ora(8), conversazione=c)
+    _chiede(s["u"], area, "Guarda l'allegato.", 3)
+    _chiede(s["u"], area, "x" * 4001, 2)
+    assert suggerimenti.piu_usati(s["u"], area) == []
+
+
+def test_ordine_dei_posti_e_niente_doppioni(s):
+    area = aree.personale(s["u"], s["az"])
+    _chiede(s["u"], area, "Quanto ho venduto ieri?", 2)
+    _chiede(s["u"], area, "riassumi cosa c'è da fare oggi", 2)                  # uguale a un predefinito
+    voci = suggerimenti.da_mostrare(s["u"], area)
+    assert [v.tipo for v in voci] == ["usato", *["predefinito"] * 4]
+    assert voci[0].testo == "Quanto ho venduto ieri?"
+    assert [v.tipo for v in suggerimenti.da_mostrare(s["u"], area, con_predefiniti=False)] == ["usato", "usato"]
+    suggerimenti.assicura_propri(area)
+    voci = suggerimenti.da_mostrare(s["u"], ProgettoChat.objects.get(pk=area.pk))
+    assert [v.tipo for v in voci] == [*["area"] * 4, "usato"]                     # propri, poi i più usati
+
+
+def test_nascosti(s):
+    area = aree.personale(s["u"], s["az"])
+    _chiede(s["u"], area, "Quanto ho venduto ieri?", 2)
+    SuggerimentoNascosto.objects.create(utente=s["u"], area=area, chiave=suggerimenti.chiave("quanto ho venduto ieri"))
+    assert suggerimenti.piu_usati(s["u"], area) == []
+
+
+def test_per_ambiti(s):
+    area = aree.personale(s["u"], s["az"])
+    _chiede(s["u"], area, "Quanto ho venduto ieri?", 2)
+    dati = suggerimenti.per_ambiti(s["u"], area)
+    assert dati[""][0] == {"titolo": "Quanto ho venduto ieri?", "testo": "Quanto ho venduto ieri?", "invia": False, "tipo": "usato"}
+    assert [d["testo"] for d in dati["crm"][1:]] == suggerimenti.PER_APP["crm"]
+    suggerimenti.assicura_propri(area)
+    assert set(suggerimenti.per_ambiti(s["u"], ProgettoChat.objects.get(pk=area.pk))) == {""}   # uguale per ogni app
