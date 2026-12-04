@@ -5,12 +5,25 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-04
 
+- **Suggerimenti della chat: «Ripristina i predefiniti» e cinque ritocchi** — Assistente AI 1.77.0, nessuna
+  migrazione. `modulo aggiorna --tutti`; cambiano solo viste e template, niente `collectstatic`.
+  - Nella finestra «Modifica suggerimenti» c'è **«Ripristina i predefiniti»**: la lista dell'area si cancella e
+    tornano le domande di partenza, anche quelle dell'app scelta.
+  - Nella pagina di un'area la finestra dice che le domande predefinite compaiono nella chat nuova, non lì.
+  - Senza la funzione delle aree di lavoro la finestra, il link sotto le domande e «Salva come suggerimento» non
+    parlano più di area; nella propria area, senza il permesso di cambiarli, non compare più «Li sceglie» con il
+    proprio nome.
+  - A sessione scaduta la finestra porta la pagina intera all'accesso invece di mostrarlo dentro di sé; dopo
+    l'accesso si torna alla chat.
+  - Due schede che aggiungono un suggerimento nello stesso momento non portano più la lista a 9.
+
 - **nginx 1.30** (la stabile di oggi) al posto della 1.27, che non riceve più correzioni da giugno 2025, in
   `docker-compose.yml`, `deploy/compose.istanza.yml` e `deploy/compose.cliente.yml`. La configurazione non cambia
   (`nginx -t` passa con la 1.30.8). Per applicarlo: `docker compose pull nginx && docker compose up -d nginx`, con
   qualche secondo di interruzione; le istanze della flotta lo prendono al prossimo `flotta aggiorna`.
   - Un nginx che non è stato ricreato né ricaricato dal 2026-11-10 non applica ancora la regola dei file statici con
     l'impronta nel nome: ricreandolo, il browser li tiene un anno (`immutable`) invece di 7 giorni.
+
 - **Suggerimenti della chat per area di lavoro** — Assistente AI 1.76.0, migrazione `ai.0050`. `modulo aggiorna
   --tutti`, `collectstatic` (cambiano `ai/chat.js` e `ai/chat.css`), poi ricaricare gunicorn.
   - Le domande sotto il campo di una chat nuova ora sono **di ogni area di lavoro**, anche «Il mio spazio»: si

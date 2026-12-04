@@ -1,22 +1,48 @@
 """I suggerimenti sotto la casella della chat, per area di lavoro (ai.suggerimenti): la zona che si ricarica dopo ogni
 modifica e la finestra «Modifica suggerimenti». Li vede e li usa chi vede l'area; li cambia chi l'ha creata. Le
-domande più usate sono di ognuno: chiunque vede l'area può dire «Non suggerire più» alle sue."""
-import re
+domande più usate sono di ognuno: chiunque vede l'area può dire «Non suggerire più» alle sue.
 
-from django.contrib.auth.decorators import login_required, permission_required
+Ogni modifica della lista blocca prima la riga dell'area (`_bloccata`): due schede che aggiungono insieme non la
+portano oltre MAX_PROPRI, e «Ripristina i predefiniti» non lascia indietro una riga aggiunta nello stesso momento."""
+import re
+from functools import wraps
+
+from django.contrib.auth.decorators import permission_required
+from django.contrib.auth.views import redirect_to_login
 from django.db import transaction
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, render
 
-from core.decoratori import post_con_accesso
+from core.decoratori import pagina_di_ritorno, post_con_accesso
 
 from . import aree, suggerimenti
 from .forms import SuggerimentoForm
-from .models import MessaggioChat, SuggerimentoArea, SuggerimentoNascosto
+from .models import MessaggioChat, ProgettoChat, SuggerimentoArea, SuggerimentoNascosto
 
 CAMBIATI = "ai-suggerimenti-cambiati"          # la zona sotto la casella lo ascolta e si ricarica
 PIENA = (f"Ci sono già {suggerimenti.MAX_PROPRI} suggerimenti, il massimo: togline uno prima di aggiungerne "
          "un altro.")
+
+
+def _con_accesso(vista):
+    """Come `login_required`, ma a sessione scaduta va al login la pagina intera (con HTMX: 204 e `HX-Redirect`, non
+    la pagina di accesso dentro la finestra), e dopo l'accesso si torna alla pagina da cui si veniva: questi sono
+    pezzi della finestra, che aperti da soli non hanno né menu né stili."""
+    @wraps(vista)
+    def avvolta(request, *args, **kwargs):
+        if request.user.is_authenticated:
+            return vista(request, *args, **kwargs)
+        login = redirect_to_login(pagina_di_ritorno(request))
+        if request.headers.get("HX-Request"):
+            return HttpResponse(status=204, headers={"HX-Redirect": login["Location"]})
+        return login
+    return avvolta
+
+
+def _bloccata(area):
+    """L'area riletta con la sua riga bloccata fino alla fine della transazione (su SQLite basta la prima scrittura,
+    che prende già il database)."""
+    return ProgettoChat.objects.select_for_update().get(pk=area.pk)
 
 
 def _area_visibile(request, pk):
@@ -69,8 +95,12 @@ def _elenco(request, area, cambiato=False):
     voci = suggerimenti.dell_area(area)
     presenti = {suggerimenti.chiave(v.testo) for v in voci}
     gestisce = suggerimenti.gestisce(request.user, area)
+    # aperta dalla pagina dell'area (`pagina=area`, anche dalle richieste fatte dentro la finestra: hx-vals del
+    # dialogo), dove i predefiniti non compaiono: la finestra lo dice
+    pagina = request.GET.get("pagina") or request.POST.get("pagina")
     risposta = render(request, "ai/_suggerimenti_area.html", {
         "area": area, "voci": voci, "gestisce": gestisce, "proprietario": aree.nome(area.utente),
+        "propria": area.utente_id == request.user.pk, "pagina_area": pagina == "area",
         "pieno": area.suggerimenti_propri and len(voci) >= suggerimenti.MAX_PROPRI,
         "usati": [u for u in suggerimenti.piu_usati(request.user, area) if u.chiave not in presenti],
         "nascosti": SuggerimentoNascosto.objects.filter(utente=request.user, area=area).count(),
@@ -103,7 +133,7 @@ def _form(request, area, form, azione, nuovo):
     return render(request, "ai/_suggerimento_form.html", {"area": area, "form": form, "azione": azione, "nuovo": nuovo})
 
 
-@login_required
+@_con_accesso
 @permission_required("ai.view_conversazione", raise_exception=True)
 def zona(request, pk):
     """La zona sotto la casella, di nuovo, dopo una modifica: nella chat nuova (`?pagina=nuova`, con i predefiniti) o
@@ -113,13 +143,13 @@ def zona(request, pk):
     return render(request, "ai/_suggerimenti_zona_dentro.html", {"z": z})
 
 
-@login_required
+@_con_accesso
 @permission_required("ai.view_conversazione", raise_exception=True)
 def elenco(request, pk):
     return _elenco(request, _area_visibile(request, pk))
 
 
-@login_required
+@_con_accesso
 @permission_required("ai.view_conversazione", raise_exception=True)
 def nuovo(request, pk):
     area = _area_gestita(request, pk)
@@ -130,6 +160,7 @@ def nuovo(request, pk):
     if not form.is_valid():
         return _form(request, area, form, azione, True)
     with transaction.atomic():
+        area = _bloccata(area)
         suggerimenti.assicura_propri(area)
         quanti = SuggerimentoArea.objects.filter(area=area).count()
         if quanti >= suggerimenti.MAX_PROPRI:
@@ -140,7 +171,7 @@ def nuovo(request, pk):
     return _elenco(request, area, cambiato=True)
 
 
-@login_required
+@_con_accesso
 @permission_required("ai.view_conversazione", raise_exception=True)
 def modifica(request, pk, chiave):
     area = _area_gestita(request, pk)
@@ -159,6 +190,7 @@ def modifica(request, pk, chiave):
     if not form.is_valid():
         return _form(request, area, form, azione, False)
     with transaction.atomic():
+        area = _bloccata(area)
         riga = _riga(area, chiave)
         riga.titolo, riga.testo = form.cleaned_data["titolo"], form.cleaned_data["testo"]
         riga.invia_subito = form.cleaned_data["invia_subito"]
@@ -171,6 +203,7 @@ def modifica(request, pk, chiave):
 def elimina(request, pk, chiave):
     area = _area_gestita(request, pk)
     with transaction.atomic():
+        area = _bloccata(area)
         _riga(area, chiave).delete()
         _rinumera(area)
     return _elenco(request, area, cambiato=True)
@@ -182,6 +215,7 @@ def sposta(request, pk, chiave):
     """Su o giù di un posto (`verso`); il primo non sale e l'ultimo non scende."""
     area = _area_gestita(request, pk)
     with transaction.atomic():
+        area = _bloccata(area)
         riga = _riga(area, chiave)
         righe = list(SuggerimentoArea.objects.filter(area=area).order_by("ordine", "pk"))
         i = next(i for i, r in enumerate(righe) if r.pk == riga.pk)
@@ -191,6 +225,20 @@ def sposta(request, pk, chiave):
             for posto, r in enumerate(righe):
                 if r.ordine != posto:
                     SuggerimentoArea.objects.filter(pk=r.pk).update(ordine=posto)
+    return _elenco(request, area, cambiato=True)
+
+
+@post_con_accesso
+@permission_required("ai.view_conversazione", raise_exception=True)
+def predefiniti(request, pk):
+    """«Ripristina i predefiniti»: la lista dell'area si cancella e tornano le domande predefinite, come prima della
+    prima modifica (anche quelle per app)."""
+    area = _area_gestita(request, pk)
+    with transaction.atomic():
+        area = _bloccata(area)
+        SuggerimentoArea.objects.filter(area=area).delete()
+        ProgettoChat.objects.filter(pk=area.pk).update(suggerimenti_propri=False)
+        area.suggerimenti_propri = False
     return _elenco(request, area, cambiato=True)
 
 

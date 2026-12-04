@@ -31,6 +31,7 @@ urlpatterns = [
     path("area/<int:pk>/suggerimenti/nuovo/", pagine_suggerimenti.nuovo, name="suggerimenti_nuovo"),
     path("area/<int:pk>/suggerimenti/nascondi/", pagine_suggerimenti.nascondi, name="suggerimenti_nascondi"),
     path("area/<int:pk>/suggerimenti/ripristina/", pagine_suggerimenti.ripristina, name="suggerimenti_ripristina"),
+    path("area/<int:pk>/suggerimenti/predefiniti/", pagine_suggerimenti.predefiniti, name="suggerimenti_predefiniti"),
     path("area/<int:pk>/suggerimenti/<str:chiave>/modifica/", pagine_suggerimenti.modifica, name="suggerimenti_modifica"),
     path("area/<int:pk>/suggerimenti/<str:chiave>/elimina/", pagine_suggerimenti.elimina, name="suggerimenti_elimina"),
     path("area/<int:pk>/suggerimenti/<str:chiave>/sposta/", pagine_suggerimenti.sposta, name="suggerimenti_sposta"),

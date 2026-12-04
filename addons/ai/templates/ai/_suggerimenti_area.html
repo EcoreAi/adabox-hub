@@ -1,11 +1,13 @@
-{# La finestra «Modifica suggerimenti» (ai.pagine_suggerimenti.elenco): la lista dell'area, che cambia solo chi l'ha creata, e le domande che l'utente fa più spesso. #}
+{# La finestra «Modifica suggerimenti» (ai.pagine_suggerimenti.elenco): la lista dell'area, che cambia solo chi l'ha creata, e le domande che l'utente fa più spesso. Senza la funzione delle aree di lavoro l'area personale non si vede: i testi non parlano di area. #}
+{% with con_aree=funzioni.ai.aree_di_lavoro %}
 <div class="ai-sugg-testa">
-  <h2 id="ai-sugg-titolo">Suggerimenti di «{{ area.nome }}»</h2>
+  <h2 id="ai-sugg-titolo">{% if con_aree %}Suggerimenti di «{{ area.nome }}»{% else %}Suggerimenti della chat{% endif %}</h2>
   <button type="button" class="ai-sugg-chiudi" data-chiudi-sugg aria-label="Chiudi"><svg><use href="#icon-x"/></svg></button>
 </div>
-<p class="ai-sugg-nota">Compaiono sotto la casella della chat nuova in quest'area, al massimo {{ max_visibili }}. Si vede il titolo: un clic mette il testo nella casella, e con «Invia subito» lo manda ad Ada.</p>
-{% if not gestisce %}<p class="ai-sugg-nota">Li sceglie {{ proprietario }}, che ha creato l'area.</p>
-{% elif not area.suggerimenti_propri %}<p class="ai-sugg-nota">Sono quelli predefiniti: alla prima modifica diventano dell'area.</p>{% endif %}
+<p class="ai-sugg-nota">Compaiono sotto la casella della chat nuova{% if con_aree %} in quest'area{% endif %}, al massimo {{ max_visibili }}. Si vede il titolo: un clic mette il testo nella casella, e con «Invia subito» lo manda ad Ada.</p>
+{% if not gestisce and not propria %}<p class="ai-sugg-nota">Li sceglie {{ proprietario }}, che ha creato l'area.</p>{% endif %}
+{% if not area.suggerimenti_propri %}{% if pagina_area %}<p class="ai-sugg-nota">Sono quelli predefiniti: compaiono nella chat nuova dell'area, non in questa pagina.{% if gestisce %} Alla prima modifica diventano dell'area e compaiono anche qui.{% endif %}</p>
+{% elif gestisce %}<p class="ai-sugg-nota">Sono quelli predefiniti: alla prima modifica diventano {% if con_aree %}dell'area{% else %}tuoi{% endif %}.</p>{% endif %}{% endif %}
 <ol class="ai-sugg-elenco">
   {% for v in voci %}
   <li>
@@ -19,14 +21,15 @@
     </div>{% endif %}
   </li>
   {% empty %}
-  <li class="ai-sugg-vuoto">Nessun suggerimento dell'area: sotto la casella compaiono le domande che fai più spesso.</li>
+  <li class="ai-sugg-vuoto">Nessun suggerimento{% if con_aree %} dell'area{% endif %}: sotto la casella compaiono le domande che fai più spesso.</li>
   {% endfor %}
 </ol>
 {% if gestisce %}{% if pieno %}<p class="ai-sugg-nota">Ci sono già {{ max_propri }} suggerimenti, il massimo: togline uno per aggiungerne un altro.</p>
-{% else %}<button type="button" class="ui-btn ui-btn-sm ui-btn-secondary" hx-get="{% url 'ai:suggerimenti_nuovo' area.pk %}" hx-target="#ai-sugg-corpo">Aggiungi suggerimento</button>{% endif %}{% endif %}
+{% else %}<button type="button" class="ui-btn ui-btn-sm ui-btn-secondary" hx-get="{% url 'ai:suggerimenti_nuovo' area.pk %}" hx-target="#ai-sugg-corpo">Aggiungi suggerimento</button>{% endif %}
+{% if area.suggerimenti_propri %}<button type="button" class="ai-link-sugg" hx-post="{% url 'ai:suggerimenti_predefiniti' area.pk %}" hx-target="#ai-sugg-corpo" hx-confirm="Tornare ai suggerimenti predefiniti? Quelli di questa lista vengono eliminati.">Ripristina i predefiniti</button>{% endif %}{% endif %}
 
 <h3 class="ai-sugg-sezione">Le domande che fai più spesso</h3>
-<p class="ai-sugg-nota">Le domande con cui hai cominciato almeno {{ min_ripetizioni }} chat negli ultimi {{ giorni }} giorni in quest'area: occupano i posti liberi sotto la casella, con il segno dell'orologio. Le vedi solo tu.</p>
+<p class="ai-sugg-nota">Le domande con cui hai cominciato almeno {{ min_ripetizioni }} chat negli ultimi {{ giorni }} giorni{% if con_aree %} in quest'area{% endif %}: occupano i posti liberi sotto la casella, con il segno dell'orologio. Le vedi solo tu.</p>
 {% if usati %}<ul class="ai-sugg-elenco">
   {% for u in usati %}
   <li>
@@ -41,3 +44,4 @@
 {% else %}<p class="ai-sugg-vuoto">Per ora nessuna.</p>{% endif %}
 {% if nascosti %}<button type="button" class="ai-link-sugg" hx-post="{% url 'ai:suggerimenti_ripristina' area.pk %}" hx-target="#ai-sugg-corpo">Suggerisci di nuovo le domande nascoste ({{ nascosti }})</button>{% endif %}
 <div class="ai-sugg-piede"><button type="button" class="ui-btn ui-btn-sm ui-btn-primary" data-chiudi-sugg>Chiudi</button></div>
+{% endwith %}

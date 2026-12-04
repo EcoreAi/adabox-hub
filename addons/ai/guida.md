@@ -121,22 +121,27 @@ procede solo se premi «Conferma».
 ### Usare le domande suggerite
 
 Sotto il campo di una chat nuova ci sono domande pronte. Un clic mette il testo nel campo: lo ritocchi e lo mandi con
-Invio; quelle segnate «Invia subito» partono da sole. Ogni area di lavoro ha le sue, anche «Il mio spazio»: cambiando
-area cambiano. Se ne vedono al massimo 8.
+Invio; quelle segnate «Invia subito» partono da sole. Se ne vedono al massimo 8.
 
 Nei posti liberi compaiono, con [[icona ai-storico|l'orologio]], le domande con cui hai cominciato almeno due chat
-negli ultimi 90 giorni nell'area: solo le tue, mai quelle dei colleghi. Per toglierne una premi
-«Modifica suggerimenti» (nelle aree condivise con te, «Suggerimenti dell'area») e poi «Non suggerire più».
+negli ultimi 90 giorni: solo le tue, mai quelle dei colleghi. Per toglierne una apri i suggerimenti con il link sotto
+le domande e premi «Non suggerire più».
+
+#### Nelle aree di lavoro {funzione: ai.aree_di_lavoro}
+
+Ogni area di lavoro ha le sue domande, anche «Il mio spazio»: cambiando area cambiano, e le domande frequenti contano
+area per area. Le sceglie chi ha creato l'area; i colleghi con cui è condivisa le vedono e le usano, da
+«Suggerimenti dell'area». Nella pagina di un'area compaiono le sue domande e le tue più frequenti, non quelle
+predefinite, che restano nella chat nuova.
 
 #### Cambiarle {permesso: ai.change_progettochat}
-
-Le domande di un'area le sceglie chi l'ha creata; i colleghi con cui è condivisa le vedono e le usano.
 
 1. Sotto le domande premi «Modifica suggerimenti».
 2. Premi «Aggiungi suggerimento». Il titolo è quello che si vede sotto il campo; il testo, anche lungo, è quello che
    riceve Ada. Spunta «Invia subito» se vuoi che un clic lo mandi senza passare dal campo.
 3. Con le frecce cambi l'ordine, con «Modifica» ed «Elimina» li cambi o li togli. Una domanda che fai spesso la tieni
    con «Fissa».
+4. Per tornare alle domande di partenza premi «Ripristina i predefiniti»: la lista che hai fatto si cancella.
 
 Una domanda già mandata la salvi com'è: sotto il tuo messaggio premi «Salva come suggerimento».
 
