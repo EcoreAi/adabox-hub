@@ -89,6 +89,49 @@ def _fattura_emessa(azienda, giorni=10):
     return operazioni.emetti(f)
 
 
+# ---------- livelli: «Lavoro» legge, «Responsabile» scrive
+
+def test_il_livello_lavoro_riceve_il_gruppo_di_sola_lettura(db):
+    m = _manifest("automazioni")
+    crea_gruppi(m)
+    assert ruoli.gruppi_per_livello(m, ruoli.LAVORO) == {"Automazioni / Utente"}
+    assert ruoli.gruppi_per_livello(m, ruoli.RESPONSABILE) == {"Automazioni / Utente", "Automazioni / Responsabile"}
+    assert ruoli.livello_dai_gruppi({"Automazioni / Responsabile"}, m) == ruoli.RESPONSABILE
+    codici = {p.codename for p in Permission.objects.filter(group__name="Automazioni / Utente")}
+    assert codici == {"view_regola", "view_esecuzione", "view_modelloemail"}
+    assert ruoli.viste_di_lettura(m) == {"automazioni.view_regola", "automazioni.view_esecuzione", "core.view_modelloemail"}
+
+
+def test_dopo_l_aggiornamento_chi_ha_lavoro_non_scrive_piu_regole(client, azienda):
+    """Prima il livello «Lavoro» riceveva «Automazioni / Responsabile», l'unico gruppo del modulo: l'aggiornamento
+    (crea_gruppi, gruppi_del_kernel e applica_a_tutti, come `modulo aggiorna`) lo porta al gruppo di sola lettura."""
+    m = _manifest("automazioni")
+    lavoro = Ruolo.objects.create(nome="Impiegato", livello_base="lavoro")
+    capo = Ruolo.objects.create(nome="Capo", livello_base="responsabile")
+    sara = _persona("sara", azienda, "Automazioni / Responsabile", ruolo=lavoro)       # com'era prima
+    bruno = _persona("bruno", azienda, ruolo=capo)
+    crea_gruppi(m)
+    ruoli.gruppi_del_kernel(m)
+    ruoli.applica_a_tutti()
+    assert set(sara.groups.values_list("name", flat=True)) >= {"Automazioni / Utente"}
+    assert not sara.groups.filter(name="Automazioni / Responsabile").exists()
+    assert bruno.groups.filter(name="Automazioni / Responsabile").exists()
+    sara = User.objects.get(pk=sara.pk)
+    assert sara.has_perm("automazioni.view_regola") and sara.has_perm("core.view_modelloemail")
+    assert not any(sara.has_perm(f"automazioni.{p}_regola") for p in ("add", "change", "delete"))
+    assert not any(sara.has_perm(f"core.{p}_modelloemail") for p in ("add", "change", "delete"))
+    regola = _regola(azienda, "ticket.creato", [{"tipo": "nota", "testo": "x"}], bruno)
+    client.force_login(sara)
+    assert client.get("/automazioni/").status_code == 200
+    assert client.get("/automazioni/storico/").status_code == 200
+    assert client.get(f"/automazioni/{regola.pk}/").status_code == 200
+    assert client.get("/automazioni/nuova/").status_code == 403
+    assert client.post(f"/automazioni/{regola.pk}/modifica/", {"nome": "Mia"}).status_code == 403
+    assert client.post(f"/automazioni/{regola.pk}/elimina/").status_code == 403
+    assert client.post("/automazioni/modelli/helpdesk.valutazione/", {"oggetto": "V", "corpo": "{{ link }}"}).status_code == 403
+    assert Regola.objects.filter(pk=regola.pk).exists()
+
+
 # ---------- tipi di record: solo quelli che chi scrive vede
 
 def test_il_costruttore_offre_solo_i_tipi_che_chi_scrive_vede(client, azienda):

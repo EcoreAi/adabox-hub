@@ -13,7 +13,9 @@
         {"label": "Modelli email", "url_name": "automazioni:modelli", "permission": "core.view_modelloemail"},
         {"label": "Storico", "url_name": "automazioni:storico", "permission": "automazioni.view_regola"},
     ],
+    # «Lavoro» (e «Sola lettura») vede regole, Storico e modelli email; scrivere regole e modelli è del Responsabile
     "groups": {
+        "Automazioni / Utente": ["automazioni.view_regola", "automazioni.view_esecuzione", "core.view_modelloemail"],
         "Automazioni / Responsabile": ["automazioni.*", "core.view_modelloemail", "core.add_modelloemail",
                                        "core.change_modelloemail", "core.delete_modelloemail"],
     },
