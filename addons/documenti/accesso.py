@@ -4,6 +4,8 @@
 - Spazi di lavoro: lo spazio personale è del proprietario (e dei responsabili, se l'azienda lo stabilisce); lo spazio
   condiviso è dei suoi membri, con il loro ruolo. I responsabili vedono e modificano gli spazi condivisi.
 """
+from django.db.models import Exists, OuterRef, Q
+
 from .models import Cartella, Documento, MembroSpazio, Spazio
 
 
@@ -116,6 +118,25 @@ def puo_scrivere(user, cartella):
 def documenti(user, azienda):
     """Queryset dei documenti che l'utente vede (cestino compreso: filtrare dopo)."""
     return Documento.objects.filter(azienda=azienda, cartella__in=[c.pk for c in visibili(user, azienda)])
+
+
+def condivisioni(user, azienda, qs):
+    """Le condivisioni di `qs` che l'utente vede: quelle che mostrano solo cartelle e documenti che vede, più quelle
+    che ha creato. I responsabili le vedono tutte."""
+    if gestore(user):
+        return qs
+    vede = [c.pk for c in visibili(user, azienda)]
+    fuori = Documento.objects.filter(condivisioni=OuterRef("pk")).exclude(cartella__in=vede)
+    return qs.filter(Q(creata_da=user) | ((Q(cartella__isnull=True) | Q(cartella__in=vede)) & ~Exists(fuori)))
+
+
+def vede_contenuto(user, condivisione):
+    """Vero se l'utente vede tutto ciò che il link mostra (la cartella e i documenti scelti): solo allora ne vede
+    l'indirizzo pubblico."""
+    vede = {c.pk for c in visibili(user, condivisione.azienda)}
+    if condivisione.cartella_id and condivisione.cartella_id not in vede:
+        return False
+    return not condivisione.documenti.exclude(cartella__in=vede).exists()
 
 
 def puo_modificare(user, documento):

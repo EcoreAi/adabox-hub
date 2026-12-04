@@ -17,17 +17,20 @@ dall'azienda, con un link che scade.
   «Versioni precedenti». In alto c'è lo spazio occupato e la dimensione massima di un file.
 - [Richieste](url:documenti:richieste_lista): i documenti chiesti ai colleghi, con «Documento richiesto», «Richiesto
   a», «Entro il», «Stato» («Aperta», «Completata» o «Annullata»), «Dove va archiviato» e «Richiesto da». C'è anche la
-  vista a colonne, una per stato.
+  vista a colonne, una per stato. Ci sono le richieste che hai fatto, quelle fatte a te e quelle che vanno in una
+  cartella che vedi; i responsabili dei Documenti le vedono tutte.
 - [Condivisioni](url:documenti:condivisioni_lista): i link pubblici, con «Nome», «Cartella», «Scade il», «Stato»
-  (attiva, scaduta o revocata), «Chi ha il link può caricare file» e «Creata da». Ci sono i link di tutta l'azienda,
-  chiunque li abbia creati. Nella scheda, la sezione «Link pubblico» ha l'indirizzo da copiare e gli «Ultimi accessi»:
-  quando, che cosa (visita, download o caricamento), quale documento e da quale indirizzo.
+  (attiva, scaduta o revocata), «Chi ha il link può caricare file» e «Creata da». Ci sono i link che hai creato e
+  quelli che mostrano solo cartelle e documenti che vedi; i responsabili dei Documenti li vedono tutti. Nella scheda,
+  la sezione «Link pubblico» ha l'indirizzo da copiare e gli «Ultimi accessi»: quando, che cosa (visita, download o
+  caricamento), quale documento e da quale indirizzo. L'indirizzo c'è solo se vedi la cartella e i documenti del
+  link; altrimenti la sezione dice «L'indirizzo lo vede solo chi vede la cartella e i documenti condivisi.».
 - [Spazi](url:documenti:spazi_lista): gli spazi di lavoro che gestisci, con «Tipo» («Personale» o «Condiviso»),
   «Proprietario» e «Spazio usato». Chi è responsabile dei Documenti li vede tutti.
 - [Quote](url:documenti:quote_lista): le persone che hanno una quota diversa da quella di tutti per i loro spazi
   personali, con «Quota (MB)» e «Usati».
-- [Cartelle](url:documenti:cartelle_lista): tutte le cartelle dell'azienda con il loro percorso, per deciderne nome,
-  posto, permessi e gli allegati che raccolgono.
+- [Cartelle](url:documenti:cartelle_lista): le cartelle che vedi nell'archivio, con il loro percorso, per deciderne
+  nome, posto, permessi e gli allegati che raccolgono.
 - [Tag](url:documenti:tag_lista): le etichette colorate dei documenti, con «Nome» e «Colore». All'inizio ci sono
   «Contratto», «Fattura», «Da rivedere» e «Riservato». I tag sono gli stessi per tutte le aziende.
 
@@ -60,9 +63,10 @@ nasce un doppione: diventa la versione nuova di quel documento (vedi
 
 Le cartelle in cima all'archivio aziendale le crea solo chi gestisce le cartelle: agli altri, «Nuova cartella» senza
 una cartella aperta dà un errore, come una sottocartella dove non puoi caricare. Spostando dei documenti in un altro
-spazio contano le quote di quello spazio: se non bastano, AdaBox lo dice con «Spostamento non fatto: …». I documenti
-bloccati da un collega o in cartelle che puoi solo leggere restano dove sono, e AdaBox li conta in «Documenti esclusi
-perché bloccati o in cartelle di sola lettura: …».
+spazio contano le quote di quello spazio: se non bastano, AdaBox lo dice con «Spostamento non fatto: …». Vale anche
+quando cambi la «Cartella» con «Modifica», nella scheda del documento: si sceglie tra quelle in cui puoi caricare. I
+documenti bloccati da un collega o in cartelle che puoi solo leggere restano dove sono, e AdaBox li conta in
+«Documenti esclusi perché bloccati o in cartelle di sola lettura: …».
 
 ### Lavorare negli spazi di lavoro {permesso: documenti.add_documento}
 
@@ -97,9 +101,9 @@ cartella che vedi nell'albero. Gli spazi della Wiki sono un'altra cosa, con i lo
 4. Premi «Salva». Il collega trova l'attività «Carica il documento: …» con la tua scadenza in
    [Le mie attività](url:core:attivita) e segue la richiesta.
 
-Finché è «Aperta», la richiesta si modifica; «Annulla la richiesta» la chiude e toglie l'attività al collega. La
-annullano chi l'ha fatta, chi la deve consegnare o un responsabile dei Documenti. Se cambi la persona o la data con
-«Modifica», l'attività resta a chi l'aveva, con la data di prima.
+Finché è «Aperta», la richiesta la modificano chi l'ha fatta e i responsabili dei Documenti; «Annulla la richiesta»
+la chiude e toglie l'attività al collega. La annullano chi l'ha fatta, chi la deve consegnare o un responsabile dei
+Documenti. Se cambi la persona o la data con «Modifica», l'attività resta a chi l'aveva, con la data di prima.
 
 ### Consegnare un documento che ti hanno chiesto
 
@@ -128,9 +132,8 @@ alla volta e preme «Invia»: arrivano nella cartella come documenti nuovi, anch
 con la descrizione «Caricato dal link «…»». Anche gli altri che hanno lo stesso link li vedono.
 
 Scaduto il link, la pagina dice «Questo link non è più valido: è scaduto o è stato revocato.». Per chiuderlo prima
-c'è «Revoca il link», che non si annulla; nome e scadenza si cambiano con «Modifica». Per tutti e due serve il
-livello «Responsabile» dei Documenti: chi crea un link con il livello «Lavoro» lo fa chiudere o prorogare a un
-responsabile.
+c'è «Revoca il link», che non si annulla; nome e scadenza si cambiano con «Modifica». Tutti e due li usa chi ha creato
+il link, anche con il livello «Lavoro», e i responsabili dei Documenti su tutti i link.
 
 ### Versioni, blocco e cestino {permesso: documenti.change_documento}
 
@@ -151,7 +154,7 @@ Il cestino non si svuota da solo e i documenti che contiene continuano a occupar
 ## Chiedilo ad Ada {app: ai}
 
 Ada conosce l'elenco dei documenti che vedi nell'archivio, con nome, cartella, tag, chi li ha caricati, quando e
-quanto pesano, e legge le richieste e le condivisioni.
+quanto pesano, e legge le richieste e le condivisioni che vedi nelle loro pagine.
 
 > **Esempio.** «Quali documenti ho caricato questa settimana?» · «Quali richieste di documenti sono in ritardo?» ·
 > «Che cosa dice il contratto quadro sulla durata?» · «Cerca nei miei documenti la polizza dell'auto»
@@ -267,14 +270,16 @@ aziende dell'istanza.
 Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per i Documenti decide che cosa si fa. In più, ogni
 cartella e ogni spazio decidono chi li vede e chi ci scrive.
 
-- **Sola lettura**: vede, apre e scarica i documenti delle cartelle e degli spazi che può vedere, le richieste e le
-  condivisioni. Non carica e non ha uno spazio personale, ma consegna i documenti che gli chiedono.
+- **Sola lettura**: vede, apre e scarica i documenti delle cartelle e degli spazi che può vedere; vede le richieste
+  fatte a lui o che vanno in quelle cartelle e i link pubblici su ciò che vede. Non carica e non ha uno spazio
+  personale, ma consegna i documenti che gli chiedono.
 - **Lavoro**: in più carica, ordina, blocca e cestina i documenti dove può scrivere e li elimina dal cestino; ha i
-  suoi spazi personali, chiede documenti ai colleghi, crea i link pubblici (senza poterli revocare o prorogare) e
-  sceglie i membri degli spazi condivisi in cui ha «Gestisce (anche i membri)».
+  suoi spazi personali, chiede documenti ai colleghi e modifica le richieste che ha fatto, crea i link pubblici e
+  revoca o proroga i suoi, sceglie i membri degli spazi condivisi in cui ha «Gestisce (anche i membri)».
 - **Responsabile**: può fare tutto: vede e modifica tutte le cartelle dell'archivio aziendale e tutti gli spazi
-  condivisi, crea cartelle in cima e spazi condivisi, decide permessi, quote e tag, modifica e revoca i link. Gli
-  spazi personali dei colleghi li vede solo se l'impostazione lo permette.
+  condivisi, crea cartelle in cima e spazi condivisi, decide permessi, quote e tag, vede e modifica tutte le
+  richieste e tutti i link, e revoca i link. Gli spazi personali dei colleghi li vede solo se l'impostazione lo
+  permette.
 
 All'installazione tutte le persone attive ricevono il livello «Lavoro», tranne chi ha un ruolo: per loro vale il
 livello del ruolo.

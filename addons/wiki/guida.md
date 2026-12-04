@@ -52,9 +52,9 @@ Scrivi solo negli spazi in cui sei membro con «Legge e scrive»; i responsabili
    «Ripristinata la versione …: è diventata quella attuale.». Il ripristino è a sua volta una versione nuova, quindi
    non si perde niente.
 
-Se sposti una pagina in un altro spazio, le pagine sotto di lei non la seguono: restano nello spazio di prima e vanno
-spostate una per una. Una pagina la elimina solo un responsabile della Wiki, con le sue versioni; le pagine che
-stavano sotto di lei restano e salgono in cima allo spazio.
+Se sposti una pagina in un altro spazio, la seguono tutte le pagine che stanno sotto di lei, con le loro sottopagine:
+chi non legge il nuovo spazio non le vede più. Una pagina la elimina solo un responsabile della Wiki, con le sue
+versioni; le pagine che stavano sotto di lei restano e salgono in cima allo spazio.
 
 ### Creare uno spazio e sceglierne i membri {permesso: wiki.add_spaziowiki}
 
@@ -123,7 +123,7 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per la Wiki d
 solo negli spazi in cui si è membri con «Legge e scrive»: il livello «Lavoro» da solo non basta.
 
 - **Sola lettura**: legge le pagine degli spazi aperti e di quelli di cui è membro, con le loro versioni, e fa
-  domande alla wiki. Non scrive, nemmeno dove è membro con «Legge e scrive».
+  domande alla wiki. Non scrive e non ripristina le versioni, nemmeno dove è membro con «Legge e scrive».
 - **Lavoro**: in più scrive e cambia le pagine degli spazi in cui è membro con «Legge e scrive». Non elimina pagine,
   non crea spazi e non vede le domande senza risposta.
 - **Responsabile**: può fare tutto: legge e scrive in tutti gli spazi, anche in quelli chiusi, crea gli spazi e ne
