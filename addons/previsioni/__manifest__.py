@@ -1,7 +1,7 @@
 {
     "name": "Previsioni",
     "summary": "Previsioni di vendite e magazzino sui dati dell'azienda, con Timestral",
-    "version": "1.1.2",
+    "version": "1.2.0",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Direzione",
     "depends": [],
@@ -15,7 +15,8 @@
         {"label": "Articoli in esaurimento", "url_name": "previsioni:esaurimenti_lista",
          "permission": "previsioni.view_previsionearticolo"},
     ],
-    # la pagina del servizio (chiave API) è del Global Admin: il permesso della voce non è in nessun gruppo
+    # la pagina del servizio (indirizzo e chiave API, per tutta l'installazione) è del Global Admin: il permesso della
+    # voce non è in nessun gruppo. L'indirizzo non sta nelle impostazioni («settings»), che cambia anche l'Admin
     "menu_profilo": [
         {"label": "Servizio di previsione", "url_name": "previsioni:servizio",
          "permission": "previsioni.change_servizioprevisioni", "icon": "tool"},
@@ -26,9 +27,5 @@
                                       "previsioni.view_previsionepronta", "previsioni.change_previsionepronta",
                                       "previsioni.view_statocalcolo"],
     },
-    "settings": [
-        {"chiave": "url_servizio", "label": "URL del servizio di previsione", "tipo": "testo", "default": "",
-         "help": "es. http://adabox-forecast-1:8080 o un servizio remoto; vuoto = previsioni spente"},
-    ],
     "cron": [{"nome": "Previsioni della notte", "funzione": "previsioni.calcolo.notturno", "ogni": "1d", "alle": "02:00"}],
 }
