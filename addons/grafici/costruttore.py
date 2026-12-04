@@ -114,9 +114,88 @@ def spec_di(p):
     return spec
 
 
-def _anteprima(request, p, vista):
-    """Il widget dell'anteprima: un grafico finto, non salvato, calcolato con i dati di adesso."""
-    spec = spec_di(p)
+# Modificando un grafico il costruttore riscrive solo le chiavi della specifica che mostra; le altre restano: i filtri
+# e la ricerca di Ada, i filtri scelti con «Filtra», il periodo e il confronto dei pulsanti, le prime N di Ada…
+GESTITE = {"vista", "misura", "per", "data", "orizzonte", "raggruppa", "massimo", "ordine", "lista"}
+DELLA_VISTA = ("filtri", "testo", "scelti")       # nomi di campo e ricerca della vista: con un'altra vista non valgono
+DEI_GRAFICI = {"periodo", "primi", "confronta"}  # sui grafici pulsanti e prime N di Ada; su KPI e previsione altro
+NOMI_TOLTI = {"filtri": "i filtri messi da Ada", "testo": "la ricerca", "scelti": "i filtri scelti con «Filtra»",
+              "periodo": "il periodo scelto con i pulsanti", "confronta": "il confronto con l'anno prima"}
+
+
+def spec_modificata(grafico, p):
+    """(spec, tolti) del grafico modificato: le scelte del costruttore al posto delle chiavi che mostra, tutto il resto
+    della specifica com'era. Si toglie solo ciò che non vale più, e `tolti` lo dice: con un'altra vista i filtri e la
+    ricerca della vista di prima, senza un raggruppamento per data il periodo dei pulsanti (e il confronto)."""
+    from core import misure
+    nuova = spec_di(p)
+    if not nuova:
+        return {}, []
+    vecchia, tipo = dict(grafico.spec or {}), p.get("tipo")
+    if "aziende" in p or tipo == Grafico.PREVISIONE:      # le aziende se il form le mostra; la previsione non le ha
+        gestite = GESTITE | {"aziende"}
+    else:
+        gestite = set(GESTITE)
+    if grafico.tipo not in Grafico.INTERCAMBIABILI or tipo not in Grafico.INTERCAMBIABILI:
+        gestite |= DEI_GRAFICI              # periodo del KPI e primi della previsione: li scrive il costruttore
+    tolti = []
+    if vecchia.get("vista") != nuova["vista"]:
+        tolti += [k for k in DELLA_VISTA if vecchia.get(k)]
+        gestite |= set(DELLA_VISTA)
+    elif tipo not in Grafico.INTERCAMBIABILI and vecchia.get("scelti"):
+        # KPI e previsione non hanno «Filtra»: i filtri scelti diventano filtri della query, i numeri restano filtrati
+        vecchia = {k: v for k, v in misure._con_scelti(vecchia).items() if k != "scelti"}
+    spec = {**{k: v for k, v in vecchia.items() if k not in gestite}, **nuova}
+    if tipo in Grafico.INTERCAMBIABILI and spec.get("periodo") and misure.periodo_grafico(spec) is None:
+        tolti += [k for k in ("periodo", "confronta") if spec.get(k)]      # il periodo vale raggruppando per una data
+        spec = {k: v for k, v in spec.items() if k not in ("periodo", "confronta")}
+    elif spec.get("confronta") and misure.spec_anno_prima(spec) is None:
+        spec.pop("confronta")
+    return spec, tolti
+
+
+def _elenco(voci):
+    return " e ".join([", ".join(voci[:-1]), voci[-1]] if len(voci) > 1 else voci)
+
+
+def avvisi(tolti):
+    """I messaggi su ciò che `spec_modificata` ha tolto, perché nessuno se ne accorga dai numeri."""
+    della_vista = [NOMI_TOLTI[k] for k in tolti if k in DELLA_VISTA]
+    del_periodo = [NOMI_TOLTI[k] for k in tolti if k not in DELLA_VISTA]
+    risultato = []
+    for voci, quando in ((della_vista, "con un'altra vista"), (del_periodo, "senza un raggruppamento per data")):
+        if voci:
+            uno = len(voci) == 1
+            risultato.append(f"{'Tolto' if uno else 'Tolti'} perché non {'vale' if uno else 'valgono'} più {quando}: "
+                             f"{_elenco(voci)}.")
+    return risultato
+
+
+def restano(spec):
+    """Le parti della specifica che il costruttore non mostra ma conserva, a parole («la ricerca «rossi»»…)."""
+    from core import misure
+    voci = []
+    if n := len(spec.get("filtri") or {}):
+        voci.append(f"{n} filtri messi da Ada" if n > 1 else "1 filtro messo da Ada")
+    if (testo := str(spec.get("testo") or "").strip()):
+        voci.append(f"la ricerca «{testo}»")
+    if (scelti := misure.etichetta_filtri(spec)):
+        voci.append(f"i filtri scelti con «Filtra» ({scelti})")
+    try:
+        periodo = misure.etichetta_periodo(spec)
+    except ErroreInterrogazione:
+        periodo = ""
+    if periodo:
+        voci.append(f"il periodo {periodo}")
+    if spec.get("primi") and "orizzonte" not in spec and ":" not in (spec.get("per") or ""):
+        voci.append(f"solo le prime {spec['primi']} categorie, le altre in «Altro»")
+    return voci
+
+
+def _anteprima(request, p, vista, grafico=None):
+    """Il widget dell'anteprima: un grafico finto, non salvato, calcolato con i dati di adesso (modificando un
+    grafico, con la specifica che si salverebbe)."""
+    spec = spec_modificata(grafico, p)[0] if grafico is not None else spec_di(p)
     tipo = p.get("tipo", Grafico.BARRE)
     pronto = bool(spec) and (tipo == Grafico.KPI or (spec.get("data") if tipo == Grafico.PREVISIONE else spec.get("per")))
     finto = Grafico(utente=request.user, titolo=p.get("titolo") or motore.descrizione(spec, vista=vista, tipo=tipo), tipo=tipo, spec=spec,
@@ -157,10 +236,11 @@ def _contesto(request, grafico=None):
         p["misura"] = "count"
     if not request.GET:                                      # modifica di un grafico: i filtri della lista leggono f_* da GET
         request.GET = QueryDict(urlencode({k: v for k, v in p.items() if k == "q" or k.startswith("f_")}))
+    w = _anteprima(request, p, vista, grafico)
     return {"p": p, "vista": vista, "viste": _viste_per_app(request), "opzioni": opzioni, "tipi": tipi_disponibili(request),
             "periodi": PERIODI, "periodi_previsione": PERIODI_PREVISIONE, "raggruppi_previsione": raggruppi, "orizzonti": ORIZZONTI, "massimi": MASSIMI,
             "aggiornamenti": motore.AGGIORNAMENTI, "filtri": filtri_lista.specifiche(vista, request) if vista else [],
-            "w": _anteprima(request, p, vista),
+            "w": w, "restano": restano(w["grafico"].spec) if grafico is not None else [],
             "destinazioni": motore.destinazioni(request, p.get("vista", ""), area=_area_scelta(request, p.get("destinazione", ""))),
             "grafico": grafico, "ai": motore._ai_disponibile(),
             "aziende_utente": _aziende_utente(request),
@@ -168,11 +248,14 @@ def _contesto(request, grafico=None):
 
 
 def _salva(request, grafico=None):
+    """Il grafico salvato (nuovo o modificato), o None con il messaggio d'errore. Modificando un grafico la specifica
+    tiene ciò che il costruttore non mostra; ciò che non vale più con le scelte nuove si toglie (`tolti`)."""
     p = {k: v for k, v in request.POST.items() if k != "csrfmiddlewaretoken"}
-    spec = spec_di(p)
     tipo = p.get("tipo", Grafico.BARRE)
     if tipo not in dict(tipi_disponibili(request)):
         tipo = Grafico.BARRE
+    p["tipo"] = tipo
+    spec, tolti = spec_modificata(grafico, p) if grafico is not None else (spec_di(p), [])
     vista = motore.vista_di(spec, request) if spec else None
     if vista is None:
         messages.error(request, "Scegli una vista che puoi consultare.")
@@ -186,7 +269,7 @@ def _salva(request, grafico=None):
     if grafico is None:
         grafico = Grafico(utente=request.user, origine=Grafico.COSTRUTTORE)
     grafico.titolo, grafico.tipo, grafico.spec, grafico.dati, grafico.aggiornato = titolo, tipo, spec, dati, timezone.now()
-    grafico.azienda_dati = getattr(request, "azienda", None)              # i dati appena calcolati sono di questa azienda
+    grafico.azienda_dati = getattr(request, "azienda", None)          # i dati appena calcolati sono di quest'azienda
     if str(p.get("aggiorna_ogni", "")).isdigit():
         grafico.aggiorna_ogni = min(int(p["aggiorna_ogni"]), 24 * 30)
     obiettivo = obiettivo_di(p)
@@ -194,6 +277,7 @@ def _salva(request, grafico=None):
     nuovo = grafico.pk is None
     grafico.save()
     grafico.dove, grafico.url_dove = _metti(request, grafico, p.get("destinazione"), p.get("titolo_nuova")) if nuovo else (None, None)
+    grafico.tolti = tolti
     return grafico
 
 
@@ -201,11 +285,18 @@ def _salva(request, grafico=None):
 @permission_required("grafici.add_grafico")
 def costruttore(request, pk=None):
     grafico = get_object_or_404(Grafico, pk=pk, utente=request.user) if pk else None
+    if grafico is not None and not grafico.modificabile:          # un costruttore vuoto perderebbe la query
+        messages.info(request, "La query di questo grafico non si apre nel costruttore: è una misura aziendale o "
+                               "una tabella salvata dalla chat. Tipo, periodo e filtri, dove ci sono, si cambiano "
+                               "dalla card.")
+        return redirect("grafici:grafico", pk=grafico.pk)
     if request.method == "POST":
         salvato = _salva(request, grafico)
         if salvato is not None:
             messages.success(request, f"Grafico «{salvato.titolo}» aggiornato." if grafico else
                              f"Grafico «{salvato.titolo}» salvato" + (f" in «{salvato.dove}»." if salvato.dove else " in libreria."))
+            for avviso in avvisi(salvato.tolti):
+                messages.warning(request, avviso)
             return redirect(salvato.url_dove) if salvato.url_dove else redirect("grafici:grafico", pk=salvato.pk)
         request.GET = request.POST                       # il form si ripresenta com'era, con l'errore
     return render(request, "grafici/costruttore.html", _contesto(request, grafico))

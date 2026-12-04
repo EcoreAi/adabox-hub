@@ -99,3 +99,10 @@ class Grafico(models.Model):
     @property
     def vista(self):
         return (self.spec or {}).get("vista", "")
+
+    @property
+    def modificabile(self):
+        """Il costruttore lo sa riaprire: una query su una vista (non una misura aziendale di Ada) in un tipo che il
+        costruttore disegna (non una tabella salvata dalla chat)."""
+        spec = self.spec or {}
+        return bool(spec.get("vista")) and not spec.get("misura_aziendale") and self.tipo != self.TABELLA
