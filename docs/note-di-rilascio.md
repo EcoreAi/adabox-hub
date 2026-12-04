@@ -5,6 +5,25 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-04
 
+- **Previsioni e Chiedi ad Ada: l'indirizzo del servizio solo al Global Admin, le regole di Magazzino nelle
+  previsioni, «Domande fatte» per azienda** — Previsioni 1.2.0 (migrazione `previsioni.0007`), Chiedi ad Ada 1.1.0
+  (migrazione `askada.0002`). `modulo aggiorna --tutti`, poi ricaricare gunicorn; niente `collectstatic`.
+  - **Previsioni**: l'indirizzo del servizio non è più in «Impostazioni» ma nella pagina «Servizio di previsione» (menu
+    con il proprio nome), che apre solo il Global Admin, accanto alla chiave: «Indirizzo del servizio». Quello salvato
+    passa lì da solo con la migrazione. Se c'è una chiave e l'indirizzo è http:// verso un server fuori dalla rete
+    interna, la pagina avvisa «La chiave viaggia in chiaro».
+  - **Previsioni**: le previsioni del magazzino seguono le regole sulle righe delle liste Magazzini, Movimenti e
+    Prodotti, come le Giacenze. Chi vede solo alcuni magazzini vede in «Articoli in esaurimento», nella scheda
+    «Magazzino», nella sezione «Previsioni» del prodotto e tramite Ada solo le righe di quei magazzini e i totali degli
+    articoli che si muovono soltanto lì. Una regola messa sulla lista «Articoli in esaurimento» continua a valere in
+    più.
+  - **Chiedi ad Ada**: «Domande fatte» mostra, e Ada legge, solo le domande dell'azienda in cui si lavora. Quelle di
+    prima prendono l'azienda in cui Ada aveva risposto (o l'unica azienda, se ce n'è una sola); le altre le vede solo
+    il Global Admin.
+  - **Chiedi ad Ada**: la finestra dice in fondo che la domanda resta salvata e che chi è responsabile la può leggere.
+    Dalle pagine che rendono riservata la chat restano solo la pagina (senza la parte dopo «?») e la data: al posto
+    del testo c'è «Domanda da un'app riservata». La chat dell'utente resta com'è.
+
 - **Le guide di Analisi, Previsioni, Chiedi ad Ada e Rivendita** — Analisi 1.16.3, Previsioni 1.1.2, Chiedi ad Ada
   1.0.5, Rivendita 1.6.2 (nessuna migrazione). Nella pagina «Guida» e per Ada, a chi vede le app; `modulo aggiorna
   --tutti` aggiorna le versioni, poi ricaricare gunicorn perché le guide nuove compaiano.
