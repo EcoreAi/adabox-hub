@@ -5,6 +5,32 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-04
 
+- **Automazioni: «Lavoro» legge, «Responsabile» scrive; le regole agiscono con i permessi di chi le ha salvate** —
+  Automazioni 1.2.0, migrazione `automazioni.0002` (chi ha salvato la regola per ultimo, che per le regole esistenti
+  parte da chi le ha create) e un gruppo nuovo, «Automazioni / Utente». `modulo aggiorna --tutti` crea il gruppo e
+  riallinea chi ha un ruolo; poi ricaricare gunicorn.
+  - **Dopo l'aggiornamento chi aveva il livello «Lavoro» non scrive più regole.** Con «Lavoro» (il livello di partenza
+    dei ruoli) e con «Sola lettura» si vedono «Regole», «Storico» e «Modelli email» e si usa «Prova», ma non si
+    creano, cambiano, accendono, spengono o eliminano le regole, non si usa «Riprova» e non si scrivono i modelli
+    email. Prima «Lavoro» faceva tutto, come «Responsabile». Chi deve scrivere regole va portato a «Responsabile»
+    nelle Automazioni, da «Utenti e ruoli»; chi non ha un ruolo tiene i gruppi che aveva.
+  - **Le regole esistenti agiscono con i permessi di chi le ha create, finché qualcuno non le salva di nuovo**: da
+    ora «Manda un'email», «Crea un'attività», «Scrivi una nota», «Assegna», «Cambia un campo» e «Premi un bottone»
+    agiscono come se le facesse dalla scheda chi ha salvato la regola per ultimo. Se non può vedere il record (o
+    modificarlo, per «Assegna» e «Cambia un campo»), non lavora più nell'azienda o non è più attivo, l'azione salta e
+    lo Storico dice perché. Le regole di una persona non più attiva saltano finché qualcuno non le salva di nuovo:
+    conviene aprire le regole accese, la pagina dice «Le azioni sui record usano i permessi di …».
+  - Nel costruttore ci sono solo i tipi di record che chi scrive vede, e «Assegna», «Cambia un campo» e «Premi un
+    bottone» solo dove li potrebbe usare lui dalla scheda; le «Regole pronte» sono solo quelle sui record che vede.
+    Una regola su record che non vede la apre e la spegne, ma non la cambia, non la accende, non la prova e non la
+    riprova.
+  - «Premi un bottone» usa i permessi di chi ha salvato la regola per ultimo, non più di chi l'ha creata, e preme
+    solo i pulsanti che la scheda offre in quel momento: «Emetti» su una fattura già emessa salta.
+  - «Cambia un campo» non offre più lo stato (si cambia con i pulsanti, come «Emetti») né i campi che il form della
+    scheda non lascia modificare, e non scrive su un record che dalla scheda non si modifica più, come una fattura
+    emessa. Le regole già salvate con questi campi saltano con «Il campo non si può più cambiare».
+  - Nei motivi di «Saltata» il resto della frase tiene le maiuscole, per esempio nei nomi delle persone.
+
 - **Le guide di To-Do, Calendario, Discuss, Documenti, Wiki, Riepilogo giornaliero e Automazioni** — To-Do 1.3.5,
   Calendario 1.2.2, Discuss 1.14.3, Documenti 1.3.1, Wiki 1.1.1, Riepilogo giornaliero 1.1.1, Automazioni 1.1.2
   (nessuna migrazione). Nella pagina «Guida» e per Ada, a chi vede le app; `modulo aggiorna --tutti` aggiorna le
