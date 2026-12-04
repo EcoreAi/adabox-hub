@@ -186,6 +186,7 @@ def _salva(request, grafico=None):
     if grafico is None:
         grafico = Grafico(utente=request.user, origine=Grafico.COSTRUTTORE)
     grafico.titolo, grafico.tipo, grafico.spec, grafico.dati, grafico.aggiornato = titolo, tipo, spec, dati, timezone.now()
+    grafico.azienda_dati = getattr(request, "azienda", None)              # i dati appena calcolati sono di questa azienda
     if str(p.get("aggiorna_ogni", "")).isdigit():
         grafico.aggiorna_ogni = min(int(p["aggiorna_ogni"]), 24 * 30)
     obiettivo = obiettivo_di(p)

@@ -119,23 +119,26 @@ def _serie_di_spec(spec, request):
 
 
 def aggiorna(grafico, request, forza=False):
-    """(dati, errore) del grafico: l'istantanea del proprietario se è fresca, altrimenti un ricalcolo, salvato solo
-    se chi guarda è il proprietario (gli altri vedono i dati con i propri permessi, senza toccare la cache). Se il
-    ricalcolo fallisce il proprietario tiene l'istantanea (un guasto); una previsione senza il modulo non ha dati."""
+    """(dati, errore) del grafico: l'istantanea del proprietario se è fresca e calcolata nell'azienda di chi guarda,
+    altrimenti un ricalcolo, salvato solo se chi guarda è il proprietario (gli altri vedono i dati con i propri
+    permessi, senza toccare la cache). Se il ricalcolo fallisce il proprietario tiene l'istantanea della stessa
+    azienda (un guasto), mai quella di un'altra; una previsione senza il modulo non ha dati."""
     if grafico.tipo == Grafico.PREVISIONE and (messaggio := senza_previsioni(request)):
         return {}, messaggio              # senza il modulo il messaggio prende il posto dei dati, anche di quelli salvati
+    azienda = getattr(request, "azienda", None)
     mio = grafico.utente_id == request.user.id
+    sua = mio and grafico.azienda_dati_id == getattr(azienda, "pk", None)       # istantanea di questa azienda
     fresca = grafico.dati and grafico.aggiornato and \
         timezone.now() - grafico.aggiornato < datetime.timedelta(minutes=minuti_cache())
-    if mio and fresca and not forza:
+    if sua and fresca and not forza:
         return grafico.dati, ""
     try:
         dati = dati_di(grafico.tipo, grafico.spec, request)
     except ErroreInterrogazione as e:
-        return (grafico.dati if mio else {}), str(e)
+        return (grafico.dati if sua else {}), str(e)
     if mio:
-        grafico.dati, grafico.aggiornato = dati, timezone.now()
-        grafico.save(update_fields=["dati", "aggiornato"])
+        grafico.dati, grafico.aggiornato, grafico.azienda_dati = dati, timezone.now(), azienda
+        grafico.save(update_fields=["dati", "aggiornato", "azienda_dati"])
     return dati, ""
 
 

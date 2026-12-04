@@ -240,7 +240,7 @@ def test_apri_in_grande_di_una_tabella_salvata_dalla_chat(client, superuser):
     """«Apri in grande» di una tabella (salvata dalla chat): le sue colonne, il link della prima, niente canvas."""
     from django.utils import timezone
     g = Grafico.objects.create(utente=superuser, titolo="Attività aperte", tipo=Grafico.TABELLA,
-                               spec={"vista": "todo.attivita"}, aggiornato=timezone.now(),
+                               spec={"vista": "todo.attivita"}, aggiornato=timezone.now(), azienda_dati=Azienda.objects.get(pk=1),
                                dati={"colonne": ["Titolo", "Stato", "Scadenza"], "righe": [["Alfa", "Da fare", "—"]],
                                      "link": ["/todo/attivita/1/"], "totale": 1})
     r = client.get(reverse("grafici:grafico", args=[g.pk]))
