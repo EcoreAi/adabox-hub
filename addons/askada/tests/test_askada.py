@@ -198,3 +198,31 @@ def test_le_domande_di_prima_prendono_l_azienda_dalla_conversazione(scena):
     assert Domanda.objects.get(pk=in_area.pk).azienda == altra
     assert Domanda.objects.get(pk=sola.pk).azienda is None
 
+
+# ---------- la finestra dice che la domanda resta; dalle pagine riservate solo pagina e data ----------
+
+def test_la_finestra_dice_che_la_domanda_resta_salvata(scena, client):
+    html = client.get("/askada/apri/", {"url": "/todo/attivita/", "titolo": "Attività"}).content.decode()
+    assert "La domanda resta salvata" in html and "chi è responsabile di Chiedi ad Ada la può leggere" in html
+
+
+def test_dalle_pagine_riservate_restano_solo_pagina_e_data(scena, client):
+    """Da una pagina che rende riservata la chat (qui l'app To-Do, riservata) la domanda in «Domande fatte» non ha né
+    il testo né il titolo della pagina, né la parte dell'indirizzo dopo «?»: la chat dell'utente resta com'è."""
+    from core import parametri
+    from core.models import Azienda
+    parametri.scrivi("ai.app_riservate", "todo", Azienda.objects.get(pk=1))
+    html = client.get("/askada/apri/", {"url": "/todo/attivita/?q=Rossi", "titolo": "Attività"}).content.decode()
+    assert "Questa pagina è riservata" in html and "La domanda resta salvata" not in html
+    with finto.con_copione([["Ecco."]]) as chiamate:
+        client.post("/askada/chiedi/", {"testo": "Quanto deve Rossi?", "url": "/todo/attivita/?q=Rossi",
+                                        "titolo": "Attività di Rossi"})
+    domanda = Domanda.objects.get()
+    assert (domanda.testo, domanda.titolo, domanda.url) == ("Domanda da un'app riservata", "", "/todo/attivita/")
+    assert domanda.creata is not None and domanda.azienda_id == 1
+    c = Conversazione.objects.get()
+    assert c.riservata and c.titolo == "Attività di Rossi · Quanto deve Rossi?"
+    assert chiamate[0]["messaggi"][0]["testo"].endswith("Quanto deve Rossi?")
+    assert c.messaggi.filter(testo="Quanto deve Rossi?").exists()
+    html = client.get("/askada/apri/", {"url": "/todo/attivita/?q=Rossi", "titolo": "Attività"}).content.decode()
+    assert "Hai già chiesto qui" in html and "Attività di Rossi" in html            # il titolo della sua chat
