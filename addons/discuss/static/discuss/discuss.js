@@ -121,12 +121,48 @@
     htmx.ajax('GET', url, { target: '#ds-pannello', swap: 'innerHTML' });
   }
 
-  // azioni di una scheda: il bottone del record gira nel suo modulo, poi la scheda si ridisegna
-  document.body.addEventListener('htmx:afterRequest', (ev) => {
-    const btn = ev.detail.elt;
-    if (!btn || !btn.matches || !btn.matches('[data-scheda-azione]') || !ev.detail.successful) return;
-    const scheda = btn.closest('.ds-scheda');
-    if (scheda) htmx.ajax('GET', scheda.dataset.url, { target: scheda, swap: 'outerHTML' });
+  // azioni di una scheda: il bottone del record gira nel suo modulo (stesso indirizzo e stessi controlli della scheda
+  // del record), poi la scheda si ridisegna con l'esito, verde o rosso. Il rinvio alla pagina del record non si segue:
+  // il messaggio del bottone resta da leggere e lo legge la scheda (?esito=si); se il bottone non è partito, ?esito=no.
+  function schedaDi(scheda) {                    // ridisegnata nel frattempo (aggiornamento ogni minuto, messaggio modificato)
+    return scheda.isConnected ? scheda : document.querySelector(`.ds-scheda[data-url="${CSS.escape(scheda.dataset.url)}"]`);
+  }
+  async function premi(scheda, url, dati) {
+    let esito = 'si';
+    try {
+      const r = await fetch(url, { method: 'POST', body: dati, redirect: 'manual', credentials: 'same-origin',
+                                   headers: { 'X-CSRFToken': csrf(), 'HX-Request': 'true' } });
+      if (r.type !== 'opaqueredirect' && !r.ok) esito = 'no';
+    } catch (e) { esito = 'no'; }
+    const bersaglio = schedaDi(scheda);
+    if (bersaglio) htmx.ajax('GET', `${bersaglio.dataset.url}?esito=${esito}`, { target: bersaglio, swap: 'outerHTML' });
+  }
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('[data-scheda-azione]');
+    if (!btn || btn.disabled || !window.confirm(btn.dataset.conferma)) return;
+    btn.disabled = true;
+    premi(btn.closest('.ds-scheda'), btn.dataset.bottone, new URLSearchParams());
+  });
+  // un bottone che chiede un testo («Rifiuta» con il motivo) apre la finestra del kernel in #modale; il testo parte
+  // da qui, come gli altri bottoni della scheda, e la finestra si chiude
+  let schedaDelModale = null;
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('[data-scheda-testo]');
+    if (btn) schedaDelModale = btn.closest('.ds-scheda');
+    const chiudi = ev.target.closest('#modale .ui-modal a');
+    if (chiudi) { ev.preventDefault(); chiudi.closest('.ui-modal').remove(); }
+  });
+  document.body.addEventListener('htmx:afterSwap', (ev) => {
+    const modale = ev.detail.target;
+    if (modale && modale.id === 'modale') modale.querySelector('textarea, input:not([type=hidden])')?.focus();
+  });
+  document.addEventListener('submit', (ev) => {
+    const form = ev.target.closest('#modale form');
+    if (!form || !schedaDelModale) return;
+    ev.preventDefault();
+    premi(schedaDelModale, form.action, new FormData(form));
+    form.closest('.ui-modal').remove();
+    schedaDelModale = null;
   });
 
   // --- dialoghi e scelta delle persone ---

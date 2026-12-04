@@ -3,6 +3,7 @@ import random
 
 from core import lavori
 from core.viste import ModelView, register
+from core.viste.azioni import NonRiuscito
 
 from . import graph, prova, sincronia
 from .forms import CollegamentoForm
@@ -35,7 +36,7 @@ class CollegamentoSharePointView(ModelView):
 
     def sincronizza(self, request, obj):
         if not obj.attivo:
-            return "Il collegamento è spento."
+            raise NonRiuscito("Il collegamento è spento.")
         lavori.accoda("sharepoint.sincronia.giro", collegamento_id=obj.pk, azienda=obj.azienda, utente=request.user, max_tentativi=3)
         return "Allineamento accodato: l'esito compare qui sotto."
     sincronizza.short_description = "Sincronizza ora"
@@ -47,7 +48,7 @@ class CollegamentoSharePointView(ModelView):
             g = sincronia.client(obj)
             nome = sincronia.verifica(obj, g)
         except graph.ErroreSharePoint as e:
-            return str(e)
+            raise NonRiuscito(str(e)) from e
         finally:
             if g is not None:
                 g.chiudi()
@@ -57,7 +58,7 @@ class CollegamentoSharePointView(ModelView):
 
     def simula_nuovo(self, request, obj):
         if obj.modalita != CollegamentoSharePoint.PROVA:
-            return "Solo in prova."
+            raise NonRiuscito("Solo in prova.")
         prova.prepara(obj)
         base = obj.percorso.strip("/")
         nome = f"{random.randint(100, 999)} {random.choice(FILE_DI_PROVA)}"
@@ -73,7 +74,7 @@ class CollegamentoSharePointView(ModelView):
             file = file.filter(percorso__startswith=base + "/")
         f = file.order_by("?").first()
         if obj.modalita != CollegamentoSharePoint.PROVA or f is None:
-            return "Nessun file da modificare."
+            raise NonRiuscito("Nessun file da modificare.")
         prova.scrivi(obj, f.percorso, bytes(f.contenuto) + "Riga aggiunta su SharePoint.\n".encode())
         return f"«{f.percorso}» modificato sulla SharePoint finta: premi «Sincronizza ora»."
     simula_modifica.short_description = "Simula una modifica su SharePoint"

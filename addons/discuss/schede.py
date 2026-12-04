@@ -15,6 +15,7 @@ from core.generici import ct_di, modello_di
 from core.models import Messaggio as MessaggioChatter
 from core.registry import modules
 from core.viste import registry
+from core.viste.azioni import chiede_testo
 
 from . import servizi, testo
 from .models import Canale, Collegamento, Iscrizione, Messaggio
@@ -124,7 +125,9 @@ def scheda(request, ct_id, pk):
     return {**base, "stato": "ok", "titolo": titolo, "tipo": str(vista.opts.verbose_name).capitalize(), "campi": campi,
             "url": vista.url("dettaglio", pk=obj.pk), "url_modifica": vista.url("modifica", pk=obj.pk) if puo_modificare else "",
             "segue": chatter.segue(obj, request.user), "ha_chatter": bool(vista.chatter),
-            "bottoni": [(e, vista.url("bottone", pk=obj.pk, nome=n)) for n, e in vista.get_buttons(request, obj)] if puo_modificare else []}
+            # (etichetta, url, testo chiesto): con `chiede_testo` si apre la finestra del kernel, come nel dettaglio
+            "bottoni": [(e, vista.url("bottone", pk=obj.pk, nome=n), chiede_testo(getattr(vista, n)))
+                        for n, e in vista.get_buttons(request, obj)] if puo_modificare else []}
 
 
 def arricchisci(request, elenco):

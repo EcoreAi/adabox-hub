@@ -3,6 +3,7 @@ from django.db.models import Q, Sum
 from core import chatter
 from core.colori import sicuro
 from core.viste import ModelView, register, schede
+from core.viste.azioni import NonRiuscito
 
 from .models import (Compito, FaseCompito, Milestone, Progetto, Rilascio, Sprint, TipoCompito, blocco, crea_ciclo,
                      progetti_visibili)
@@ -184,9 +185,9 @@ class CompitoView(ModelView):
     def completa(self, request, obj):
         fase = FaseCompito.objects.filter(chiusa=True).first()
         if fase is None:
-            return "Nessuna fase di completamento configurata."
+            raise NonRiuscito("Nessuna fase di completamento configurata.")
         if aperti := obj.bloccanti_aperti():
-            return blocco(aperti)
+            raise NonRiuscito(blocco(aperti))
         vecchi = chatter.valori(obj, self.tracked_fields)
         obj.fase = fase
         obj.save(update_fields=["fase"])
@@ -258,10 +259,10 @@ class SprintView(DelProgettoVisibile):
 
     def avvia(self, request, obj):
         if obj.stato != Sprint.PIANIFICATO:
-            return "Lo sprint non è pianificato."
+            raise NonRiuscito("Lo sprint non è pianificato.")
         in_corso = Sprint.objects.filter(progetto=obj.progetto, stato=Sprint.ATTIVO).exclude(pk=obj.pk).first()
         if in_corso:
-            return f"«{in_corso.nome}» è ancora in corso: chiudilo prima di avviare questo."
+            raise NonRiuscito(f"«{in_corso.nome}» è ancora in corso: chiudilo prima di avviare questo.")
         vecchi = chatter.valori(obj, self.tracked_fields)
         obj.stato = Sprint.ATTIVO
         obj.save(update_fields=["stato"])
@@ -272,7 +273,7 @@ class SprintView(DelProgettoVisibile):
     def chiudi(self, request, obj):
         """Chiude lo sprint: i compiti non completati passano allo sprint pianificato successivo (o a nessuno)."""
         if obj.stato != Sprint.ATTIVO:
-            return "Lo sprint non è in corso."
+            raise NonRiuscito("Lo sprint non è in corso.")
         prossimo = obj.successivo()
         totali, fatti = obj.punti()                  # prima di spostare gli aperti, che porterebbero via i loro punti
         aperti = obj.compiti.filter(fase__chiusa=False)
@@ -311,7 +312,7 @@ class RilascioView(DelProgettoVisibile):
     def rilascia(self, request, obj):
         vecchi = chatter.valori(obj, self.tracked_fields)
         if not obj.rilascia(request.user):
-            return "Il rilascio è già pubblicato."
+            raise NonRiuscito("Il rilascio è già pubblicato.")
         chatter.traccia(obj, vecchi, request.user)
         return f"Versione {obj.versione} rilasciata."
     rilascia.short_description = "Rilascia"

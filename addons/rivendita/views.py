@@ -1,6 +1,7 @@
 from django.utils import timezone
 
 from core.viste import ModelView, register
+from core.viste.azioni import NonRiuscito
 
 from .models import ConsumoAI, Istanza, ModuloVendibile, Pacchetto, Piano, Richiesta, Suite
 
@@ -72,13 +73,13 @@ class RichiesteView(ModelView):
         if obj.tipo == Richiesta.SUITE:
             suite = Suite.objects.filter(slug=obj.slug).first()
             if suite is None:
-                return f"La suite {obj.slug} non è più in vendita."
+                raise NonRiuscito(f"La suite {obj.slug} non è più in vendita.")
             obj.istanza.suite.add(suite)
             self._decidi(request, obj, Richiesta.APPROVATA)
             return f"Suite {suite} aggiunta a {obj.istanza}: alla prossima sincronizzazione arrivano le sue app e il dipartimento."
         modulo = ModuloVendibile.objects.filter(slug=obj.slug).first()
         if modulo is None:
-            return f"Il modulo {obj.slug} non è più in vendita."
+            raise NonRiuscito(f"Il modulo {obj.slug} non è più in vendita.")
         obj.istanza.moduli_extra.add(modulo)
         self._decidi(request, obj, Richiesta.APPROVATA)
         return f"{modulo} aggiunto a {obj.istanza}: l'istanza lo installa alla prossima sincronizzazione."

@@ -1,5 +1,6 @@
 from core import cifratura
 from core.viste import ModelView, register
+from core.viste.azioni import NonRiuscito
 
 from .forms import FornitoreForm
 from .models import FornitorePagamento, Pagamento
@@ -39,7 +40,7 @@ class FornitoreView(ModelView):
         try:
             fornitori.prova(obj)
         except fornitori.ErrorePagamento as e:
-            return f"Prova non riuscita: {e}"
+            raise NonRiuscito(f"Prova non riuscita: {e}") from e
         if obj.tipo == obj.FINTO:
             return "Fornitore simulato: nessuna chiave da provare."
         return f"Chiave valida: {obj.get_tipo_display()} risponde."
@@ -73,7 +74,7 @@ class PagamentoView(ModelView):
         try:
             pagamento = servizi.verifica(obj)
         except fornitori.ErrorePagamento as e:
-            return f"Il fornitore non ha risposto: {e}"
+            raise NonRiuscito(f"Il fornitore non ha risposto: {e}") from e
         if pagamento.stato == Pagamento.PAGATO:
             return "Il fornitore lo dà per pagato: l'incasso è registrato sulla fattura."
         return "Per il fornitore non è ancora pagato."

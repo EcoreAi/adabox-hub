@@ -4,6 +4,7 @@ from django.apps import apps
 
 from core import lavori
 from core.viste import ModelView, register
+from core.viste.azioni import NonRiuscito
 
 from . import eventi, sincronia, sistemi
 from .forms import CollegamentoForm
@@ -75,7 +76,7 @@ class ConsegnaView(ModelView):
 
     def riprova(self, request, obj):
         if obj.stato != ConsegnaWebhook.FALLITA:
-            return "Si riprovano solo le consegne fallite."
+            raise NonRiuscito("Si riprovano solo le consegne fallite.")
         ConsegnaWebhook.objects.filter(pk=obj.pk).update(stato=ConsegnaWebhook.IN_CODA, tentativi=0, errore="")
         eventi._accoda(obj)
         return "Consegna rimessa in coda."
@@ -128,9 +129,9 @@ class CollegamentoView(ModelView):
 
     def sincronizza(self, request, obj):
         if not apps.is_installed("contatti"):
-            return "Serve il modulo Contatti."
+            raise NonRiuscito("Serve il modulo Contatti.")
         if not obj.attivo:
-            return "Il collegamento è spento."
+            raise NonRiuscito("Il collegamento è spento.")
         if obj.comanda == CollegamentoEsterno.ESTERNO:
             lavori.accoda("connettori.sincronia.giro", collegamento_id=obj.pk, azienda=obj.azienda, max_tentativi=3)
             return "Lettura accodata: l'esito compare qui sotto."
@@ -156,7 +157,7 @@ class CollegamentoView(ModelView):
         try:
             sincronia.client(obj).verifica()
         except ErroreConnettore as e:
-            return str(e)
+            raise NonRiuscito(str(e)) from e
         return f"{obj.get_sistema_display()} risponde: il collegamento funziona."
     verifica.short_description = "Verifica il collegamento"
     verifica.ai = False
@@ -164,7 +165,7 @@ class CollegamentoView(ModelView):
     def simula_nuovo(self, request, obj):
         """Sul sistema finto: una persona nuova e, se il collegamento le comprende, la sua azienda e un'opportunità."""
         if obj.modalita != CollegamentoEsterno.PROVA:
-            return "Solo in prova."
+            raise NonRiuscito("Solo in prova.")
         nome = random.choice(NOMI_DI_PROVA)
         primo, _, secondo = nome.partition(" ")
         ditta = random.choice(DITTE_DI_PROVA)
@@ -180,7 +181,7 @@ class CollegamentoView(ModelView):
     def simula_modifica(self, request, obj):
         ruolo = random.choice(["Responsabile acquisti", "Titolare", "Amministrazione"])
         if obj.modalita != CollegamentoEsterno.PROVA or not sistemi.prova_di(obj).simula_modifica(obj, ruolo):
-            return "Nessun record da modificare."
+            raise NonRiuscito("Nessun record da modificare.")
         return "Record modificato sul sistema finto: premi «Sincronizza ora»."
     simula_modifica.short_description = "Simula una modifica"
     simula_modifica.ai = False

@@ -1,7 +1,7 @@
 {
     "name": "Vendite",
     "summary": "Preventivi e ordini dei clienti, con listini, sconti, IVA, stampa e invio per email",
-    "version": "1.11.4",
+    "version": "1.11.5",
     "misure": "vendite.misure",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Vendite",

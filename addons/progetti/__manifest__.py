@@ -1,11 +1,11 @@
 {
     "name": "Progetti",
     "summary": "Commesse e compiti con fasi, scadenze e avanzamento",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Servizi",
     "depends": ["contatti"],
-    "min_core": "1.0",
+    "min_core": "1.27",
     "riepilogo": "progetti.riepilogo.voci",
     "dashboard": "progetti.dashboard.kpi",
     "application": True,

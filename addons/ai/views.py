@@ -2,6 +2,7 @@ from django.core.exceptions import PermissionDenied
 
 from core import cifratura
 from core.viste import Inline, ModelView, register
+from core.viste.azioni import NonRiuscito
 
 from .forms import AssistenteForm, ChiaveAziendaForm, PianificataForm, ProgettoChatForm, ProviderForm, ServerMCPForm, ServizioVoceForm
 from .models import (AnelloCatena, Assistente, ChiaveAzienda, IndiceDocumento, Modello, OblioDocumento, Pianificata, Profilo, Proposta, Provider, MemoriaUtente, ProgettoChat, ServerMCP, ServizioVoce, StrumentoSpento,
@@ -551,7 +552,7 @@ class ServerMCPView(ModelView):
         try:
             voci = mcp.aggiorna(obj)
         except mcp.ErroreMCP as e:
-            return f"Strumenti non letti: {e}"
+            raise NonRiuscito(f"Strumenti non letti: {e}") from e
         return (f"Letti {len(voci)} strumenti. Quelli nuovi o cambiati dal server sono spenti: leggili e accendi solo quelli "
                 "che servono.")
     leggi_strumenti.short_description = "Leggi gli strumenti dal server"
@@ -605,18 +606,18 @@ class ServizioVoceView(_DelleSueAziende, ModelView):
     def prova(self, request, obj):
         from . import voce
         if obj.azienda_id is None and not request.user.is_superuser:      # di tutta l'istanza: lo prova il Global Admin
-            return "Questo servizio vale per tutta l'istanza: lo può provare solo il Global Admin."
+            raise NonRiuscito("Questo servizio vale per tutta l'istanza: lo può provare solo il Global Admin.")
         if obj.uso == obj.TRASCRIZIONE:
             try:                                    # un secondo di silenzio: basta a sapere se chiave e modello vanno
                 voce.trascrivi_cloud(obj, voce.silenzio_wav(), "prova.wav", "audio/wav", "it")
             except voce.ErroreVoce as e:
-                return f"Prova non riuscita: {e}"
+                raise NonRiuscito(f"Prova non riuscita: {e}") from e
             return "Prova riuscita: il servizio risponde e accetta la chiave e il modello."
         try:
             for lingua, frase in (("it", "Buongiorno, sono Ada."), ("en", "Hello, I am Ada.")):
                 voce.sintetizza(obj, frase, lingua)
         except voce.ErroreVoce as e:
-            return f"Prova non riuscita: {e}"
+            raise NonRiuscito(f"Prova non riuscita: {e}") from e
         return "Prova riuscita: il servizio legge in italiano e in inglese."
     prova.short_description = "Prova il servizio"
     prova.ai = False

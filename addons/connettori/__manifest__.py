@@ -1,11 +1,11 @@
 {
     "name": "Connettori",
     "summary": "Adabox accanto al software che hai già: avvisi firmati verso l'esterno, collegamenti ai record esterni e i CRM HubSpot, Salesforce, Zoho e Odoo (persone, aziende, opportunità)",
-    "version": "1.4.0",
+    "version": "1.4.1",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Integrazioni",
     "depends": [],
-    "min_core": "1.0",
+    "min_core": "1.27",
     "application": True,
     "icon": "connettori/icon.svg",
     "menu": [
