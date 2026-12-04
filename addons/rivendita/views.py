@@ -224,7 +224,8 @@ class PacchettiView(ModelView):
 @register
 class ConsumiAIView(ModelView):
     """Il consumo dell'assistente riferito dalle istanze, mese per mese: l'importo da fatturare con la formula a consumo
-    e, con quella inclusa, quanta parte della quota è stata usata."""
+    e, con quella inclusa, quanta parte della quota è stata usata. Nella scheda, le condizioni con cui il mese è
+    contato e da quando sono fissate."""
     model = ConsumoAI
     storico = False
     slug = "consumi_ai"
@@ -234,9 +235,10 @@ class ConsumiAIView(ModelView):
     search_fields = ["istanza__cliente"]
     form_layout = [("Consumo", [("istanza", "mese"), ("formula", "quota"), ("costo", "costo_fornito"), ("utenti", "turni"),
                                 ("importo", "aggiornato")]),
-                   ("Voce cloud", [("costo_voce", "quota_voce"), "extra_voce"])]
+                   ("Voce cloud", [("costo_voce", "quota_voce"), "extra_voce"]),
+                   ("Condizioni", [("ricarico", "cambio"), "fissate_il"])]
     readonly_fields = ["istanza", "mese", "formula", "quota", "costo", "costo_fornito", "utenti", "turni", "importo", "aggiornato",
-                       "costo_voce", "quota_voce", "extra_voce"]
+                       "costo_voce", "quota_voce", "extra_voce", "ricarico", "cambio", "fissate_il"]
     list_group_by = ["mese:mese", "istanza", "formula"]
     list_sum = ["costo_fornito", "importo", "extra_voce"]
 
