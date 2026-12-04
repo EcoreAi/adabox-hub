@@ -154,6 +154,12 @@ def test_senza_niente_e_saluto(scena, client):
     assert motore.saluto(scena["root"], giorno.replace(hour=19)).startswith("Buonasera")
 
 
+def _spuntate(html):
+    """{chiave: spuntata} delle caselle «mostra» della pagina «Cosa mostrare»."""
+    return {m.group(1): m.group(2) is not None
+            for m in re.finditer(r'<input type="checkbox" name="mostra" value="([^"]+)"( checked)?>', html)}
+
+
 def test_silenziare_le_voci(scena, client):
     _dati(scena, scena["root"])
     client.force_login(scena["root"])
@@ -168,6 +174,16 @@ def test_silenziare_le_voci(scena, client):
     assert r.status_code == 302
     p = Preferenza.objects.get(utente=scena["root"])
     assert set(p.silenziate) == set(vendite) and p.mostra_al_login
+    # riletta dopo il salvataggio, la pagina mostra senza spunta le voci silenziate (prima: tutte spuntate, e il
+    # «Salva» successivo le riattivava)
+    html = client.get("/riepilogo/impostazioni/").content.decode()
+    assert _spuntate(html) == {c: c not in vendite for c in chiavi}
+    assert html.count("rp-imp-voce is-silenziata") == len(vendite)
+    # «Salva» per cambiare solo «Apri il riepilogo da solo quando accedo»: il browser manda le caselle come sono
+    spuntate = [c for c, si in _spuntate(html).items() if si]
+    assert client.post("/riepilogo/impostazioni/", {"mostra": spuntate}).status_code == 302
+    p.refresh_from_db()
+    assert set(p.silenziate) == set(vendite) and not p.mostra_al_login
     html = client.get("/riepilogo/").content.decode()
     assert "ordine confermato" not in html and "ticket con SLA scaduto" in html and "silenziat" in html
     chiave = "helpdesk:attenzione:ticket-con-sla-scaduto"
@@ -178,3 +194,19 @@ def test_silenziare_le_voci(scena, client):
     assert client.post("/riepilogo/silenzia/", {"chiave": chiave}).status_code == 302        # di nuovo: la riaccende
     p.refresh_from_db()
     assert chiave not in p.silenziate and client.post("/riepilogo/silenzia/", {}).status_code == 400
+
+
+def test_salvare_non_perde_le_voci_silenziate_dei_moduli_che_non_compaiono(scena, client):
+    """Le voci silenziate di un modulo che in quel momento non compare (in errore, non visibile nell'azienda) restano
+    silenziate al salvataggio: prima «Salva» ricalcolava le silenziate solo sulle voci della pagina."""
+    client.force_login(scena["root"])
+    p = accessi.di(scena["root"])
+    altrove = "modulo-assente:attenzione:una-voce"
+    p.silenziate = [altrove, "helpdesk:attenzione:ticket-con-sla-scaduto"]
+    p.save()
+    html = client.get("/riepilogo/impostazioni/").content.decode()
+    assert _spuntate(html)["helpdesk:attenzione:ticket-con-sla-scaduto"] is False and altrove not in html
+    tutte = list(_spuntate(html))
+    assert client.post("/riepilogo/impostazioni/", {"mostra": tutte}).status_code == 302      # riaccende l'helpdesk
+    p.refresh_from_db()
+    assert p.silenziate == [altrove]
