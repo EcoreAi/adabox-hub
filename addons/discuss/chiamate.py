@@ -211,7 +211,7 @@ def _partecipante(request, token):
 # --- pagine ---
 
 @post_con_accesso
-@permission_required("discuss.view_canale", raise_exception=True)
+@permission_required(["discuss.view_canale", "discuss.add_messaggio"], raise_exception=True)
 def avvia_vista(request, pk):
     canale = get_object_or_404(Canale, pk=pk, archiviato=False)
     if not servizi.puo_vedere(request.user, canale):
@@ -256,8 +256,8 @@ def entra_vista(request, token):
             return JsonResponse({"errore": "Scrivi il tuo nome."}, status=422)
         if c.partecipanti.filter(uscito__isnull=True, ammesso=False).count() >= MASSIMO_IN_ATTESA:
             return JsonResponse({"errore": "Troppe persone in attesa: riprova tra poco."}, status=429)
-    if collega and c.canale.tipo == Canale.PUBBLICO:
-        servizi.entra(c.canale, request.user)
+    if collega and c.canale.tipo == Canale.PUBBLICO and servizi.puo_agire(request.user):
+        servizi.entra(c.canale, request.user)          # chi legge e basta ascolta, ma nel canale non entra
     p = entra(c, request.user if collega else None, request.POST.get("nome", ""))
     p.microfono = request.POST.get("microfono", "1") == "1"
     p.camera = request.POST.get("camera", "1") == "1"
