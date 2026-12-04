@@ -1,7 +1,10 @@
 """Che cosa si può automatizzare: tipi di record (Dominio) ed eventi (Evento), in parole di chi usa il gestionale.
 
-L'elenco è chiuso e scritto qui, non generato dai modelli: una regola vede solo i campi pensati per le email e le
-condizioni, e non può toccare uno stato o un documento fiscale. Compare solo ciò che appartiene a moduli installati."""
+I tipi principali (fatture, ticket, preventivi…) sono scritti qui, con i campi pensati per le email e le condizioni;
+gli altri elenchi delle app hanno un tipo generico, ricavato dalla loro vista. Compare solo ciò che appartiene a moduli
+installati; chi può usare un tipo lo decide la sua vista (vista_di, e automazioni.permessi). «Cambia un campo» offre
+solo i campi che il form della vista lascia modificare, mai lo stato (si cambia con i suoi pulsanti), e il motore non
+scrive su un record che la vista non lascia modificare: una fattura emessa, per esempio, non si tocca."""
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Callable
@@ -363,14 +366,28 @@ def vista_di(dominio):
         return None
 
 
+def _campi_del_form(vista):
+    """I campi che il form della vista lascia modificare: non quelli in sola lettura né quelli che il form non ha."""
+    nomi = set(vista.campi_form()) - set(vista.readonly_fields)
+    base = getattr(vista.form_class, "base_fields", None)
+    return nomi & set(base) if base is not None else nomi
+
+
 def modificabili(dominio):
-    """[(campo, etichetta, tipo, scelte)] dei campi che l'azione «cambia un campo» può impostare."""
+    """[(campo, etichetta, tipo, scelte)] dei campi che l'azione «cambia un campo» può impostare: quelli del form della
+    vista, tranne lo stato, che si cambia con i pulsanti del record (emetti, segna vinta…) e non a mano."""
     if not dominio.modello:
         return []
     modello = apps.get_model(dominio.modello)
+    vista = vista_di(dominio)
+    if vista is None:
+        return []
+    nel_form = _campi_del_form(vista)
     risultato = []
     for f in modello._meta.concrete_fields:
-        if not f.editable or f.primary_key or f.is_relation or f.name in ("azienda", "proprieta"):
+        if not f.editable or f.primary_key or f.is_relation or f.name in ("azienda", "proprieta", "stato"):
+            continue
+        if f.name not in nel_form:
             continue
         tipo = "scelta" if f.choices else {"BooleanField": "sino", "DateField": "data", "DecimalField": "numero",
                                            "IntegerField": "numero", "PositiveIntegerField": "numero",

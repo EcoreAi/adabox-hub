@@ -205,6 +205,29 @@ def test_assegna_e_campo_vogliono_poter_modificare(azienda):
 
 # ---------- cambia un campo: mai lo stato, mai un record bloccato
 
+def test_cambia_un_campo_non_offre_lo_stato_ne_i_campi_in_sola_lettura():
+    for codice in ("opportunita", "attivita", "v_magazzino_reso"):
+        assert "stato" not in [m[0] for m in catalogo.modificabili(catalogo.domini()[codice])], codice
+    sprint = catalogo.domini()[_codice_di("progetti.sprint")]
+    vista = catalogo.vista_di(sprint)
+    assert not {m[0] for m in catalogo.modificabili(sprint)} & set(vista.readonly_fields)
+    movimento = catalogo.domini()[_codice_di("magazzino.movimento")]
+    assert "tipo" not in [m[0] for m in catalogo.modificabili(movimento)]          # non è nel form della vista
+
+
+def test_lo_stato_non_si_accetta_e_non_si_scrive(azienda):
+    from crm.models import Opportunita
+    root = User.objects.create_superuser("root", "root@x.it", "x")
+    with pytest.raises(ValidationError, match="campo"):
+        controlli.pulisci({"nome": "X", "evento": "opportunita.creata",
+                           "azioni": json.dumps([{"tipo": "campo", "campo": "stato", "valore": "vinta"}])}, _richiesta(root, azienda))
+    regola = _regola(azienda, "opportunita.creata", [{"tipo": "campo", "campo": "stato", "valore": "vinta"}], root)  # salvata prima
+    o = Opportunita.objects.create(azienda=azienda, titolo="Sito")
+    o.refresh_from_db()
+    e = regola.esecuzioni.get()
+    assert o.stato == Opportunita.APERTA and e.esito == Esecuzione.SALTATA and "non si può più cambiare" in _testi(e)
+
+
 def test_cambia_un_campo_non_scrive_su_una_fattura_emessa(azienda):
     root = User.objects.create_superuser("root", "root@x.it", "x")
     regola = _regola(azienda, "fattura.emessa", [{"tipo": "campo", "campo": "causale", "valore": "Cambiata"}], root)
