@@ -211,3 +211,134 @@ def test_zona_ricaricata(client, s):
     assert "Quanto ho venduto ieri?" in nell_area and "Quali scadenze ho questa settimana?" not in nell_area
     altra = ProgettoChat.objects.create(utente=User.objects.create_user("zeta"), azienda=s["az"], nome="Non mia")
     assert client.get(reverse("ai:suggerimenti_zona", args=[altra.pk])).status_code == 404
+
+
+# ---------- finestra «Modifica suggerimenti» ----------
+
+def _titoli(area):
+    return list(SuggerimentoArea.objects.filter(area=area).values_list("titolo", flat=True))
+
+
+def test_elenco_del_proprietario(client, s):
+    a = aree.personale(s["u"], s["az"])
+    html = client.get(reverse("ai:suggerimenti_area", args=[a.pk])).content.decode()
+    assert "Aggiungi suggerimento" in html and "Sono quelli predefiniti" in html
+    assert reverse("ai:suggerimenti_elimina", args=[a.pk, "p1"]) in html
+    assert reverse("ai:suggerimenti_modifica", args=[a.pk, "p0"]) in html
+
+
+def test_prima_modifica_copia_i_predefiniti(client, s):
+    a = aree.personale(s["u"], s["az"])
+    r = client.post(reverse("ai:suggerimenti_elimina", args=[a.pk, "p1"]), HTTP_HX_REQUEST="true")
+    assert r.status_code == 200 and r["HX-Trigger"] == "ai-suggerimenti-cambiati"
+    g = suggerimenti.GENERALI
+    assert _titoli(a) == [g[0], g[2], g[3]]
+    assert "Sono quelli predefiniti" not in r.content.decode()
+    assert client.post(reverse("ai:suggerimenti_elimina", args=[a.pk, "p0"])).status_code == 404   # finestra vecchia
+
+
+def test_aggiungi_modifica_sposta_elimina(client, s):
+    a = aree.personale(s["u"], s["az"])
+    suggerimenti.assicura_propri(a)
+    client.post(reverse("ai:suggerimenti_nuovo", args=[a.pk]), {"titolo": "Offerte", "testo": "Elenca…", "invia_subito": "on"})
+    nuovo = SuggerimentoArea.objects.get(area=a, titolo="Offerte")
+    assert nuovo.invia_subito and nuovo.ordine == 4
+    client.post(reverse("ai:suggerimenti_sposta", args=[a.pk, nuovo.pk]), {"verso": "su"})
+    assert _titoli(a)[3] == "Offerte"
+    client.post(reverse("ai:suggerimenti_sposta", args=[a.pk, SuggerimentoArea.objects.filter(area=a).first().pk]), {"verso": "su"})
+    assert _titoli(a)[0] == suggerimenti.GENERALI[0]                            # il primo non sale oltre
+    client.post(reverse("ai:suggerimenti_modifica", args=[a.pk, nuovo.pk]), {"titolo": "  Offerte   aperte ", "testo": "Elenca…"})
+    nuovo.refresh_from_db()
+    assert nuovo.titolo == "Offerte aperte" and not nuovo.invia_subito
+    client.post(reverse("ai:suggerimenti_elimina", args=[a.pk, nuovo.pk]))
+    assert not SuggerimentoArea.objects.filter(pk=nuovo.pk).exists()
+    assert list(SuggerimentoArea.objects.filter(area=a).values_list("ordine", flat=True)) == [0, 1, 2, 3]
+
+
+def test_modifica_un_predefinito(client, s):
+    a = aree.personale(s["u"], s["az"])
+    form = client.get(reverse("ai:suggerimenti_modifica", args=[a.pk, "p2"])).content.decode()
+    assert suggerimenti.GENERALI[2] in form and not ProgettoChat.objects.get(pk=a.pk).suggerimenti_propri   # il GET non copia
+    client.post(reverse("ai:suggerimenti_modifica", args=[a.pk, "p2"]), {"titolo": "Riepilogo alle 8", "testo": "Ogni mattina…"})
+    assert _titoli(a)[2] == "Riepilogo alle 8" and len(_titoli(a)) == 4
+
+
+def test_limiti(client, s):
+    a = aree.personale(s["u"], s["az"])
+    suggerimenti.assicura_propri(a)
+    url = reverse("ai:suggerimenti_nuovo", args=[a.pk])
+    r = client.post(url, {"titolo": "x" * 61, "testo": "t"})
+    assert r.status_code == 200 and "60" in r.content.decode() and "HX-Trigger" not in r
+    assert "4000" in client.post(url, {"titolo": "t", "testo": "x" * 4001}).content.decode()
+    for i in range(4):
+        client.post(url, {"titolo": f"S{i}", "testo": "t"})
+    assert "Ci sono già 8 suggerimenti" in client.post(url, {"titolo": "Nono", "testo": "t"}).content.decode()
+    assert SuggerimentoArea.objects.filter(area=a).count() == 8
+
+
+def test_colleghi_in_sola_lettura(client, a):
+    MembroArea.objects.create(progetto=a["area"], utente=a["bruno"])
+    client.force_login(a["bruno"])
+    elenco = client.get(reverse("ai:suggerimenti_area", args=[a["area"].pk])).content.decode()
+    assert f"Li sceglie {aree.nome(a['u'])}, che ha creato l'area" in elenco and "Aggiungi suggerimento" not in elenco
+    for nome, args in (("suggerimenti_nuovo", []), ("suggerimenti_elimina", ["p0"]), ("suggerimenti_sposta", ["p0"]),
+                       ("suggerimenti_modifica", ["p0"])):
+        assert client.post(reverse(f"ai:{nome}", args=[a["area"].pk, *args]), {"titolo": "x", "testo": "x"}).status_code == 404
+    assert client.get(reverse("ai:suggerimenti_nuovo", args=[a["area"].pk])).status_code == 404
+    assert not ProgettoChat.objects.get(pk=a["area"].pk).suggerimenti_propri
+
+
+def test_senza_permesso_di_modifica(client, s):
+    a = aree.personale(s["u"], s["az"])
+    s["u"].user_permissions.remove(Permission.objects.get(codename="change_progettochat"))
+    client.force_login(User.objects.get(pk=s["u"].pk))
+    assert "Modifica suggerimenti" not in client.get(reverse("ai:chat")).content.decode()
+    assert "Aggiungi suggerimento" not in client.get(reverse("ai:suggerimenti_area", args=[a.pk])).content.decode()
+    assert client.post(reverse("ai:suggerimenti_elimina", args=[a.pk, "p0"])).status_code == 404
+
+
+def test_area_di_altra_azienda_o_membro_tolto(client, a):
+    altrove = ProgettoChat.objects.create(utente=a["u"], azienda=a["altra"], nome="Altrove")
+    assert client.get(reverse("ai:suggerimenti_area", args=[altrove.pk])).status_code == 404
+    assert client.post(reverse("ai:suggerimenti_elimina", args=[altrove.pk, "p0"])).status_code == 404
+    client.force_login(a["bruno"])                                   # non (più) membro
+    assert client.get(reverse("ai:suggerimenti_area", args=[a["area"].pk])).status_code == 404
+    assert client.post(reverse("ai:suggerimenti_nascondi", args=[a["area"].pk]), {"chiave": "x"}).status_code == 404
+
+
+def test_chiave_di_un_altra_area(client, s):
+    a = aree.personale(s["u"], s["az"])
+    b = ProgettoChat.objects.create(utente=s["u"], azienda=s["az"], nome="B", suggerimenti_propri=True)
+    di_b = SuggerimentoArea.objects.create(area=b, titolo="Di B", testo="Di B")
+    suggerimenti.assicura_propri(a)
+    assert client.post(reverse("ai:suggerimenti_elimina", args=[a.pk, di_b.pk])).status_code == 404
+    assert client.post(reverse("ai:suggerimenti_elimina", args=[a.pk, "zz"])).status_code == 404
+    assert SuggerimentoArea.objects.filter(pk=di_b.pk).exists()
+
+
+def test_piu_usati_nella_finestra_e_non_suggerire_piu(client, a):
+    MembroArea.objects.create(progetto=a["area"], utente=a["bruno"])
+    client.force_login(a["bruno"])
+    _chiede(a["bruno"], a["area"], "Ticket aperti?", 2)
+    k = suggerimenti.chiave("Ticket aperti?")
+    elenco = client.get(reverse("ai:suggerimenti_area", args=[a["area"].pk])).content.decode()
+    assert "Ticket aperti?" in elenco and "Non suggerire più" in elenco and "Fissa" not in elenco   # Bruno non fissa
+    r = client.post(reverse("ai:suggerimenti_nascondi", args=[a["area"].pk]), {"chiave": k})
+    assert r.status_code == 200 and r["HX-Trigger"] == "ai-suggerimenti-cambiati"
+    assert suggerimenti.piu_usati(a["bruno"], a["area"]) == []
+    assert "Suggerisci di nuovo le domande nascoste (1)" in r.content.decode()
+    client.post(reverse("ai:suggerimenti_ripristina", args=[a["area"].pk]))
+    assert len(suggerimenti.piu_usati(a["bruno"], a["area"])) == 1
+
+
+def test_il_proprietario_puo_fissare(client, s):
+    a = aree.personale(s["u"], s["az"])
+    _chiede(s["u"], a, "Quanto ho venduto ieri?", 2)
+    elenco = client.get(reverse("ai:suggerimenti_area", args=[a.pk])).content.decode()
+    k = suggerimenti.chiave("Quanto ho venduto ieri?")
+    assert f'{reverse("ai:suggerimenti_nuovo", args=[a.pk])}?usato={k}' in elenco
+
+
+def test_finestra_nella_pagina(client, s):
+    html = client.get(reverse("ai:chat")).content.decode()
+    assert 'id="ai-sugg-dialogo"' in html and 'id="ai-sugg-corpo"' in html

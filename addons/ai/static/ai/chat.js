@@ -186,6 +186,20 @@
   document.body.addEventListener('htmx:afterSwap', (e) => {
     if (e.detail.target && e.detail.target.id === 'ai-suggerimenti-zona') mostraSuggerimenti(campoAmbito ? campoAmbito.value : '');
   });
+  // finestra «Modifica suggerimenti»: il contenuto arriva con HTMX in #ai-sugg-corpo e la apre; nei form il primo campo
+  // prende il fuoco. Si chiude con Chiudi, la X, Esc o un clic fuori
+  const dialogoSugg = document.getElementById('ai-sugg-dialogo');
+  if (dialogoSugg) {
+    document.body.addEventListener('htmx:afterSwap', (e) => {
+      if (!e.detail.target || e.detail.target.id !== 'ai-sugg-corpo') return;
+      if (!dialogoSugg.open) dialogoSugg.showModal();
+      const campo = dialogoSugg.querySelector('[data-sugg-form] input:not([type=hidden]):not([type=checkbox]), [data-sugg-form] textarea');
+      if (campo) campo.focus();
+    });
+    dialogoSugg.addEventListener('click', (e) => {
+      if (e.target === dialogoSugg || e.target.closest('[data-chiudi-sugg]')) dialogoSugg.close();
+    });
+  }
   const scegli = (slug, focus = true) => {
     campoAmbito.value = slug;
     chat.querySelectorAll('[data-ambito-app]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ambitoApp === slug)));

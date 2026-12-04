@@ -1,3 +1,43 @@
-{# La finestra «Modifica suggerimenti» (ai.pagine_suggerimenti): la completa il passo successivo. #}
-<h2 id="ai-sugg-titolo">Suggerimenti di «{{ area.nome }}»</h2>
-<ol class="ai-sugg-elenco">{% for v in voci %}<li>{{ v.titolo }}</li>{% endfor %}</ol>
+{# La finestra «Modifica suggerimenti» (ai.pagine_suggerimenti.elenco): la lista dell'area, che cambia solo chi l'ha creata, e le domande che l'utente fa più spesso. #}
+<div class="ai-sugg-testa">
+  <h2 id="ai-sugg-titolo">Suggerimenti di «{{ area.nome }}»</h2>
+  <button type="button" class="ai-sugg-chiudi" data-chiudi-sugg aria-label="Chiudi"><svg><use href="#icon-x"/></svg></button>
+</div>
+<p class="ai-sugg-nota">Compaiono sotto la casella della chat nuova in quest'area, al massimo {{ max_visibili }}. Si vede il titolo: un clic mette il testo nella casella, e con «Invia subito» lo manda ad Ada.</p>
+{% if not gestisce %}<p class="ai-sugg-nota">Li sceglie {{ proprietario }}, che ha creato l'area.</p>
+{% elif not area.suggerimenti_propri %}<p class="ai-sugg-nota">Sono quelli predefiniti: alla prima modifica diventano dell'area.</p>{% endif %}
+<ol class="ai-sugg-elenco">
+  {% for v in voci %}
+  <li>
+    <div class="ai-sugg-voce"><strong>{{ v.titolo }}</strong>{% if v.invia_subito %} <span class="ai-sugg-etichetta">invia subito</span>{% endif %}
+      {% if v.testo != v.titolo %}<small>{{ v.testo|truncatechars:160 }}</small>{% endif %}</div>
+    {% if gestisce %}<div class="ai-sugg-azioni">
+      {% if not forloop.first %}<button type="button" class="ai-sugg-tasto" hx-post="{% url 'ai:suggerimenti_sposta' area.pk v.chiave %}" hx-vals='{"verso": "su"}' hx-target="#ai-sugg-corpo" aria-label="Sposta su «{{ v.titolo }}»" title="Sposta su">↑</button>{% endif %}
+      {% if not forloop.last %}<button type="button" class="ai-sugg-tasto" hx-post="{% url 'ai:suggerimenti_sposta' area.pk v.chiave %}" hx-vals='{"verso": "giu"}' hx-target="#ai-sugg-corpo" aria-label="Sposta giù «{{ v.titolo }}»" title="Sposta giù">↓</button>{% endif %}
+      <button type="button" class="ai-sugg-tasto" hx-get="{% url 'ai:suggerimenti_modifica' area.pk v.chiave %}" hx-target="#ai-sugg-corpo">Modifica</button>
+      <button type="button" class="ai-sugg-tasto is-pericolo" hx-post="{% url 'ai:suggerimenti_elimina' area.pk v.chiave %}" hx-target="#ai-sugg-corpo" hx-confirm="Eliminare «{{ v.titolo }}»?">Elimina</button>
+    </div>{% endif %}
+  </li>
+  {% empty %}
+  <li class="ai-sugg-vuoto">Nessun suggerimento dell'area: sotto la casella compaiono le domande che fai più spesso.</li>
+  {% endfor %}
+</ol>
+{% if gestisce %}{% if pieno %}<p class="ai-sugg-nota">Ci sono già {{ max_propri }} suggerimenti, il massimo: togline uno per aggiungerne un altro.</p>
+{% else %}<button type="button" class="ui-btn ui-btn-sm ui-btn-secondary" hx-get="{% url 'ai:suggerimenti_nuovo' area.pk %}" hx-target="#ai-sugg-corpo">Aggiungi suggerimento</button>{% endif %}{% endif %}
+
+<h3 class="ai-sugg-sezione">Le domande che fai più spesso</h3>
+<p class="ai-sugg-nota">Le tue domande ripetute almeno {{ min_ripetizioni }} volte negli ultimi {{ giorni }} giorni in quest'area: occupano i posti liberi sotto la casella, con il segno dell'orologio. Le vedi solo tu.</p>
+{% if usati %}<ul class="ai-sugg-elenco">
+  {% for u in usati %}
+  <li>
+    <div class="ai-sugg-voce"><strong>{{ u.titolo }}</strong>{% if u.testo != u.titolo %}<small>{{ u.testo|truncatechars:160 }}</small>{% endif %}</div>
+    <div class="ai-sugg-azioni">
+      {% if gestisce and not pieno %}<button type="button" class="ai-sugg-tasto" hx-get="{% url 'ai:suggerimenti_nuovo' area.pk %}?usato={{ u.chiave }}" hx-target="#ai-sugg-corpo">Fissa</button>{% endif %}
+      <button type="button" class="ai-sugg-tasto" hx-post="{% url 'ai:suggerimenti_nascondi' area.pk %}" hx-vals='{"chiave": "{{ u.chiave }}"}' hx-target="#ai-sugg-corpo">Non suggerire più</button>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p class="ai-sugg-vuoto">Per ora nessuna.</p>{% endif %}
+{% if nascosti %}<button type="button" class="ai-link-sugg" hx-post="{% url 'ai:suggerimenti_ripristina' area.pk %}" hx-target="#ai-sugg-corpo">Suggerisci di nuovo le domande nascoste ({{ nascosti }})</button>{% endif %}
+<div class="ai-sugg-piede"><button type="button" class="ui-btn ui-btn-sm ui-btn-primary" data-chiudi-sugg>Chiudi</button></div>

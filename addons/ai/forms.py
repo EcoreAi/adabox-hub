@@ -4,7 +4,7 @@ from django import forms
 
 from core import cifratura
 
-from .models import Assistente, ChiaveAzienda, Pianificata, ProgettoChat, Provider, ServerMCP, ServizioVoce
+from .models import Assistente, ChiaveAzienda, Pianificata, ProgettoChat, Provider, ServerMCP, ServizioVoce, SuggerimentoArea
 
 
 INTERNA, PUBBLICA, SCONOSCIUTA = "interna", "pubblica", "sconosciuta"
@@ -371,3 +371,19 @@ class ProgettoChatForm(forms.ModelForm):
             del self.fields["cartella_documenti"]
         if self.instance.personale:                          # l'area personale resta privata: per condividere se ne crea un'altra
             del self.fields["membri"]
+
+
+class SuggerimentoForm(forms.ModelForm):
+    """Un suggerimento dell'area: il titolo si vede sotto la casella, il testo lo riceve Ada."""
+    testo = forms.CharField(label="Testo", widget=forms.Textarea(attrs={"rows": 6, "class": "ui-input"}), max_length=4000,
+                            help_text="Quello che va nella casella e che riceve Ada: anche lungo, fino a 4000 caratteri.")
+
+    class Meta:
+        model = SuggerimentoArea
+        fields = ["titolo", "testo", "invia_subito"]
+        widgets = {"titolo": forms.TextInput(attrs={"class": "ui-input", "maxlength": 60})}
+        help_texts = {"titolo": "Quello che si vede sotto la casella: breve, fino a 60 caratteri.",
+                      "invia_subito": "Un clic lo manda ad Ada, senza passare dalla casella."}
+
+    def clean_titolo(self):
+        return " ".join(self.cleaned_data["titolo"].split())
