@@ -1,0 +1,203 @@
+Con Privacy tieni il registro dei consensi dei contatti, per esempio a ricevere la newsletter, e delle richieste che
+le persone fanno sui propri dati. Dalla scheda di un contatto ne esporti i dati o lo anonimizzi; le regole di
+conservazione cancellano da sole, ogni notte, i dati più vecchi del tempo che scegli. Questa guida descrive lo
+strumento: che cosa chiede la legge nel tuo caso lo decide chi in azienda si occupa della privacy.
+
+> **Esempio.** Mario Rossi telefona: non vuole più ricevere la newsletter. Apri la sua scheda in Contatti e, nella
+> sezione «Privacy», alla riga «Comunicazioni commerciali e newsletter» scegli «Telefono» e premi «Revoca». La riga
+> diventa «revocato», con la data e il tuo nome; la registrazione di quando aveva dato il consenso resta in
+> [Consensi](url:privacy:consensi_lista).
+
+## Le pagine
+
+- [Consensi](url:privacy:consensi_lista): il registro, una riga per ogni registrazione, con «Il», «Contatto»,
+  «Finalità», «Consenso dato», «Come» e «Registrato da». Una registrazione non si modifica e non si cancella: se la
+  persona cambia idea se ne aggiunge una nuova, e per ogni finalità vale quella con la data più recente. Si filtra per
+  finalità, consenso, modo e data, si cerca per nome o email del contatto e nelle note, si raggruppa per finalità,
+  consenso o mese.
+- [Richieste](url:privacy:richieste_lista): le richieste delle persone sui propri dati, con «Ricevuta il», «Chi la fa»,
+  «Tipo», «Contatto», «Da evadere entro» ed «Evasa il». La scadenza è sempre 30 giorni dopo «Ricevuta il». In fondo a
+  ogni richiesta ci sono i messaggi e le attività, come nelle altre schede.
+- [Finalità](url:privacy:finalita_lista): per che cosa si usano i dati; ogni consenso è per una finalità. All'inizio ci
+  sono «Comunicazioni commerciali e newsletter», «Profilazione» e «Comunicazione a partner».
+- [Conservazione](url:privacy:conservazione_lista): per quanti giorni si tengono certi dati prima che AdaBox li
+  cancelli, con «Dati», «Giorni», «Attiva», «Ultima esecuzione» e «Cancellati l'ultima volta».
+
+Nella scheda di un contatto, in [Contatti](url:contatti:contatti_lista), la sezione «Privacy» ha una riga per ogni
+finalità attiva: «dato» in verde, «revocato» in rosso oppure «non chiesto», con la data, il modo e chi l'ha
+registrato. In alto ci sono «Esporta i dati» e «Anonimizza…», per chi può usarli. Un contatto anonimizzato lo dice in
+cima alla sezione, con «Anonimizzato il …», e lì non si registra più nulla.
+
+I consensi sono un registro: AdaBox non li guarda prima di mandare email, messaggi o automazioni, e non ferma nulla
+per chi ha revocato. Anche le richieste non fanno nulla da sole: AdaBox non manda avvisi quando la scadenza si avvicina.
+
+## Come si fa
+
+### Registrare un consenso o una revoca {permesso: privacy.add_consenso}
+
+1. Apri il contatto in [Contatti](url:contatti:contatti_lista) e scendi alla sezione «Privacy».
+2. Nella riga della finalità scegli come l'hai saputo: «Modulo web», «Email», «Telefono», «Di persona», «Portale
+   clienti», «Contratto firmato» o «Importazione».
+3. Premi «Registra» se la persona dà il consenso, «Revoca» se lo toglie. AdaBox conferma con «Consenso «…»
+   registrato.» e lo scrive anche tra i messaggi del contatto.
+
+Il pulsante segue lo stato: con il consenso dato c'è «Revoca», altrimenti «Registra». La registrazione prende la data e
+l'ora di adesso e il tuo nome.
+
+Per una data passata, per una nota (per esempio il testo dell'informativa accettata o il riferimento dell'email) o per
+un rifiuto di chi non aveva mai risposto, usa invece «Nuovo» in [Consensi](url:privacy:consensi_lista): scegli
+«Contatto» e «Finalità», lascia spuntato «Consenso dato» oppure toglilo per una revoca o un rifiuto, poi «Come», «Il» e
+«Note», e premi «Salva». Così la registrazione non compare tra i messaggi del contatto. Conta la data in «Il», non
+l'ordine in cui le inserisci: una revoca registrata oggi con la data di ieri non vale su un consenso dato stamattina.
+
+### Gestire la richiesta di una persona sui suoi dati {permesso: privacy.add_richiestainteressato}
+
+1. In [Richieste](url:privacy:richieste_lista) premi «Nuovo».
+2. Scrivi in «Chi la fa» il nome e l'email o un altro recapito, scegli il «Contatto» se è in anagrafica, il «Tipo» e
+   la data in «Ricevuta il» (è proposta oggi).
+3. Premi «Salva»: «Da evadere entro» diventa 30 giorni dopo «Ricevuta il».
+4. Fai ciò che serve dalla scheda del contatto: esporta i dati, anonimizza il contatto (vedi sotto) o correggi
+   l'anagrafica con «Modifica».
+5. Torna alla richiesta, premi «Modifica», scrivi la data in «Evasa il» e che cosa hai fatto in «Esito», poi «Salva».
+
+Il «Tipo» è solo un'etichetta: «Accesso ai dati», «Portabilità (esportazione)», «Rettifica», «Cancellazione»,
+«Limitazione» oppure «Opposizione». Per «Limitazione» e «Opposizione» AdaBox non ha un comando apposito. Le richieste
+ancora aperte sono quelle con «Evasa il» vuoto: premi l'intestazione «Da evadere entro» per metterle in ordine di
+scadenza. Se poi anonimizzi il contatto, nella richiesta resta ciò che hai scritto in «Chi la fa».
+
+### Esportare i dati di un contatto {permesso: privacy.esporta_dati}
+
+1. Apri il contatto e, nella sezione «Privacy», premi «Esporta i dati».
+2. Si scarica un file JSON, che si apre con un editor di testo, con il nome del contatto: per esempio
+   «dati-mario-rossi.json».
+3. Tra i messaggi del contatto resta «Dati del contatto esportati (richiesta di accesso o portabilità).».
+
+Nel file ci sono i campi dell'anagrafica, tutte le registrazioni dei consensi, i record delle altre app che citano il
+contatto, ognuno con i suoi campi (indirizzi, opportunità, ticket, preventivi e ordini, fatture, accessi al portale,
+richieste e così via, fino a 500 per tipo), e i messaggi della scheda del contatto, fino a 500, note interne comprese.
+Non ci sono i file allegati, i messaggi scritti nelle schede degli altri record (per esempio nei ticket), le coordinate
+bancarie, le condizioni di vendita o d'acquisto e la posizione fiscale del cliente.
+
+Il file comprende i record delle altre app anche se lì non hai accesso e, per un'azienda, le schede complete delle
+persone che ci lavorano. Rileggilo prima di consegnarlo.
+
+### Anonimizzare un contatto {permesso: privacy.anonimizza_contatto}
+
+1. Apri il contatto e, nella sezione «Privacy», premi «Anonimizza…».
+2. La pagina «Anonimizza …» elenca che cosa si toglie e, se ci sono, i documenti da conservare che citano il contatto,
+   con il loro numero.
+3. Scrivi ANONIMIZZA nel campo «Per procedere scrivi ANONIMIZZA» e premi «Anonimizza». «Annulla» torna alla scheda.
+4. AdaBox conferma con «Contatto anonimizzato.» oppure, se ci sono documenti da conservare, «Contatto anonimizzato in
+   parte: restano i dati dei documenti da conservare.». Nella sezione «Privacy» compare «Anonimizzato il …».
+
+L'anonimizzazione non si annulla: i dati tolti non si recuperano, né dalla scheda né dal registro delle modifiche.
+Serve anche poter modificare il contatto in Contatti. Il contatto non si cancella: resta, non attivo, perché altri
+record lo citano.
+
+#### Che cosa si toglie
+
+Sul contatto, se non ci sono documenti da conservare, si toglie tutto: il nome diventa «Contatto anonimizzato» seguito
+da un numero e si svuotano email, PEC, telefono, cellulare, sito, ruolo, indirizzo, CAP, città, provincia, partita
+IVA, codice fiscale, codice SDI e note, ma anche il «Codice» e il «Tipo» (Azienda o Persona); si tolgono «Società»,
+«Responsabile» e «Fido». Restano la nazione e le spunte «Cliente», «Fornitore» e «Pubblica Amministrazione».
+
+Se ci sono documenti da conservare l'anonimizzazione è in parte: restano nome, tipo, codice, partita IVA, codice
+fiscale, indirizzo con CAP, città, provincia e nazione, codice SDI, PEC e le spunte «Cliente», «Fornitore» e «Pubblica
+Amministrazione». Si tolgono email, telefono, cellulare, sito, ruolo, note, «Società», «Responsabile» e «Fido».
+
+In tutti e due i casi:
+
+- il contatto diventa non attivo e perde categorie e campi personalizzati;
+- si cancellano gli indirizzi in più (in parte restano quelli di fatturazione) e i file allegati alla scheda;
+- il testo dei messaggi e delle note della scheda diventa «[anonimizzato]»; restano i messaggi automatici di AdaBox;
+- dal registro delle modifiche del contatto spariscono i valori di prima;
+- i consensi dati diventano revocati, con la nota «revocato con l'anonimizzazione»; le registrazioni di prima restano;
+- l'accesso al portale clienti, se c'era, si toglie: l'utente è disattivato, senza nome, email e password, e non entra
+  più con Google o Microsoft. Si può invitare di nuovo la stessa email, come una persona nuova;
+- il contatto esce dai segmenti, dagli eventi del calendario e dalle gare dei fornitori;
+- nelle opportunità, nei ticket e nelle prenotazioni che lo citano si svuotano email, telefono, cellulare e nome del
+  contatto copiati lì.
+
+Attenzione con le aziende: anche le persone che hanno l'azienda anonimizzata in «Società» perdono email, telefono e
+cellulare, pur restando con il loro nome e senza essere anonimizzate (vedi
+[Collegare le persone a un'azienda](guida:contatti#collegare-le-persone-a-unazienda)).
+
+#### Che cosa resta
+
+- I documenti da conservare, con tutto ciò che c'è dentro: preventivi e ordini, fatture, crediti e dichiarazioni
+  d'intento, consegne e resi, ricevimenti, ordini e contratti dei fornitori, fatture ricevute, contratti di assistenza
+  e ricorrenti, riparazioni, finanziamenti, mandati SDD. Basta un preventivo, anche mai inviato, perché
+  l'anonimizzazione sia in parte.
+- Nelle prenotazioni restano nome, azienda e note; nei ticket oggetto e descrizione, nelle opportunità titolo e note,
+  e in tutti e due i messaggi; nelle richieste «Chi la fa»; nei consensi le note.
+- Le coordinate bancarie del contatto (IBAN, BIC e banca).
+- I messaggi e il registro delle modifiche degli altri record, le chat con Ada e ciò che è già uscito da AdaBox, come
+  le email inviate e i file esportati.
+
+### Decidere per quanto si tengono i dati {permesso: privacy.add_regolaconservazione}
+
+1. In [Conservazione](url:privacy:conservazione_lista) premi «Nuovo».
+2. In «Dati» scegli che cosa: accanto c'è il tempo consigliato, per esempio «Email ricevute nella casella delle
+   risposte (consigliati 365 giorni)».
+3. Scrivi i «Giorni», lascia spuntato «Attiva» e premi «Salva».
+
+Ogni notte AdaBox cancella, per sempre, i dati più vecchi dei giorni scelti; «Ultima esecuzione» e «Cancellati l'ultima
+volta» dicono quando e quanti. Si può scegliere:
+
+- «Email ricevute nella casella delle risposte» (consigliati 365 giorni): l'elenco delle email arrivate in risposta ai
+  messaggi di AdaBox, abbinate o no, contate da quando sono arrivate. I messaggi che hanno portato nelle schede restano;
+- «Lavori in background conclusi» (90): i lavori già finiti;
+- «Registro delle modifiche» (3650): le righe del registro di tutte le schede;
+- «Richieste degli interessati evase» (1825): le richieste con «Evasa il», contate da «Ricevuta il»;
+- «Chat con l'assistente» (730), con l'Assistente AI: le chat con Ada di tutte le persone, non aggiornate da quei
+  giorni, con i loro messaggi.
+
+Ogni tipo di dati ha una sola regola, e le regole valgono per tutte le aziende. Senza regole, con «Attiva» spenta o con
+0 giorni, non si cancella niente.
+
+## Chiedilo ad Ada {app: ai}
+
+Ada legge, se li puoi vedere, il registro dei consensi, le richieste, le finalità e, se sei responsabile, le regole di
+conservazione. Non esporta i dati e non anonimizza: si fa solo dalla scheda del contatto.
+
+> **Esempio.** «Chi ha revocato il consenso alla newsletter questo mese?» · «Quali richieste privacy sono ancora da
+> evadere?» · «Quali richieste scadono entro venerdì?» · «Quanti consensi abbiamo registrato dal portale clienti?»
+
+### Farle registrare consensi e richieste {funzione: ai.scritture} {permesso: privacy.add_consenso}
+
+Puoi chiederle di registrare un consenso o una revoca, o di aprire o chiudere una richiesta, per esempio «Registra
+che Mario Rossi ha revocato per email il consenso alla newsletter»: Ada prepara la registrazione e la salva solo quando
+confermi. Come con «Nuovo» in [Consensi](url:privacy:consensi_lista), non compare tra i messaggi del contatto.
+
+## Per chi amministra {permesso: privacy.change_finalita}
+
+### Le finalità
+
+1. In [Finalità](url:privacy:finalita_lista) premi «Nuovo».
+2. Scrivi il «Nome», scegli la «Base giuridica» («Consenso», «Esecuzione di un contratto», «Obbligo di legge» o
+   «Legittimo interesse») e scrivi la «Descrizione», come la legge chi dà il consenso.
+3. Premi «Salva».
+
+Le finalità sono le stesse per tutte le aziende. Ogni finalità con «Attiva» compare nella sezione «Privacy» di ogni
+contatto, qualunque sia la base giuridica: AdaBox non la usa per decidere nulla, e una finalità che non chiede il
+consenso risulta lo stesso «non chiesto». Togliendo «Attiva» la finalità sparisce dalle schede dei contatti, ma le sue
+registrazioni restano in [Consensi](url:privacy:consensi_lista). Una finalità con dei consensi non si elimina.
+
+### Il lavoro di ogni notte {permesso: core.change_pianificazione}
+
+In «Impostazioni», «Lavori pianificati», il lavoro «Applica i tempi di conservazione» gira ogni giorno alle 3:15 e
+applica le regole attive di [Conservazione](url:privacy:conservazione_lista). «Fallo adesso» lo lancia subito;
+«Spegni» lo ferma finché non lo riaccendi.
+
+### Chi può fare che cosa {permesso: auth.change_user}
+
+Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Privacy decide che cosa si fa.
+
+- **Sola lettura**: vede la sezione «Privacy» dei contatti, i consensi e le richieste. Non registra nulla.
+- **Lavoro**: in più registra consensi e revoche, apre e aggiorna le richieste. Non esporta, non anonimizza, non
+  elimina le richieste e non vede Finalità e Conservazione.
+- **Responsabile**: può fare tutto: esporta i dati, anonimizza, elimina le richieste, gestisce finalità e regole di
+  conservazione. Esportare e anonimizzare sono i permessi «Esporta i dati di un contatto» e «Anonimizza un
+  contatto».
+
+Per esportare serve anche poter vedere il contatto in Contatti, per anonimizzare poterlo modificare.

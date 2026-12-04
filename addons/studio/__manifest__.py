@@ -1,7 +1,7 @@
 {
     "name": "Studio",
     "summary": "Adatta le viste senza programmare: colonne, filtri, form, etichette e campi nuovi",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Strumenti",
     "depends": [],
