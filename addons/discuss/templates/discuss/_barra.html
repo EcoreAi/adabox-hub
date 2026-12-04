@@ -14,6 +14,6 @@
 </div>{% endif %}
 {% if vocali %}<div class="ds-gruppo"><div class="ds-gruppo-testa">Canali vocali</div>{% for i in vocali %}{% include "discuss/_voce.html" %}{% endfor %}</div>{% endif %}
 <div class="ds-gruppo">
-  <div class="ds-gruppo-testa">Messaggi diretti<button type="button" class="ds-piu" data-apri="ds-dialogo-diretto" aria-label="Nuovo messaggio diretto" title="Nuovo messaggio diretto">+</button></div>
+  <div class="ds-gruppo-testa">Messaggi diretti{% if perms.discuss.add_messaggio %}<button type="button" class="ds-piu" data-apri="ds-dialogo-diretto" aria-label="Nuovo messaggio diretto" title="Nuovo messaggio diretto">+</button>{% endif %}</div>
   {% for i in diretti %}{% include "discuss/_voce.html" %}{% empty %}<p class="ui-help ds-vuoto">Nessun messaggio diretto.</p>{% endfor %}
 </div>
