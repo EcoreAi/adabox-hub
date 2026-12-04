@@ -26,6 +26,8 @@ class Dominio:
     condizioni: dict = field(default_factory=dict)  # {nome: (etichetta, tipo, record -> valore[, scelte])}
     assegna: str = ""                               # campo dell'assegnatario, se la regola può assegnare
     modello: str = ""                               # app_label.Model dei record (per cambiare campi e premere bottoni)
+    vista: str = ""                                 # app_label.Model della vista che decide chi vede i record, se
+                                                    # manca `modello` (i tipi con i soli eventi a tempo)
 
 
 @dataclass
@@ -258,7 +260,7 @@ def _contratti():
         {"contratto": ("Il contratto", "Premium 2026"), "cliente": ("Nome del cliente", "Rossi Srl"), "fine": ("Scade il", "31/12/2026"),
          "link_interno": ("Link interno", "https://hub.example.it/assistenza/contratti/1/")},
         lambda c: {"contratto": c.nome, "cliente": c.cliente.nome, "fine": _data(c.fine), "link_interno": _link(c)},
-        esterni={"cliente": ("Il cliente", lambda c: c.cliente.email)}), [
+        esterni={"cliente": ("Il cliente", lambda c: c.cliente.email)}, vista="assistenza.Contratto"), [
         Evento("contratto.in_scadenza", "contratto", "Un contratto sta per scadere", cerca=in_scadenza,
                giorni="tra {n} giorni al massimo", giorni_default=30),
     ]
@@ -349,6 +351,18 @@ def _carica():
     return _cache
 
 
+def vista_di(dominio):
+    """La ModelView dei record del tipo: decide chi li vede e chi li modifica. None se non ce n'è una."""
+    etichetta = dominio.modello or dominio.vista
+    if not etichetta:
+        return None
+    from core.viste import registry
+    try:
+        return registry.per_modello(apps.get_model(etichetta))
+    except LookupError:
+        return None
+
+
 def modificabili(dominio):
     """[(campo, etichetta, tipo, scelte)] dei campi che l'azione «cambia un campo» può impostare."""
     if not dominio.modello:
@@ -368,10 +382,7 @@ def modificabili(dominio):
 
 def bottoni(dominio):
     """[(nome, etichetta)] dei bottoni della vista del record che una regola può premere (non quelli marcati ai=False)."""
-    if not dominio.modello:
-        return []
-    from core.viste import registry
-    vista = registry.per_modello(apps.get_model(dominio.modello))
+    vista = vista_di(dominio) if dominio.modello else None
     if vista is None:
         return []
     return [(n, vista.etichetta_metodo(n)) for n in vista.buttons if getattr(getattr(vista, n, None), "ai", True) is not False]
