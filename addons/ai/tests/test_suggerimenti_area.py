@@ -4,6 +4,7 @@ liberi."""
 from datetime import time as ora, timedelta
 
 from django.contrib.auth.models import Permission, User
+from django.urls import reverse
 from django.utils import timezone
 
 from ai import aree, suggerimenti
@@ -147,3 +148,66 @@ def test_per_ambiti(s):
     assert [d["testo"] for d in dati["crm"][1:]] == suggerimenti.PER_APP["crm"]
     suggerimenti.assicura_propri(area)
     assert set(suggerimenti.per_ambiti(s["u"], ProgettoChat.objects.get(pk=area.pk))) == {""}   # uguale per ogni app
+
+
+# ---------- sotto la casella ----------
+
+def test_chat_nuova_mostra_i_suggerimenti_dell_area_corrente(client, s):
+    a = ProgettoChat.objects.create(utente=s["u"], azienda=s["az"], nome="A", suggerimenti_propri=True)
+    SuggerimentoArea.objects.create(area=a, titolo="Offerte aperte", testo="Elenca le offerte aperte\nper cliente",
+                                    invia_subito=True)
+    aree.imposta_corrente(s["u"], a)
+    html = client.get(reverse("ai:chat")).content.decode()
+    assert ">Offerte aperte</button>" in html and 'data-testo="Elenca le offerte aperte\nper cliente"' in html
+    assert "data-invia" in html and "Riassumi cosa c" not in html
+    assert reverse("ai:suggerimenti_area", args=[a.pk]) in html and "Modifica suggerimenti" in html
+    assert f'{reverse("ai:suggerimenti_zona", args=[a.pk])}?pagina=nuova' in html
+
+
+def test_chat_nuova_senza_lista_propria_mostra_i_predefiniti_e_i_piu_usati(client, s):
+    area = aree.personale(s["u"], s["az"])
+    _chiede(s["u"], area, "Quanto ho venduto ieri?", 2)
+    html = client.get(reverse("ai:chat")).content.decode()
+    assert 'class="ai-sugg ai-sugg-usato" data-sugg data-testo="Quanto ho venduto ieri?"' in html
+    assert "Quali scadenze ho questa settimana?</button>" in html and "ai-suggerimenti-app" in html
+
+
+def test_pagina_dell_area_senza_predefiniti(client, s):
+    a = ProgettoChat.objects.create(utente=s["u"], azienda=s["az"], nome="A")
+    html = client.get(reverse("ai:progetto", args=[a.pk])).content.decode()
+    assert "data-sugg " not in html and "Modifica suggerimenti" in html
+    assert f'{reverse("ai:suggerimenti_zona", args=[a.pk])}?pagina=area' in html
+
+
+def test_in_una_conversazione_nessun_suggerimento(client, s):
+    c = _chiede(s["u"], aree.personale(s["u"], s["az"]), "Ciao")
+    html = client.get(reverse("ai:conversazione", args=[c.pk])).content.decode()
+    assert "data-suggerimenti" not in html and "Modifica suggerimenti" not in html
+
+
+def test_testo_con_html_e_a_capo(client, s):
+    a = aree.personale(s["u"], s["az"])
+    suggerimenti.assicura_propri(a)
+    SuggerimentoArea.objects.create(area=a, titolo='<b>"x"</b>', testo='<script>alert(1)</script>\nriga 2', ordine=9)
+    html = client.get(reverse("ai:chat")).content.decode()
+    assert "<script>alert(1)" not in html and "&lt;b&gt;&quot;x&quot;&lt;/b&gt;" in html
+    assert 'data-testo="&lt;script&gt;alert(1)&lt;/script&gt;\nriga 2"' in html
+
+
+def test_il_membro_non_vede_modifica(client, a):
+    MembroArea.objects.create(progetto=a["area"], utente=a["bruno"])
+    aree.imposta_corrente(a["bruno"], a["area"])
+    client.force_login(a["bruno"])
+    html = client.get(reverse("ai:chat")).content.decode()
+    assert "Modifica suggerimenti" not in html and "Suggerimenti dell'area" in html
+
+
+def test_zona_ricaricata(client, s):
+    area = aree.personale(s["u"], s["az"])
+    _chiede(s["u"], area, "Quanto ho venduto ieri?", 2)
+    nuova = client.get(reverse("ai:suggerimenti_zona", args=[area.pk]), {"pagina": "nuova"}).content.decode()
+    assert "Quanto ho venduto ieri?" in nuova and "Quali scadenze ho questa settimana?" in nuova
+    nell_area = client.get(reverse("ai:suggerimenti_zona", args=[area.pk]), {"pagina": "area"}).content.decode()
+    assert "Quanto ho venduto ieri?" in nell_area and "Quali scadenze ho questa settimana?" not in nell_area
+    altra = ProgettoChat.objects.create(utente=User.objects.create_user("zeta"), azienda=s["az"], nome="Non mia")
+    assert client.get(reverse("ai:suggerimenti_zona", args=[altra.pk])).status_code == 404

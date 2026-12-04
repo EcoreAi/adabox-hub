@@ -235,10 +235,9 @@
 
         {% if progetto_aperto %}
         <p class="ai-progetto-guida">Chat, documenti, grafici e file dell'area di lavoro sono nella sua cartella, nella colonna di sinistra.</p>
-        {% elif not conversazione %}
-        <ul class="ai-suggerimenti" data-suggerimenti aria-label="Domande suggerite">
-          {% for s in suggerimenti %}<li><button type="button" class="ai-sugg" data-sugg>{{ s }}</button></li>{% endfor %}
-        </ul>
+        {% endif %}
+        {% if zona_suggerimenti %}{% include "ai/_suggerimenti_zona.html" with z=zona_suggerimenti %}{% endif %}
+        {% if not progetto_aperto and not conversazione %}
         {% if app %}
         <section class="ai-ambiti" aria-labelledby="ai-ambiti-titolo">
           <h2 id="ai-ambiti-titolo"><button type="button" class="ai-ambiti-interruttore" data-interruttore-ambiti
@@ -254,7 +253,6 @@
           </div>
         </section>
         {% endif %}
-        {{ suggerimenti_per_app|json_script:"ai-suggerimenti-app" }}
         {% endif %}
       </div>
     </div>

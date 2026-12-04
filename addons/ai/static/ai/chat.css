@@ -21,7 +21,7 @@ body.ai-pagina { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden;
 .ai-rail-btn svg, .ai-azione svg { width: 20px; height: 20px; }
 .ai-rail-btn:hover, .ai-azione:hover { background: rgba(0, 0, 0, 0.05); color: var(--ui-text); }
 .ai-rail-btn[aria-expanded="true"] { background: var(--ui-primary-tint); color: var(--ui-primary); }
-.ai-rail-btn:focus-visible, .ai-azione:focus-visible, .ai-sugg:focus-visible, .ai-ambito:focus-visible {
+.ai-rail-btn:focus-visible, .ai-azione:focus-visible, .ai-sugg:focus-visible, .ai-link-sugg:focus-visible, .ai-ambito:focus-visible {
   outline: 2px solid var(--ui-primary); outline-offset: 2px;
 }
 .ai-azione.is-preferita { color: var(--ui-warning); }
@@ -160,6 +160,12 @@ body.ai-pagina { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden;
   color: var(--ui-text-2); font: inherit; font-size: 14px; cursor: pointer; transition: background-color 140ms, color 140ms, border-color 140ms;
 }
 .ai-sugg:hover { background: var(--ui-surface-2); color: var(--ui-text); border-color: var(--ui-surface-2); }
+.ai-sugg-usato { display: flex; align-items: center; gap: 8px; }
+.ai-sugg-usato svg { flex: none; width: 14px; height: 14px; color: var(--ui-text-3); }
+.ai-suggerimenti[hidden] { display: none; }
+.ai-suggerimenti-modifica { margin: 8px 0 0; text-align: right; }
+.ai-link-sugg { padding: 2px 4px; border: 0; background: none; color: var(--ui-text-3); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.ai-link-sugg:hover { color: var(--ui-text); }
 .ai-ambiti { margin-top: 30px; }
 .ai-ambiti h2 { margin: 0 0 12px; font-size: 13px; font-weight: 500; color: var(--ui-text-3); text-align: center; }
 .ai-ambiti-griglia { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }

@@ -142,19 +142,26 @@ def piu_usati(utente, area):
     return [Voce(titolo_da(ultimo[k]), ultimo[k], tipo="usato", chiave=k) for k in scelte]
 
 
-def per_ambiti(utente, area, con_predefiniti=True):
+def per_ambiti(utente, area, con_predefiniti=True, usati=None):
     """I suggerimenti per ogni app a cui si può limitare la chat, per lo script della casella: `""` per tutte le app
     (e per le app senza predefiniti propri). Un'area con la sua lista mostra la stessa per ogni app."""
-    usati = piu_usati(utente, area) if area is not None else []
+    if usati is None:
+        usati = piu_usati(utente, area) if area is not None else []
     ambiti = [""]
     if con_predefiniti and not (area is not None and area.suggerimenti_propri):
         ambiti += list(PER_APP)
     return {a: [v.come_dict() for v in da_mostrare(utente, area, a, con_predefiniti, usati)] for a in ambiti}
 
 
-def per(ambito=""):
-    return PER_APP.get(ambito, GENERALI)
+def gestisce(utente, area):
+    """Chi cambia la lista dell'area: chi l'ha creata, se può modificare le aree."""
+    return area is not None and area.utente_id == utente.pk and utente.has_perm("ai.change_progettochat")
 
 
-def tutti():
-    return {"": GENERALI, **PER_APP}
+def zona(utente, area, ambito="", con_predefiniti=True):
+    """Ciò che serve alla zona sotto la casella (ai/_suggerimenti_zona.html). `con_predefiniti` è falso nella pagina
+    dell'area: lì solo la lista dell'area e i più usati, non le domande generiche."""
+    usati = piu_usati(utente, area) if area is not None else []
+    return {"area": area, "pagina": "nuova" if con_predefiniti else "area", "gestisce": gestisce(utente, area),
+            "voci": da_mostrare(utente, area, ambito, con_predefiniti, usati),
+            "per_ambiti": per_ambiti(utente, area, con_predefiniti, usati)}
