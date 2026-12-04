@@ -118,6 +118,31 @@ procede solo se premi «Conferma».
 > **Esempio.** L'area «Offerte ai clienti» con il listino allegato e l'istruzione «rispondi in modo breve, prezzi sempre
 > senza IVA».
 
+### Usare le domande suggerite
+
+Sotto il campo di una chat nuova ci sono domande pronte. Un clic mette il testo nel campo: lo ritocchi e lo mandi con
+Invio; quelle segnate «Invia subito» partono da sole. Ogni area di lavoro ha le sue, anche «Il mio spazio»: cambiando
+area cambiano. Se ne vedono al massimo 8.
+
+Nei posti liberi compaiono, con [[icona ai-storico|l'orologio]], le domande che hai fatto almeno due volte negli ultimi
+90 giorni nell'area: solo le tue, mai quelle dei colleghi. Per toglierne una premi «Modifica suggerimenti» (nelle aree
+condivise con te, «Suggerimenti dell'area») e poi «Non suggerire più».
+
+#### Cambiarle {permesso: ai.change_progettochat}
+
+Le domande di un'area le sceglie chi l'ha creata; i colleghi con cui è condivisa le vedono e le usano.
+
+1. Sotto le domande premi «Modifica suggerimenti».
+2. Premi «Aggiungi suggerimento». Il titolo è quello che si vede sotto il campo; il testo, anche lungo, è quello che
+   riceve Ada. Spunta «Invia subito» se vuoi che un clic lo mandi senza passare dal campo.
+3. Con le frecce cambi l'ordine, con «Modifica» ed «Elimina» li cambi o li togli. Una domanda che fai spesso la tieni
+   con «Fissa».
+
+Una domanda già mandata la salvi com'è: sotto il tuo messaggio premi «Salva come suggerimento».
+
+> **Esempio.** Titolo: Offerte aperte. Testo: elenca le offerte aperte per cliente, con importo e scadenza, dalla più
+> vicina.
+
 ### Farti ricordare una cosa {funzione: ai.memoria} {permesso: ai.add_memoriautente}
 
 1. Scrivi: «Ricorda che i prezzi li voglio sempre senza IVA».
