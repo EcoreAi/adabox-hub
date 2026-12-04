@@ -1,5 +1,5 @@
 <ul class="ai-suggerimenti" data-suggerimenti aria-label="Domande suggerite"{% if not z.voci %} hidden{% endif %}>
   {% for v in z.voci %}<li><button type="button" class="ai-sugg{% if v.tipo == 'usato' %} ai-sugg-usato{% endif %}" data-sugg data-testo="{{ v.testo }}"{% if v.invia_subito %} data-invia{% endif %}{% if v.testo != v.titolo %} title="{{ v.testo|truncatechars:300 }}"{% endif %}>{% if v.tipo == 'usato' %}<svg aria-hidden="true"><use href="#ai-storico"/></svg>{% endif %}{{ v.titolo }}</button></li>{% endfor %}
 </ul>
-{% if z.area %}<p class="ai-suggerimenti-modifica"><button type="button" class="ai-link-sugg" hx-get="{% url 'ai:suggerimenti_area' z.area.pk %}" hx-target="#ai-sugg-corpo" data-apri-sugg>{% if z.gestisce %}Modifica suggerimenti{% else %}Suggerimenti dell'area{% endif %}</button></p>{% endif %}
+{% if z.area %}<p class="ai-suggerimenti-modifica"><button type="button" class="ai-link-sugg" hx-get="{% url 'ai:suggerimenti_area' z.area.pk %}?pagina={{ z.pagina }}" hx-target="#ai-sugg-corpo" data-apri-sugg>{% if z.gestisce %}Modifica suggerimenti{% elif funzioni.ai.aree_di_lavoro %}Suggerimenti dell'area{% else %}Suggerimenti{% endif %}</button></p>{% endif %}
 {{ z.per_ambiti|json_script:"ai-suggerimenti-app" }}

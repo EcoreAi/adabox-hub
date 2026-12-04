@@ -1,9 +1,15 @@
 """Suggerimenti sotto la casella della chat per area di lavoro: una lista per area (anche «Il mio spazio») che il
 proprietario cambia, i predefiniti finché l'area non ne ha di suoi, le domande che l'utente fa più spesso nei posti
 liberi."""
+import re
+import threading
+import time
 from datetime import time as ora, timedelta
 
 from django.contrib.auth.models import Permission, User
+from django.contrib.auth.views import redirect_to_login
+from django.db import connection, transaction
+from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
@@ -434,3 +440,142 @@ def test_fissa_un_piu_usato(client, s):
     voci = suggerimenti.da_mostrare(s["u"], ProgettoChat.objects.get(pk=a.pk))
     assert [v.titolo for v in voci if v.tipo == "area"][-1] == "Vendite di ieri"
     assert all(v.tipo != "usato" for v in voci)                      # non compare due volte
+
+
+# ---------- senza aree di lavoro, nella pagina dell'area, a sessione scaduta, «Ripristina i predefiniti», due schede ----------
+
+SENZA_AREE = frozenset({"memoria", "pianificate"})
+
+
+def _testo(html):
+    """Il testo che si legge: senza script, tag e attributi (gli indirizzi contengono /area/, i campi textarea)."""
+    return re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>", " ", html, flags=re.S))
+
+
+def test_senza_aree_di_lavoro_i_testi_non_parlano_di_area(client, s, monkeypatch):
+    monkeypatch.setattr("core.funzioni.comprese", lambda slug: SENZA_AREE if slug == "ai" else None)
+    a = aree.personale(s["u"], s["az"])
+    _chiede(s["u"], a, "Quanto ho venduto ieri?", 2)
+    for url in (reverse("ai:suggerimenti_area", args=[a.pk]), reverse("ai:suggerimenti_zona", args=[a.pk]),
+                reverse("ai:suggerimenti_nuovo", args=[a.pk]), reverse("ai:suggerimenti_modifica", args=[a.pk, "p0"])):
+        testo = _testo(client.get(url).content.decode())
+        assert not re.search(r"\barea\b", testo, re.I), (url, testo)
+    conversazione = client.get(reverse("ai:conversazione", args=[_chiede(s["u"], a, "Altra").pk])).content.decode()
+    assert "Salva come suggerimento" in conversazione and "chat nuova nell'area" not in conversazione
+    s["u"].user_permissions.remove(Permission.objects.get(codename="change_progettochat"))
+    client.force_login(User.objects.get(pk=s["u"].pk))
+    chat = client.get(reverse("ai:chat")).content.decode()
+    assert reverse("ai:suggerimenti_area", args=[a.pk]) in chat and "Suggerimenti dell'area" not in chat
+
+
+def test_nella_propria_area_senza_permesso_non_li_sceglie_un_altro(client, s):
+    a = aree.personale(s["u"], s["az"])
+    s["u"].user_permissions.remove(Permission.objects.get(codename="change_progettochat"))
+    client.force_login(User.objects.get(pk=s["u"].pk))
+    assert "Li sceglie" not in client.get(reverse("ai:suggerimenti_area", args=[a.pk])).content.decode()
+
+
+def test_nella_pagina_dell_area_la_finestra_dice_dove_compaiono_i_predefiniti(client, a):
+    area, nota = a["area"], "non in questa pagina"
+    pagina = client.get(reverse("ai:progetto", args=[area.pk])).content.decode()
+    assert f'{reverse("ai:suggerimenti_area", args=[area.pk])}?pagina=area' in pagina
+    assert re.search(r'<dialog[^>]*id="ai-sugg-dialogo"[^>]*hx-vals=\'\{"pagina": "area"\}\'', pagina)
+    assert 'hx-vals=\'{"pagina": "area"}\'' not in client.get(reverse("ai:chat")).content.decode()
+    assert nota in client.get(reverse("ai:suggerimenti_area", args=[area.pk]), {"pagina": "area"}).content.decode()
+    assert nota not in client.get(reverse("ai:suggerimenti_area", args=[area.pk])).content.decode()
+    assert nota in client.post(reverse("ai:suggerimenti_ripristina", args=[area.pk]), {"pagina": "area"}).content.decode()
+    MembroArea.objects.create(progetto=area, utente=a["bruno"])
+    client.force_login(a["bruno"])                                   # anche il collega sa perché qui non le vede
+    assert nota in client.get(reverse("ai:suggerimenti_area", args=[area.pk]), {"pagina": "area"}).content.decode()
+
+
+def test_a_sessione_scaduta_la_finestra_manda_la_pagina_al_login(client, s):
+    a = aree.personale(s["u"], s["az"])
+    client.logout()
+    chat = reverse("ai:chat")
+    for metodo, url in (("get", reverse("ai:suggerimenti_area", args=[a.pk])),
+                        ("get", reverse("ai:suggerimenti_zona", args=[a.pk])),
+                        ("get", reverse("ai:suggerimenti_nuovo", args=[a.pk])),
+                        ("post", reverse("ai:suggerimenti_nuovo", args=[a.pk])),
+                        ("get", reverse("ai:suggerimenti_modifica", args=[a.pk, "p0"])),
+                        ("post", reverse("ai:suggerimenti_modifica", args=[a.pk, "p0"]))):
+        r = getattr(client, metodo)(url, HTTP_HX_REQUEST="true", HTTP_REFERER=f"http://testserver{chat}")
+        assert (r.status_code, r.get("HX-Redirect")) == (204, redirect_to_login(chat)["Location"]), (metodo, url)
+    r = client.get(reverse("ai:suggerimenti_nuovo", args=[a.pk]))   # aperta da sola: al login, poi non nel pezzo di pagina
+    assert (r.status_code, r["Location"]) == (302, redirect_to_login("/")["Location"])
+
+
+def test_ripristina_i_predefiniti(client, a):
+    area = a["area"]
+    suggerimenti.assicura_propri(area)
+    SuggerimentoArea.objects.filter(area=area).delete()
+    SuggerimentoArea.objects.create(area=area, titolo="Mio", testo="Mio")
+    url = reverse("ai:suggerimenti_predefiniti", args=[area.pk])
+    elenco = client.get(reverse("ai:suggerimenti_area", args=[area.pk])).content.decode()
+    assert url in elenco and "Ripristina i predefiniti" in elenco
+    assert client.get(url).status_code == 405
+    r = client.post(url, HTTP_HX_REQUEST="true")
+    assert r.status_code == 200 and r["HX-Trigger"] == "ai-suggerimenti-cambiati"
+    area.refresh_from_db()
+    assert not area.suggerimenti_propri and not area.suggerimenti.exists()
+    assert "Sono quelli predefiniti" in r.content.decode() and url not in r.content.decode()
+    assert [v.titolo for v in suggerimenti.da_mostrare(a["u"], area)] == suggerimenti.GENERALI
+
+
+def test_ripristina_i_predefiniti_solo_il_proprietario(client, a):
+    area = a["area"]
+    suggerimenti.assicura_propri(area)
+    MembroArea.objects.create(progetto=area, utente=a["bruno"])
+    client.force_login(a["bruno"])
+    assert "Ripristina i predefiniti" not in client.get(reverse("ai:suggerimenti_area", args=[area.pk])).content.decode()
+    assert client.post(reverse("ai:suggerimenti_predefiniti", args=[area.pk])).status_code == 404
+    assert ProgettoChat.objects.get(pk=area.pk).suggerimenti_propri
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_due_schede_insieme_non_superano_il_massimo():
+    """Una richiesta che aggiunge l'ottavo è a metà (riga dell'area bloccata, ottavo inserito, non ancora confermato)
+    quando arriva quella di un'altra scheda: deve aspettare e trovare la lista piena, non contarne 7 e arrivare a 9."""
+    azienda = Azienda.objects.create(nome="Concorrenza")         # i test transazionali svuotano le tabelle
+    anna = _utente("anna", azienda)
+    area = ProgettoChat.objects.create(utente=anna, azienda=azienda, nome="A", suggerimenti_propri=True)
+    for i in range(suggerimenti.MAX_PROPRI - 1):
+        SuggerimentoArea.objects.create(area=area, titolo=f"S{i}", testo=f"S{i}", ordine=i)
+    bloccata, conferma, esiti = threading.Event(), threading.Event(), {}
+
+    def prima_scheda():
+        try:
+            with transaction.atomic():
+                ProgettoChat.objects.select_for_update().get(pk=area.pk)
+                SuggerimentoArea.objects.create(area=area, titolo="Ottavo", testo="Ottavo", ordine=7)
+                bloccata.set()
+                conferma.wait(10)
+        finally:
+            connection.close()
+
+    def seconda_scheda():
+        try:
+            c = Client()
+            c.force_login(anna)
+            esiti["r"] = c.post(reverse("ai:suggerimenti_nuovo", args=[area.pk]), {"titolo": "Nono", "testo": "Nono"})
+        finally:
+            connection.close()
+
+    prima = threading.Thread(target=prima_scheda)
+    prima.start()
+    assert bloccata.wait(10)
+    seconda = threading.Thread(target=seconda_scheda)
+    seconda.start()
+    fine = time.monotonic() + 10                                  # finché la seconda non aspetta un lock
+    while seconda.is_alive() and time.monotonic() < fine:
+        with connection.cursor() as cur:
+            cur.execute("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()")
+            if cur.fetchone()[0]:
+                break
+        time.sleep(0.05)
+    conferma.set()
+    prima.join()
+    seconda.join()
+    assert SuggerimentoArea.objects.filter(area=area).count() == suggerimenti.MAX_PROPRI
+    assert "Ci sono già 8 suggerimenti" in esiti["r"].content.decode()

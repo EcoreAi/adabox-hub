@@ -265,7 +265,8 @@
   <aside class="ai-tela ai-fonte" id="ai-fonte" data-url-fonte="{% url 'ai:fonte' 0 %}" aria-label="Fonte citata" hidden></aside>
   {% if not sola_lettura %}
   {# la finestra «Modifica suggerimenti»: il contenuto arriva con HTMX (ai.pagine_suggerimenti), chat.js la apre #}
-  <dialog class="ai-sugg-dialogo" id="ai-sugg-dialogo" aria-labelledby="ai-sugg-titolo"><div id="ai-sugg-corpo"></div></dialog>
+  {# nella pagina dell'area ogni richiesta della finestra porta pagina=area: lì i predefiniti non compaiono, e la finestra lo dice #}
+  <dialog class="ai-sugg-dialogo" id="ai-sugg-dialogo" aria-labelledby="ai-sugg-titolo"{% if progetto_aperto %} hx-vals='{"pagina": "area"}'{% endif %}><div id="ai-sugg-corpo"></div></dialog>
   {% endif %}
   {% if cartelle_scrivibili %}
   <dialog class="ai-salva-doc" id="ai-salva-doc" aria-labelledby="ai-salva-doc-titolo">

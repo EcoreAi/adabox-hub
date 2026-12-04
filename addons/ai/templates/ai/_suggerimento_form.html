@@ -3,7 +3,7 @@
   <h2 id="ai-sugg-titolo">{% if nuovo %}Nuovo suggerimento{% else %}Modifica il suggerimento{% endif %}</h2>
   <button type="button" class="ai-sugg-chiudi" data-chiudi-sugg aria-label="Chiudi"><svg><use href="#icon-x"/></svg></button>
 </div>
-<p class="ai-sugg-nota">Area «{{ area.nome }}».</p>
+{% if funzioni.ai.aree_di_lavoro %}<p class="ai-sugg-nota">Area «{{ area.nome }}».</p>{% endif %}
 <form method="post" action="{{ azione }}" hx-post="{{ azione }}" hx-target="#ai-sugg-corpo" class="ai-sugg-form" data-sugg-form>{% csrf_token %}
   {% if form.non_field_errors %}<p class="ai-sugg-errore" role="alert">{{ form.non_field_errors|join:" " }}</p>{% endif %}
   {% for campo in form %}
