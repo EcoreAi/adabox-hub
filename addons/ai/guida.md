@@ -124,9 +124,9 @@ Sotto il campo di una chat nuova ci sono domande pronte. Un clic mette il testo 
 Invio; quelle segnate «Invia subito» partono da sole. Ogni area di lavoro ha le sue, anche «Il mio spazio»: cambiando
 area cambiano. Se ne vedono al massimo 8.
 
-Nei posti liberi compaiono, con [[icona ai-storico|l'orologio]], le domande che hai fatto almeno due volte negli ultimi
-90 giorni nell'area: solo le tue, mai quelle dei colleghi. Per toglierne una premi «Modifica suggerimenti» (nelle aree
-condivise con te, «Suggerimenti dell'area») e poi «Non suggerire più».
+Nei posti liberi compaiono, con [[icona ai-storico|l'orologio]], le domande con cui hai cominciato almeno due chat
+negli ultimi 90 giorni nell'area: solo le tue, mai quelle dei colleghi. Per toglierne una premi
+«Modifica suggerimenti» (nelle aree condivise con te, «Suggerimenti dell'area») e poi «Non suggerire più».
 
 #### Cambiarle {permesso: ai.change_progettochat}
 

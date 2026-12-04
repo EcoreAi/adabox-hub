@@ -26,7 +26,7 @@
 {% else %}<button type="button" class="ui-btn ui-btn-sm ui-btn-secondary" hx-get="{% url 'ai:suggerimenti_nuovo' area.pk %}" hx-target="#ai-sugg-corpo">Aggiungi suggerimento</button>{% endif %}{% endif %}
 
 <h3 class="ai-sugg-sezione">Le domande che fai più spesso</h3>
-<p class="ai-sugg-nota">Le tue domande ripetute almeno {{ min_ripetizioni }} volte negli ultimi {{ giorni }} giorni in quest'area: occupano i posti liberi sotto la casella, con il segno dell'orologio. Le vedi solo tu.</p>
+<p class="ai-sugg-nota">Le domande con cui hai cominciato almeno {{ min_ripetizioni }} chat negli ultimi {{ giorni }} giorni in quest'area: occupano i posti liberi sotto la casella, con il segno dell'orologio. Le vedi solo tu.</p>
 {% if usati %}<ul class="ai-sugg-elenco">
   {% for u in usati %}
   <li>
