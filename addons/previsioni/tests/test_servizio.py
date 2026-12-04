@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from django.contrib.auth.models import User
 
-from core import cifratura, licenza, parametri
+from core import cifratura, licenza
 from previsioni import servizio
 from previsioni.models import ServizioPrevisioni
 
@@ -40,14 +40,14 @@ def test_senza_url_il_modulo_non_e_attivo():
 
 
 def test_con_url_e_licenza_e_attivo(monkeypatch):
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080/")
+    servizio.imposta_url("http://forecast:8080/")
     assert servizio.url() == "http://forecast:8080" and servizio.attivo() is True
     monkeypatch.setattr(licenza, "ammesso", lambda slug: False)
     assert servizio.attivo() is False
 
 
 def test_la_chiave_va_nell_intestazione_solo_se_c_e(monkeypatch):
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
     viste = _finto(monkeypatch)
     assert servizio.chiama("/x", {"a": 1}) == {"ok": True}
     assert not viste[-1].has_header("Authorization")
@@ -58,7 +58,7 @@ def test_la_chiave_va_nell_intestazione_solo_se_c_e(monkeypatch):
 
 
 def test_servizio_giu_messaggio_chiaro(monkeypatch):
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
     _finto(monkeypatch, errore=ConnectionRefusedError("rifiutata"))
     with pytest.raises(servizio.ErrorePrevisione, match="Il servizio di previsione non risponde"):
         servizio.chiama("/x", {})
@@ -70,7 +70,7 @@ def test_senza_url_chiama_si_rifiuta():
 
 
 def test_servizio_che_rifiuta(monkeypatch):
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
     _finto(monkeypatch, errore=urllib.error.HTTPError("u", 422, "no", {}, io.BytesIO(b"serie troppo corta")))
     with pytest.raises(servizio.ErrorePrevisione, match="serie troppo corta"):
         servizio.chiama("/x", {})
@@ -92,10 +92,102 @@ def test_la_pagina_del_servizio_solo_al_global_admin(client):
     assert ServizioPrevisioni.corrente().chiave_cifrata == ""
 
 
+def _admin(client):
+    """Un Admin dell'azienda: cambia le impostazioni dei moduli e ha tutti i permessi di Previsioni, ma non è Global
+    Admin."""
+    from django.contrib.auth.models import Permission
+
+    from core.models import Azienda
+    azienda = Azienda.objects.get(pk=1)
+    u = User.objects.create_user("admin", "admin@example.com", "x")
+    u.profilo.aziende.set([azienda])
+    u.profilo.azienda_predefinita = azienda
+    u.profilo.save()
+    u.user_permissions.add(Permission.objects.get(content_type__app_label="core", codename="change_parametro"),
+                           *Permission.objects.filter(content_type__app_label="previsioni"))
+    client.force_login(u)
+    return u
+
+
+def test_l_indirizzo_del_servizio_lo_cambia_solo_il_global_admin(client):
+    """L'indirizzo vale per tutta l'installazione e il server ci manda la chiave: non sta nelle Impostazioni dei moduli
+    (le cambia anche l'Admin di un'azienda) ma nella pagina del servizio, solo del Global Admin."""
+    servizio.imposta_url("http://adabox-forecast-1:8080")
+    _admin(client)
+    impostazioni = client.get("/impostazioni/").content.decode()
+    assert "URL del servizio di previsione" not in impostazioni and "adabox-forecast-1" not in impostazioni
+    client.post("/impostazioni/", {"modulo": "previsioni", "url_servizio": "http://altrove.example:9000"})
+    assert client.get("/previsioni/servizio/").status_code == 403
+    assert client.post("/previsioni/servizio/", {"url": "http://altrove.example:9000"}).status_code == 403
+    assert servizio.url() == "http://adabox-forecast-1:8080"
+    client.force_login(User.objects.create_superuser("capo", "capo@example.com", "x"))
+    pagina = client.get("/previsioni/servizio/").content.decode()
+    assert 'value="http://adabox-forecast-1:8080"' in pagina and "Si cambia dalle" not in pagina
+    assert client.post("/previsioni/servizio/", {"url": "https://previsioni.example.com/"}).status_code == 302
+    assert servizio.url() == "https://previsioni.example.com" and servizio.attivo()
+    client.post("/previsioni/servizio/", {"url": ""})
+    assert servizio.url() == "" and not servizio.attivo()
+
+
+@pytest.mark.parametrize("indirizzo", ["forecast:8080", "ftp://forecast:8080", "http://", "http://forecast:porta",
+                                       "http://utente:segreto@forecast:8080"])
+def test_l_indirizzo_del_servizio_deve_essere_http_o_https_senza_credenziali(client, indirizzo):
+    servizio.imposta_url("http://adabox-forecast-1:8080")
+    client.force_login(User.objects.create_superuser("capo", "capo@example.com", "x"))
+    risposta = client.post("/previsioni/servizio/", {"url": indirizzo})
+    assert risposta.status_code == 200 and "errorlist" in risposta.content.decode()
+    assert servizio.url() == "http://adabox-forecast-1:8080"
+
+
+@pytest.mark.parametrize("indirizzo, con_chiave, in_chiaro", [
+    ("http://previsioni.example.com:8080", True, True),
+    ("http://8.8.8.8:8080", True, True),
+    ("http://previsioni.example.com:8080", False, False),           # senza chiave non c'è niente da proteggere
+    ("https://previsioni.example.com", True, False),
+    ("http://adabox-forecast-1:8080", True, False),                 # il container accanto all'istanza
+    ("http://localhost:8080", True, False),
+    ("http://10.0.0.5:8080", True, False),
+    ("http://192.168.1.20:8080", True, False),
+    ("http://[::1]:8080", True, False),
+    ("http://forecast.internal:8080", True, False),
+])
+def test_chiave_in_chiaro_solo_con_http_fuori_dalla_rete_interna(indirizzo, con_chiave, in_chiaro):
+    assert servizio.chiave_in_chiaro(indirizzo, "cifrata" if con_chiave else "") is in_chiaro
+
+
+def test_la_pagina_avvisa_se_la_chiave_viaggia_in_chiaro(client):
+    client.force_login(User.objects.create_superuser("capo", "capo@example.com", "x"))
+    client.post("/previsioni/servizio/", {"url": "http://previsioni.example.com:8080", "nuova_chiave": "abc"})
+    assert "La chiave viaggia in chiaro" in client.get("/previsioni/servizio/").content.decode()
+    client.post("/previsioni/servizio/", {"url": "https://previsioni.example.com"})
+    assert "La chiave viaggia in chiaro" not in client.get("/previsioni/servizio/").content.decode()
+    assert ServizioPrevisioni.corrente().chiave == "abc"                 # la chiave resta se non la si cambia
+
+
+def test_l_indirizzo_salvato_nelle_impostazioni_passa_alla_pagina_del_servizio(db):
+    """Migrazione 0007: l'indirizzo che stava nelle impostazioni del modulo si copia nella riga del servizio e
+    l'impostazione si toglie; all'indietro torna dov'era."""
+    import importlib
+
+    from django.apps import apps
+
+    from core.models import Parametro
+    migrazione = importlib.import_module("previsioni.migrations.0007_url_nel_servizio")
+    migrazione.sposta_url(apps, None)                                   # niente da spostare: nessun effetto
+    assert servizio.url() == ""
+    Parametro.objects.create(chiave="previsioni.url_servizio", valore=" http://adabox-forecast-1:8080 ")
+    migrazione.sposta_url(apps, None)
+    assert servizio.url() == "http://adabox-forecast-1:8080"
+    assert not Parametro.objects.filter(chiave="previsioni.url_servizio").exists()
+    migrazione.rimetti_url(apps, None)
+    assert Parametro.objects.get(chiave="previsioni.url_servizio", azienda__isnull=True).valore == \
+        "http://adabox-forecast-1:8080"
+
+
 def test_dentro_una_richiesta_web_si_aspetta_meno_del_worker(monkeypatch):
     """Ruling 27: 25 s per le chiamate fatte dentro una richiesta web (gunicorn ferma il worker a 60 s), 120 s nei
     lavori in background (la notte, «Aggiorna»)."""
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
     attese = []
 
     def urlopen(richiesta, timeout=None):

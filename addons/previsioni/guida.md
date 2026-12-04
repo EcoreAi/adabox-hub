@@ -200,20 +200,23 @@ Vendite invece non le legge: se le chiedi, ne calcola una nuova con i dati di ad
 
 ## Per chi amministra {permesso: core.change_parametro}
 
-Dal menu con il tuo nome, «Impostazioni», scheda «Previsioni»:
+Previsioni non ha voci in «Impostazioni»: i periodi delle previsioni salvate sono fissi (3 mesi per le Vendite, 12 mesi
+o 52 settimane per il magazzino); con Ada e in Analisi li sceglie chi crea la previsione, fino a 24. L'indirizzo del
+servizio di previsione e la sua chiave valgono per tutta l'installazione, cioè per tutte le aziende: li cambia solo chi
+ha l'accesso tecnico completo (Global Admin).
 
-- **URL del servizio di previsione**: l'indirizzo del servizio che calcola le previsioni, sui server dell'azienda o
-  altrove. Vuoto vuol dire previsioni spente. Vale per tutta l'installazione, cioè per tutte le aziende. A questo
-  indirizzo vanno le serie di numeri e, se c'è, la chiave del servizio: scrivi solo l'indirizzo del vostro servizio.
+### Il servizio di previsione {permesso: previsioni.change_servizioprevisioni}
 
-Non ci sono altre impostazioni: i periodi delle previsioni salvate sono fissi (3 mesi per le Vendite, 12 mesi o 52
-settimane per il magazzino); con Ada e in Analisi li sceglie chi crea la previsione, fino a 24.
+1. Dal menu con il tuo nome apri «Servizio di previsione»: la pagina mostra l'indirizzo e se la chiave è impostata.
+2. In «Indirizzo del servizio» scrivi dove si trova il servizio che calcola le previsioni: di solito è quello accanto
+   ad AdaBox, per esempio http://adabox-forecast-1:8080, oppure un servizio remoto, con https://. Vuoto vuol dire
+   previsioni spente.
+3. Se il servizio chiede una chiave d'accesso, scrivila in «Nuova chiave» (o spunta «Togli la chiave»), poi premi
+   «Salva».
 
-### La chiave del servizio {permesso: previsioni.change_servizioprevisioni}
-
-Se il servizio chiede una chiave d'accesso, dal menu con il tuo nome apri «Servizio di previsione»: la pagina mostra
-l'indirizzo e se la chiave è impostata. Scrivi la «Nuova chiave» (o spunta «Togli la chiave») e premi «Salva». La
-chiave si salva cifrata e non si rilegge più. La pagina è solo per chi ha l'accesso tecnico completo (Global Admin).
+A questo indirizzo vanno le serie di numeri di tutte le aziende e, se c'è, la chiave: scrivi solo l'indirizzo del
+vostro servizio. La chiave si salva cifrata e non si rilegge più. Se c'è una chiave e l'indirizzo comincia con http://
+verso un server fuori dalla rete interna, la pagina avvisa «La chiave viaggia in chiaro»: usa un indirizzo https://.
 
 ### Il calcolo di ogni notte {permesso: core.change_pianificazione}
 

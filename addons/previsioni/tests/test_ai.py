@@ -6,7 +6,6 @@ from django.apps import apps
 from django.contrib.auth.models import User
 from django.utils import timezone
 
-from core import parametri
 from core.models import Azienda, Lavoro
 from previsioni import motore as motore_previsioni
 from previsioni import servizio as servizio_previsioni
@@ -55,14 +54,14 @@ def _contesto(scena):
 def test_strumento_solo_con_il_servizio_configurato(scena):
     nomi = {s.nome for s in strumenti.disponibili(scena["capo"])}
     assert "previsione" not in nomi
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio_previsioni.imposta_url("http://forecast:8080")
     nomi = {s.nome for s in strumenti.disponibili(scena["capo"])}
     assert "previsione" in nomi
     assert "previsione" in {s.nome for s in strumenti.disponibili(scena["capo"], ambito="todo")}   # anche nella chat di un'app
 
 
 def test_dal_motore_con_grafico_e_numeri_verificati(scena, servizi):
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio_previsioni.imposta_url("http://forecast:8080")
     provider = Provider.objects.create(nome="Finto", tipo="finto", locale=True)
     modello = Modello.objects.create(provider=provider, id_api="finto-1", etichetta="Finto")
     AnelloCatena.objects.create(profilo=Profilo.objects.create(nome="Chat", compito="chat"), modello=modello)

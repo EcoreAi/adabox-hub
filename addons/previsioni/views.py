@@ -26,16 +26,19 @@ PERMESSI_AGGIORNA = {StatoCalcolo.MAGAZZINO: "previsioni.change_previsioneartico
 
 @login_required
 def pagina_servizio(request):
+    """Indirizzo e chiave del servizio, per tutta l'installazione: solo il Global Admin (il server manda la chiave a
+    quell'indirizzo, anche nella rete interna)."""
     if not request.user.is_superuser:
         raise PermissionDenied
     corrente = ServizioPrevisioni.corrente()
-    form = ServizioForm(request.POST or None)
+    form = ServizioForm(request.POST or None, initial={"url": corrente.url})
     if request.method == "POST" and form.is_valid():
         form.salva(corrente)
         messages.success(request, "Impostazione del servizio di previsione salvata.")
         return redirect("previsioni:servizio")
     return render(request, "previsioni/servizio.html", {
-        "form": form, "chiave_impostata": bool(corrente.chiave_cifrata), "url_servizio": servizio.url()})
+        "form": form, "chiave_impostata": bool(corrente.chiave_cifrata), "url_servizio": servizio.url(),
+        "in_chiaro": servizio.chiave_in_chiaro(corrente.url, corrente.chiave_cifrata)})
 
 
 @login_required

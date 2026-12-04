@@ -1,14 +1,17 @@
-"""Il client del servizio di previsione (Timestral): URL nelle impostazioni, chiave cifrata, spento se l'URL è vuoto.
+"""Il client del servizio di previsione (Timestral): URL e chiave cifrata nella pagina «Servizio di previsione», solo
+del Global Admin; spento se l'URL è vuoto.
 
 Come `ai.specialisti.chiama`: la rete interna è ammessa perché l'URL lo decide il Global Admin."""
 import contextvars
+import ipaddress
 import json
 import logging
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
+from urllib.parse import urlsplit
 
-from core import licenza, parametri
+from core import licenza
 from core.registry import modules
 
 log = logging.getLogger("previsioni.servizio")
@@ -37,15 +40,43 @@ class ErroreServizio(ErrorePrevisione):
 
 
 def url():
-    try:
-        return (parametri.leggi("previsioni.url_servizio") or "").strip().rstrip("/")
-    except KeyError:
-        return ""
+    """L'indirizzo del servizio, senza la barra finale; "" se non c'è (previsioni spente)."""
+    from .models import ServizioPrevisioni
+    return (ServizioPrevisioni.corrente().url or "").strip().rstrip("/")
+
+
+def imposta_url(valore):
+    """Salva l'indirizzo del servizio (vuoto: previsioni spente). Lo chiama la pagina del Global Admin."""
+    from .models import ServizioPrevisioni
+    servizio = ServizioPrevisioni.corrente()
+    servizio.url = (valore or "").strip()
+    servizio.save(update_fields=["url"])
 
 
 def chiave():
     from .models import ServizioPrevisioni
     return ServizioPrevisioni.corrente().chiave
+
+
+SUFFISSI_LOCALI = (".localhost", ".local", ".internal", ".lan", ".home.arpa")
+
+
+def _host_locale(host):
+    """Il server è nella rete interna: un indirizzo IP che non è pubblico (privato, locale, di una VPN), oppure un nome
+    senza punti (il container accanto all'istanza, per esempio adabox-forecast-1), «localhost» o un nome di rete locale
+    (.local, .internal…)."""
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return "." not in host or host == "localhost" or host.endswith(SUFFISSI_LOCALI)
+    return not ip.is_global
+
+
+def chiave_in_chiaro(indirizzo, con_chiave):
+    """La chiave viaggerebbe in chiaro fuori dalla rete interna: c'è una chiave e l'indirizzo è http:// verso un server
+    che non è locale. La pagina del servizio lo dice (meglio https://)."""
+    parti = urlsplit(indirizzo or "")
+    return bool(con_chiave) and parti.scheme == "http" and not _host_locale((parti.hostname or "").lower())
 
 
 def abilitato(azienda=None, user=None):

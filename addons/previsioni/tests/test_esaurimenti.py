@@ -9,10 +9,10 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
-from core import parametri
 from core.models import Azienda, Modulo, RegolaRiga, Ruolo
 from core.viste import interroga
 from core.viste.interroga import richiesta_di
+from previsioni import servizio
 from previsioni.models import PrevisioneArticolo, StatoCalcolo
 
 pytestmark = pytest.mark.django_db
@@ -340,7 +340,7 @@ def test_riquadro_con_giacenza_e_consumo_e_aggiorna(client, capo, prodotto):
     assert f"Giacenza prevista 8,5{unita} · consumo previsto 13{unita} al mese (fascia 10,4–26)" in html   # × 52 / 12
     aggiorna = f'action="{reverse("previsioni:aggiorna")}?cosa=magazzino"'
     assert aggiorna not in html                                         # servizio non configurato
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
     html = _scheda(client, prodotto)
     assert aggiorna in html and 'method="post"' in html and "csrfmiddlewaretoken" in html
     _utente(client, azienda, "previsioni.view_previsionearticolo", "magazzino.view_movimento", "prodotti.view_prodotto")
