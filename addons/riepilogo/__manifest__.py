@@ -1,7 +1,7 @@
 {
     "name": "Riepilogo giornaliero",
     "summary": "All'accesso, che cosa è successo mentre non c'eri e che cosa aspetta te oggi: vendite, messaggi, appuntamenti, scadenze, approvazioni",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Produttività",
     "depends": [],
