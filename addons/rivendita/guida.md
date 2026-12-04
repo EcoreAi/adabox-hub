@@ -94,6 +94,8 @@ piani.
    spento la vedono solo i clienti che l'hanno già comprata; «Ordine» decide dove compare. Premi «Salva».
 
 Sull'istanza una suite comprata fa nascere un reparto con le sue app; le app del piano sono comuni a tutti i reparti.
+Una suite che un'istanza ha comprato non si elimina: AdaBox risponde «Questa suite non si elimina: …» con le istanze
+che l'hanno. Per non venderla più spegni «Visibile nel catalogo dei clienti».
 
 ### Creare e seguire l'istanza di un cliente {permesso: rivendita.add_istanza}
 
@@ -104,8 +106,8 @@ Sull'istanza una suite comprata fa nascere un reparto con le sue app; le app del
    Aggiungi, se ci sono, «Suite comprate», «Moduli in più» e «Funzioni in più».
 3. In «Assistente AI (vuoto = come il piano)» scrivi solo ciò che per questo cliente è diverso dal piano. Premi
    «Salva».
-4. Premi «Genera il token»: il messaggio «Token di …» lo mostra una volta sola. Copialo e consegnalo a chi configura
-   l'istanza del cliente: senza, l'istanza non si collega.
+4. Premi «Genera il token» e, nella finestra che si apre, di nuovo «Genera il token»: il messaggio «Token di …» lo
+   mostra una volta sola. Copialo e consegnalo a chi configura l'istanza del cliente: senza, l'istanza non si collega.
 
 Da lì l'istanza si collega da sola, di partenza ogni ora: riferisce i moduli e gli utenti attivi e riceve licenza e
 catalogo. Ogni cambio che fai nella scheda arriva al collegamento successivo. Un modulo nuovo arriva sul cliente
@@ -116,12 +118,15 @@ moduli; finiti i giorni di grazia va in sola lettura e non scarica più i pacche
 
 Attenzione a tre cose:
 
-- «Genera il token» parte senza conferma, e il token di prima smette subito di valere: l'istanza resta scollegata
-  finché non riceve quello nuovo. Premilo solo per una nuova istanza o se il token è stato perso o rubato.
+- «Genera il token» chiede conferma, perché il token di prima smette subito di valere: l'istanza resta scollegata
+  finché non riceve quello nuovo. Premilo solo per una nuova istanza o se il token è stato perso o rubato. Nella
+  finestra puoi scrivere perché lo generi: tra i messaggi della scheda resta una nota con chi l'ha generato e il
+  perché (il token no).
 - Spegnere «Attiva» non revoca niente: il portale smette di rispondere e l'istanza tiene l'ultima licenza ricevuta
   fino alla sua scadenza. Per togliere un modulo, toglilo dalla licenza.
-- Eliminare un'istanza cancella anche le sue richieste e i suoi consumi AI, compresi quelli ancora da fatturare;
-  il cliente intanto resta con l'ultima licenza ricevuta.
+- Un'istanza con consumi AI o richieste non si elimina: AdaBox risponde «Questa istanza non si elimina: …» e ti
+  suggerisce di togliere la spunta ad «Attiva», così i consumi da fatturare restano. Un'istanza senza consumi né
+  richieste si elimina con «Elimina»; il cliente intanto resta con l'ultima licenza ricevuta.
 
 ### Rispondere a una richiesta {permesso: rivendita.change_richiesta}
 
@@ -162,8 +167,11 @@ Ricaricare la stessa versione sostituisce il file, ma chi ha già quella version
 pacchetto riscrive nome, riassunto, categoria ed «È un'app» con quelli del modulo; prezzo, catalogo, su misura e
 scheda restano i tuoi. In [Pacchetti](url:rivendita:pacchetti_lista), spegnere «Pubblicato» ritira una versione: le
 istanze ricevono l'ultima versione ancora pubblicata (se non ce n'è nessuna, il modulo non arriva più a chi non l'ha)
-e chi ha già quella ritirata la tiene. Non eliminare un modulo in vendita o una suite che dei clienti hanno: escono
-dalle loro licenze e le istanze li disinstallano.
+e chi ha già quella ritirata la tiene.
+
+Un modulo in vendita che è in un piano, in una suite o nei «Moduli in più» di un'istanza (anche spenta), o di cui ha
+bisogno l'ultima versione pubblicata di un altro modulo, non si elimina: AdaBox risponde «Questo modulo non si
+elimina: …» e dice dove è usato. Per non venderlo più ai clienti nuovi spegni «Visibile nel catalogo dei clienti».
 
 ### Leggere i consumi AI {permesso: rivendita.view_consumoai}
 
@@ -178,9 +186,13 @@ del cliente» non arriva niente, salvo la voce cloud.
    c'è niente da fatturare.
 4. Con una quota della voce, «Voce oltre la quota, da fatturare (€)» è il di più da fatturare.
 
-Le righe del mese in corso e di quello prima si riscrivono a ogni invio, con le condizioni e il cambio di quel
-momento: se a dicembre cambi il ricarico, la formula, una quota o il cambio, cambia anche la riga di novembre. Dal mese
-dopo ancora la riga resta ferma. Il portale non emette fatture: le fai tu, con questi numeri.
+La riga del mese in corso si riscrive a ogni invio, con le condizioni e il cambio di quel momento. Al primo invio
+dopo la fine del mese la riga fissa le condizioni di allora: formula, quote, ricarico e cambio. Nella scheda della riga
+ricarico e cambio sono in «Condizioni», con «Condizioni fissate il» (nei mesi chiusi prima di Rivendita 1.7 ricarico
+e cambio sono vuoti: non si registravano). Da lì, se a dicembre cambi il ricarico, la formula, una quota o il cambio,
+la riga di novembre non cambia; se l'istanza manda ancora numeri di novembre arrivati in ritardo (lo fa fino alla fine
+di dicembre), cambiano i consumi, ma si contano con le condizioni fissate. Poi la riga resta ferma. Il portale non
+emette fatture: le fai tu, con questi numeri.
 
 > **Esempio.** Rossi Srl ha l'assistente a consumo con un ricarico del 20% e il cambio a 0,90. A novembre «Di cui sul
 > piano ($)» è 10: «Da fatturare (€)» è 10 × 0,90 × 1,20 = 10,80 €.
@@ -206,8 +218,8 @@ Dal menu con il tuo nome, «Impostazioni», scheda «Rivendita»:
 
 - **Cambio dollaro → euro per l'assistente a consumo**: quanti euro vale un dollaro. I costi dei modelli sono in
   dollari, gli importi ai clienti in euro. Di partenza è 1.00: va tenuto aggiornato a mano. Vale per tutte le
-  aziende e cambia «Da fatturare (€)» e «Voce oltre la quota, da fatturare (€)» dal successivo invio delle istanze,
-  anche per il mese prima.
+  aziende e cambia «Da fatturare (€)» e «Voce oltre la quota, da fatturare (€)» del mese in corso dal successivo
+  invio delle istanze: i mesi chiusi tengono il cambio fissato alla loro chiusura.
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 

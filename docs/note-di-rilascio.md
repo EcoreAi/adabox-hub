@@ -5,6 +5,23 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-04
 
+- **Rivendita: i consumi AI di un mese chiuso non cambiano più, e ciò che i clienti usano non si elimina** —
+  Rivendita 1.7.0, migrazione `rivendita.0008`. `modulo aggiorna --tutti`, poi ricaricare gunicorn. La migrazione
+  fissa le righe dei mesi già chiusi con i valori che hanno; le istanze dei clienti non cambiano.
+  - In «Consumi AI» la riga del mese in corso segue ancora le condizioni di oggi. Al primo invio dell'istanza dopo la
+    fine del mese la riga fissa formula, quote, ricarico e cambio dollaro → euro di quel momento: un cambio fatto
+    dopo non tocca più «Da fatturare (€)» né «Voce oltre la quota, da fatturare (€)» di quel mese. I numeri arrivati
+    in ritardo aggiornano i consumi, contati con le condizioni fissate. Nella scheda della riga, la sezione
+    «Condizioni» mostra «Ricarico (%)», «Cambio dollaro → euro» e «Condizioni fissate il».
+  - Un modulo in vendita che è in un piano, in una suite, nei «Moduli in più» di un'istanza o di cui ha bisogno un
+    altro modulo non si elimina, e nemmeno una suite comprata da un'istanza: «Elimina», la API e Ada rispondono con
+    il motivo, che dice dove sono usati e suggerisce di spegnere «Visibile nel catalogo dei clienti».
+  - Un'istanza con consumi AI o richieste non si elimina: il motivo suggerisce di togliere la spunta ad «Attiva».
+    Senza consumi né richieste si elimina come prima.
+  - «Genera il token» chiede conferma in una finestra, che avvisa che il token di prima smette subito di funzionare
+    e che l'istanza del cliente va riconfigurata. Si può scrivere perché lo si genera: tra i messaggi della scheda
+    resta una nota con chi l'ha generato e il perché (mai il token).
+
 - **Le guide di Analisi, Previsioni, Chiedi ad Ada e Rivendita** — Analisi 1.16.3, Previsioni 1.1.2, Chiedi ad Ada
   1.0.5, Rivendita 1.6.2 (nessuna migrazione). Nella pagina «Guida» e per Ada, a chi vede le app; `modulo aggiorna
   --tutti` aggiorna le versioni, poi ricaricare gunicorn perché le guide nuove compaiano.
