@@ -1,4 +1,5 @@
-"""Che cosa non si elimina sul portale (kernel 1.27, motivo_non_eliminabile: pagina, API e Ada)."""
+"""Che cosa non si elimina sul portale (kernel 1.27, motivo_non_eliminabile: pagina, API e Ada) e «Genera il token»,
+che chiede conferma prima di partire."""
 import datetime
 
 import pytest
@@ -7,7 +8,7 @@ from django.urls import reverse
 
 from ai import strumenti
 from ai.strumenti import scritture
-from core.models import TokenApi
+from core.models import Messaggio, TokenApi
 from rivendita.models import ConsumoAI, Istanza, ModuloVendibile, Pacchetto, Piano, Richiesta, Suite
 
 
@@ -100,3 +101,20 @@ def test_un_istanza_con_consumi_o_richieste_non_si_elimina(client, superuser, co
 @pytest.mark.django_db
 def test_un_istanza_senza_consumi_ne_richieste_si_elimina(client, superuser):
     _si_elimina(client, "istanze", _istanza())
+
+
+@pytest.mark.django_db
+def test_genera_il_token_chiede_conferma(client, superuser):
+    rossi = _istanza()
+    vecchio = rossi.nuovo_token()
+    url = reverse("rivendita:istanze_bottone", args=[rossi.pk, "genera_token"])
+    html = client.get(reverse("rivendita:istanze_dettaglio", args=[rossi.pk])).content.decode()
+    assert f'href="{url}" hx-get="{url}"' in html and f'<form method="post" action="{url}">' not in html
+    finestra = client.get(url, HTTP_HX_REQUEST="true").content.decode()
+    assert "smette subito di funzionare" in finestra and "va riconfigurata" in finestra
+    assert Istanza.per_token(vecchio) == rossi                              # aprire la finestra non cambia niente
+    r = client.post(url, {"testo": "Il server del cliente è stato rifatto."})
+    assert [m.level_tag for m in get_messages(r.wsgi_request)] == ["success"] and Istanza.per_token(vecchio) is None
+    nota = Messaggio.objects.get(object_id=rossi.pk, content_type__model="istanza", tipo=Messaggio.NOTA)
+    assert nota.corpo == ("Generato un token nuovo: quello di prima non vale più. Perché: Il server del cliente è stato "
+                          "rifatto.") and nota.autore == superuser

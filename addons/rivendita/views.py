@@ -1,7 +1,10 @@
+from django.db import transaction
 from django.utils import timezone
 
+from core import chatter
+from core.models import Messaggio
 from core.viste import ModelView, register
-from core.viste.azioni import NonRiuscito
+from core.viste.azioni import NonRiuscito, testo
 
 from .models import ConsumoAI, Istanza, ModuloVendibile, Pacchetto, Piano, Richiesta, Suite
 
@@ -44,9 +47,20 @@ class IstanzeView(ModelView):
     col_canone.short_description = "Canone al mese"
 
     def genera_token(self, request, obj):
-        return (f"Token di {obj.cliente}: {obj.nuovo_token()} (si vede solo adesso: va in LICENZA_TOKEN sull'istanza; "
+        """Prima di partire la pagina chiede conferma (con `chiede_testo` il kernel apre la sua finestra): il token di
+        prima smette subito di valere. Nei messaggi della scheda resta chi l'ha generato e perché, mai il token."""
+        perche = testo(request)
+        with transaction.atomic():               # senza la nota il token non cambia: chi lo genera lo vede sempre
+            token = obj.nuovo_token()
+            chatter.scrivi(obj, request.user, "Generato un token nuovo: quello di prima non vale più."
+                           + (f" Perché: {perche}" if perche else ""), tipo=Messaggio.NOTA)
+        return (f"Token di {obj.cliente}: {token} (si vede solo adesso: va in LICENZA_TOKEN sull'istanza; "
                 f"quello di prima non vale più).")
     genera_token.short_description = "Genera il token"
+    genera_token.chiede_testo = ("Se l'istanza ha già un token, quello smette subito di funzionare e l'istanza del "
+                                 "cliente va riconfigurata con il token nuovo: fino ad allora resta scollegata dal "
+                                 "portale (non riceve rinnovi né moduli, non manda richieste né consumi). Perché lo "
+                                 "generi? (facoltativo)")
     genera_token.rischio = "irreversibile"
     genera_token.ai = False
 
