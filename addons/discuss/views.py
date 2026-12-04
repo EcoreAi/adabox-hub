@@ -81,6 +81,26 @@ class ModelloWhatsAppView(ModelView):
     list_filter = ["stato", "categoria", "connessione"]
     search_fields = ["nome", "corpo"]
     form_layout = [("Modello", ["connessione", ("nome", "lingua"), "categoria", "corpo"])]
+    # Meta riconosce il modello da connessione, nome e lingua, e consegna il testo che ha approvato
+    BLOCCATI = ("connessione", "nome", "lingua", "corpo")
+
+    def get_form_class(self, request=None):
+        """Inviato a Meta (in attesa o approvato), il modello non cambia più: altrimenti il cliente riceverebbe il
+        testo approvato e la conversazione ne mostrerebbe un altro. Per un testo diverso se ne crea uno nuovo."""
+        base = super().get_form_class(request)
+        bloccati = self.BLOCCATI
+
+        class InviatoNonCambia(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                if self.instance.pk and self.instance.bloccato:
+                    for nome in bloccati:
+                        if nome in self.fields:
+                            self.fields[nome].disabled = True
+                    if "corpo" in self.fields:
+                        self.fields["corpo"].help_text = ("Inviato a Meta: non si cambia più. Per un testo diverso crea un "
+                                                          "modello nuovo e mandalo in approvazione.")
+        return InviatoNonCambia
 
 
 @register
