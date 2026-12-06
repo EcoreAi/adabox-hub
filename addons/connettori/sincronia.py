@@ -509,10 +509,11 @@ def riconcilia(collegamento, sistema, account):
             rif = rif.exclude(id_esterno__startswith=chiave_azienda(""))
         visti = dict(rif.values_list("id_esterno", "pk"))
         dovuti = {visti[c] for c in chiavi if c in visti}
-        attuali = set(VisibilitaEsterna.objects.filter(account=account, riferimento__in=visti.values()).values_list("riferimento_id", flat=True))
-        VisibilitaEsterna.objects.bulk_create([VisibilitaEsterna(account=account, riferimento_id=r) for r in dovuti - attuali],
+        attuali = set(VisibilitaEsterna.objects.filter(utente_id=account.utente_id, riferimento__in=visti.values())
+                      .values_list("riferimento_id", flat=True))
+        VisibilitaEsterna.objects.bulk_create([VisibilitaEsterna(utente_id=account.utente_id, riferimento_id=r) for r in dovuti - attuali],
                                               ignore_conflicts=True)
-        conti["tolti"] += VisibilitaEsterna.objects.filter(account=account, riferimento_id__in=attuali - dovuti).delete()[0]
+        conti["tolti"] += VisibilitaEsterna.objects.filter(utente_id=account.utente_id, riferimento_id__in=attuali - dovuti).delete()[0]
         conti["aggiunti"] += len(dovuti - attuali)
     return conti
 
@@ -631,7 +632,7 @@ def _rendi_visibile(account, *oggetti):
         rif = RiferimentoEsterno.objects.filter(azienda_id=obj.azienda_id, sistema=account.collegamento.sistema,
                                                 content_type=ContentType.objects.get_for_model(obj), object_id=obj.pk).first()
         if rif is not None:
-            VisibilitaEsterna.objects.get_or_create(riferimento=rif, account=account)
+            VisibilitaEsterna.objects.get_or_create(riferimento=rif, utente_id=account.utente_id)
 
 
 def _id_azienda_fuori(collegamento, sistema, contatto):

@@ -10,7 +10,7 @@ from core.decoratori import post_con_accesso
 from core import cifratura, lavori
 
 from . import sistemi
-from .models import AccountEsterno, CollegamentoEsterno
+from .models import AccountEsterno, CollegamentoEsterno, VisibilitaEsterna
 from .sistemi.base import ErroreConnettore
 
 
@@ -70,6 +70,9 @@ def scollega(request, pk):
     """Si dimentica la chiave e la visibilità: i record arrivati restano, ma non li vedi più (a meno di altri permessi)."""
     voce = get_object_or_404(AccountEsterno, pk=pk, utente=request.user)
     sistema = voce.collegamento.get_sistema_display()
-    voce.delete()
+    with transaction.atomic():
+        VisibilitaEsterna.objects.filter(utente=request.user, riferimento__azienda_id=voce.collegamento.azienda_id,
+                                         riferimento__sistema=voce.collegamento.sistema).delete()
+        voce.delete()
     messages.success(request, f"Account di {sistema} scollegato. Per togliere del tutto l'accesso, revoca anche la chiave in {sistema}.")
     return redirect("connettori:account")

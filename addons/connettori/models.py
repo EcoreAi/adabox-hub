@@ -95,11 +95,16 @@ class ConsegnaWebhook(models.Model):
 
 
 class RiferimentoEsterno(AziendaMixin):
-    """Questo record di adabox corrisponde a quel record del sistema esterno (es. il contatto 123 in HubSpot)."""
+    """Questo record di adabox corrisponde a quel record del sistema esterno (es. il contatto 123 in HubSpot).
+
+    `per_utente`: il record è arrivato (o è stato scritto) con la chiave di un utente, perché il sistema aveva un
+    collegamento «ogni utente con la sua chiave». Finché il riferimento esiste, in adabox lo vede solo chi lo vede
+    là (VisibilitaEsterna), anche se poi il collegamento si spegne, cambia o si elimina: la spunta non si toglie."""
     sistema = models.CharField("sistema", max_length=40, help_text="es. hubspot, salesforce, zoho")
     content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, verbose_name="tipo di record")
     object_id = models.PositiveBigIntegerField("record")
     id_esterno = models.CharField("identificativo esterno", max_length=200)
+    per_utente = models.BooleanField("arrivato con la chiave di un utente", default=False, editable=False)
     creato = models.DateTimeField("creato il", auto_now_add=True)
 
     class Meta(AziendaMixin.Meta):
@@ -123,6 +128,13 @@ class RiferimentoEsterno(AziendaMixin):
             raise ValidationError({"content_type": "Questo tipo di record non si può collegare."})
         if not modello._default_manager.filter(pk=self.object_id, azienda_id=self.azienda_id).exists():
             raise ValidationError({"object_id": "Il record non esiste in questa azienda."})
+
+    def save(self, *args, **kwargs):
+        if not self.per_utente and CollegamentoEsterno.objects.filter(azienda_id=self.azienda_id, sistema=self.sistema, per_utente=True).exists():
+            self.per_utente = True
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = {*kwargs["update_fields"], "per_utente"}
+        super().save(*args, **kwargs)
 
 
 class CollegamentoEsterno(AziendaMixin):
@@ -210,14 +222,16 @@ class AccountEsterno(models.Model):
 
 
 class VisibilitaEsterna(models.Model):
-    """Questo account vede questo record nel sistema esterno: in adabox il record arrivato da lì lo vede chi ce l'ha."""
+    """Questo utente, con il suo account, vede questo record nel sistema esterno: in adabox il record arrivato da lì
+    lo vede chi ce l'ha. È legata all'utente e non all'account, così resta anche se il collegamento si elimina (e i
+    suoi account con lui); «Scollega» la toglie (pagine.scollega), il giro la riallinea."""
     riferimento = models.ForeignKey(RiferimentoEsterno, on_delete=models.CASCADE, related_name="visibilita")
-    account = models.ForeignKey(AccountEsterno, on_delete=models.CASCADE, related_name="visibili")
+    utente = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="visibilita_esterne", verbose_name="utente")
 
     class Meta:
         verbose_name = "visibilità esterna"
         verbose_name_plural = "visibilità esterne"
-        constraints = [models.UniqueConstraint(fields=["riferimento", "account"], name="connettori_visibilita_unica")]
+        constraints = [models.UniqueConstraint(fields=["riferimento", "utente"], name="connettori_visibilita_unica_utente")]
 
 
 class RecordProva(models.Model):
