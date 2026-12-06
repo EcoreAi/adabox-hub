@@ -3,7 +3,9 @@
 Anonimizzare non cancella i documenti: i record legati al contatto con PROTECT (fatture, ordini, consegne, contratti,
 mandati) vanno conservati per legge, quindi se ce ne sono restano i dati che servono a loro (ragione sociale, partita
 IVA, codice fiscale, indirizzo di fatturazione, codice SDI e PEC) e si toglie tutto il resto. Senza documenti da
-conservare l'anonimizzazione è completa."""
+conservare l'anonimizzazione è completa.
+
+Le persone che hanno il contatto in «Società» sono altri interessati: anonimizzare un'azienda non le tocca."""
 import datetime
 import json
 from decimal import Decimal
@@ -68,6 +70,11 @@ def _record(obj):
     return {"tipo": str(obj._meta.verbose_name), "id": obj.pk, "descrizione": str(obj), "dati": dati}
 
 
+def _persone_collegate(rel, contatto):
+    """La relazione inversa di «Società»: le persone (e le società controllate) che hanno il contatto come azienda."""
+    return rel.related_model is contatto._meta.model
+
+
 def esporta(contatto):
     """Tutti i dati del contatto, in ogni app: anagrafica, indirizzi, consensi, i record che lo citano e i messaggi."""
     collegati = {}
@@ -109,9 +116,13 @@ def documenti_da_conservare(contatto):
 
 
 def _pulisci_collegati(contatto, tolti):
-    """Nei record non fiscali che citano il contatto si tolgono email, telefoni e nomi copiati (opportunità, ticket…)."""
+    """Nei record non fiscali che citano il contatto si tolgono email, telefoni e nomi copiati (opportunità, ticket…).
+    Le persone collegate a un'azienda (quelle che l'hanno in «Società») non si toccano: sono altri interessati, e
+    restano collegate."""
     for rel in contatto._meta.related_objects:
         modello = rel.related_model
+        if _persone_collegate(rel, contatto):
+            continue
         if rel.many_to_many:
             # Sulla tabella di collegamento e non con l'accessor: con related_name="+" l'accessor non esiste.
             n, _ = rel.through._default_manager.filter(**{rel.field.m2m_reverse_field_name(): contatto}).delete()

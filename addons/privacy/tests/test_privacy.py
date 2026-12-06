@@ -144,3 +144,30 @@ def test_anonimizzazione_toglie_l_email_anche_dal_nome_utente_del_portale(s):
     assert not User.objects.filter(username__icontains="mario@rossi.it").exists()
     nuovo = Contatto.objects.create(azienda=s["az"], tipo="persona", nome="Mario Rossi", email="mario@rossi.it")
     assert invita(nuovo, s["io"]).utente_id != utente.pk                      # l'email si invita di nuovo
+
+
+# ---------- aziende e persone collegate, dati legati uno a uno, che cosa esce nel file
+
+@pytest.fixture
+def acme(s):
+    """Un'azienda con una persona che ci lavora (Acme in «Società») e una società controllata."""
+    acme = Contatto.objects.create(azienda=s["az"], tipo="azienda", nome="Acme Srl", email="info@acme.it", telefono="06 555")
+    luca = Contatto.objects.create(azienda=s["az"], tipo="persona", nome="Luca Bianchi", societa=acme, email="luca@acme.it",
+                                   telefono="06 555 1", cellulare="347 222", codice_fiscale="BNCLCU80A01H501X",
+                                   note="preferisce essere chiamato la mattina")
+    filiale = Contatto.objects.create(azienda=s["az"], tipo="azienda", nome="Acme Sud Srl", societa=acme, email="sud@acme.it")
+    return {"acme": acme, "luca": luca, "filiale": filiale}
+
+
+def test_anonimizzare_un_azienda_non_tocca_le_persone_collegate(client, s, acme):
+    """Le persone che lavorano nell'azienda sono altri interessati: tengono i loro recapiti e restano collegate."""
+    html = client.get(reverse("privacy:anonimizza", args=[acme["acme"].pk])).content.decode()
+    assert "Le persone collegate" in html
+    esito = servizi.anonimizza(acme["acme"], s["io"])
+    for chi, email in ((acme["luca"], "luca@acme.it"), (acme["filiale"], "sud@acme.it")):
+        chi.refresh_from_db()
+        assert chi.email == email and chi.societa_id == acme["acme"].pk and chi.attivo
+    assert acme["luca"].telefono == "06 555 1" and acme["luca"].cellulare == "347 222"
+    assert not esito.parziale and not any("contatti" in voce for voce in esito.dettagli)
+    acme["acme"].refresh_from_db()
+    assert acme["acme"].nome.startswith("Contatto anonimizzato") and not acme["acme"].email
