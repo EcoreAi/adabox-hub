@@ -3,7 +3,7 @@ import uuid
 
 from core.models import ModelloEmail, TipoAttivita
 
-from . import catalogo
+from . import catalogo, permessi
 from .models import Regola
 
 RICETTE = [
@@ -52,12 +52,16 @@ RICETTE = [
 ]
 
 
-def disponibili():
-    return [r for r in RICETTE if catalogo.evento(r["evento"])]
+def disponibili(richiesta=None):
+    """Le regole pronte delle app installate; con la richiesta, solo quelle sui tipi di record che chi chiede vede."""
+    pronte = [r for r in RICETTE if catalogo.evento(r["evento"])]
+    if richiesta is None:
+        return pronte
+    return [r for r in pronte if permessi.vede_tipo(catalogo.dominio_di(r["evento"]), richiesta)]
 
 
-def per_codice(codice):
-    return next((r for r in disponibili() if r["codice"] == codice), None)
+def per_codice(codice, richiesta=None):
+    return next((r for r in disponibili(richiesta) if r["codice"] == codice), None)
 
 
 def crea(ricetta, azienda, utente):
@@ -81,4 +85,4 @@ def crea(ricetta, azienda, utente):
             azione["tipo_attivita"] = tipo.pk
         azioni.append(azione)
     return Regola.objects.create(azienda=azienda, nome=ricetta["nome"], evento=ricetta["evento"], giorni=ricetta.get("giorni", 0),
-                                 condizioni=ricetta.get("condizioni", []), azioni=azioni, creata_da=utente)
+                                 condizioni=ricetta.get("condizioni", []), azioni=azioni, creata_da=utente, salvata_da=utente)
