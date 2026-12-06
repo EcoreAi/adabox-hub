@@ -6,7 +6,11 @@ https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token con scope https://g
 refresh token: scaduto, se ne chiede un altro. All'app servono i permessi applicativi Sites.Selected (con l'accesso in
 scrittura concesso al solo sito) oppure Sites.ReadWrite.All. Le chiamate vanno solo a graph.microsoft.com e
 login.microsoftonline.com; i file si scaricano e si caricano oltre i 4 MB da indirizzi pre-autenticati che Graph
-restituisce, ammessi solo se sono https su un dominio di Microsoft (sharepoint.com, svc.ms)."""
+restituisce, ammessi solo se sono https su un dominio di Microsoft (sharepoint.com, svc.ms).
+
+Su SharePoint non si sostituisce mai un file che non è il nostro: un file nuovo si carica solo se là non c'è già un
+file con lo stesso nome (NomeOccupato, e chi chiama sceglie un altro nome), una rinomina idem; il contenuto nuovo di un
+file già allineato si scrive su quel file, per id."""
 import datetime
 import re
 from urllib.parse import quote, urlsplit
@@ -176,6 +180,8 @@ class Graph:
             raise ErroreSharePoint("L'app non ha accesso al sito: concedile Sites.Selected in scrittura sul sito (o Sites.ReadWrite.All).")
         if r.status_code == 404:
             raise NonTrovato(messaggio or "Non trovato.")
+        if r.status_code == 409:
+            raise NomeOccupato(messaggio or "Su SharePoint c'è già un file con questo nome.")
         raise ErroreSharePoint(f"SharePoint ha rifiutato la richiesta ({r.status_code}){': ' + messaggio if messaggio else ''}.")
 
     def _json(self, metodo, url, attesi=(200,), **kwargs):
@@ -289,14 +295,31 @@ class Graph:
 
     # --- scrittura ---------------------------------------------------------------------------------------------------
 
+    def _id_di(self, drive_id, padre_id, nome):
+        """L'id di ciò che c'è con il nome `nome` in `padre_id` (SharePoint non distingue maiuscole e minuscole), o None."""
+        try:
+            return self._json("GET", f"/drives/{_p(drive_id)}/items/{_p(padre_id)}:/{_p(nome)}:", params={"$select": "id"})["id"]
+        except NonTrovato:
+            return None
+
     def carica(self, drive_id, padre_id, nome, contenuto):
-        """Scrive il file `nome` in `padre_id` (sostituisce quello che c'è) e ne restituisce l'item."""
+        """Un file nuovo `nome` in `padre_id`, e ne restituisce l'item. Se là c'è già un file con quel nome non lo
+        sostituisce: NomeOccupato (la richiesta stessa chiede a SharePoint di non sostituire)."""
         nome = nome_per_sharepoint(nome)
-        indirizzo = f"/drives/{_p(drive_id)}/items/{_p(padre_id)}:/{_p(nome)}:"
+        if self._id_di(drive_id, padre_id, nome) is not None:
+            raise NomeOccupato(f"Su SharePoint c'è già un file «{nome}».")
+        return self._carica(f"/drives/{_p(drive_id)}/items/{_p(padre_id)}:/{_p(nome)}:", contenuto, "fail")
+
+    def aggiorna(self, drive_id, item_id, contenuto):
+        """Il contenuto nuovo di un file che è già su SharePoint, scritto su quel file (per id), ovunque sia ora."""
+        return self._carica(f"/drives/{_p(drive_id)}/items/{_p(item_id)}", contenuto, "replace")
+
+    def _carica(self, indirizzo, contenuto, conflitto):
         if len(contenuto) <= PICCOLO:
             return self._json("PUT", indirizzo + "/content", attesi=(200, 201), content=contenuto,
+                              params={"@microsoft.graph.conflictBehavior": conflitto},
                               headers={"Content-Type": "application/octet-stream"})
-        sessione = self._json("POST", indirizzo + "/createUploadSession", json={"item": {"@microsoft.graph.conflictBehavior": "replace"}})
+        sessione = self._json("POST", indirizzo + "/createUploadSession", json={"item": {"@microsoft.graph.conflictBehavior": conflitto}})
         url, totale = _indirizzo_file(sessione.get("uploadUrl")), len(contenuto)
         for inizio in range(0, totale, PEZZO):
             pezzo = contenuto[inizio:inizio + PEZZO]
@@ -313,10 +336,18 @@ class Graph:
         raise ErroreTemporaneo("SharePoint non ha chiuso il caricamento.")
 
     def sposta(self, drive_id, item_id, padre_id, nome):
-        """Rinomina e/o sposta un file già su SharePoint (così un documento rinominato non lascia un doppione)."""
+        """Rinomina e/o sposta un file già su SharePoint (così un documento rinominato non lascia un doppione). Se là
+        c'è già un altro file con quel nome non lo sostituisce: NomeOccupato."""
+        nome = nome_per_sharepoint(nome)
+        if self._id_di(drive_id, padre_id, nome) not in (None, item_id):
+            raise NomeOccupato(f"Su SharePoint c'è già un file «{nome}».")
         return self._json("PATCH", f"/drives/{_p(drive_id)}/items/{_p(item_id)}", json={
-            "name": nome_per_sharepoint(nome), "parentReference": {"id": padre_id}, "@microsoft.graph.conflictBehavior": "replace"})
+            "name": nome, "parentReference": {"id": padre_id}, "@microsoft.graph.conflictBehavior": "fail"})
 
 
 class NonTrovato(ErroreSharePoint):
     """404: chi chiama decide se è un errore (sito sbagliato) o un'informazione (cartella da creare)."""
+
+
+class NomeOccupato(ErroreSharePoint):
+    """409, o un controllo prima di scrivere: nella cartella di SharePoint c'è già un altro file con quel nome."""

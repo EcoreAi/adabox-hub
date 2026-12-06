@@ -1,15 +1,18 @@
-"""SharePoint con i permessi dei Documenti e i conflitti senza versioni precedenti.
+"""SharePoint con i permessi dei Documenti, i conflitti senza versioni precedenti e i nomi già usati su SharePoint.
 
 - La «Cartella dei Documenti» di un collegamento si sceglie solo tra le cartelle che chi lo crea vede nei Documenti,
   con tutte le sottocartelle (pagina e Ada); un collegamento su una cartella che non vede tutta non lo modifica, non lo
   sposta, non lo elimina e non ne preme i pulsanti.
 - «File allineati» e il «Da guardare:» della scheda mostrano i nomi dei file solo delle cartelle che chi guarda vede;
   l'«Ultimo esito» non ha nomi di file (lista, scheda, Ada).
-- Con «Versioni precedenti da tenere per ogni documento» a 0 un conflitto tiene il contenuto di adabox in una copia."""
+- Con «Versioni precedenti da tenere per ogni documento» a 0 un conflitto tiene il contenuto di adabox in una copia.
+- Caricamenti e rinomine verso SharePoint non sostituiscono un altro file con lo stesso nome: il documento prende un
+  nome nuovo, e l'avviso lo dice; il file già allineato si aggiorna come prima."""
 import importlib
 import json
 from types import SimpleNamespace
 
+import httpx2 as httpx
 import pytest
 from django.apps import apps
 from django.contrib.auth.models import Group, User
@@ -19,11 +22,11 @@ from django.core.files.base import ContentFile
 from core import parametri
 from documenti import servizi
 from documenti.models import Cartella, Documento
-from sharepoint import prova
+from sharepoint import graph, prova
 from sharepoint.models import CollegamentoSharePoint, FileProva, FileSharePoint
 
-from .test_sharepoint import (DA, ENTRAMBI, URL, VERSO, _avvisi, _collegamento, _giro, _testo, _utente,  # noqa: F401
-                              azienda, cartella, file_privati)
+from .test_sharepoint import (DA, ENTRAMBI, URL, VERSO, _avvisi, _carica, _client, _collegamento, _giro, _sp,  # noqa: F401
+                              _testo, _utente, azienda, cartella, file_privati)
 
 pytestmark = pytest.mark.django_db
 TUTTI = ("view_collegamentosharepoint", "add_collegamentosharepoint", "change_collegamentosharepoint",
@@ -197,3 +200,78 @@ def test_conflitto_senza_versioni_precedenti_tiene_adabox_in_una_copia(cartella,
     assert "Da guardare: 1 file" in esito
     assert FileProva.objects.filter(percorso="Adabox/Listino (copia di adabox).txt").exists() == su_sharepoint
     assert "0 file copiati da SharePoint" in _giro(c) and Documento.objects.filter(nome__contains="copia di").count() == 1
+
+
+# --- nomi già usati su SharePoint -------------------------------------------------------------------------------------
+
+def test_un_documento_nuovo_non_sostituisce_un_altro_file_con_lo_stesso_nome(cartella):  # noqa: F811
+    c = _collegamento(cartella, verso=VERSO)
+    prova.prepara(c)
+    prova.scrivi(c, "Adabox/Offerta.txt", b"di sharepoint")
+    doc = _carica(cartella, "Offerta.txt", b"di adabox")
+    esito = _giro(c)
+    assert "1 file copiati su SharePoint" in esito and "Da guardare: 1 file" in esito
+    assert _sp(c, "Adabox/Offerta.txt") == b"di sharepoint" and _sp(c, "Adabox/Offerta (2).txt") == b"di adabox"
+    assert _avvisi(c) == ["«Offerta.txt»: su SharePoint c'è già un altro file con questo nome, il documento è lì come "
+                          "«Offerta (2).txt»"]
+    assert FileSharePoint.objects.get(documento=doc).percorso == "Offerta (2).txt"
+    assert "0 file copiati" in _giro(c) and _avvisi(c) == []       # non riprova a rinominarlo
+    servizi.nuova_versione(doc, ContentFile(b"di adabox, v2", name="x.txt"))
+    assert "1 file copiati" in _giro(c) and _avvisi(c) == []       # il file allineato si aggiorna come prima
+    assert _sp(c, "Adabox/Offerta (2).txt") == b"di adabox, v2" and _sp(c, "Adabox/Offerta.txt") == b"di sharepoint"
+
+
+def test_una_rinomina_non_sostituisce_un_altro_file(cartella):  # noqa: F811
+    c = _collegamento(cartella, verso=VERSO)
+    a = _carica(cartella, "A.txt", b"a")
+    _carica(cartella, "B.txt", b"b")
+    assert "2 file copiati" in _giro(c)
+    Documento.objects.filter(pk=a.pk).update(nome="B.txt")
+    _giro(c)
+    assert _sp(c, "Adabox/B.txt") == b"b" and _sp(c, "Adabox/B (2).txt") == b"a"
+    assert not FileProva.objects.filter(percorso="Adabox/A.txt").exists()          # spostato, non duplicato
+    assert _avvisi(c) == ["«B.txt»: su SharePoint c'è già un altro file con questo nome, il documento è lì come «B (2).txt»"]
+    assert "0 file copiati" in _giro(c)
+
+
+def test_nemmeno_i_file_grandi_con_la_sessione(cartella, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(graph, "PICCOLO", 1000)
+    monkeypatch.setattr(graph, "PEZZO", 320)
+    c = _collegamento(cartella, verso=VERSO)
+    prova.prepara(c)
+    prova.scrivi(c, "Adabox/Grande.bin", b"altro")
+    contenuto = bytes(range(256)) * 10
+    doc = _carica(cartella, "Grande.bin", contenuto)
+    assert "1 file copiati" in _giro(c)
+    assert _sp(c, "Adabox/Grande.bin") == b"altro" and _sp(c, "Adabox/Grande (2).bin") == contenuto
+    servizi.nuova_versione(doc, ContentFile(contenuto[::-1], name="x.bin"))
+    assert "1 file copiati" in _giro(c)
+    assert _sp(c, "Adabox/Grande (2).bin") == contenuto[::-1] and _sp(c, "Adabox/Grande.bin") == b"altro"
+
+
+def test_graph_non_chiede_mai_di_sostituire():
+    chiamate = []
+
+    def gestore(r):
+        if r.url.host == "login.microsoftonline.com":
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 3600})
+        chiamate.append(r)
+        if r.method == "GET":
+            occupati = {"/v1.0/drives/d/items/p:/Offerta.pdf:": "altro", "/v1.0/drives/d/items/p:/Mio.pdf:": "mio"}
+            return httpx.Response(200, json={"id": occupati[r.url.path]}) if r.url.path in occupati else \
+                httpx.Response(404, json={"error": {"code": "itemNotFound", "message": "no"}})
+        if r.method == "PUT":                                           # nato un attimo prima
+            return httpx.Response(409, json={"error": {"code": "nameAlreadyExists", "message": "esiste"}})
+        return httpx.Response(200, json={"id": "mio", "name": json.loads(r.content)["name"]})
+
+    g = _client(gestore)
+    with pytest.raises(graph.NomeOccupato):
+        g.carica("d", "p", "Offerta.pdf", b"x")
+    assert [c.method for c in chiamate] == ["GET"]                      # nemmeno ci prova
+    with pytest.raises(graph.NomeOccupato):
+        g.carica("d", "p", "Nuovo.pdf", b"x")
+    assert chiamate[-1].method == "PUT" and chiamate[-1].url.params["@microsoft.graph.conflictBehavior"] == "fail"
+    with pytest.raises(graph.NomeOccupato):
+        g.sposta("d", "mio", "p", "Offerta.pdf")
+    assert g.sposta("d", "mio", "p", "Mio.pdf")["name"] == "Mio.pdf"   # il suo stesso nome
+    assert json.loads(chiamate[-1].content)["@microsoft.graph.conflictBehavior"] == "fail"

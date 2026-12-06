@@ -70,6 +70,9 @@ class FileSharePoint(AziendaMixin):
                                   verbose_name="documento")
     id_esterno = models.CharField("id su SharePoint", max_length=200)
     percorso = models.CharField("percorso su SharePoint", max_length=1000, help_text="dentro la cartella collegata")
+    # il percorso che il documento chiedeva quando adabox l'ha caricato, se su SharePoint ha preso un altro nome perché
+    # quello era già di un altro file (vuoto = uguale a `percorso`): così al giro dopo non si riprova a rinominarlo
+    percorso_adabox = models.CharField(max_length=1000, blank=True, editable=False)
     ctag = models.CharField("versione su SharePoint", max_length=300, blank=True)
     versione = models.PositiveIntegerField("versione in adabox", default=0)
     sincronizzato = models.DateTimeField("allineato il", auto_now=True)
@@ -85,6 +88,11 @@ class FileSharePoint(AziendaMixin):
 
     def __str__(self):
         return self.percorso
+
+    @property
+    def atteso(self):
+        """Il percorso su SharePoint che il documento aveva in adabox all'ultimo allineamento."""
+        return self.percorso_adabox or self.percorso
 
 
 class AvvisoSharePoint(models.Model):
