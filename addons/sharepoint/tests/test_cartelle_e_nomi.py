@@ -2,7 +2,11 @@
 
 - La «Cartella dei Documenti» di un collegamento si sceglie solo tra le cartelle che chi lo crea vede nei Documenti,
   con tutte le sottocartelle (pagina e Ada); un collegamento su una cartella che non vede tutta non lo modifica, non lo
-  sposta, non lo elimina e non ne preme i pulsanti."""
+  sposta, non lo elimina e non ne preme i pulsanti.
+- «File allineati» e il «Da guardare:» della scheda mostrano i nomi dei file solo delle cartelle che chi guarda vede;
+  l'«Ultimo esito» non ha nomi di file (lista, scheda, Ada)."""
+import importlib
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -10,10 +14,11 @@ from django.apps import apps
 from django.contrib.auth.models import Group, User
 from django.core.exceptions import PermissionDenied
 
-from documenti.models import Cartella
-from sharepoint.models import CollegamentoSharePoint, FileProva
+from documenti.models import Cartella, Documento
+from sharepoint import prova
+from sharepoint.models import CollegamentoSharePoint, FileProva, FileSharePoint
 
-from .test_sharepoint import DA, URL, VERSO, _collegamento, _utente, azienda, cartella, file_privati  # noqa: F401
+from .test_sharepoint import DA, URL, VERSO, _collegamento, _giro, _utente, azienda, cartella, file_privati  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 TUTTI = ("view_collegamentosharepoint", "add_collegamentosharepoint", "change_collegamentosharepoint",
@@ -101,3 +106,66 @@ def test_un_collegamento_su_una_cartella_che_non_vede_tutta_si_guarda_soltanto(c
     client.force_login(scena.lucia)
     assert client.get(f"{URL}{c.pk}/modifica/").status_code == 200
     assert client.post(f"{URL}{c.pk}/modifica/", dati).status_code == 302
+
+
+# --- che cosa si vede dei file ----------------------------------------------------------------------------------------
+
+def test_file_allineati_e_da_guardare_solo_delle_cartelle_che_si_vedono(client, scena):
+    c = _collegamento(scena.amministrazione)
+    prova.prepara(c)
+    prova.scrivi(c, "Adabox/Fattura 12.txt", b"fattura")
+    prova.scrivi(c, "Adabox/Buste paga/Rossi 2026-11.txt", b"busta")
+    prova.scrivi(c, "Adabox/Buste paga/Rossi.exe", b"MZ")          # non passa: da guardare, tra le buste paga
+    prova.scrivi(c, "Adabox/Bianchi.exe", b"MZ")                   # non passa: da guardare, dove la vede anche Mario
+    esito = _giro(c)
+    assert "3 file copiati da SharePoint" in esito and "Da guardare: 2 file" in esito
+    assert "Rossi" not in esito and "Bianchi" not in esito
+    assert Documento.objects.get(nome="Rossi 2026-11.txt").cartella == scena.buste
+    riga = FileSharePoint.objects.get(percorso="Buste paga/Rossi 2026-11.txt")
+
+    client.force_login(scena.mario)
+    lista = client.get("/sharepoint/file/").content.decode()
+    assert "Fattura 12.txt" in lista and "Rossi" not in lista
+    assert client.get(f"/sharepoint/file/{riga.pk}/").status_code == 404
+    assert "Rossi" not in client.get(URL).content.decode()
+    scheda = client.get(f"{URL}{c.pk}/").content.decode()
+    assert "Bianchi.exe" in scheda and "Rossi" not in scheda
+    assert "E altri 1 file in cartelle che non vedi nei Documenti" in scheda
+    assert "I file della SharePoint finta li vede solo chi vede" in scheda
+
+    client.force_login(scena.lucia)
+    assert "Rossi 2026-11.txt" in client.get("/sharepoint/file/").content.decode()
+    scheda = client.get(f"{URL}{c.pk}/").content.decode()
+    assert "Rossi.exe" in scheda and "Bianchi.exe" in scheda and "cartelle che non vedi" not in scheda
+
+
+@pytest.mark.skipif(not apps.is_installed("ai"), reason="serve l'Assistente AI")
+def test_ada_legge_i_file_e_gli_esiti_come_la_pagina(scena):
+    from ai import strumenti
+    from ai.strumenti import viste
+    c = _collegamento(scena.amministrazione)
+    prova.prepara(c)
+    prova.scrivi(c, "Adabox/Buste paga/Rossi 2026-11.txt", b"busta")
+    prova.scrivi(c, "Adabox/Buste paga/Rossi.exe", b"MZ")
+    _giro(c)
+    contesto = _contesto(scena.mario, scena.aperta.azienda)
+    trovati = viste.cerca_record(contesto, "sharepoint.file", campi=["percorso"])
+    assert {r["percorso"] for r in trovati["risultati"]} == {"Benvenuto.txt"}
+    riga = FileSharePoint.objects.get(percorso="Buste paga/Rossi 2026-11.txt")
+    with pytest.raises(strumenti.ErroreStrumento):
+        viste.leggi_record(contesto, "sharepoint.file", riga.pk)
+    letto = viste.leggi_record(contesto, "sharepoint.collegamenti", c.pk)
+    assert "Rossi" not in json.dumps(letto, default=str) and "Da guardare: 1 file" in letto["ultimo_esito"]
+    assert viste.cerca_record(contesto, "sharepoint.collegamenti", filtri={"ultimo_esito__icontains": "Rossi"})["totale"] == 0
+    tutti = viste.cerca_record(_contesto(scena.lucia, scena.aperta.azienda), "sharepoint.file", campi=["percorso"])
+    assert {r["percorso"] for r in tutti["risultati"]} == {"Benvenuto.txt", "Buste paga/Rossi 2026-11.txt"}
+
+
+def test_gli_esiti_gia_salvati_perdono_i_nomi(cartella):  # noqa: F811
+    migrazione = importlib.import_module("sharepoint.migrations.0002_avvisi_dell_ultimo_giro")
+    c = _collegamento(cartella)
+    CollegamentoSharePoint.objects.filter(pk=c.pk).update(
+        ultimo_esito="1 file copiati da SharePoint. Da guardare: «Personale/Rossi.pdf» supera 20 MB, il massimo dei Documenti.")
+    migrazione.esiti_senza_nomi(apps, None)
+    c.refresh_from_db()
+    assert c.ultimo_esito == "1 file copiati da SharePoint. Da guardare: i dettagli dopo il prossimo giro."

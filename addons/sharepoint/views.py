@@ -118,6 +118,10 @@ class FileSharePointView(ModelView):
     company_field = "azienda"
     ai_descrizione = "Quale documento dei Documenti corrisponde a quale file di SharePoint, e quando sono stati allineati."
 
+    def get_queryset(self, request):
+        """Solo i file delle cartelle che chi guarda vede nei Documenti: i nomi e i percorsi sono già un dato."""
+        return super().get_queryset(request).filter(documento__cartella_id__in=visibili.cartelle(request))
+
     def has_add_permission(self, request):
         return False
 

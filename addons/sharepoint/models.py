@@ -36,6 +36,7 @@ class CollegamentoSharePoint(AziendaMixin):
     cartella_id_esterna = models.CharField(max_length=200, blank=True, editable=False)
     in_corso_dal = models.DateTimeField(null=True, blank=True, editable=False)
     ultimo_giro = models.DateTimeField("ultimo giro", null=True, blank=True, editable=False)
+    # in breve, senza i nomi dei file: quelli stanno negli avvisi, che si mostrano a chi vede le loro cartelle
     ultimo_esito = models.CharField("ultimo esito", max_length=1000, blank=True, editable=False)
     in_errore = models.BooleanField("in errore", default=False, editable=False)
     creato = models.DateTimeField("creato il", auto_now_add=True)
@@ -84,6 +85,23 @@ class FileSharePoint(AziendaMixin):
 
     def __str__(self):
         return self.percorso
+
+
+class AvvisoSharePoint(models.Model):
+    """Una riga dell'ultimo giro da guardare su un file (non passato, conflitto, nome cambiato su SharePoint), con la
+    cartella dei Documenti del file: la scheda del collegamento la mostra solo a chi vede quella cartella. Non ha una
+    vista sua, così né le liste né Ada ne leggono o filtrano i nomi."""
+    collegamento = models.ForeignKey(CollegamentoSharePoint, on_delete=models.CASCADE, related_name="avvisi")
+    cartella = models.ForeignKey("documenti.Cartella", on_delete=models.CASCADE, related_name="+")
+    testo = models.CharField(max_length=500)
+
+    class Meta:
+        verbose_name = "avviso dell'ultimo giro"
+        verbose_name_plural = "avvisi dell'ultimo giro"
+        ordering = ["pk"]
+
+    def __str__(self):
+        return self.testo
 
 
 class FileProva(models.Model):
