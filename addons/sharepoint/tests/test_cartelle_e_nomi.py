@@ -1,10 +1,11 @@
-"""SharePoint con i permessi dei Documenti.
+"""SharePoint con i permessi dei Documenti e i conflitti senza versioni precedenti.
 
 - La «Cartella dei Documenti» di un collegamento si sceglie solo tra le cartelle che chi lo crea vede nei Documenti,
   con tutte le sottocartelle (pagina e Ada); un collegamento su una cartella che non vede tutta non lo modifica, non lo
   sposta, non lo elimina e non ne preme i pulsanti.
 - «File allineati» e il «Da guardare:» della scheda mostrano i nomi dei file solo delle cartelle che chi guarda vede;
-  l'«Ultimo esito» non ha nomi di file (lista, scheda, Ada)."""
+  l'«Ultimo esito» non ha nomi di file (lista, scheda, Ada).
+- Con «Versioni precedenti da tenere per ogni documento» a 0 un conflitto tiene il contenuto di adabox in una copia."""
 import importlib
 import json
 from types import SimpleNamespace
@@ -13,12 +14,16 @@ import pytest
 from django.apps import apps
 from django.contrib.auth.models import Group, User
 from django.core.exceptions import PermissionDenied
+from django.core.files.base import ContentFile
 
+from core import parametri
+from documenti import servizi
 from documenti.models import Cartella, Documento
 from sharepoint import prova
 from sharepoint.models import CollegamentoSharePoint, FileProva, FileSharePoint
 
-from .test_sharepoint import DA, URL, VERSO, _collegamento, _giro, _utente, azienda, cartella, file_privati  # noqa: F401
+from .test_sharepoint import (DA, ENTRAMBI, URL, VERSO, _avvisi, _collegamento, _giro, _testo, _utente,  # noqa: F401
+                              azienda, cartella, file_privati)
 
 pytestmark = pytest.mark.django_db
 TUTTI = ("view_collegamentosharepoint", "add_collegamentosharepoint", "change_collegamentosharepoint",
@@ -169,3 +174,26 @@ def test_gli_esiti_gia_salvati_perdono_i_nomi(cartella):  # noqa: F811
     migrazione.esiti_senza_nomi(apps, None)
     c.refresh_from_db()
     assert c.ultimo_esito == "1 file copiati da SharePoint. Da guardare: i dettagli dopo il prossimo giro."
+
+
+# --- conflitti senza versioni precedenti ------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("verso, su_sharepoint", [(ENTRAMBI, True), (DA, False)])
+def test_conflitto_senza_versioni_precedenti_tiene_adabox_in_una_copia(cartella, verso, su_sharepoint):  # noqa: F811
+    parametri.scrivi("documenti.versioni_max", 0, cartella.azienda)
+    c = _collegamento(cartella, verso=verso)
+    prova.prepara(c)
+    prova.scrivi(c, "Adabox/Listino.txt", b"di partenza")
+    _giro(c)
+    doc = Documento.objects.get(cartella=cartella, nome="Listino.txt")
+    servizi.nuova_versione(doc, ContentFile(b"modificato qui", name="x.txt"))
+    prova.scrivi(c, "Adabox/Listino.txt", b"modificato la")
+    esito = _giro(c)
+    assert _testo(doc) == b"modificato la"
+    copia = Documento.objects.get(cartella=cartella, nome="Listino (copia di adabox).txt")
+    assert _testo(copia) == b"modificato qui"                      # niente si perde
+    assert _avvisi(c) == ["«Listino.txt» cambiato da entrambe le parti: tenuto quello di SharePoint, quello di "
+                          "adabox è nel documento «Listino (copia di adabox).txt»"]
+    assert "Da guardare: 1 file" in esito
+    assert FileProva.objects.filter(percorso="Adabox/Listino (copia di adabox).txt").exists() == su_sharepoint
+    assert "0 file copiati da SharePoint" in _giro(c) and Documento.objects.filter(nome__contains="copia di").count() == 1

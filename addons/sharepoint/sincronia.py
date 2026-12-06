@@ -3,8 +3,8 @@
 
 Chi è cambiato si capisce da FileSharePoint: il cTag di SharePoint e la versione del documento all'ultimo
 allineamento. Se cambiano entrambi, vince SharePoint e il file di adabox resta tra le versioni precedenti del
-documento: non si perde nulla. Un file tolto da SharePoint finisce nel cestino dei Documenti; su SharePoint non si
-cancella mai nulla.
+documento, o in una copia accanto se l'azienda non tiene versioni: non si perde nulla. Un file tolto da SharePoint
+finisce nel cestino dei Documenti; su SharePoint non si cancella mai nulla.
 
 L'esito che si salva sul collegamento è in breve, senza nomi di file; ciò che c'è da guardare file per file va negli
 avvisi (AvvisoSharePoint), con la cartella dei Documenti, e la scheda li mostra solo a chi vede quella cartella."""
@@ -12,6 +12,7 @@ import datetime
 import logging
 
 from django.core.files.base import ContentFile
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -27,6 +28,16 @@ MAX_FILE_PER_GIRO = 200                 # copie per verso in un giro; il resto a
 BLOCCO_SCADE = datetime.timedelta(minutes=30)
 PROFONDITA = 20
 MAX_AVVISI = 100                        # avvisi tenuti per giro (l'esito li conta tutti)
+MAX_NOMI = 50                           # nomi provati per la copia di un documento
+
+
+def con_aggiunta(nome, aggiunta, massimo):
+    """«Offerta.pdf» → «Offerta (aggiunta).pdf», entro `massimo` caratteri (si accorcia il nome, non l'estensione)."""
+    radice, punto, estensione = nome.rpartition(".")
+    if not radice or len(estensione) > 10:
+        radice, punto, estensione = nome, "", ""
+    coda = f" ({aggiunta}){punto}{estensione}"
+    return radice[:max(1, massimo - len(coda))] + coda
 
 
 class DepositoCollegamento(graph.Deposito):
@@ -258,16 +269,43 @@ class Giro:
         if doc is None:
             doc = servizi.carica(self.cartella_per(percorso.rpartition("/")[0]), contenuto, None)
         else:
-            if self.c.scrive and doc.versione != legame.versione:
-                self.problema(f"«{percorso}» cambiato da entrambe le parti: tenuto quello di SharePoint, quello di "
-                              "adabox è tra le versioni precedenti", doc.cartella_id)
             contenuto.name = allegati.valida(contenuto, max_mb=quote.max_file_mb(doc.azienda))
             quote.controlla(doc.cartella, contenuto.size)
-            doc = servizi.nuova_versione(doc, contenuto, None)
+            cambiato_qui = doc.versione != legame.versione
+            with transaction.atomic():
+                # senza versioni precedenti il contenuto di adabox si perderebbe: resta in una copia accanto
+                copia = self._tieni_copia(doc) if cambiato_qui and not self._versioni() else None
+                doc = servizi.nuova_versione(doc, contenuto, None)
+            if copia is not None:
+                self.problema(f"«{percorso}» cambiato da entrambe le parti: tenuto quello di SharePoint, quello di "
+                              f"adabox è nel documento «{copia.nome}»", doc.cartella_id)
+            elif cambiato_qui and self.c.scrive:
+                self.problema(f"«{percorso}» cambiato da entrambe le parti: tenuto quello di SharePoint, quello di "
+                              "adabox è tra le versioni precedenti", doc.cartella_id)
         FileSharePoint.objects.filter(collegamento=self.c, documento=doc).exclude(id_esterno=item["id"]).delete()
         FileSharePoint.objects.update_or_create(collegamento=self.c, id_esterno=item["id"], defaults={
             "azienda": self.c.azienda, "documento": doc, "percorso": percorso, "ctag": item.get("cTag") or "", "versione": doc.versione})
         return True
+
+    def _versioni(self):
+        """Quante versioni precedenti tengono i Documenti dell'azienda (0 = nessuna)."""
+        try:
+            return int(quote.parametro("versioni_max", self.c.azienda, 10))
+        except (TypeError, ValueError):
+            return 10
+
+    def _tieni_copia(self, doc):
+        """Il contenuto attuale del documento in un documento nuovo della stessa cartella, «Nome (copia di adabox).pdf»,
+        con chi l'aveva caricato. Se non si può (quote, regole degli allegati) non arriva nemmeno SharePoint."""
+        with doc.file.open("rb") as f:
+            dati = f.read()
+        usati = set(Documento.objects.filter(cartella_id=doc.cartella_id, cestinato_il__isnull=True).values_list("nome", flat=True))
+        nome = next((n for n in (con_aggiunta(doc.nome, "copia di adabox" + (f" {i}" if i > 1 else ""), 200)
+                                 for i in range(1, MAX_NOMI + 1)) if n not in usati),
+                    con_aggiunta(doc.nome, f"copia di adabox {timezone.now():%Y-%m-%d %H.%M.%S}", 200))
+        copia = servizi.carica(doc.cartella, ContentFile(dati, name=nome), None)
+        Documento.objects.filter(pk=copia.pk).update(proprietario=doc.proprietario, caricato_da=doc.caricato_da)
+        return copia
 
     # --- da adabox a SharePoint ----------------------------------------------------------------------------------------
 
