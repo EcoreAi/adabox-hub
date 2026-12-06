@@ -23,9 +23,141 @@ commit; qui solo ciò che si vede o che chiede un intervento.
   - «Ripristina» resta solo nelle schede delle app, dove rimette i widget dell'app; nelle pagine libere, che non
     hanno una disposizione di partenza, non c'è più.
 
+- **Previsioni e Chiedi ad Ada: l'indirizzo del servizio solo al Global Admin, le regole di Magazzino nelle
+  previsioni, «Domande fatte» per azienda** — Previsioni 1.2.0 (migrazione `previsioni.0007`), Chiedi ad Ada 1.1.0
+  (migrazione `askada.0002`). `modulo aggiorna --tutti`, poi ricaricare gunicorn; niente `collectstatic`.
+  - **Previsioni**: l'indirizzo del servizio non è più in «Impostazioni» ma nella pagina «Servizio di previsione» (menu
+    con il proprio nome), che apre solo il Global Admin, accanto alla chiave: «Indirizzo del servizio». Quello salvato
+    passa lì da solo con la migrazione. Se c'è una chiave e l'indirizzo è http:// verso un server fuori dalla rete
+    interna, la pagina avvisa «La chiave viaggia in chiaro».
+  - **Previsioni**: le previsioni del magazzino seguono le regole sulle righe delle liste Magazzini, Movimenti e
+    Prodotti, come le Giacenze. Chi vede solo alcuni magazzini vede in «Articoli in esaurimento», nella scheda
+    «Magazzino», nella sezione «Previsioni» del prodotto e tramite Ada solo le righe di quei magazzini e i totali degli
+    articoli che si muovono soltanto lì. Una regola messa sulla lista «Articoli in esaurimento» continua a valere in
+    più.
+  - **Chiedi ad Ada**: «Domande fatte» mostra, e Ada legge, solo le domande dell'azienda in cui si lavora. Quelle di
+    prima prendono l'azienda in cui Ada aveva risposto (o l'unica azienda, se ce n'è una sola); le altre le vede solo
+    il Global Admin.
+  - **Chiedi ad Ada**: la finestra dice in fondo che la domanda resta salvata e che chi è responsabile la può leggere.
+    Dalle pagine che rendono riservata la chat restano solo la pagina (senza la parte dopo «?») e la data: al posto
+    del testo c'è «Domanda da un'app riservata». La chat dell'utente resta com'è.
+
+- **Rivendita: i consumi AI di un mese chiuso non cambiano più, e ciò che i clienti usano non si elimina** —
+  Rivendita 1.7.0, migrazione `rivendita.0008`. `modulo aggiorna --tutti`, poi ricaricare gunicorn. La migrazione
+  fissa le righe dei mesi già chiusi con i valori che hanno; le istanze dei clienti non cambiano.
+  - In «Consumi AI» la riga del mese in corso segue ancora le condizioni di oggi. Al primo invio dell'istanza dopo la
+    fine del mese la riga fissa formula, quote, ricarico e cambio dollaro → euro di quel momento: un cambio fatto
+    dopo non tocca più «Da fatturare (€)» né «Voce oltre la quota, da fatturare (€)» di quel mese. I numeri arrivati
+    in ritardo aggiornano i consumi, contati con le condizioni fissate. Nella scheda della riga, la sezione
+    «Condizioni» mostra «Ricarico (%)», «Cambio dollaro → euro» e «Condizioni fissate il».
+  - Un modulo in vendita che è in un piano, in una suite, nei «Moduli in più» di un'istanza o di cui ha bisogno un
+    altro modulo non si elimina, e nemmeno una suite comprata da un'istanza: «Elimina», la API e Ada rispondono con
+    il motivo, che dice dove sono usati e suggerisce di spegnere «Visibile nel catalogo dei clienti».
+  - Un'istanza con consumi AI o richieste non si elimina: il motivo suggerisce di togliere la spunta ad «Attiva».
+    Senza consumi né richieste si elimina come prima.
+  - «Genera il token» chiede conferma in una finestra, che avvisa che il token di prima smette subito di funzionare
+    e che l'istanza del cliente va riconfigurata. Si può scrivere perché lo si genera: tra i messaggi della scheda
+    resta una nota con chi l'ha generato e il perché (mai il token).
+
+- **Discuss: «Sola lettura» legge e basta, modelli WhatsApp fermi dopo l'invio, pagina Canali solo per i canali** —
+  Discuss 1.15.0, migrazione `discuss.0017`. `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano viste e
+  template, niente `collectstatic`).
+  - **Chi ha il livello «Sola lettura»** in Discuss legge e basta: non entra più nei canali, non aggiunge persone, non
+    apre messaggi diretti o gruppi nuovi, non reagisce, non fissa messaggi, non avvia chiamate, non modifica i suoi
+    messaggi, non crea attività o record dai messaggi e non prende in carico né chiude le chat dei clienti. Anche se
+    in un canale è amministratore o moderatore, non lo gestisce più. I pulsanti di queste azioni non gli compaiono;
+    entra ancora nelle chiamate avviate da altri. Chi deve fare queste cose ha bisogno del livello «Lavoro».
+  - **«Crea attività o record…»** da un messaggio crea un'attività solo sui record che si possono modificare, come
+    «Pianifica un'attività» nella pagina del record. Prima bastava poterli vedere.
+  - **Modelli WhatsApp**: un modello nuovo è «Da inviare a Meta»; inviato (in attesa o approvato) non si cambiano più
+    «Connessione», «Nome», «Lingua» e «Testo», così il cliente riceve lo stesso testo che resta nella conversazione.
+    Per un testo diverso si crea un modello nuovo. I modelli già «In attesa di Meta» contano come inviati; la
+    «Categoria» si corregge sempre e un modello rifiutato si corregge e si manda di nuovo.
+  - **Pagina Canali**: «Nuovo» fa scegliere il «Tipo» solo tra «Pubblico» e «Privato» e mette chi crea il canale tra
+    i membri, come amministratore; dopo la creazione il tipo si cambia da «Impostazioni del canale» nella
+    conversazione. Le chat con i clienti (sito, WhatsApp, Telegram) non sono più nell'elenco e restano private: nelle
+    loro impostazioni il tipo non c'è, e si chiudono con «Chiudi la chat».
+
+- **Documenti e Wiki: link, cartelle, richieste e pagine solo a chi li può vedere o cambiare** — Documenti 1.3.2,
+  Wiki 1.1.2 (nessuna migrazione). `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano viste e template).
+  - **Condivisioni**: nell'elenco, nella scheda e per Ada ognuno trova i link che ha creato e quelli che mostrano
+    solo cartelle e documenti che vede; i responsabili dei Documenti li vedono tutti, come prima. L'indirizzo nella
+    sezione «Link pubblico» compare solo a chi vede la cartella e i documenti del link; agli altri la sezione dice
+    «L'indirizzo lo vede solo chi vede la cartella e i documenti condivisi.».
+  - **Chi crea un link lo revoca e lo proroga**, anche con il livello «Lavoro»: «Revoca il link» e «Modifica» sui
+    propri link; i responsabili su tutti. Prima serviva un responsabile.
+  - **«Cartella» nella scheda del documento** («Modifica», e Ada che usa lo stesso form): solo le cartelle in cui si
+    carica; spostando in un altro spazio valgono le quote, con «Spostamento non fatto: …» come per «Sposta».
+  - **Cartelle**: la pagina, e Ada, elencano solo le cartelle che la persona vede nell'archivio.
+  - **Richieste**: le vedono chi le ha fatte, chi le riceve, chi vede la cartella in cui vanno archiviate e i
+    responsabili; finché sono aperte le modificano solo chi le ha fatte e i responsabili. «Annulla la richiesta»
+    compare solo a chi la può annullare.
+  - **Wiki**: spostando una pagina in un altro spazio la seguono tutte le pagine sotto di lei. «Pagine qui sotto»
+    mostra solo pagine degli spazi che si leggono, e il percorso sopra il testo solo le madri dello stesso spazio:
+    le pagine rimaste divise da uno spostamento fatto prima restano dove sono. «Ripristina» una versione chiede il
+    permesso di modifica, come «Modifica»: con «Sola lettura» non compare più, nemmeno a chi è membro con «Legge e
+    scrive».
+
+- **Calendario: la prenotazione comanda il suo evento; To-Do: «Annulla» al posto di «Archivia»; Riepilogo: le voci
+  silenziate restano silenziate** — Calendario 1.2.3 (ora chiede il kernel 1.27), To-Do 1.3.6, Riepilogo giornaliero
+  1.1.2, nessuna migrazione. `modulo aggiorna --tutti`, poi ricaricare gunicorn.
+  - **Calendario**: l'evento di una prenotazione non si elimina più dal Calendario (pagina, API, Ada): «Elimina» dice
+    di annullare la prenotazione con «Annulla e avvisa il cliente». Nella sua «Modifica» «Inizio», «Fine» e «Tutto il
+    giorno» sono bloccati, con un testo che rimanda alla prenotazione.
+  - **Calendario**: cambiando «Operatore» in una prenotazione, l'evento passa al nuovo operatore (organizzatore e
+    partecipante al posto del vecchio): il suo calendario risulta occupato in quell'orario e quello del vecchio torna
+    libero. «Operatore» non si lascia più vuoto.
+  - **Calendario**: in «Prenotazioni» non c'è più «Nuovo» (il salvataggio finiva in errore), nemmeno dalla API e da
+    Ada: le prenotazioni nascono solo dalla pagina pubblica.
+  - **Calendario**: un evento «Tutto il giorno» toglie dagli orari prenotabili le giornate intere, da quella di
+    «Inizio» a quella di «Fine» compresa, anche se salvato con le sole date: le ferie di un operatore segnate così ora
+    fermano le prenotazioni online.
+  - **To-Do**: sulle righe selezionate «Archivia» diventa **«Annulla»** e cambia solo le attività «Aperta» o «In
+    corso»; quelle «Fatta» restano fatte. Il messaggio dice quante ne ha annullate («Attività annullate: …»).
+  - **Riepilogo giornaliero**: in «Cosa mostrare» le voci silenziate sono senza spunta e «Salva» non le riattiva più;
+    restano silenziate anche le voci delle app che in quel momento non compaiono nella pagina.
+
+- **Automazioni: «Lavoro» legge, «Responsabile» scrive; le regole agiscono con i permessi di chi le ha salvate** —
+  Automazioni 1.2.0, migrazione `automazioni.0002` (chi ha salvato la regola per ultimo, che per le regole esistenti
+  parte da chi le ha create) e un gruppo nuovo, «Automazioni / Utente». `modulo aggiorna --tutti` crea il gruppo e
+  riallinea chi ha un ruolo; poi ricaricare gunicorn.
+  - **Dopo l'aggiornamento chi aveva il livello «Lavoro» non scrive più regole.** Con «Lavoro» (il livello di partenza
+    dei ruoli) e con «Sola lettura» si vedono «Regole», «Storico» e «Modelli email» e si usa «Prova», ma non si
+    creano, cambiano, accendono, spengono o eliminano le regole, non si usa «Riprova» e non si scrivono i modelli
+    email. Prima «Lavoro» faceva tutto, come «Responsabile». Chi deve scrivere regole va portato a «Responsabile»
+    nelle Automazioni, da «Utenti e ruoli»; chi non ha un ruolo tiene i gruppi che aveva.
+  - **Le regole esistenti agiscono con i permessi di chi le ha create, finché qualcuno non le salva di nuovo**: da ora
+    «Manda un'email», «Crea un'attività», «Scrivi una nota», «Assegna», «Cambia un campo», «Premi un bottone» e «Chiama
+    un webhook» agiscono come se le facesse dalla scheda chi ha salvato la regola per ultimo. Se non può vedere il
+    record (o modificarlo, per «Assegna» e «Cambia un campo»), non lavora più nell'azienda o non è più attivo, l'azione
+    salta e lo Storico dice perché. Le regole di una persona non più attiva saltano finché qualcuno non le salva di
+    nuovo: conviene aprire le regole accese, la pagina dice «Le azioni sui record usano i permessi di …».
+  - Nel costruttore ci sono solo i tipi di record che chi scrive vede, e «Assegna», «Cambia un campo» e «Premi un
+    bottone» solo dove li potrebbe usare lui dalla scheda; le «Regole pronte» sono solo quelle sui record che vede.
+    Una regola su record che non vede la apre e la spegne, ma non la cambia, non la accende, non la prova e non la
+    riprova.
+  - «Premi un bottone» usa i permessi di chi ha salvato la regola per ultimo, non più di chi l'ha creata, e preme
+    solo i pulsanti che la scheda offre in quel momento: «Emetti» su una fattura già emessa salta.
+  - «Cambia un campo» non offre più lo stato (si cambia con i pulsanti, come «Emetti») né i campi che il form della
+    scheda non lascia modificare, e non scrive su un record che dalla scheda non si modifica più, come una fattura
+    emessa. Le regole già salvate con questi campi saltano con «Il campo non si può più cambiare».
+  - Nei motivi di «Saltata» il resto della frase tiene le maiuscole, per esempio nei nomi delle persone.
+
 - **Le guide di Analisi, Previsioni, Chiedi ad Ada e Rivendita** — Analisi 1.16.3, Previsioni 1.1.2, Chiedi ad Ada
   1.0.5, Rivendita 1.6.2 (nessuna migrazione). Nella pagina «Guida» e per Ada, a chi vede le app; `modulo aggiorna
   --tutti` aggiorna le versioni, poi ricaricare gunicorn perché le guide nuove compaiano.
+
+- **Automazioni: il webhook non chiama più la rete interna** — Automazioni 1.1.3, nessuna migrazione. «Chiama un
+  webhook» accetta solo indirizzi https raggiungibili da internet, come i webhook dei Connettori: niente http,
+  indirizzi della rete interna o dei metadati del cloud, porte non standard, nome utente e password nell'indirizzo;
+  nessun reindirizzamento seguito. Prima chiamava qualsiasi indirizzo e lo Storico diceva che cosa rispondeva. Le
+  regole già salvate con un indirizzo così non partono più: lo Storico dice «non ammesso» e il perché, senza aver
+  fatto la chiamata. `modulo aggiorna --tutti` (riparte anche il worker), poi ricaricare gunicorn.
+
+- **Le guide di To-Do, Calendario, Discuss, Documenti, Wiki, Riepilogo giornaliero e Automazioni** — To-Do 1.3.5,
+  Calendario 1.2.2, Discuss 1.14.3, Documenti 1.3.1, Wiki 1.1.1, Riepilogo giornaliero 1.1.1, Automazioni 1.1.2
+  (nessuna migrazione). Nella pagina «Guida» e per Ada, a chi vede le app; `modulo aggiorna --tutti` aggiorna le
+  versioni, poi ricaricare gunicorn perché le guide nuove compaiano.
 
 - **Suggerimenti della chat: «Ripristina i predefiniti» e cinque ritocchi** — Assistente AI 1.77.0, nessuna
   migrazione. `modulo aggiorna --tutti`; cambiano solo viste e template, niente `collectstatic`.

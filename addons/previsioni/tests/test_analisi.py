@@ -8,7 +8,6 @@ from django.contrib.auth.models import User
 from django.urls import reverse
 from django.utils import timezone
 
-from core import parametri
 from core.models import Azienda, Lavoro
 from core.viste import interroga
 from core.viste.interroga import richiesta_di
@@ -31,7 +30,7 @@ def capo(client):
 
 @pytest.fixture
 def servizi(monkeypatch):
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
 
     def chiama(percorso, dati):
         return {"model": "finto-timestral", "forecasts": [{"id": s["id"], "quantiles": {

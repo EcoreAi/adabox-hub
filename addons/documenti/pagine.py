@@ -267,12 +267,8 @@ def azione(request):
         cartella = Cartella.objects.filter(pk=request.POST.get("cartella") or 0, azienda=request.azienda).first()
         if cartella is None or not accesso.puo_scrivere(request.user, cartella):
             raise PermissionDenied
-        entranti = [d for d in modificabili if d.cartella.spazio_id != cartella.spazio_id]
-        aggiunta = sum(d.dimensione + sum(v.dimensione for v in d.versioni.all()) for d in entranti
-                       if not d.allegato_id)
         try:
-            if aggiunta:
-                quote.controlla(cartella, aggiunta)
+            quote.controlla_spostamento(modificabili, cartella)
         except quote.QuotaSuperata as e:
             messages.error(request, f"Spostamento non fatto: {e}.")
             return redirect(ritorno)

@@ -8,7 +8,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
-from core import licenza, parametri
+from core import licenza
 from core.models import Azienda, Modulo
 from core.viste.interroga import richiesta_di
 from previsioni import pronte, servizio
@@ -37,7 +37,7 @@ def capo(client):
 
 @pytest.fixture
 def con_url():
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
 
 
 def _contesto(capo):

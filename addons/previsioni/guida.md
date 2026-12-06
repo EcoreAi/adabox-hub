@@ -134,7 +134,8 @@ previsto dei 3 mesi dopo il riordino.
 «Esaurimento» è il giorno in cui, con il consumo più probabile, la giacenza arriva a zero. Tra parentesi c'è la fascia:
 dal giorno in cui finirebbe con un consumo alto a quello in cui finirebbe con un consumo basso («oltre …» se va oltre
 la fine della previsione). Un articolo con le scorte per magazzino ha una riga per ciascuno di quei magazzini; gli
-altri hanno una riga sola, «Tutti i magazzini», sul totale.
+altri hanno una riga sola, «Tutti i magazzini», sul totale. Se in Magazzino vedi solo alcuni magazzini, vedi solo le
+righe di quei magazzini e i totali degli articoli che si muovono soltanto lì.
 
 ### Creare una previsione su misura {app: grafici} {permesso: grafici.add_grafico}
 
@@ -200,20 +201,23 @@ Vendite invece non le legge: se le chiedi, ne calcola una nuova con i dati di ad
 
 ## Per chi amministra {permesso: core.change_parametro}
 
-Dal menu con il tuo nome, «Impostazioni», scheda «Previsioni»:
+Previsioni non ha voci in «Impostazioni»: i periodi delle previsioni salvate sono fissi (3 mesi per le Vendite, 12 mesi
+o 52 settimane per il magazzino); con Ada e in Analisi li sceglie chi crea la previsione, fino a 24. L'indirizzo del
+servizio di previsione e la sua chiave valgono per tutta l'installazione, cioè per tutte le aziende: li cambia solo chi
+ha l'accesso tecnico completo (Global Admin).
 
-- **URL del servizio di previsione**: l'indirizzo del servizio che calcola le previsioni, sui server dell'azienda o
-  altrove. Vuoto vuol dire previsioni spente. Vale per tutta l'installazione, cioè per tutte le aziende. A questo
-  indirizzo vanno le serie di numeri e, se c'è, la chiave del servizio: scrivi solo l'indirizzo del vostro servizio.
+### Il servizio di previsione {permesso: previsioni.change_servizioprevisioni}
 
-Non ci sono altre impostazioni: i periodi delle previsioni salvate sono fissi (3 mesi per le Vendite, 12 mesi o 52
-settimane per il magazzino); con Ada e in Analisi li sceglie chi crea la previsione, fino a 24.
+1. Dal menu con il tuo nome apri «Servizio di previsione»: la pagina mostra l'indirizzo e se la chiave è impostata.
+2. In «Indirizzo del servizio» scrivi dove si trova il servizio che calcola le previsioni: di solito è quello accanto
+   ad AdaBox, per esempio http://adabox-forecast-1:8080, oppure un servizio remoto, con https://. Vuoto vuol dire
+   previsioni spente.
+3. Se il servizio chiede una chiave d'accesso, scrivila in «Nuova chiave» (o spunta «Togli la chiave»), poi premi
+   «Salva».
 
-### La chiave del servizio {permesso: previsioni.change_servizioprevisioni}
-
-Se il servizio chiede una chiave d'accesso, dal menu con il tuo nome apri «Servizio di previsione»: la pagina mostra
-l'indirizzo e se la chiave è impostata. Scrivi la «Nuova chiave» (o spunta «Togli la chiave») e premi «Salva». La
-chiave si salva cifrata e non si rilegge più. La pagina è solo per chi ha l'accesso tecnico completo (Global Admin).
+A questo indirizzo vanno le serie di numeri di tutte le aziende e, se c'è, la chiave: scrivi solo l'indirizzo del
+vostro servizio. La chiave si salva cifrata e non si rilegge più. Se c'è una chiave e l'indirizzo comincia con http://
+verso un server fuori dalla rete interna, la pagina avvisa «La chiave viaggia in chiaro»: usa un indirizzo https://.
 
 ### Il calcolo di ogni notte {permesso: core.change_pianificazione}
 
@@ -235,7 +239,10 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Prevision
 
 Le previsioni seguono anche i permessi delle altre app. Quelle delle Vendite le vede solo chi vede i dati da cui
 vengono (le fatture per il fatturato, gli ordini di vendita per l'ordinato, i prodotti e i clienti), e ognuno le ha
-calcolate sui dati che vede. Quelle del magazzino le vede chi vede le [Giacenze](url:magazzino:giacenze), ma si
-calcolano su tutta l'azienda: chi vede le Giacenze vede gli articoli di tutti i magazzini, anche se in Magazzino una
-regola sulle righe gliene mostra solo alcuni. Per restringerle serve una regola, in «Regole sulle righe», sulla lista
-«Articoli in esaurimento» stessa.
+calcolate sui dati che vede. Quelle del magazzino le vede chi vede le [Giacenze](url:magazzino:giacenze), con le
+stesse regole sulle righe delle liste Magazzini, Movimenti e Prodotti: si calcolano su tutta l'azienda, ma chi in
+Magazzino vede solo alcuni magazzini vede solo le righe di quei magazzini e i totali degli articoli che si muovono
+soltanto lì. Il totale di un articolo che ha movimenti (o merce in arrivo o impegnata) anche in un magazzino che non
+vede non gli compare: per dargli la previsione di quell'articolo nel suo magazzino, mettine la scorta in
+[Scorte per magazzino](url:magazzino:scorte_lista), e dal calcolo dopo l'articolo ha una riga per ogni magazzino con
+la scorta.

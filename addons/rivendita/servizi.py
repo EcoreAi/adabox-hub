@@ -176,19 +176,31 @@ def quota_ai(istanza, termini):
     return termini["quota_utente"] * istanza.posti()
 
 
-def importo_ai(costo_fornito, termini):
+CONDIZIONI = ("formula", "quota", "quota_voce", "ricarico", "cambio")   # i campi di ConsumoAI con cui si conta il mese
+
+
+def condizioni_ai(istanza):
+    """Le condizioni con cui si conta il consumo di un mese, come sono adesso: formula, quota del mese e quota della voce
+    (in dollari), ricarico e cambio (arrotondato come lo tiene la riga, così rifare il conto dà lo stesso importo)."""
+    termini = istanza.termini_ai()
+    return {"formula": termini["formula"], "quota": quota_ai(istanza, termini), "quota_voce": istanza.quota_voce(),
+            "ricarico": termini["ricarico"], "cambio": Decimal(cambio()).quantize(Decimal("0.000001"))}
+
+
+def importo_ai(costo_fornito, condizioni):
     """Che cosa si fattura per l'assistente, in euro: solo con «a consumo», il costo sul piano più il ricarico."""
-    if termini["formula"] != AI_CONSUMO:
+    if condizioni["formula"] != AI_CONSUMO:
         return Decimal(0)
-    return (costo_fornito * cambio() * (1 + termini["ricarico"] / 100)).quantize(Decimal("0.01"))
+    return (costo_fornito * condizioni["cambio"] * (1 + condizioni["ricarico"] / 100)).quantize(Decimal("0.01"))
 
 
-def extra_voce(costo_voce, quota, termini):
+def extra_voce(costo_voce, condizioni):
     """Che cosa si fattura per la voce cloud, in euro: il costo oltre la quota del mese, con il ricarico dell'assistente.
     Senza quota non si fattura nulla (la voce non è tra le cose vendute a quell'istanza)."""
+    quota = condizioni["quota_voce"]
     if not quota or costo_voce <= quota:
         return Decimal(0)
-    return ((costo_voce - quota) * cambio() * (1 + termini["ricarico"] / 100)).quantize(Decimal("0.01"))
+    return ((costo_voce - quota) * condizioni["cambio"] * (1 + condizioni["ricarico"] / 100)).quantize(Decimal("0.01"))
 
 
 def _decimale(valore):
@@ -205,10 +217,13 @@ def _intero(valore):
 
 def ricevi_consumi_ai(istanza, voci, oggi=None):
     """I riepiloghi mensili mandati dall'istanza: una riga per mese, sostituita a ogni invio. Valgono solo il mese in
-    corso e quello precedente: i mesi chiusi non si riscrivono. Restituisce i mesi registrati (AAAA-MM)."""
+    corso e quello precedente: i mesi più vecchi non si riscrivono. Il mese in corso si conta con le condizioni di oggi.
+    Al primo invio dopo la sua fine la riga fissa quelle di quel momento: dopo, le quantità arrivate in ritardo
+    cambiano i numeri, ma con le condizioni fissate (un mese chiuso, magari già fatturato, non si riconta con un
+    ricarico, una quota o un cambio decisi dopo). Restituisce i mesi registrati (AAAA-MM)."""
     questo = (oggi or timezone.localdate()).replace(day=1)
     ammessi = {f"{m:%Y-%m}": m for m in (questo, (questo - datetime.timedelta(days=1)).replace(day=1))}
-    termini = istanza.termini_ai()
+    di_oggi = condizioni_ai(istanza)
     registrati = []
     for v in voci or []:
         mese = ammessi.get(v.get("mese")) if isinstance(v, dict) and isinstance(v.get("mese"), str) else None
@@ -216,12 +231,17 @@ def ricevi_consumi_ai(istanza, voci, oggi=None):
         turni, utenti = (_intero(v.get(c)) for c in ("turni", "utenti")) if mese else (None, None)
         if None in (mese, costo, fornito, turni, utenti) or fornito > costo:
             continue
-        voce = _decimale(v.get("costo_voce", 0)) or Decimal(0)      # le istanze di prima non lo mandano
-        voce, quota_voce = min(voce, costo), istanza.quota_voce()
+        voce = min(_decimale(v.get("costo_voce", 0)) or Decimal(0), costo)     # le istanze di prima non lo mandano
+        riga = ConsumoAI.objects.filter(istanza=istanza, mese=mese).first()
+        if mese == questo:
+            condizioni, fissate_il = di_oggi, None
+        elif riga is not None and riga.fissate_il is not None:
+            condizioni, fissate_il = {c: getattr(riga, c) for c in CONDIZIONI}, riga.fissate_il
+        else:                                          # il primo invio dopo la fine del mese
+            condizioni, fissate_il = di_oggi, timezone.now()
         ConsumoAI.objects.update_or_create(istanza=istanza, mese=mese, defaults={
-            "costo": costo, "costo_fornito": fornito, "turni": turni, "utenti": utenti, "formula": termini["formula"],
-            "quota": quota_ai(istanza, termini), "importo": importo_ai(fornito, termini),
-            "costo_voce": voce, "quota_voce": quota_voce, "extra_voce": extra_voce(voce, quota_voce, termini)})
+            "costo": costo, "costo_fornito": fornito, "turni": turni, "utenti": utenti, "costo_voce": voce, **condizioni,
+            "fissate_il": fissate_il, "importo": importo_ai(fornito, condizioni), "extra_voce": extra_voce(voce, condizioni)})
         registrati.append(v["mese"])
     return registrati
 

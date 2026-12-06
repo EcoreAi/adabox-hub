@@ -22,6 +22,8 @@ from . import clienti, assegnazioni, chiamate, eventi, ia, notifiche, presenza a
 from .models import Canale, ConversazioneEsterna, Iscrizione, Messaggio, Notifica, Presenza
 
 PERMESSO = "discuss.view_canale"
+# le azioni che cambiano qualcosa (entrare, invitare, reagire, fissare…) chiedono anche di poter scrivere messaggi
+PERMESSI_AZIONI = [PERMESSO, "discuss.add_messaggio"]
 EMOJI_MASSIMA = 16
 FILTRI_POSTA = {"menzioni": [Notifica.MENZIONE, Notifica.RISPOSTA], "diretti": [Notifica.DIRETTO, Notifica.CANALE],
                 "record": [Notifica.RECORD], "attivita": [Notifica.ATTIVITA]}
@@ -51,9 +53,10 @@ def _utenti_scelti(request, campo="utenti"):
 
 def _diritti(request, canale):
     """Ciò che i template dei messaggi devono sapere su questa persona in questo canale."""
+    puo_agire = servizi.puo_agire(request.user)
     return {"puo_moderare": servizi.puo_moderare(request.user, canale), "puo_fissare": servizi.puo_fissare(request.user, canale),
-            "puo_scrivere": servizi.puo_scrivere(request.user, canale),
-            "puo_reagire": servizi.iscrizione(request.user, canale) is not None and not canale.archiviato,
+            "puo_scrivere": servizi.puo_scrivere(request.user, canale), "puo_agire": puo_agire,
+            "puo_reagire": puo_agire and servizi.iscrizione(request.user, canale) is not None and not canale.archiviato,
             "puo_trascrivere": ia.trascrizione_attiva()}
 
 
@@ -289,7 +292,7 @@ def _mio_messaggio(request, pk):
 
 
 @login_required
-@permission_required(PERMESSO, raise_exception=True)
+@permission_required(PERMESSI_AZIONI, raise_exception=True)
 def modifica(request, pk):
     messaggio = _mio_messaggio(request, pk)
     if request.method == "POST":
@@ -315,7 +318,7 @@ def elimina(request, pk):
 
 
 @post_con_accesso
-@permission_required(PERMESSO, raise_exception=True)
+@permission_required(PERMESSI_AZIONI, raise_exception=True)
 def reazione(request, pk):
     messaggio = _messaggio_visibile(request, pk)
     emoji = request.POST.get("emoji", "").strip()
@@ -328,7 +331,7 @@ def reazione(request, pk):
 
 
 @post_con_accesso
-@permission_required(PERMESSO, raise_exception=True)
+@permission_required(PERMESSI_AZIONI, raise_exception=True)
 def fissa(request, pk):
     messaggio = _messaggio_visibile(request, pk)
     if messaggio.eliminato or not servizi.puo_fissare(request.user, messaggio.canale):
@@ -456,12 +459,17 @@ def _coda(valori):
 @login_required
 @permission_required(PERMESSO, raise_exception=True)
 def con(request, username):
-    """Clic su una @menzione o su una persona: apre il messaggio diretto."""
+    """Clic su una @menzione o su una persona: apre il messaggio diretto. Lo crea solo chi può scrivere messaggi."""
     altro = get_user_model().objects.filter(username__iexact=username, is_active=True).first()
     if altro is None:
         messages.error(request, f"Nessun collega si chiama «{username}».")
         return redirect("discuss:home")
-    return redirect("discuss:canale", pk=servizi.diretto([request.user, altro]).pk)
+    canale = servizi.diretto([request.user, altro], crea=servizi.puo_agire(request.user))
+    if canale is None:
+        messages.error(request, f"Non hai messaggi diretti con {servizi.nome_di(altro)}, e per cominciarne uno serve "
+                                "poter scrivere messaggi.")
+        return redirect("discuss:home")
+    return redirect("discuss:canale", pk=canale.pk)
 
 
 @login_required
@@ -516,7 +524,7 @@ def nuovo_canale(request):
 
 
 @post_con_accesso
-@permission_required(PERMESSO, raise_exception=True)
+@permission_required(PERMESSI_AZIONI, raise_exception=True)
 def diretto(request):
     altri = list(_utenti_scelti(request).exclude(pk=request.user.pk))
     if not altri:
@@ -526,7 +534,7 @@ def diretto(request):
 
 
 @post_con_accesso
-@permission_required(PERMESSO, raise_exception=True)
+@permission_required(PERMESSI_AZIONI, raise_exception=True)
 def gruppo(request, pk):
     """Dal messaggio diretto a un gruppo con altre persone."""
     canale = _canale(request, pk)
@@ -540,7 +548,7 @@ def gruppo(request, pk):
 
 
 @post_con_accesso
-@permission_required(PERMESSO, raise_exception=True)
+@permission_required(PERMESSI_AZIONI, raise_exception=True)
 def entra(request, pk):
     servizi.entra(_canale(request, pk), request.user)
     return redirect("discuss:canale", pk=pk)
@@ -558,7 +566,7 @@ def esci(request, pk):
 
 
 @post_con_accesso
-@permission_required(PERMESSO, raise_exception=True)
+@permission_required(PERMESSI_AZIONI, raise_exception=True)
 def invita(request, pk):
     canale = _canale(request, pk)
     if canale.diretto or servizi.iscrizione(request.user, canale) is None:
@@ -604,7 +612,8 @@ def impostazioni(request, pk):
     if nome:
         canale.nome = nome
     canale.descrizione = request.POST.get("descrizione", "").strip()[:250]
-    canale.tipo = Canale.PRIVATO if request.POST.get("tipo") == Canale.PRIVATO else Canale.PUBBLICO
+    if not canale.livechat:                           # una chat con un cliente resta privata: ha i suoi dati
+        canale.tipo = Canale.PRIVATO if request.POST.get("tipo") == Canale.PRIVATO else Canale.PUBBLICO
     canale.gestito = bool(request.POST.get("gestito"))
     canale.archiviato = bool(request.POST.get("archiviato"))
     canale.lista_email = bool(request.POST.get("lista_email"))
@@ -766,25 +775,27 @@ def _messaggio_iscritto(request, pk):
 
 
 @login_required
-@permission_required(PERMESSO, raise_exception=True)
+@permission_required(PERMESSI_AZIONI, raise_exception=True)
 def da_messaggio(request, pk):
-    """Trasforma un messaggio in un'attività sul record collegato o in un record nuovo."""
+    """Trasforma un messaggio in un'attività sul record collegato o in un record nuovo. L'attività si crea solo sui
+    record che si possono modificare, come dal chatter del record."""
     messaggio = _messaggio_iscritto(request, pk)
+    citati = schede.record_di(request, messaggio)
     return render(request, "discuss/_da_messaggio.html", {
-        "m": messaggio, "record": schede.record_di(request, messaggio), "tipi": TipoAttivita.objects.all(),
+        "m": messaggio, "record": [s for s in citati if s["modificabile"]], "citati": citati, "tipi": TipoAttivita.objects.all(),
         "persone": get_user_model().objects.filter(is_active=True).order_by("first_name", "username"),
         "creabili": schede.creabili(request), "oggi": timezone.localdate(), "riepilogo": testo.piano(messaggio.corpo)[:200]})
 
 
 @post_con_accesso
-@permission_required(PERMESSO, raise_exception=True)
+@permission_required(PERMESSI_AZIONI, raise_exception=True)
 def attivita_da(request, pk):
     messaggio = _messaggio_iscritto(request, pk)
     voce = request.POST.get("record", "")
     ct, _, oggetto = voce.partition(":")
     if not (ct.isdigit() and oggetto.isdigit()):
         return HttpResponse("Scegli un record.", status=422)
-    vista, obj = vista_e_oggetto(request, int(ct), int(oggetto), "view")
+    vista, obj = vista_e_oggetto(request, int(ct), int(oggetto), "change")     # come «Pianifica» nel chatter del record
     assegnatario = get_object_or_404(get_user_model(), pk=request.POST.get("assegnatario", "0") if request.POST.get("assegnatario", "").isdigit() else 0, is_active=True)
     tipo = get_object_or_404(TipoAttivita, pk=request.POST.get("tipo", "0") if request.POST.get("tipo", "").isdigit() else 0)
     try:
@@ -798,7 +809,7 @@ def attivita_da(request, pk):
 
 
 @login_required
-@permission_required(PERMESSO, raise_exception=True)
+@permission_required(PERMESSI_AZIONI, raise_exception=True)
 def crea_da(request, pk):
     """Apre il modulo del record nuovo già compilato; quando è salvato si lega al messaggio (vedi schede.lega_creato)."""
     messaggio = _messaggio_iscritto(request, pk)

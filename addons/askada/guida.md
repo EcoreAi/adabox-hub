@@ -8,11 +8,12 @@ domanda su quello che stai guardando e Ada risponde partendo da ciò che la pagi
 
 ## Le pagine
 
-- [Domande fatte](url:askada:domande_lista): le domande fatte con «Chiedi ad Ada» da tutti, dalla più recente, con
-  «Fatta il», «Utente», «Titolo della pagina» e «Domanda»; nella scheda c'è anche l'indirizzo della pagina. Non si
-  cambiano: si leggono e si eliminano. Le risposte qui non ci sono, perché la chat resta di chi l'ha fatta. «Raggruppa
-  per» le divide per pagina, persona o mese: così vedi su quali pagine c'è più bisogno di spiegazioni. Ci sono le
-  domande di tutte le aziende, non solo di quella in cui lavori.
+- [Domande fatte](url:askada:domande_lista): le domande fatte con «Chiedi ad Ada» da tutti nell'azienda in cui lavori,
+  dalla più recente, con «Fatta il», «Utente», «Titolo della pagina» e «Domanda»; nella scheda c'è anche l'indirizzo
+  della pagina. Non si cambiano: si leggono e si eliminano. Le risposte qui non ci sono, perché la chat resta di chi
+  l'ha fatta. «Raggruppa per» le divide per pagina, persona o mese: così vedi su quali pagine c'è più bisogno di
+  spiegazioni. Le domande fatte da una pagina riservata hanno solo la pagina e la data: al posto del testo c'è
+  «Domanda da un'app riservata».
 
 Il pulsante non ha una pagina sua: compare su tutte le pagine tranne quelle della Chat, a chi può fare domande con
 Chiedi ad Ada e usare la Chat.
@@ -60,13 +61,15 @@ Se l'azienda ha delle app riservate nell'Assistente AI, la chat diventa riservat
 app o mostra dati di tutte le app (la Dashboard, Analisi, Il mio riepilogo e le altre pagine comuni): risponde solo un
 modello che gira nei server dell'azienda (vedi [In cima alla chat](guida:ai#in-cima-alla-chat)).
 
-Ogni domanda resta in «Domande fatte», con la pagina da cui l'hai fatta: chi è Responsabile di Chiedi ad Ada la può
-leggere. Non scrivere nelle domande quello che non vuoi far leggere ad altri.
+Ogni domanda resta in «Domande fatte» dell'azienda in cui lavori, con la pagina da cui l'hai fatta, e chi è
+Responsabile di Chiedi ad Ada la può leggere: la finestra lo ricorda in fondo, «La domanda resta salvata…». Non
+scrivere nelle domande quello che non vuoi far leggere ad altri. Da una pagina che rende riservata la chat restano solo
+la pagina e la data, e la finestra dice «Questa pagina è riservata…»: il testo della domanda resta solo nella tua chat.
 
 ## Chiedilo ad Ada {app: ai}
 
-Se vedi «Domande fatte», nella Chat Ada le legge anche lei: quando, chi, da quale pagina e che cosa ha chiesto. Non
-legge le risposte.
+Se vedi «Domande fatte», nella Chat Ada le legge anche lei, solo quelle dell'azienda in cui lavori: quando, chi, da
+quale pagina e che cosa ha chiesto. Non legge le risposte, né il testo delle domande fatte dalle pagine riservate.
 
 > **Esempio.** «Quali domande sono state fatte più spesso con Chiedi ad Ada questo mese?» · «Da quali pagine si
 > chiede di più?» · «Che cosa ha chiesto Marco questa settimana?»
@@ -92,5 +95,9 @@ nella Chat, cioè almeno il livello «Lavoro» nell'Assistente AI.
 
 - **Sola lettura**: in Chiedi ad Ada vale come «Nessun accesso»: niente pulsante e niente «Domande fatte».
 - **Lavoro**: fa domande con il pulsante, su tutte le pagine.
-- **Responsabile**: in più vede «Domande fatte», con le domande di tutti, e le elimina. Solo chi ha questo livello vede
-  l'app Chiedi ad Ada nel menu e questa guida.
+- **Responsabile**: in più vede «Domande fatte», con le domande di tutti nell'azienda in cui lavora, e le elimina.
+  Solo chi ha questo livello vede l'app Chiedi ad Ada nel menu e questa guida.
+
+Le domande fatte prima che «Domande fatte» si dividesse per azienda hanno preso l'azienda in cui Ada aveva risposto
+(o l'unica azienda, se ce n'è una sola); quelle per cui non si è potuto capire le vede solo chi ha l'accesso tecnico
+completo (Global Admin).
