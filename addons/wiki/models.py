@@ -2,7 +2,7 @@
 markdown con le loro versioni."""
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 
 from core.mixins import AziendaMixin
 
@@ -54,6 +54,25 @@ class PaginaWiki(AziendaMixin):
     def __str__(self):
         return self.titolo
 
+    def save(self, *args, **kwargs):
+        """Una pagina che passa a un altro spazio porta con sé tutte le pagine che stanno sotto di lei."""
+        prima = PaginaWiki.objects.filter(pk=self.pk).values_list("spazio_id", flat=True).first() if self.pk else None
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if prima is not None and prima != self.spazio_id:
+                self._sposta_ramo()
+
+    def _sposta_ramo(self):
+        visti, livello = {self.pk}, [self.pk]
+        while livello:
+            figlie = list(PaginaWiki.objects.filter(padre_id__in=livello).exclude(pk__in=visti))
+            for p in figlie:
+                visti.add(p.pk)
+                if p.spazio_id != self.spazio_id:
+                    p.spazio_id = self.spazio_id
+                    super(PaginaWiki, p).save(update_fields=["spazio"])     # il ramo lo scorre già questo giro
+            livello = [p.pk for p in figlie]
+
     def clean(self):
         if self.padre_id:
             if self.padre.spazio_id != self.spazio_id:
@@ -66,8 +85,9 @@ class PaginaWiki(AziendaMixin):
                 nodo = nodo.padre
 
     def percorso(self):
+        """Le pagine madri, dalla più in alto; solo quelle dello stesso spazio."""
         nodi, nodo, visti = [], self.padre, set()
-        while nodo is not None and nodo.pk not in visti:
+        while nodo is not None and nodo.pk not in visti and nodo.spazio_id == self.spazio_id:
             visti.add(nodo.pk)
             nodi.append(nodo)
             nodo = nodo.padre

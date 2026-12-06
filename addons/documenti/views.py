@@ -25,6 +25,17 @@ class CartellaView(ModelView):
                    ("Allegati dei record", ["modello"])]
     company_field = "azienda"
 
+    def get_queryset(self, request):
+        """Chi apre le Cartelle (anche con Ada) vede le cartelle che vede nell'archivio, come nell'albero: non quelle
+        riservate ad altri gruppi né gli spazi di lavoro di cui non fa parte. Chi non le apre non ha questo elenco: per
+        lui restano tutte nelle scelte delle altre app, come il collegamento di SharePoint (che esclude da sé gli spazi
+        personali)."""
+        qs = super().get_queryset(request)
+        azienda = getattr(request, "azienda", None)
+        if azienda is None or not self.has_view_permission(request):
+            return qs
+        return qs.filter(pk__in=[c.pk for c in accesso.visibili(request.user, azienda)])
+
     def get_form_class(self, request=None):
         base = super().get_form_class(request)
         if request is None:
@@ -84,6 +95,32 @@ class DocumentoView(ModelView):
     def has_add_permission(self, request):
         return False                                  # si carica dall'archivio
 
+    def get_form_class(self, request=None):
+        """«Cartella» offre solo le cartelle in cui la persona carica; uno spostamento in un altro spazio passa dalle
+        quote, come «Sposta» nell'archivio (vale anche per Ada, che usa questo form)."""
+        base = super().get_form_class(request)
+        if request is None:
+            return base
+        scrivibili = [c.pk for c in accesso.scrivibili(request.user, request.azienda)]
+
+        class Form(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                if "cartella" in self.fields:
+                    ammesse = scrivibili + ([self.instance.cartella_id] if self.instance.cartella_id else [])
+                    self.fields["cartella"].queryset = self.fields["cartella"].queryset.filter(pk__in=ammesse)
+
+            def clean(self):
+                dati = super().clean()
+                cartella = dati.get("cartella")
+                if cartella is not None and self.instance.pk and cartella.pk != self.instance.cartella_id:
+                    try:
+                        quote.controlla_spostamento([self.instance], cartella)
+                    except quote.QuotaSuperata as e:
+                        self.add_error("cartella", f"Spostamento non fatto: {e}.")
+                return dati
+        return Form
+
     def has_change_permission(self, request, obj=None):
         return super().has_change_permission(request, obj) and (obj is None or accesso.puo_modificare(request.user, obj))
 
@@ -137,6 +174,15 @@ class CondivisioneView(ModelView):
         return "revocata" if obj.revocata else "attiva" if obj.attiva else "scaduta"
     col_stato.short_description = "Stato"
 
+    def get_queryset(self, request):
+        """I link su cartelle e documenti che la persona vede, più quelli che ha creato; i responsabili tutti."""
+        return accesso.condivisioni(request.user, getattr(request, "azienda", None), super().get_queryset(request))
+
+    def has_change_permission(self, request, obj=None):
+        """I responsabili modificano tutti i link; chi li crea, anche con il livello «Lavoro», i suoi."""
+        return super().has_change_permission(request, obj) or (
+            obj is not None and obj.creata_da_id == request.user.pk and self._perm(request, "add"))
+
     def get_form_class(self, request=None):
         base = super().get_form_class(request)
         if request is None:
@@ -169,7 +215,9 @@ class CondivisioneView(ModelView):
         super().save_model(request, obj, form, change)
 
     def get_buttons(self, request, obj):
-        return [] if obj.revocata else super().get_buttons(request, obj)
+        if obj.revocata or not self.has_change_permission(request, obj):
+            return []
+        return super().get_buttons(request, obj)
 
     def revoca(self, request, obj):
         obj.revocata = True
@@ -177,6 +225,7 @@ class CondivisioneView(ModelView):
         return f"Il link «{obj}» non funziona più."
     revoca.short_description = "Revoca il link"
     revoca.rischio = "irreversibile"
+    revoca.permission = "view"                         # chi può modificare il link (get_buttons), anche se l'ha solo creato
 
 
 @register
@@ -220,12 +269,23 @@ class RichiestaView(ModelView):
                     self.initial.setdefault("scadenza", timezone.localdate() + datetime.timedelta(days=7))
         return Form
 
+    def get_queryset(self, request):
+        """Chi l'ha fatta, chi la riceve, chi vede la cartella di arrivo; i responsabili tutte."""
+        qs = super().get_queryset(request)
+        azienda, utente = getattr(request, "azienda", None), request.user
+        if azienda is None or accesso.gestore(utente):
+            return qs
+        cartelle = [c.pk for c in accesso.visibili(utente, azienda)]
+        return qs.filter(Q(richiesta_da=utente) | Q(destinatario=utente) | Q(cartella__in=cartelle))
+
     def has_view_permission(self, request, obj=None):
         """Il destinatario vede la richiesta che gli è stata fatta anche senza i permessi sui documenti."""
         return super().has_view_permission(request, obj) or (obj is not None and obj.destinatario_id == request.user.pk)
 
     def has_change_permission(self, request, obj=None):
-        return super().has_change_permission(request, obj) and (obj is None or obj.stato == Richiesta.APERTA)
+        """Finché è aperta, la modificano chi l'ha fatta e i responsabili."""
+        return super().has_change_permission(request, obj) and (obj is None or (
+            obj.stato == Richiesta.APERTA and (obj.richiesta_da_id == request.user.pk or accesso.gestore(request.user))))
 
     def save_model(self, request, obj, form, change):
         nuova = not change
@@ -235,11 +295,16 @@ class RichiestaView(ModelView):
         if nuova:
             richieste.apri(obj, request.user)
 
+    def _puo_annullare(self, request, obj):
+        return request.user.pk in (obj.richiesta_da_id, obj.destinatario_id) or accesso.gestore(request.user)
+
     def get_buttons(self, request, obj):
-        return super().get_buttons(request, obj) if obj.stato == Richiesta.APERTA else []
+        if obj.stato != Richiesta.APERTA or not self._puo_annullare(request, obj):
+            return []
+        return super().get_buttons(request, obj)
 
     def annulla(self, request, obj):
-        if request.user.pk not in (obj.richiesta_da_id, obj.destinatario_id) and not accesso.gestore(request.user):
+        if not self._puo_annullare(request, obj):
             raise PermissionDenied
         richieste.annulla(obj, request.user)
         return f"Richiesta «{obj}» annullata."

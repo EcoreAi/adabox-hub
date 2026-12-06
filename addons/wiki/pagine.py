@@ -10,8 +10,9 @@ from core.decoratori import post_con_accesso
 
 @post_con_accesso
 def ripristina(request, pk, numero):
+    """Come «Modifica»: serve il permesso di cambiare le pagine e scrivere nello spazio («Legge e scrive»)."""
     pagina = get_object_or_404(PaginaWiki, pk=pk, azienda=request.azienda)
-    if not servizi.puo_scrivere(request.user, pagina.spazio):
+    if not request.user.has_perm("wiki.change_paginawiki") or not servizi.puo_scrivere(request.user, pagina.spazio):
         raise PermissionDenied
     versione = get_object_or_404(pagina.versioni, numero=numero)
     servizi.ripristina(pagina, versione, request.user)

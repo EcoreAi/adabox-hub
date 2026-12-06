@@ -1,15 +1,21 @@
 import datetime
+import re
+from pathlib import Path
 
 import pytest
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Group, User
 from django.core import mail
+from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 from django.utils import timezone
 
+import calendario
 from calendario import prenotazioni
 from calendario.models import Evento, OrarioAppuntamento, Prenotazione, TipoAppuntamento
 from contatti.models import Contatto
-from core.models import Azienda
+from core.models import Azienda, TokenApi
+from core.registry import manifest
+from core.registry.groups import crea_gruppi
 
 
 def _lunedi_prossimo():
@@ -126,3 +132,156 @@ def test_annullata_da_noi_avvisa_il_cliente(tipo):
     assert "ivo@example.com" in destinatari
     cliente = next(m for m in mail.outbox if m.to == ["ivo@example.com"])
     assert "operatore malato" in cliente.body and cliente.attachments[0][0] == "annullato.ics"
+
+
+# ---------- l'evento di una prenotazione segue la prenotazione ----------
+
+@pytest.fixture
+def gruppi(db):
+    crea_gruppi(manifest.leggi(Path(calendario.__file__).parent))
+
+
+def _con_gruppo(nome, gruppo):
+    u = User.objects.create_user(nome, f"{nome}@example.com", "x")
+    u.groups.add(Group.objects.get(name=gruppo))
+    return User.objects.get(pk=u.pk)
+
+
+def _ada(utente, azienda):
+    from ai import strumenti
+    return strumenti.Contesto(utente=utente, azienda=azienda)
+
+
+def _api(utente):
+    _, token = TokenApi.genera(utente, "t")
+    return {"HTTP_AUTHORIZATION": f"Bearer {token}"}
+
+
+def _liberi(tipo, quando):
+    return dict(prenotazioni.fasce(tipo, dal=timezone.localdate(quando), giorni=0)).get(quando, [])
+
+
+def test_l_evento_di_una_prenotazione_non_si_elimina_dal_calendario(client, tipo, gruppi):
+    """Eliminato dal Calendario, l'evento lasciava la prenotazione «Confermata» e l'orario di nuovo prenotabile: ora
+    non si elimina, dalla pagina, dalla API e da Ada, e il motivo dice di annullare la prenotazione."""
+    from ai.strumenti import ErroreStrumento, scritture
+    lun = _lunedi_prossimo()
+    p = prenotazioni.prenota(tipo, _alle(lun, 9), "Mario Rossi", "mario@example.com")
+    lavoro = _con_gruppo("carla", "Calendario / Utente")
+    client.force_login(lavoro)
+    url = f"/calendario/eventi/{p.evento_id}/elimina/"
+    finestra = client.get(url, HTTP_HX_REQUEST="true").content.decode()
+    assert "«Annulla e avvisa il cliente»" in finestra and "Mario Rossi" in finestra and "hx-post" not in finestra
+    risposta = client.post(url, follow=True)
+    assert [m.level_tag for m in risposta.context["messages"]] == ["error"]
+    root = User.objects.create_superuser("root", "r@x.it", "x")
+    risposta = client.delete(f"/api/v1/calendario/eventi/{p.evento_id}/", **_api(root))
+    assert risposta.status_code == 409 and "«Annulla e avvisa il cliente»" in risposta.json()["detail"]
+    with pytest.raises(ErroreStrumento, match="Annulla e avvisa il cliente"):
+        scritture.anteprima_elimina(_ada(lavoro, tipo.azienda), "calendario.eventi", p.evento_id)
+    p.refresh_from_db()
+    assert p.evento is not None and p.stato == Prenotazione.CONFERMATA
+    assert p.operatore not in _liberi(tipo, _alle(lun, 9))                 # l'orario resta suo
+    altro = Evento.objects.create(azienda=tipo.azienda, titolo="Riunione", inizio=_alle(lun, 14), fine=_alle(lun, 15),
+                                  organizzatore=lavoro)
+    client.post(f"/calendario/eventi/{altro.pk}/elimina/")                  # gli altri eventi si eliminano
+    assert not Evento.objects.filter(pk=altro.pk).exists()
+    prenotazioni.annulla(p, da_cliente=False)                               # annullando, l'evento sparisce
+    assert not Evento.objects.filter(titolo="Consulenza: Mario Rossi").exists()
+
+
+def test_l_orario_dell_evento_di_una_prenotazione_non_si_cambia_dal_calendario(client, tipo, gruppi):
+    """Spostato dal Calendario, l'evento lasciava la prenotazione all'orario di prima (promemoria al cliente compreso):
+    ora inizio, fine e «Tutto il giorno» non si cambiano, dal form, dalla API e da Ada; il resto sì."""
+    from ai.strumenti import ErroreStrumento, scritture
+    lun = _lunedi_prossimo()
+    p = prenotazioni.prenota(tipo, _alle(lun, 9), "Mario Rossi", "mario@example.com")
+    lavoro = _con_gruppo("carla", "Calendario / Utente")
+    client.force_login(lavoro)
+    url = f"/calendario/eventi/{p.evento_id}/modifica/"
+    pagina = client.get(url).content.decode()
+    assert "si gestisce dalla prenotazione" in pagina
+    for nome in ("inizio", "fine", "tutto_il_giorno"):
+        campo = re.search(rf'<input[^>]*name="{nome}"[^>]*>', pagina).group(0)
+        assert "disabled" in campo, nome
+    dati = {"titolo": "Consulenza: Mario Rossi", "luogo": "Sala 2", "promemoria": "15", "partecipanti": [p.operatore_id]}
+    altra_ora = {"inizio": _alle(lun, 10).strftime("%Y-%m-%d %H:%M"), "fine": _alle(lun, 10, 30).strftime("%Y-%m-%d %H:%M")}
+    risposta = client.post(url, {**dati, **altra_ora})                      # anche se qualcuno manda l'orario
+    assert risposta.status_code == 200 and "si gestisce dalla prenotazione" in risposta.content.decode()
+    assert client.post(url, dati).status_code == 302                        # il browser non manda i campi bloccati
+    risposta = client.patch(f"/api/v1/calendario/eventi/{p.evento_id}/", {"inizio": _alle(lun, 10).isoformat()},
+                            content_type="application/json", **_api(User.objects.create_superuser("root", "r@x.it", "x")))
+    assert risposta.status_code == 422 and "si gestisce dalla prenotazione" in str(risposta.json())
+    with pytest.raises(ErroreStrumento, match="si gestisce dalla prenotazione"):
+        scritture.modifica_record(_ada(lavoro, tipo.azienda), "calendario.eventi", p.evento_id,
+                                  {"tutto_il_giorno": True})
+    evento = Evento.objects.get(pk=p.evento_id)
+    assert (evento.inizio, evento.fine, evento.tutto_il_giorno, evento.luogo) == (_alle(lun, 9), _alle(lun, 9, 30), False, "Sala 2")
+    assert p.operatore not in _liberi(tipo, _alle(lun, 9))
+    libero = Evento.objects.create(azienda=tipo.azienda, titolo="Riunione", inizio=_alle(lun, 14), fine=_alle(lun, 15),
+                                   organizzatore=lavoro)
+    assert "si gestisce dalla prenotazione" not in client.get(f"/calendario/eventi/{libero.pk}/modifica/").content.decode()
+
+
+def test_cambiare_operatore_alla_prenotazione_cambia_l_evento(client, tipo, gruppi):
+    """Il nuovo operatore diventa organizzatore e partecipante dell'evento al posto del vecchio: il suo calendario
+    risulta occupato, quello del vecchio libero. «Operatore» non si lascia vuoto."""
+    lun = _lunedi_prossimo()
+    p = prenotazioni.prenota(tipo, _alle(lun, 9), "Mario Rossi", "mario@example.com")
+    vecchio = p.operatore
+    nuovo = tipo.operatori.exclude(pk=vecchio.pk).get()
+    collega = User.objects.create_user("dario", "dario@example.com", "x")
+    p.evento.partecipanti.add(collega)                                      # un collega aggiunto all'evento resta
+    assert _liberi(tipo, _alle(lun, 9)) == [nuovo]
+    client.force_login(_con_gruppo("carla", "Calendario / Utente"))
+    url = f"/calendario/prenotazioni/{p.pk}/modifica/"
+    assert client.post(url, {"operatore": "", "telefono": "333"}).status_code == 200
+    risposta = client.post(url, {"operatore": nuovo.pk, "telefono": "333"})
+    assert risposta.status_code == 302
+    p.refresh_from_db()
+    evento = Evento.objects.get(pk=p.evento_id)
+    assert p.operatore == nuovo and p.telefono == "333"
+    assert evento.organizzatore == nuovo and set(evento.partecipanti.all()) == {nuovo, collega}
+    assert (evento.inizio, evento.fine) == (p.inizio, p.fine)
+    assert _liberi(tipo, _alle(lun, 9)) == [vecchio]
+
+
+def test_le_prenotazioni_nascono_solo_dalla_pagina_pubblica(client, tipo, gruppi):
+    """In Prenotazioni non c'è «Nuovo», nemmeno per il Responsabile (il form senza orario finiva in errore 500), né
+    dalla API né da Ada."""
+    from ai.strumenti import scritture
+    responsabile = _con_gruppo("rita", "Calendario / Responsabile")
+    client.force_login(responsabile)
+    assert client.get("/calendario/prenotazioni/").context["puo_aggiungere"] is False
+    assert client.get("/calendario/prenotazioni/nuovo/").status_code == 403
+    dati = {"operatore": responsabile.pk, "telefono": "333", "societa": "", "note": ""}
+    assert client.post("/calendario/prenotazioni/nuovo/", dati).status_code == 403
+    root = User.objects.create_superuser("root", "r@x.it", "x")
+    risposta = client.post("/api/v1/calendario/prenotazioni/", dati, content_type="application/json", **_api(root))
+    assert risposta.status_code == 403
+    with pytest.raises(PermissionDenied):
+        scritture.crea_record(_ada(responsabile, tipo.azienda), "calendario.prenotazioni", dati)
+    assert not Prenotazione.objects.exists()
+
+
+def test_un_evento_tutto_il_giorno_occupa_le_giornate_intere(tipo):
+    """Salvato con le sole date (inizio = fine = 00:00) l'evento «Tutto il giorno» non toglieva nessun orario, e uno
+    di più giorni lasciava libero l'ultimo: ora occupa le giornate da quella di «Inizio» a quella di «Fine» compresa."""
+    lun = _lunedi_prossimo()
+    OrarioAppuntamento.objects.create(tipo=tipo, giorno=1, dalle=datetime.time(9), alle=datetime.time(10))
+    anna, bruno = tipo.operatori.order_by("username")
+
+    def liberi(giorno):
+        return {timezone.localtime(i).strftime("%H:%M"): sorted(o.username for o in chi)
+                for i, chi in prenotazioni.fasce(tipo) if timezone.localdate(i) == giorno}
+    Evento.objects.create(azienda=tipo.azienda, titolo="Ferie", inizio=_alle(lun, 0), fine=_alle(lun, 0),
+                          tutto_il_giorno=True, organizzatore=anna)
+    assert liberi(lun) == {o: ["bruno"] for o in ("09:00", "09:30", "10:00", "10:30")}
+    sabato = lun - datetime.timedelta(days=2)
+    Evento.objects.create(azienda=tipo.azienda, titolo="Trasferta", inizio=_alle(sabato, 0), fine=_alle(lun, 0),
+                          tutto_il_giorno=True, organizzatore=bruno)
+    assert liberi(lun) == {}
+    with pytest.raises(Exception, match="non è più libero"):
+        prenotazioni.prenota(tipo, _alle(lun, 9), "Ugo", "ugo@example.com")
+    martedi = lun + datetime.timedelta(days=1)                              # il giorno dopo è libero
+    assert liberi(martedi) == {"09:00": ["anna", "bruno"], "09:30": ["anna", "bruno"]}
