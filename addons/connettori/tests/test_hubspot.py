@@ -112,8 +112,8 @@ def test_un_campo_vuoto_non_cancella_il_valore(esterno):
     assert Contatto.objects.get().telefono == "02"
 
 
-def test_si_aggancia_al_contatto_con_la_stessa_email(esterno, azienda):
-    c = Contatto.objects.create(azienda=azienda, nome="Già qui", email="M@x.it", partita_iva="123")
+def test_si_aggancia_alla_persona_con_la_stessa_email(esterno, azienda):
+    c = Contatto.objects.create(azienda=azienda, tipo=Contatto.PERSONA, nome="Già qui", email="M@x.it", partita_iva="123")
     r = prova.scrivi(esterno, {"firstname": "Mario", "email": "m@x.it"})
     sincronia.giro(esterno.pk)
     assert Contatto.objects.count() == 1 and riferimenti.id_esterno(c, "hubspot") == r.id_esterno
@@ -122,11 +122,23 @@ def test_si_aggancia_al_contatto_con_la_stessa_email(esterno, azienda):
 
 
 def test_due_contatti_con_la_stessa_email_si_salta_e_si_dice(esterno, azienda):
-    Contatto.objects.create(azienda=azienda, nome="A", email="m@x.it")
-    Contatto.objects.create(azienda=azienda, nome="B", email="m@x.it")
+    Contatto.objects.create(azienda=azienda, tipo=Contatto.PERSONA, nome="A", email="m@x.it")
+    Contatto.objects.create(azienda=azienda, tipo=Contatto.PERSONA, nome="B", email="m@x.it")
     prova.scrivi(esterno, {"firstname": "Mario", "email": "m@x.it"})
     assert "saltati 1" in sincronia.giro(esterno.pk)
     assert not RiferimentoEsterno.objects.exists() and Contatto.objects.count() == 2
+
+
+def test_una_persona_non_si_aggancia_per_email_a_un_contatto_azienda(esterno, azienda):
+    ditta = Contatto.objects.create(azienda=azienda, tipo=Contatto.AZIENDA, nome="Rossi Srl", email="info@rossi.it")
+    riferimenti.collega(ditta, "hubspot", sincronia.chiave_azienda("77"))
+    r = prova.scrivi(esterno, {"firstname": "Mario", "lastname": "Bianchi", "email": "info@rossi.it", "jobtitle": "Titolare"})
+    assert "Creati 1" in sincronia.giro(esterno.pk)
+    ditta.refresh_from_db()
+    assert ditta.nome == "Rossi Srl" and ditta.tipo == Contatto.AZIENDA and not ditta.ruolo
+    assert riferimenti.id_esterno(ditta, "hubspot") == "companies:77"           # l'azienda resta collegata alla sua
+    persona = riferimenti.trova(Contatto, azienda, "hubspot", r.id_esterno)
+    assert persona.pk != ditta.pk and persona.tipo == Contatto.PERSONA and persona.nome == "Mario Bianchi"
 
 
 def test_un_altra_azienda_non_si_tocca(esterno, azienda):

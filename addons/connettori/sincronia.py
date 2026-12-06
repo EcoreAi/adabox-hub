@@ -101,8 +101,8 @@ def _applica(collegamento, sistema, record, aziende_associate=None):
         return "dubbio"
     azienda = collegamento.azienda
     contatto = riferimenti.trova(Contatto, azienda, collegamento.sistema, record["id"])
-    if contatto is None and dati.get("email"):
-        stessi = list(Contatto.objects.filter(azienda=azienda, email__iexact=dati["email"])[:2])
+    if contatto is None and dati.get("email"):              # solo tra le persone: un'azienda con la stessa email non si tocca
+        stessi = list(Contatto.objects.filter(azienda=azienda, tipo=Contatto.PERSONA, email__iexact=dati["email"])[:2])
         if len(stessi) > 1:
             return "dubbio"
         if stessi:
