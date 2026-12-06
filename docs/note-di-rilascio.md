@@ -6,10 +6,10 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 ## 2026-12-06
 
 - **Connettori: «Lavoro» legge, «Responsabile» scrive; i dati di Odoo per utente restano nascosti; un collegamento
-  esterno rotto non ferma i giri** — Connettori 1.5.0, migrazione `connettori.0009` (i collegamenti esterni ricordano
-  se sono arrivati con la chiave di un utente, e ciò che ognuno vede è legato a lui invece che al suo account) e un
-  gruppo nuovo, «Connettori / Utente». `modulo aggiorna --tutti` applica la migrazione, crea il gruppo e riallinea chi
-  ha un ruolo; poi ricaricare gunicorn.
+  esterno rotto non ferma i giri** — Connettori 1.5.0, migrazioni `connettori.0009`, `0010` e `0011` (i collegamenti
+  esterni ricordano se sono arrivati con la chiave di un utente, e ciò che ognuno vede è legato a lui invece che al suo
+  account) e un gruppo nuovo, «Connettori / Utente». `modulo aggiorna --tutti` applica le migrazioni, crea il gruppo e
+  riallinea chi ha un ruolo; poi ricaricare gunicorn.
   - **Dopo l'aggiornamento chi aveva il livello «Lavoro» in Connettori non cambia più nulla.** Con «Lavoro» (il
     livello di partenza dei ruoli, anche di «Collaboratore» e «Supervisore») e con «Sola lettura» si vedono
     «Collegamenti», «Webhook», «Consegne» e «Collegamenti esterni», ma non si creano, cambiano o eliminano, non si
