@@ -673,6 +673,7 @@ def _id_azienda_fuori(collegamento, sistema, contatto):
         if id_est is False:
             raise ErroreConnettore(f"Su {collegamento.get_sistema_display()} ci sono più aziende chiamate «{contatto.nome}»: collegane una a mano.")
         if id_est:
+            riferimenti.controlla_libero(contatto, collegamento.sistema, chiave_azienda(id_est))     # non è di un'altra azienda di adabox
             sistema.aggiorna(AZIENDE, id_est, proprieta)
         else:
             id_est = sistema.crea(AZIENDE, proprieta)
@@ -684,7 +685,9 @@ def _id_azienda_fuori(collegamento, sistema, contatto):
 def _id_persona_fuori(collegamento, sistema, contatto):
     """L'id esterno della persona (creata o aggiornata), con l'associazione alla sua azienda."""
     proprieta = sistema.fuori(PERSONE, contatto)
-    id_est = riferimenti.id_esterno(contatto, collegamento.sistema) or sistema.trova(PERSONE, "email", contatto.email) or None
+    id_est = riferimenti.id_esterno(contatto, collegamento.sistema)
+    if not id_est and (id_est := sistema.trova(PERSONE, "email", contatto.email) or None):
+        riferimenti.controlla_libero(contatto, collegamento.sistema, id_est)          # non è di un altro contatto di adabox
     if id_est:
         sistema.aggiorna(PERSONE, id_est, proprieta)
     else:

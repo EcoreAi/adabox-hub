@@ -20,20 +20,29 @@ def _esiste(rif):
     return modello is not None and modello._default_manager.filter(pk=rif.object_id, azienda_id=rif.azienda_id).exists()
 
 
-def collega(obj, sistema, id_esterno):
-    """Un record ha un solo identificativo per sistema: se cambia si aggiorna. Un identificativo esterno va a un record
-    solo: se è già di un altro, RiferimentoRotto (l'altro non c'è più) o ErroreConnettore, mai un errore del database."""
-    ct = ContentType.objects.get_for_model(obj)
-    altro = (RiferimentoEsterno.objects.filter(azienda_id=obj.azienda_id, sistema=sistema, content_type=ct, id_esterno=str(id_esterno))
+def controlla_libero(obj, sistema, id_esterno):
+    """Un identificativo esterno va a un record solo: se è già di un altro, RiferimentoRotto (l'altro non c'è più) o
+    ErroreConnettore. Da chiamare anche prima di scrivere nel sistema esterno un record trovato per email o per nome,
+    per non sovrascrivere quello di un altro contatto."""
+    altro = (RiferimentoEsterno.objects.filter(azienda_id=obj.azienda_id, sistema=sistema, content_type=ContentType.objects.get_for_model(obj),
+                                               id_esterno=str(id_esterno))
              .exclude(object_id=obj.pk).select_related("content_type").first())
-    if altro is not None:
-        if not _esiste(altro):
-            raise RiferimentoRotto(str(id_esterno))
-        nome = dict(CollegamentoEsterno.SISTEMI).get(sistema, sistema)
-        raise ErroreConnettore(f"Il record {id_esterno} di {nome} è già collegato a un altro record di adabox (numero {altro.object_id}): "
-                               "controlla in «Collegamenti esterni».")
+    if altro is None:
+        return
+    if not _esiste(altro):
+        raise RiferimentoRotto(str(id_esterno))
+    nome = dict(CollegamentoEsterno.SISTEMI).get(sistema, sistema)
+    raise ErroreConnettore(f"Il record {id_esterno} di {nome} è già collegato a un altro record di adabox (numero {altro.object_id}): "
+                           "controlla in «Collegamenti esterni».")
+
+
+def collega(obj, sistema, id_esterno):
+    """Un record ha un solo identificativo per sistema: se cambia si aggiorna. Se l'identificativo è già di un altro
+    record, l'errore di controlla_libero, mai un errore del database."""
+    controlla_libero(obj, sistema, id_esterno)
     rif, _ = RiferimentoEsterno.objects.update_or_create(
-        azienda_id=obj.azienda_id, sistema=sistema, content_type=ct, object_id=obj.pk, defaults={"id_esterno": str(id_esterno)})
+        azienda_id=obj.azienda_id, sistema=sistema, content_type=ContentType.objects.get_for_model(obj), object_id=obj.pk,
+        defaults={"id_esterno": str(id_esterno)})
     return rif
 
 

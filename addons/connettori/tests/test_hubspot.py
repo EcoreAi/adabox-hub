@@ -246,6 +246,7 @@ def test_stessa_email_su_due_contatti_di_adabox_si_segnala(adabox, azienda, djan
     esito = sincronia.scrivi_fuori(adabox.pk, secondo.pk)
     assert "è già collegato a un altro record di adabox" in esito and "«Collegamenti esterni»" in esito
     assert riferimenti.id_esterno(secondo, "hubspot") is None and riferimenti.id_esterno(primo, "hubspot")
+    assert RecordProva.objects.get().proprieta.get("lastname", "") != "bis"     # di là resta il primo, non sovrascritto
     adabox.refresh_from_db()
     assert adabox.in_errore and "già collegato" in adabox.ultimo_esito
 
