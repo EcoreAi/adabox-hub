@@ -1,6 +1,8 @@
 """Fonti riservate: app intere (impostazione per azienda), cartelle dei Documenti (con le sottocartelle) e chat segnate
 dall'utente. Una chat che legge una fonte riservata diventa riservata per sempre, e da lì usa solo modelli locali:
-il dato riservato non arriva mai a un modello cloud. Senza un modello locale attivo Ada si ferma e non invia nulla."""
+il dato riservato non arriva mai a un modello cloud. Senza un modello locale attivo Ada si ferma e non invia nulla.
+Le cartelle valgono anche nelle viste di altre app che mostrano nomi, percorsi o contenuti dei file dei Documenti
+(i file allineati e i collegamenti di SharePoint): vedi `legami_documenti`."""
 import json
 import re
 
@@ -20,14 +22,19 @@ def app_riservate(azienda):
     return {s.strip().lower() for s in str(testo).split(",") if s.strip()}
 
 
-def cartelle_riservate(azienda):
-    """{id cartella: percorso della cartella riservata da cui discende}. Calcolata a ogni chiamata (una query)."""
+def _albero(azienda):
+    """{id cartella: (padre, riservata, nome)} delle cartelle dell'azienda; {} senza archivio dei Documenti."""
     from . import archivio
     if azienda is None or not archivio.attivo():
         return {}
     from documenti.models import Cartella
-    righe = {pk: (padre, riservata, nome) for pk, padre, riservata, nome in
-             Cartella.objects.filter(azienda=azienda).values_list("pk", "padre_id", "riservata", "nome")}
+    return {pk: (padre, riservata, nome) for pk, padre, riservata, nome in
+            Cartella.objects.filter(azienda=azienda).values_list("pk", "padre_id", "riservata", "nome")}
+
+
+def cartelle_riservate(azienda, righe=None):
+    """{id cartella: percorso della cartella riservata da cui discende}. Calcolata a ogni chiamata (una query)."""
+    righe = _albero(azienda) if righe is None else righe
     if not any(r[1] for r in righe.values()):
         return {}
 
@@ -51,6 +58,21 @@ def cartelle_riservate(azienda):
     return risultato
 
 
+def cartelle_con_riservate(azienda):
+    """Come cartelle_riservate, più le cartelle che ne contengono una a qualunque profondità, con il percorso della
+    riservata che contengono: contano per i record che portano con sé tutta una cartella con le sottocartelle."""
+    righe = _albero(azienda)
+    riservate = cartelle_riservate(azienda, righe)
+    risultato = dict(riservate)
+    for pk, percorso in riservate.items():
+        corrente, visti = righe[pk][0], set()
+        while corrente in righe and corrente not in visti and len(visti) < PROFONDITA:
+            visti.add(corrente)
+            risultato.setdefault(corrente, percorso)
+            corrente = righe[corrente][0]
+    return risultato
+
+
 def _documenti_riservati(azienda, ids):
     """{id documento: percorso della cartella riservata} per gli id dati."""
     cartelle = cartelle_riservate(azienda)
@@ -59,6 +81,115 @@ def _documenti_riservati(azienda, ids):
     from documenti.models import Documento
     return {pk: cartelle[c] for pk, c in Documento.objects.filter(pk__in=ids, azienda=azienda)
             .values_list("pk", "cartella_id") if c in cartelle}
+
+
+# ---------- viste di altre app che mostrano i file dei Documenti ----------
+
+SOLO_STRUTTURA = {"descrivi_vista"}                      # campi e scelte della vista, nessun record
+
+
+def _vista(nome):
+    """La ModelView «modulo.slug» dal registro, senza richiesta e senza permessi; None se non c'è."""
+    from core.viste import registry
+    modulo, _, slug = str(nome or "").partition(".")
+    return next((v for v in registry.viste_di(modulo) if v.slug == slug), None) if modulo and slug else None
+
+
+def _modello_in_fondo(modello, percorso):
+    """Il modello a cui porta un percorso di campi («file__documento»); None se il percorso non porta a un modello."""
+    for nome in percorso.split("__"):
+        try:
+            modello = modello._meta.get_field(nome).related_model
+        except Exception:
+            return None
+        if modello is None:
+            return None
+    return modello
+
+
+def legami_documenti(vista):
+    """Come i record di una vista di un'altra app mostrano file dei Documenti: [(percorso del campo, tipo)].
+    - "documento": il campo porta a un documento (nome, percorso…); conta la cartella del documento.
+    - "cartella": il campo porta a una cartella che il record si porta dietro con le sottocartelle (un collegamento
+      che la sincronizza, con i nomi dei file nell'esito); conta anche una cartella riservata che ci sta dentro.
+    Valgono da sé i campi del modello che puntano a un Documento o a una Cartella. Una vista che ci arriva per un'altra
+    strada lo dichiara con `ai_cartella_documenti`: un percorso (es. "file__documento") o un elenco di percorsi.
+    Le viste dei Documenti hanno le regole loro (_motivo_viste_documenti)."""
+    modello = getattr(vista, "model", None)
+    if modello is None or (getattr(vista, "modulo", "") or "") == "documenti":
+        return []
+    from django.apps import apps
+    if not apps.is_installed("documenti"):
+        return []
+    from documenti.models import Cartella, Documento
+    tipi = {Documento: "documento", Cartella: "cartella"}
+    dichiarati = getattr(vista, "ai_cartella_documenti", None)
+    if dichiarati is None:
+        percorsi = [f.name for f in [*modello._meta.fields, *modello._meta.many_to_many] if f.related_model in tipi]
+    else:
+        percorsi = [dichiarati] if isinstance(dichiarati, str) else list(dichiarati)
+    return [(p, tipi[m]) for p in percorsi if (m := _modello_in_fondo(modello, p)) in tipi]
+
+
+def _record_con_riservate(vista, azienda, ids=None):
+    """{id del record: percorso della cartella riservata} per i record della vista (di un'altra app) che mostrano file
+    di cartelle riservate: tra quelli con gli `ids` dati o, senza, il primo che si trova tra tutti quelli dell'azienda."""
+    legami = legami_documenti(vista)
+    riservate = cartelle_riservate(azienda) if legami else {}
+    if not riservate:
+        return {}
+    qs = vista.model._default_manager.all()
+    if getattr(vista, "company_field", None):
+        qs = qs.filter(**{vista.company_field: azienda})
+    if ids is not None:
+        qs = qs.filter(pk__in=list(ids))
+    risultato, contenitrici = {}, None
+    for percorso, tipo in legami:
+        if tipo == "documento":
+            campo, cartelle = f"{percorso}__cartella", riservate
+        else:
+            contenitrici = cartelle_con_riservate(azienda) if contenitrici is None else contenitrici
+            campo, cartelle = percorso, contenitrici
+        righe = qs.filter(**{f"{campo}__in": list(cartelle)}).values_list("pk", campo)
+        for pk, cartella in (righe if ids is not None else righe[:1]):
+            risultato.setdefault(pk, cartelle[cartella])
+        if risultato and ids is None:
+            break
+    return risultato
+
+
+def _motivo_legami(vista, azienda, pk=None):
+    """Il motivo per cui il record `pk` della vista (o, senza, uno qualunque dei suoi record) mostra file di una
+    cartella riservata; "" se non lo fa."""
+    trovati = _record_con_riservate(vista, azienda, None if pk is None else [pk])
+    return f"cartella «{next(iter(trovati.values()))}»" if trovati else ""
+
+
+def _motivo_vista_con_documenti(nome, argomenti, azienda):
+    """Letture generiche (cerca_record, leggi_record, aggrega_record, anteprime, pezzi di una dashboard) su una vista
+    di un'altra app che mostra file dei Documenti: con un id si guarda quel record, senza si guardano tutti."""
+    vista = _vista(argomenti.get("vista")) if isinstance(argomenti.get("vista"), str) else None
+    if vista is None or nome in SOLO_STRUTTURA or not legami_documenti(vista):
+        return ""
+    try:
+        pk = int(argomenti.get("id"))
+    except (TypeError, ValueError):
+        pk = None
+    return _motivo_legami(vista, azienda, pk)
+
+
+def _riservati_per_vista(coppie, azienda):
+    """{(vista, id): percorso della cartella riservata} per le coppie dei risultati di cerca_conoscenza che sono record
+    di viste di altre app con file dei Documenti."""
+    per_vista = {}
+    for vista, i in coppie:
+        if isinstance(vista, str) and isinstance(i, int) and vista.partition(".")[0] != "documenti":
+            per_vista.setdefault(vista, set()).add(i)
+    risultato = {}
+    for nome, ids in per_vista.items():
+        if (vista := _vista(nome)) is not None:
+            risultato.update({(nome, pk): p for pk, p in _record_con_riservate(vista, azienda, ids).items()})
+    return risultato
 
 
 def _app_di_misura(nome):
@@ -87,6 +218,8 @@ def _motivo_coppie(coppie, azienda, app):
     for vista, i in coppie:
         if vista == VISTA_DOCUMENTI and i in documenti:
             return f"cartella «{documenti[i]}»"
+    if (altri := _riservati_per_vista(coppie, azienda)):
+        return f"cartella «{next(iter(altri.values()))}»"
     return ""
 
 
@@ -127,16 +260,18 @@ def _aziende_lette(argomenti, pezzi, utente):
 def fonte_riservata(nome, argomenti, contenuto, azienda, app_strumento="", utente=None):
     """Il motivo per cui lo strumento `nome`, chiamato con `argomenti` e con risultato `contenuto`, ha letto una fonte
     riservata; "" se non l'ha fatto. Chi chiama passa solo i risultati riusciti. In un consolidato su più aziende
-    contano le app riservate di tutte quelle lette, non solo dell'azienda della chat."""
+    contano le app e le cartelle riservate di tutte quelle lette, non solo dell'azienda della chat."""
     argomenti = argomenti or {}
     # anche i pezzi di una dashboard (analisi_crea_dashboard): ognuno ha la sua vista o misura
     pezzi = argomenti.get("pezzi") if isinstance(argomenti.get("pezzi"), list) else []
+    letture = [argomenti, *(p for p in pezzi if isinstance(p, dict))]
+    lette = _aziende_lette(argomenti, pezzi, utente)
     app = set(app_riservate(azienda))
-    for altra in _aziende_lette(argomenti, pezzi, utente):
+    for altra in lette:
         app |= app_riservate(altra)
     if app:
         candidate = []
-        for a in [argomenti, *(p for p in pezzi if isinstance(p, dict))]:
+        for a in letture:
             if isinstance(a.get("vista"), str):
                 candidate.append(a["vista"].partition(".")[0])
             for chiave in ("misura_aziendale",) + (("nome",) if nome == "misura" else ()):
@@ -149,8 +284,11 @@ def fonte_riservata(nome, argomenti, contenuto, azienda, app_strumento="", utent
                 return f"app «{a}»"
         if nome == "analisi_leggi_pagina":                # una pagina di Analisi può mostrare dati di ogni app
             return "pagina di Analisi con app riservate"
-    if (motivo := _motivo_viste_documenti(nome, argomenti, azienda)):
-        return motivo
+    # le viste dei Documenti e quelle di altre app che ne mostrano i file (SharePoint…), in ogni azienda letta
+    for a in letture:
+        for az in [azienda, *(x for x in lette if azienda is None or x.pk != azienda.pk)]:
+            if (motivo := _motivo_viste_documenti(nome, a, az) or _motivo_vista_con_documenti(nome, a, az)):
+                return motivo
     if nome in STRUMENTI_DOCUMENTO:
         try:
             pk = int(argomenti.get("id"))
@@ -168,8 +306,10 @@ def risultati_ammessi(risultati, azienda):
     app = app_riservate(azienda)
     documenti = _documenti_riservati(azienda, [r.get("id") for r in risultati
                                                if r.get("vista") == VISTA_DOCUMENTI and isinstance(r.get("id"), int)])
+    altri = _riservati_per_vista([(r.get("vista"), r.get("id")) for r in risultati], azienda)
     return [r for r in risultati if str(r.get("vista", "")).partition(".")[0].lower() not in app
-            and not (r.get("vista") == VISTA_DOCUMENTI and r.get("id") in documenti)]
+            and not (r.get("vista") == VISTA_DOCUMENTI and r.get("id") in documenti)
+            and (r.get("vista"), r.get("id")) not in altri]
 
 
 def segna(conversazione, motivo):
@@ -212,6 +352,8 @@ def motivo_record(vista, obj, azienda):
     modulo = (getattr(vista, "modulo", "") or "").lower()
     if modulo and modulo in app_riservate(azienda):
         return f"app «{modulo}»"
+    if legami_documenti(vista):                          # un'altra app che ne mostra i file (SharePoint…)
+        return _motivo_legami(vista, azienda, obj.pk) if getattr(obj, "pk", None) is not None else ""
     cartelle = cartelle_riservate(azienda)
     if not cartelle:
         return ""
@@ -242,6 +384,11 @@ def motivo_pagina(url, azienda):
         percorso_cartella = (_documenti_riservati(azienda, [pk]).get(pk) if m.group(1) == "documenti"
                              else cartelle_riservate(azienda).get(pk))
         return f"cartella «{percorso_cartella}»" if percorso_cartella else ""
+    # la pagina di una vista di un'altra app che mostra file dei Documenti: un record, o la lista e le altre viste
+    parti = percorso.strip("/").split("/")
+    if len(parti) >= 2 and slug != "documenti" and (vista := _vista(f"{slug}.{parti[1]}")) is not None \
+            and legami_documenti(vista):
+        return _motivo_legami(vista, azienda, int(parti[2]) if len(parti) > 2 and parti[2].isdigit() else None)
     return ""
 
 

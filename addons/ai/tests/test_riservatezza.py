@@ -165,3 +165,99 @@ def test_dashboard_con_un_pezzo_riservato(azienda):
     pezzi = [{"tipo": "kpi", "misura_aziendale": "fatturazione.fatturato"}, {"tipo": "barre", "vista": "personale.dipendenti", "per": "reparto"}]
     assert riservatezza.fonte_riservata("analisi_crea_dashboard", {"titolo": "X", "pezzi": pezzi}, "{}", azienda) == "app «personale»"
     assert riservatezza.fonte_riservata("analisi_crea_dashboard", {"titolo": "X", "pezzi": pezzi[:1]}, "{}", azienda) == ""
+
+
+# --- Viste di altre app che mostrano nomi, percorsi o contenuti dei file dei Documenti (es. SharePoint) ---
+
+from django.apps import apps
+
+serve_sharepoint = pytest.mark.skipif(not apps.is_installed("sharepoint"), reason="serve sharepoint")
+
+
+def _vista(nome):
+    from core.viste import registry
+    modulo, _, slug = nome.partition(".")
+    return next(v for v in registry.viste_di(modulo) if v.slug == slug)
+
+
+def _sharepoint(azienda):
+    """Azienda / Personale (riservata) / Buste paga e Listini: un collegamento su Azienda, che contiene la riservata,
+    e uno su Listini; un file allineato per parte."""
+    from documenti.models import Cartella, Documento
+    from sharepoint.models import CollegamentoSharePoint, FileSharePoint
+    radice = Cartella.objects.create(azienda=azienda, nome="Azienda")
+    personale = Cartella.objects.create(azienda=azienda, nome="Personale", padre=radice, riservata=True)
+    buste = Cartella.objects.create(azienda=azienda, nome="Buste paga", padre=personale)
+    listini = Cartella.objects.create(azienda=azienda, nome="Listini")
+    busta = Documento.objects.create(azienda=azienda, cartella=buste, nome="Rossi 2026-11.pdf")
+    listino = Documento.objects.create(azienda=azienda, cartella=listini, nome="listino.pdf")
+    tutto = CollegamentoSharePoint.objects.create(azienda=azienda, nome="Tutto", cartella=radice)
+    solo_listini = CollegamentoSharePoint.objects.create(azienda=azienda, nome="Listini", cartella=listini)
+    return {"tutto": tutto, "listini": solo_listini, "personale": personale,
+            "file_busta": FileSharePoint.objects.create(azienda=azienda, collegamento=tutto, documento=busta, id_esterno="1",
+                                                        percorso="Personale/Buste paga/Rossi 2026-11.pdf"),
+            "file_listino": FileSharePoint.objects.create(azienda=azienda, collegamento=solo_listini, documento=listino,
+                                                          id_esterno="2", percorso="listino.pdf")}
+
+
+@serve_sharepoint
+def test_le_viste_di_sharepoint_dichiarano_da_sole_i_file_dei_documenti():
+    assert riservatezza.legami_documenti(_vista("sharepoint.file")) == [("documento", "documento")]
+    assert riservatezza.legami_documenti(_vista("sharepoint.collegamenti")) == [("cartella", "cartella")]
+    assert riservatezza.legami_documenti(_vista("contatti.contatti")) == []
+    assert riservatezza.legami_documenti(_vista("documenti.documenti")) == []        # i Documenti hanno le regole loro
+
+
+@serve_sharepoint
+def test_file_allineati_e_collegamenti_con_cartelle_riservate(azienda):
+    f = riservatezza.fonte_riservata
+    s = _sharepoint(azienda)
+    motivo = "cartella «Azienda / Personale»"
+    assert f("leggi_record", {"vista": "sharepoint.file", "id": s["file_busta"].pk}, "{}", azienda) == motivo
+    assert f("leggi_record", {"vista": "sharepoint.file", "id": s["file_listino"].pk}, "{}", azienda) == ""
+    assert f("cerca_record", {"vista": "sharepoint.file"}, "[]", azienda) == motivo
+    # il collegamento porta con sé le sottocartelle: conta anche una riservata dentro (i nomi dei file nell'esito)
+    assert f("leggi_record", {"vista": "sharepoint.collegamenti", "id": s["tutto"].pk}, "{}", azienda) == motivo
+    assert f("leggi_record", {"vista": "sharepoint.collegamenti", "id": s["listini"].pk}, "{}", azienda) == ""
+    assert f("aggrega_record", {"vista": "sharepoint.collegamenti", "per": "verso"}, "{}", azienda) == motivo
+    assert f("anteprima_modifica", {"vista": "sharepoint.collegamenti", "id": s["tutto"].pk}, "{}", azienda) == motivo
+    assert f("analisi_crea_dashboard", {"pezzi": [{"tipo": "barre", "vista": "sharepoint.file", "per": "collegamento"}]},
+             "{}", azienda) == motivo
+    assert f("descrivi_vista", {"vista": "sharepoint.file"}, "{}", azienda) == ""       # solo i campi, nessun dato
+    # nessun record tocca le cartelle riservate: la lettura è libera
+    s["file_busta"].delete()
+    s["tutto"].delete()
+    assert f("cerca_record", {"vista": "sharepoint.file"}, "[]", azienda) == ""
+    assert f("cerca_record", {"vista": "sharepoint.collegamenti"}, "[]", azienda) == ""
+    s["personale"].riservata = False
+    s["personale"].save()
+    assert f("cerca_record", {"vista": "sharepoint.file"}, "[]", azienda) == ""
+
+
+@serve_sharepoint
+def test_pagine_record_e_conoscenza_delle_viste_di_sharepoint(azienda):
+    s = _sharepoint(azienda)
+    motivo = "cartella «Azienda / Personale»"
+    assert riservatezza.motivo_record(_vista("sharepoint.file"), s["file_busta"], azienda) == motivo
+    assert riservatezza.motivo_record(_vista("sharepoint.file"), s["file_listino"], azienda) == ""
+    assert riservatezza.motivo_record(_vista("sharepoint.collegamenti"), s["tutto"], azienda) == motivo
+    assert riservatezza.motivo_pagina("/sharepoint/file/", azienda) == motivo
+    assert riservatezza.motivo_pagina(f"/sharepoint/file/{s['file_listino'].pk}/", azienda) == ""
+    assert riservatezza.motivo_pagina(f"/sharepoint/collegamenti/{s['tutto'].pk}/modifica/", azienda) == motivo
+    assert riservatezza.motivo_pagina(f"/sharepoint/collegamenti/{s['listini'].pk}/", azienda) == ""
+    risultati = [{"n": 1, "vista": "sharepoint.file", "id": s["file_busta"].pk},
+                 {"n": 2, "vista": "sharepoint.file", "id": s["file_listino"].pk}]
+    contenuto = json.dumps({"risultati": risultati})
+    assert riservatezza.fonte_riservata("cerca_conoscenza", {}, contenuto, azienda) == motivo
+    assert [r["n"] for r in riservatezza.risultati_ammessi(risultati, azienda)] == [2]
+
+
+def test_consolidato_con_cartelle_riservate_in_un_altra_azienda(azienda):
+    """Un conteggio su più aziende legge anche i Documenti delle altre: contano le loro cartelle riservate."""
+    altra = Azienda.objects.create(nome="Altra Srl")
+    _cartelle(altra)
+    utente = User.objects.create_user("consolida")
+    utente.profilo.aziende.set([azienda, altra])
+    argomenti = {"vista": "documenti.documenti", "per": "cartella", "aziende": "tutte"}
+    assert riservatezza.fonte_riservata("aggrega_record", {"vista": "documenti.documenti"}, "{}", azienda, utente=utente) == ""
+    assert riservatezza.fonte_riservata("aggrega_record", argomenti, "{}", azienda, utente=utente) != ""

@@ -59,6 +59,9 @@ Documenti, e le note solo dei record delle app scelte.
   comprese nel collegamento: l'utente può aggiungerla ricollegando adabox.»
 - Le app riservate e le cartelle dei Documenti riservate per l'assistente non escono mai: AdaBox le toglie dai
   risultati e, se la chat le chiede, risponde «Fonte riservata: si consulta solo dentro adabox, con modelli locali.»
+  Vale anche per le liste di altre app che mostrano nomi e percorsi dei file dei Documenti, come «File allineati» e
+  «Collegamenti» di SharePoint: la chat non apre un record che porta a una cartella riservata (un collegamento anche
+  quando la cartella riservata sta dentro la sua) e non cerca né conta in quella lista finché ce n'è uno.
 - Non cerca sul web, non usa i modelli di Ada né i sistemi esterni collegati ad Ada, non legge le tue chat con Ada. Le
   letture spente da chi amministra in [Strumenti](url:ai:strumenti), e quelle che la licenza dell'assistente non
   comprende, non ci sono.
