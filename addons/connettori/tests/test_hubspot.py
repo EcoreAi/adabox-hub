@@ -5,6 +5,7 @@ import json
 import httpx2 as httpx
 import pytest
 from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 
 from connettori import eventi, riferimenti, sincronia
@@ -141,6 +142,27 @@ def test_una_persona_non_si_aggancia_per_email_a_un_contatto_azienda(esterno, az
     assert persona.pk != ditta.pk and persona.tipo == Contatto.PERSONA and persona.nome == "Mario Bianchi"
 
 
+@pytest.mark.parametrize("come", ["numero sbagliato", "contatto eliminato"])
+def test_un_collegamento_esterno_rotto_si_salta_e_non_ferma_i_giri(esterno, azienda, come):
+    anna = prova.scrivi(esterno, {"firstname": "Anna", "email": "a@x.it"})
+    if come == "numero sbagliato":                                  # aggiunto a mano con un record che non c'è
+        RiferimentoEsterno.objects.create(azienda=azienda, sistema="hubspot", content_type=ContentType.objects.get_for_model(Contatto),
+                                          object_id=999999, id_esterno=anna.id_esterno)
+    else:                                                           # arrivato, poi eliminato in adabox
+        sincronia.giro(esterno.pk)
+        Contatto.objects.get(nome="Anna").delete()
+        prova.scrivi(esterno, {"jobtitle": "Titolare"}, anna.id_esterno)
+    prova.scrivi(esterno, {"firstname": "Bruno", "email": "b@x.it"})
+    testo = sincronia.giro(esterno.pk)
+    assert testo.startswith("Creati 1")
+    assert f"saltati 1 record con un collegamento esterno a un record che in adabox non c'è ({anna.id_esterno})" in testo
+    assert testo.endswith("correggili o eliminali in «Collegamenti esterni»")
+    esterno.refresh_from_db()
+    assert esterno.in_errore and esterno.ultimo_esito == testo and esterno.cursore is not None
+    assert list(Contatto.objects.values_list("nome", flat=True)) == ["Bruno"]
+    assert sincronia.giro(esterno.pk).startswith("Creati 0, aggiornati 0, uguali 1; saltati 1 record")
+
+
 def test_un_altra_azienda_non_si_tocca(esterno, azienda):
     altra = Azienda.objects.create(nome="Altra")
     c = Contatto.objects.create(azienda=altra, nome="Altrui", email="m@x.it")
@@ -216,6 +238,16 @@ def test_email_gia_presente_di_la_non_crea_un_doppione(adabox, azienda, django_c
     r = prova.scrivi(adabox, {"email": "m@x.it", "firstname": "Vecchio"})
     c = _salva(azienda, django_capture_on_commit_callbacks, nome="Mario", email="M@x.it", tipo=Contatto.PERSONA)
     assert RecordProva.objects.count() == 1 and riferimenti.id_esterno(c, "hubspot") == r.id_esterno
+
+
+def test_stessa_email_su_due_contatti_di_adabox_si_segnala(adabox, azienda, django_capture_on_commit_callbacks):
+    primo = _salva(azienda, django_capture_on_commit_callbacks, nome="Mario", email="m@x.it", tipo=Contatto.PERSONA)
+    secondo = Contatto.objects.create(azienda=azienda, nome="Mario bis", email="m@x.it", tipo=Contatto.PERSONA)
+    esito = sincronia.scrivi_fuori(adabox.pk, secondo.pk)
+    assert "è già collegato a un altro record di adabox" in esito and "«Collegamenti esterni»" in esito
+    assert riferimenti.id_esterno(secondo, "hubspot") is None and riferimenti.id_esterno(primo, "hubspot")
+    adabox.refresh_from_db()
+    assert adabox.in_errore and "già collegato" in adabox.ultimo_esito
 
 
 def test_senza_email_o_azienda_esclusa_non_parte(adabox, azienda, django_capture_on_commit_callbacks):

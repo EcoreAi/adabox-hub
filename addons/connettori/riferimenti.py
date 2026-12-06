@@ -1,14 +1,39 @@
 """A quale record esterno corrisponde un record di adabox, e viceversa."""
 from django.contrib.contenttypes.models import ContentType
 
-from .models import RiferimentoEsterno
+from .models import CollegamentoEsterno, RiferimentoEsterno
+from .sistemi.base import ErroreConnettore
+
+
+class RiferimentoRotto(ErroreConnettore):
+    """L'identificativo esterno è già collegato a un record che in adabox non c'è (numero sbagliato, record eliminato,
+    record di un'altra azienda): il giro salta quel record e lo dice nell'esito, invece di fermarsi lì."""
+
+    def __init__(self, id_esterno):
+        self.id_esterno = id_esterno
+        super().__init__(f"Il collegamento esterno {id_esterno} punta a un record che in adabox non c'è: correggilo o eliminalo "
+                         "in «Collegamenti esterni».")
+
+
+def _esiste(rif):
+    modello = rif.content_type.model_class()
+    return modello is not None and modello._default_manager.filter(pk=rif.object_id, azienda_id=rif.azienda_id).exists()
 
 
 def collega(obj, sistema, id_esterno):
-    """Un record ha un solo identificativo per sistema: se cambia si aggiorna."""
+    """Un record ha un solo identificativo per sistema: se cambia si aggiorna. Un identificativo esterno va a un record
+    solo: se è già di un altro, RiferimentoRotto (l'altro non c'è più) o ErroreConnettore, mai un errore del database."""
+    ct = ContentType.objects.get_for_model(obj)
+    altro = (RiferimentoEsterno.objects.filter(azienda_id=obj.azienda_id, sistema=sistema, content_type=ct, id_esterno=str(id_esterno))
+             .exclude(object_id=obj.pk).select_related("content_type").first())
+    if altro is not None:
+        if not _esiste(altro):
+            raise RiferimentoRotto(str(id_esterno))
+        nome = dict(CollegamentoEsterno.SISTEMI).get(sistema, sistema)
+        raise ErroreConnettore(f"Il record {id_esterno} di {nome} è già collegato a un altro record di adabox (numero {altro.object_id}): "
+                               "controlla in «Collegamenti esterni».")
     rif, _ = RiferimentoEsterno.objects.update_or_create(
-        azienda_id=obj.azienda_id, sistema=sistema, content_type=ContentType.objects.get_for_model(obj), object_id=obj.pk,
-        defaults={"id_esterno": str(id_esterno)})
+        azienda_id=obj.azienda_id, sistema=sistema, content_type=ct, object_id=obj.pk, defaults={"id_esterno": str(id_esterno)})
     return rif
 
 

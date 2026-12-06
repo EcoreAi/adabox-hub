@@ -6,6 +6,7 @@ from unittest import mock
 
 import httpx2 as httpx
 import pytest
+from django.apps import apps
 from django.contrib.auth.models import Permission, User
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
@@ -197,6 +198,49 @@ def test_non_si_collega_un_record_di_un_altra_azienda(azienda):
                              object_id=c.pk, id_esterno="1")
     with pytest.raises(ValidationError):
         rif.full_clean()
+
+
+@pytest.mark.parametrize("dove", ["pagina", "api", "ada"])
+def test_il_nuovo_collegamento_esterno_vuole_un_record_dell_azienda(client, azienda, dove):
+    """Nel «Nuovo» di Collegamenti esterni, nella API e per Ada il record deve esistere ed essere dell'azienda; un
+    record o un identificativo già collegati danno un errore, non un errore del database."""
+    if dove == "ada" and not apps.is_installed("ai"):
+        pytest.skip("serve l'Assistente AI")
+    altra = Azienda.objects.create(nome="Altra")
+    mio = Contatto.objects.create(azienda=azienda, nome="Mio")
+    altrui = Contatto.objects.create(azienda=altra, nome="Altrui")
+    root = User.objects.create_superuser("root", "r@example.com", "x")
+    root.profilo.aziende.set([azienda])
+    root.profilo.azienda_predefinita = azienda
+    root.profilo.save()
+    client.force_login(root)
+    _, token = TokenApi.genera(root, "t")
+
+    def crea(object_id, id_esterno):
+        dati = {"sistema": "hubspot", "content_type": ContentType.objects.get_for_model(Contatto).pk, "object_id": object_id,
+                "id_esterno": id_esterno}
+        if dove == "pagina":
+            r = client.post("/connettori/riferimenti/nuovo/", dati)
+            return r.status_code == 302, r.content.decode()
+        if dove == "api":
+            r = client.post("/api/v1/connettori/riferimenti/", json.dumps(dati), content_type="application/json",
+                            HTTP_AUTHORIZATION=f"Bearer {token}")
+            return r.status_code == 201, r.content.decode()
+        from ai import strumenti
+        from ai.strumenti import scritture
+        try:
+            scritture.crea_record(strumenti.Contesto(utente=root, azienda=azienda), "connettori.riferimenti", dati)
+        except strumenti.ErroreStrumento as e:
+            return False, str(e)
+        return True, ""
+    for numero in (999999, altrui.pk):
+        fatto, testo = crea(numero, "1")
+        assert not fatto and "Il record non esiste in questa azienda." in testo, numero
+    assert not RiferimentoEsterno.objects.exists()
+    assert crea(mio.pk, "1")[0]
+    assert not crea(mio.pk, "2")[0]                                 # lo stesso record una seconda volta
+    assert not crea(Contatto.objects.create(azienda=azienda, nome="Altro").pk, "1")[0]      # lo stesso identificativo
+    assert RiferimentoEsterno.objects.count() == 1
 
 
 def _utente(azienda, *permessi):

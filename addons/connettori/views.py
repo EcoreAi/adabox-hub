@@ -1,6 +1,7 @@
 import random
 
 from django.apps import apps
+from django.core.exceptions import ValidationError
 
 from core import lavori
 from core.viste import ModelView, register
@@ -96,6 +97,31 @@ class RiferimentoView(ModelView):
     readonly_fields = ["creato"]
     company_field = "azienda"
     api = True
+
+    def get_form_class(self, request=None):
+        """Il form con l'azienda già sul record: così il controllo del modello («Il record non esiste in questa
+        azienda.») vale anche nel «Nuovo», nella API e per Ada, e i vincoli con l'azienda (un identificativo esterno per
+        record, un record per identificativo) danno un errore nel form invece di un errore del database."""
+        classe = super().get_form_class(request)
+        azienda = getattr(request, "azienda", None)
+        if azienda is None:
+            return classe
+
+        class Form(classe):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                if self.instance.azienda_id is None:
+                    self.instance.azienda = azienda
+
+            def validate_unique(self):
+                super().validate_unique()
+                fuori = {f.name for f in self.instance._meta.concrete_fields if f.name not in self.fields} - {"azienda"}
+                try:
+                    self.instance.validate_constraints(exclude=fuori)
+                except ValidationError as e:
+                    self._update_errors(e)
+        Form.__name__ = classe.__name__
+        return Form
 
 
 @register
