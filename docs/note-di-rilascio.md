@@ -15,8 +15,8 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     email. Prima «Lavoro» faceva tutto, come «Responsabile». Chi deve scrivere regole va portato a «Responsabile»
     nelle Automazioni, da «Utenti e ruoli»; chi non ha un ruolo tiene i gruppi che aveva.
   - **Le regole esistenti agiscono con i permessi di chi le ha create, finché qualcuno non le salva di nuovo**: da
-    ora «Manda un'email», «Crea un'attività», «Scrivi una nota», «Assegna», «Cambia un campo» e «Premi un bottone»
-    agiscono come se le facesse dalla scheda chi ha salvato la regola per ultimo. Se non può vedere il record (o
+    ora «Manda un'email», «Crea un'attività», «Scrivi una nota», «Assegna», «Cambia un campo», «Premi un bottone» e
+    «Chiama un webhook» agiscono come se le facesse dalla scheda chi ha salvato la regola per ultimo. Se non può vedere il record (o
     modificarlo, per «Assegna» e «Cambia un campo»), non lavora più nell'azienda o non è più attivo, l'azione salta e
     lo Storico dice perché. Le regole di una persona non più attiva saltano finché qualcuno non le salva di nuovo:
     conviene aprire le regole accese, la pagina dice «Le azioni sui record usano i permessi di …».
@@ -30,6 +30,13 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     scheda non lascia modificare, e non scrive su un record che dalla scheda non si modifica più, come una fattura
     emessa. Le regole già salvate con questi campi saltano con «Il campo non si può più cambiare».
   - Nei motivi di «Saltata» il resto della frase tiene le maiuscole, per esempio nei nomi delle persone.
+
+- **Automazioni: il webhook non chiama più la rete interna** — Automazioni 1.1.3, nessuna migrazione. «Chiama un
+  webhook» accetta solo indirizzi https raggiungibili da internet, come i webhook dei Connettori: niente http,
+  indirizzi della rete interna o dei metadati del cloud, porte non standard, nome utente e password nell'indirizzo;
+  nessun reindirizzamento seguito. Prima chiamava qualsiasi indirizzo e lo Storico diceva che cosa rispondeva. Le
+  regole già salvate con un indirizzo così non partono più: lo Storico dice «non ammesso» e il perché, senza aver
+  fatto la chiamata. `modulo aggiorna --tutti` (riparte anche il worker), poi ricaricare gunicorn.
 
 - **Le guide di To-Do, Calendario, Discuss, Documenti, Wiki, Riepilogo giornaliero e Automazioni** — To-Do 1.3.5,
   Calendario 1.2.2, Discuss 1.14.3, Documenti 1.3.1, Wiki 1.1.1, Riepilogo giornaliero 1.1.1, Automazioni 1.1.2

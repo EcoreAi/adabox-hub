@@ -93,8 +93,10 @@ volte a ogni controllo: le altre al controllo dopo. Le azioni di una regola non 
   Su un record che dalla scheda non si modifica più, come una fattura emessa, l'azione salta.
 - «Premi un bottone»: preme uno dei pulsanti della scheda del record, per esempio «Prendi in carico» o «Emetti».
   Lo preme solo se in quel momento la scheda lo offre: «Emetti» su una fattura già emessa salta.
-- «Chiama un webhook»: manda i dati del record all'indirizzo scritto, per un altro programma. Con il «Segreto per la
-  firma (facoltativo)» la chiamata arriva firmata, così chi la riceve sa che viene da AdaBox.
+- «Chiama un webhook»: manda i dati del record all'indirizzo scritto, per un altro programma. L'indirizzo comincia
+  con https:// ed è raggiungibile da internet, senza porta, nome utente o password: gli indirizzi della rete interna
+  non sono ammessi, e lo Storico lo dice. Con il «Segreto per la firma (facoltativo)» la chiamata arriva firmata, così
+  chi la riceve sa che viene da AdaBox.
 
 «Assegna», «Cambia un campo» e «Premi un bottone» ci sono solo dove li potresti usare tu dalla scheda: se non modifichi
 quel tipo di record, o il tuo ruolo ha il campo in sola lettura, AdaBox dice che non si assegna, che non ha campi da
@@ -103,12 +105,12 @@ record: il nome dell'azienda, per esempio, resta vuoto.
 
 #### Con i permessi di chi l'ha salvata
 
-«Manda un'email», «Crea un'attività», «Scrivi una nota», «Assegna», «Cambia un campo» e «Premi un bottone» agiscono
-come se le facesse dalla scheda chi ha salvato la regola per ultimo: deve essere attivo, lavorare nell'azienda e poter
-vedere il record (per «Assegna» e «Cambia un campo» anche modificarlo; per «Premi un bottone» poter usare quel
-pulsante). Se non può, l'azione salta e lo Storico dice perché, per esempio «…, che ha salvato la regola per ultimo,
-non può vedere questo record». Chi salva di nuovo la regola la fa agire con i suoi permessi. Le regole scritte prima
-che AdaBox tenesse conto di chi le salva agiscono con i permessi di chi le aveva create.
+«Manda un'email», «Crea un'attività», «Scrivi una nota», «Assegna», «Cambia un campo», «Premi un bottone» e «Chiama un
+webhook» agiscono come se le facesse dalla scheda chi ha salvato la regola per ultimo: deve essere attivo, lavorare
+nell'azienda e poter vedere il record (per «Assegna» e «Cambia un campo» anche modificarlo; per «Premi un bottone»
+poter usare quel pulsante). Se non può, l'azione salta e lo Storico dice perché, per esempio «…, che ha salvato la
+regola per ultimo, non può vedere questo record». Chi salva di nuovo la regola la fa agire con i suoi permessi. Le
+regole scritte prima che AdaBox tenesse conto di chi le salva agiscono con i permessi di chi le aveva create.
 
 ### Mandare un'email con i dati del record {permesso: core.change_modelloemail}
 

@@ -136,9 +136,12 @@ def _azione(a, dominio, richiesta, errori):
             return None
         return {"tipo": tipo, "bottone": a["bottone"]}
     elif tipo == "webhook":
+        from core import rete
         url = str(a.get("url", "")).strip()[:500]
-        if not url.startswith("https://") and not url.startswith("http://"):
-            errori.append("Scrivi l'indirizzo del webhook, che inizia con https://.")
+        try:
+            rete.controlla(url, solo_https=True)           # come i webhook dei Connettori: la rete non si tocca qui
+        except rete.Rifiutato:
+            errori.append("Scrivi l'indirizzo del webhook, che inizia con https://, senza porta, nome utente o password.")
             return None
         return {"tipo": tipo, "url": url, "segreto": str(a.get("segreto", "")).strip()[:200]}
     else:

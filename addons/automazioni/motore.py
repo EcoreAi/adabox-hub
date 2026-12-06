@@ -284,12 +284,18 @@ class _Messaggi(list):
 
 
 def _webhook(azione, regola, dominio, record, valori, simula):
-    """POST JSON firmato (HMAC SHA-256 nell'intestazione X-Adabox-Firma, se c'è un segreto) all'indirizzo indicato."""
+    """POST JSON firmato (HMAC SHA-256 nell'intestazione X-Adabox-Firma, se c'è un segreto) all'indirizzo indicato: solo
+    https verso indirizzi pubblici, come i webhook dei Connettori (core.rete). Vale anche per le regole scritte prima,
+    quando si accettavano http e la rete interna: oggi non partono, e lo Storico dice perché senza aver chiamato.
+    Manda fuori i dati del record: come le altre azioni, solo se chi ha salvato la regola per ultimo lo vede."""
     import hashlib
     import hmac
     import json
 
     import httpx2 as httpx
+
+    from core import rete
+    _chi_risponde(regola, record)
     url = azione.get("url", "")
     corpo = json.dumps({"regola": regola.nome, "evento": regola.evento, "modello": record._meta.label_lower, "id": record.pk,
                         "valori": valori}, ensure_ascii=False, default=str).encode()
@@ -298,17 +304,15 @@ def _webhook(azione, regola, dominio, record, valori, simula):
     intestazioni = {"Content-Type": "application/json", "User-Agent": "adabox-automazioni"}
     if azione.get("segreto"):
         intestazioni["X-Adabox-Firma"] = hmac.new(azione["segreto"].encode(), corpo, hashlib.sha256).hexdigest()
-    client = HTTP or httpx.Client(timeout=15, trust_env=False)
     try:
-        r = client.post(url, content=corpo, headers=intestazioni)
+        stato = rete.post_sicuro(url, corpo, intestazioni, tempo=15, http_client=HTTP)
+    except rete.Rifiutato as e:
+        raise RuntimeError(f"{url} non ammesso ({e})") from e
     except httpx.HTTPError as e:
         raise RuntimeError(f"{url} non risponde ({type(e).__name__})") from e
-    finally:
-        if HTTP is None:
-            client.close()
-    if r.status_code >= 400:
-        raise RuntimeError(f"{url} ha risposto {r.status_code}")
-    return f"Chiamato {url} ({r.status_code})"
+    if stato >= 400:
+        raise RuntimeError(f"{url} ha risposto {stato}")
+    return f"Chiamato {url} ({stato})"
 
 
 HTTP = None                                         # solo per i test: un client httpx finto

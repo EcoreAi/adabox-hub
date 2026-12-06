@@ -43,8 +43,10 @@ def test_campo_bottone_webhook(s, monkeypatch):
     from magazzino.models import Magazzino, Reso
     for app in (fiscale, prodotti):
         call_command("loaddata", str(Path(app.__file__).parent / "data" / "iniziali.json"), verbosity=0)
+    from core import rete
+    monkeypatch.setattr(rete.socket, "getaddrinfo", lambda h, p, **k: [(2, 1, 6, "", ("93.184.216.34", p))])
     ricevute = []
-    monkeypatch.setattr(motore, "HTTP", httpx.Client(transport=httpx.MockTransport(lambda r: ricevute.append(r) or httpx.Response(200))))
+    monkeypatch.setattr(motore, "HTTP",httpx.Client(transport=httpx.MockTransport(lambda r: ricevute.append(r) or httpx.Response(200))))
     valori = controlli.pulisci({"nome": "Resi difettosi", "evento": "v_magazzino_reso.creato",
                                 "condizioni": json.dumps([{"campo": "motivo", "op": "uguale", "valore": "difettoso"}]),
                                 "azioni": json.dumps([{"tipo": "campo", "campo": "descrizione", "valore": "Da controllare: {{ record }}"},

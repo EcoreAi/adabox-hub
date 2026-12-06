@@ -212,6 +212,25 @@ def test_le_azioni_saltano_se_chi_ha_salvato_non_vede_il_record(azienda, tipo):
     assert not Messaggio.objects.filter(object_id=t.pk, corpo="Nota").exists()
 
 
+def test_il_webhook_salta_se_chi_ha_salvato_non_vede_il_record(azienda, monkeypatch):
+    """Il webhook manda fuori i dati del record: come le altre azioni, solo se chi ha salvato la regola lo vede."""
+    import httpx2 as httpx
+
+    from core import rete
+    arrivate = []
+    monkeypatch.setattr(motore, "HTTP", httpx.Client(transport=httpx.MockTransport(
+        lambda r: arrivate.append(r) or httpx.Response(200))))
+    monkeypatch.setattr(rete.socket, "getaddrinfo", lambda h, p, **k: [(2, 1, 6, "", ("93.184.216.34", p))])
+    senza = _persona("senza", azienda, "Automazioni / Responsabile")                  # niente Helpdesk
+    regola = _regola(azienda, "ticket.creato",
+                     [{"tipo": "webhook", "url": "https://gestionale.example.com/hook", "segreto": ""}], senza)
+    Ticket.objects.create(azienda=azienda, oggetto="Stampa ferma")
+    esecuzione = regola.esecuzioni.get()
+    assert esecuzione.esito == Esecuzione.SALTATA, _testi(esecuzione)
+    assert "Senza Rossi, che ha salvato la regola per ultimo, non può vedere questo record" in _testi(esecuzione)
+    assert not arrivate
+
+
 def test_le_azioni_saltano_se_chi_ha_salvato_non_e_piu_attivo(azienda):
     resp = _persona("resp", azienda, "Automazioni / Responsabile", "Helpdesk / Operatore")
     regola = _regola(azienda, "ticket.creato", [{"tipo": "nota", "testo": "Nota"}], resp)
