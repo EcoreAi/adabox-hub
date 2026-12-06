@@ -148,6 +148,16 @@ def test_anonimizzazione_toglie_l_email_anche_dal_nome_utente_del_portale(s):
 
 # ---------- aziende e persone collegate, dati legati uno a uno, che cosa esce nel file
 
+IBAN = "IT60X0542811101000000123456"
+
+
+def _servono(*app):
+    from django.apps import apps
+    mancanti = [a for a in app if not apps.is_installed(a)]
+    if mancanti:
+        pytest.skip(f"{', '.join(mancanti)} non installato")
+
+
 @pytest.fixture
 def acme(s):
     """Un'azienda con una persona che ci lavora (Acme in «Società») e una società controllata."""
@@ -171,3 +181,52 @@ def test_anonimizzare_un_azienda_non_tocca_le_persone_collegate(client, s, acme)
     assert not esito.parziale and not any("contatti" in voce for voce in esito.dettagli)
     acme["acme"].refresh_from_db()
     assert acme["acme"].nome.startswith("Contatto anonimizzato") and not acme["acme"].email
+
+
+def test_anonimizzazione_completa_toglie_i_dati_legati_uno_a_uno(client, s):
+    """Coordinate bancarie, condizioni del cliente e del fornitore, posizione fiscale: legati solo al contatto."""
+    _servono("distinte", "acquisti", "vendite", "fatturazione")
+    from acquisti.models import CondizioniFornitore
+    from distinte.models import CoordinateBancarie
+    from fatturazione.models import PosizioneContatto, PosizioneFiscale
+    from vendite.models import CondizioniCliente
+    mario = s["mario"]
+    CoordinateBancarie.objects.create(contatto=mario, iban=IBAN, bic="BPMOIT22", banca="Banca di Mario")
+    condizioni = CondizioniFornitore.objects.create(azienda=s["az"], fornitore=mario, iban="IT02L1234512345123456789012",
+                                                    note="paga solo il venerdì")
+    condizioni.iban = IBAN
+    condizioni.save()                                      # una voce nel registro con l'IBAN di prima e di adesso
+    CondizioniCliente.objects.create(azienda=s["az"], contatto=mario, sconto=5)
+    PosizioneContatto.objects.create(azienda=s["az"], contatto=mario,
+                                     posizione=PosizioneFiscale.objects.create(nome="Prova anonimizzazione"))
+    assert "coordinate bancarie" in client.get(reverse("privacy:anonimizza", args=[mario.pk])).content.decode()
+    esito = servizi.anonimizza(mario, s["io"])
+    assert not esito.parziale and "coordinate bancarie" in esito.dettagli
+    for modello in (CoordinateBancarie, CondizioniFornitore, CondizioniCliente, PosizioneContatto):
+        assert not modello.objects.exists(), modello
+    registro = json.dumps(list(RegistroModifica.objects.values_list("oggetto", "modifiche")))
+    assert IBAN not in registro and "IT02L" not in registro and "Mario" not in registro
+
+
+def test_anonimizzazione_in_parte_tiene_le_coordinate_bancarie(s):
+    """Con documenti da conservare restano, come i dati fiscali: servono per esempio a pagare le fatture aperte."""
+    _servono("distinte", "vendite")
+    from distinte.models import CoordinateBancarie
+    from vendite.models import OrdineVendita
+    OrdineVendita.objects.create(azienda=s["az"], cliente=s["mario"])
+    CoordinateBancarie.objects.create(contatto=s["mario"], iban=IBAN)
+    assert servizi.anonimizza(s["mario"], s["io"]).parziale
+    assert CoordinateBancarie.objects.get().iban == IBAN
+
+
+def test_l_esportazione_comprende_i_dati_legati_uno_a_uno(client, s):
+    _servono("distinte", "vendite")
+    from distinte.models import CoordinateBancarie
+    from vendite.models import CondizioniCliente
+    CoordinateBancarie.objects.create(contatto=s["mario"], iban=IBAN, bic="BPMOIT22", banca="Banca di Mario")
+    CondizioniCliente.objects.create(azienda=s["az"], contatto=s["mario"], sconto=5)
+    dati = json.loads(client.get(reverse("privacy:esporta", args=[s["mario"].pk])).content)
+    coordinate = dati["collegati"]["coordinate bancarie"]
+    assert [(c["dati"]["iban"], c["dati"]["bic"], c["dati"]["banca"]) for c in coordinate] == [
+        (IBAN, "BPMOIT22", "Banca di Mario")]
+    assert dati["collegati"]["condizioni di vendita dei clienti"][0]["dati"]["sconto"] == "5.00"
