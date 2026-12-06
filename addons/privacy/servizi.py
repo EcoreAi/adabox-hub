@@ -14,10 +14,10 @@ from decimal import Decimal
 
 from django.apps import apps
 from django.db import models, transaction
-from django.forms.models import model_to_dict
 from django.utils import timezone
 
 from core import chatter
+from core.viste.interroga import SENSIBILE
 
 from .models import Anonimizzazione, Consenso, Finalita, RegolaConservazione
 
@@ -67,8 +67,9 @@ def _valore(v):
 
 
 def _record(obj):
-    campi = [f.name for f in obj._meta.concrete_fields if not f.name.endswith(("_cifrato", "_hash"))]
-    dati = {k: _valore(v) for k, v in model_to_dict(obj, fields=campi).items()}
+    """Un record con tutti i suoi campi, anche quelli che non si scrivono a mano (codice, numero, stato, totali, date
+    calcolate), ma mai segreti e valori cifrati."""
+    dati = {f.name: _valore(f.value_from_object(obj)) for f in obj._meta.concrete_fields if not SENSIBILE.search(f.name)}
     return {"tipo": str(obj._meta.verbose_name), "id": obj.pk, "descrizione": str(obj), "dati": dati}
 
 

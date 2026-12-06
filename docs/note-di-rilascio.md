@@ -16,9 +16,11 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     vendita o d'acquisto e la posizione fiscale del contatto, e dal registro delle modifiche spariscono i loro valori
     di prima. Con documenti da conservare, cioè nell'anonimizzazione in parte, restano come i dati fiscali.
   - **«Esporta i dati»** mette nel file anche le coordinate bancarie, le condizioni di vendita o d'acquisto e la
-    posizione fiscale. Di un'azienda, delle persone collegate escono solo i nomi, non più le loro schede. Il file
-    resta completo per il contatto, anche con i record delle app che chi esporta non vede: per questo lo scarica
-    solo chi ha il livello Responsabile di Privacy, come prima.
+    posizione fiscale, e di ogni record anche i campi che non si scrivono a mano (codice del contatto, numero, stato
+    e totali di fatture e ordini, numero del ticket, punteggio dell'opportunità, date calcolate). Di un'azienda, delle
+    persone collegate escono solo i nomi, non più le loro schede. Il file resta completo per il contatto, anche con i
+    record delle app che chi esporta non vede: per questo lo scarica solo chi ha il livello Responsabile di Privacy,
+    come prima.
 
 ## 2026-12-04
 

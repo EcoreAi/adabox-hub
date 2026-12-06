@@ -281,3 +281,13 @@ def test_il_file_comprende_anche_i_record_delle_app_che_chi_esporta_non_vede(cli
     client.force_login(responsabile)
     r = client.get(reverse("privacy:esporta", args=[s["mario"].pk]))
     assert r.status_code == 200 and "Offerta riservata" in r.content.decode()
+
+
+def test_il_file_ha_anche_i_campi_che_non_si_scrivono_a_mano(client, s):
+    """Codice, classe, scadenze, numeri, stati e totali sono dati del record anche se non compaiono nel form."""
+    Contatto.objects.filter(pk=s["mario"].pk).update(codice="CLI-0042", classe_abc="A")
+    RichiestaInteressato.objects.create(azienda=s["az"], richiedente="Mario Rossi", tipo="accesso",
+                                        ricevuta_il=datetime.date(2026, 11, 1), contatto=s["mario"])
+    dati = json.loads(client.get(reverse("privacy:esporta", args=[s["mario"].pk])).content)
+    assert (dati["contatto"]["dati"]["codice"], dati["contatto"]["dati"]["classe_abc"]) == ("CLI-0042", "A")
+    assert dati["collegati"]["richieste degli interessati"][0]["dati"]["scadenza"] == "2026-12-01"

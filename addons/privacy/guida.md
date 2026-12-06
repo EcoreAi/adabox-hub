@@ -73,10 +73,11 @@ scadenza. Se poi anonimizzi il contatto, nella richiesta resta ciò che hai scri
 3. Tra i messaggi del contatto resta «Dati del contatto esportati (richiesta di accesso o portabilità).».
 
 Nel file ci sono i campi dell'anagrafica, tutte le registrazioni dei consensi, i record delle altre app che citano il
-contatto, ognuno con i suoi campi (indirizzi, opportunità, ticket, preventivi e ordini, fatture, accessi al portale,
-richieste e così via, fino a 500 per tipo), le coordinate bancarie, le condizioni di vendita o d'acquisto, la
-posizione fiscale del cliente e i messaggi della scheda del contatto, fino a 500, note interne comprese. Non ci sono i
-file allegati e i messaggi scritti nelle schede degli altri record (per esempio nei ticket).
+contatto (indirizzi, opportunità, ticket, preventivi e ordini, fatture, accessi al portale, richieste e così via, fino
+a 500 per tipo), le coordinate bancarie, le condizioni di vendita o d'acquisto, la posizione fiscale del cliente e i
+messaggi della scheda del contatto, fino a 500, note interne comprese. Ogni record ha i suoi campi, anche quelli che
+non si scrivono a mano, come numero, stato e totale di una fattura. Non ci sono i file allegati e i messaggi
+scritti nelle schede degli altri record (per esempio nei ticket).
 
 Il file è completo: comprende anche i record delle app in cui non hai accesso. Per questo lo scarica solo chi ha il
 permesso «Esporta i dati di un contatto», cioè, con i ruoli, il livello Responsabile di Privacy.
