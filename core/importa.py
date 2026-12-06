@@ -72,6 +72,7 @@ def leggi(nome):
 
 
 RIGA = "riga."
+PROP = "prop_"
 
 
 def chiavi(vista):
@@ -82,12 +83,17 @@ def chiavi(vista):
     return [chiave] if isinstance(chiave, str) else list(chiave or ())
 
 
-def campi(vista):
-    """[(nome, etichetta)] dei campi importabili: quelli del form più i campi della chiave di aggiornamento e, per i
+def campi(vista, request=None):
+    """[(nome, etichetta)] dei campi importabili: quelli del form più i campi della chiave di aggiornamento, con la
+    richiesta i campi personalizzati validi per la sua azienda («prop_<nome>», con la loro etichetta) e, per i
     documenti con righe, i campi della prima tabella di righe come «riga.<campo>»."""
     nomi = vista.campi_form()
     nomi = [k for k in chiavi(vista) if k not in nomi] + nomi
     risultato = [(n, vista.etichetta(n)) for n in nomi]
+    if request is not None:
+        from core import proprieta
+        definizioni = getattr(vista.get_form_class(request), "definizioni_proprieta", [])
+        risultato += [(proprieta.nome_campo(d), d.label) for d in definizioni]
     if vista.inlines:
         inline = vista.inlines[0]
         meta = inline.model._meta
@@ -108,12 +114,18 @@ def _gruppi(righe, colonne_testata):
     return gruppi
 
 
-def proponi(vista, intestazioni):
-    """Per ogni colonna il campo con lo stesso nome o la stessa etichetta (senza maiuscole), o ''."""
+def proponi(vista, intestazioni, request=None):
+    """Per ogni colonna il campo con lo stesso nome o la stessa etichetta (senza maiuscole), o ''. Un campo
+    personalizzato si riconosce dal nome tecnico o dall'etichetta, ma non prende il posto di un campo dell'app che si
+    chiama allo stesso modo."""
     noti = {}
-    for nome, etichetta in campi(vista):
-        noti[nome.lower()] = nome
-        noti[etichetta.lower()] = nome
+    for nome, etichetta in campi(vista, request):
+        if nome.startswith(PROP):
+            for chiave in (nome[len(PROP):], str(etichetta)):
+                noti.setdefault(chiave.lower(), nome)
+        else:
+            noti[nome.lower()] = nome
+            noti[str(etichetta).lower()] = nome
     return [noti.get(i.strip().lower(), "") for i in intestazioni]
 
 
@@ -202,7 +214,7 @@ def valida(vista, request, intestazioni, righe, mappa, aggiorna):
         if istanza is not None and not puo_modificare:
             errori.append({"riga": n, "campo": "", "messaggio": "non hai il permesso di modificare record"})
             continue
-        form = form_class(data=_dati(istanza, form_class, predefiniti, dal_file), instance=istanza)
+        form = _form(form_class, istanza, predefiniti, dal_file, mappa)
         if form.is_valid():
             _vincoli(vista, request, form, n, unici)
         if form.is_valid():
@@ -210,13 +222,33 @@ def valida(vista, request, intestazioni, righe, mappa, aggiorna):
             operazioni.append((form, istanza is None))
         else:
             for campo, messaggi in form.errors.items():
-                etichetta = vista.etichetta(campo) if campo != "__all__" else ""
+                etichetta = _etichetta(vista, form, campo)
                 errori.extend({"riga": n, "campo": etichetta, "messaggio": str(m)} for m in messaggi)
     return operazioni, errori
 
 
+def _form(form_class, istanza, predefiniti, dal_file, mappa):
+    """Il form di una riga del file. Aggiornando un record, i campi personalizzati senza una colonna nel file escono
+    dal form: non si controllano e restano come sono (applica_proprieta scrive solo quelli del form)."""
+    form = form_class(data=_dati(istanza, form_class, predefiniti, dal_file), instance=istanza)
+    if istanza is not None:
+        for nome in [n for n in form.fields if n.startswith(PROP) and n not in mappa]:
+            del form.fields[nome]
+    return form
+
+
+def _etichetta(vista, form, campo):
+    """Il nome del campo negli errori: l'etichetta della vista o, per un campo personalizzato, la sua («Zona»)."""
+    if campo == "__all__":
+        return ""
+    if campo.startswith(PROP) and campo in form.fields:
+        return str(form.fields[campo].label)
+    return vista.etichetta(campo)
+
+
 def _dati(istanza, form_class, predefiniti, dal_file):
-    """I dati del form: aggiornando, i campi non mappati restano com'erano; un record nuovo parte dai predefiniti."""
+    """I dati del form: aggiornando, i campi non mappati restano com'erano (quelli personalizzati li toglie _form); un
+    record nuovo parte dai predefiniti."""
     if istanza is None:
         return {**predefiniti, **dal_file}
     from django.forms.models import model_to_dict
@@ -382,13 +414,13 @@ def _valida_con_righe(vista, request, righe, mappa, aggiorna):
         if (istanza is None and not puo_aggiungere) or (istanza is not None and not puo_modificare):
             errori.append({"riga": n, "campo": "", "messaggio": "non hai il permesso di creare o modificare questo documento"})
             continue
-        form = form_class(data=_dati(istanza, form_class, predefiniti, dal_file), instance=istanza)
+        form = _form(form_class, istanza, predefiniti, dal_file, mappa)
         if form.is_valid():
             _vincoli(vista, request, form, n, unici)
         righe_form, ok = [], form.is_valid()
         if not ok:
             for campo, messaggi in form.errors.items():
-                etichetta = vista.etichetta(campo) if campo != "__all__" else ""
+                etichetta = _etichetta(vista, form, campo)
                 errori.extend({"riga": n, "campo": etichetta, "messaggio": str(m)} for m in messaggi)
         for nr, riga in gruppo:
             dati_riga = {nome: converti_riga(nome, riga[i]) for i, nome in di_riga if nome in riga_class.base_fields}
