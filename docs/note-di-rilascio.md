@@ -5,6 +5,25 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-04
 
+- **Calendario: la prenotazione comanda il suo evento; To-Do: «Annulla» al posto di «Archivia»; Riepilogo: le voci
+  silenziate restano silenziate** — Calendario 1.2.3 (ora chiede il kernel 1.27), To-Do 1.3.6, Riepilogo giornaliero
+  1.1.2, nessuna migrazione. `modulo aggiorna --tutti`, poi ricaricare gunicorn.
+  - **Calendario**: l'evento di una prenotazione non si elimina più dal Calendario (pagina, API, Ada): «Elimina» dice
+    di annullare la prenotazione con «Annulla e avvisa il cliente». Nella sua «Modifica» «Inizio», «Fine» e «Tutto il
+    giorno» sono bloccati, con un testo che rimanda alla prenotazione.
+  - **Calendario**: cambiando «Operatore» in una prenotazione, l'evento passa al nuovo operatore (organizzatore e
+    partecipante al posto del vecchio): il suo calendario risulta occupato in quell'orario e quello del vecchio torna
+    libero. «Operatore» non si lascia più vuoto.
+  - **Calendario**: in «Prenotazioni» non c'è più «Nuovo» (il salvataggio finiva in errore), nemmeno dalla API e da
+    Ada: le prenotazioni nascono solo dalla pagina pubblica.
+  - **Calendario**: un evento «Tutto il giorno» toglie dagli orari prenotabili le giornate intere, da quella di
+    «Inizio» a quella di «Fine» compresa, anche se salvato con le sole date: le ferie di un operatore segnate così ora
+    fermano le prenotazioni online.
+  - **To-Do**: sulle righe selezionate «Archivia» diventa **«Annulla»** e cambia solo le attività «Aperta» o «In
+    corso»; quelle «Fatta» restano fatte. Il messaggio dice quante ne ha annullate («Attività annullate: …»).
+  - **Riepilogo giornaliero**: in «Cosa mostrare» le voci silenziate sono senza spunta e «Salva» non le riattiva più;
+    restano silenziate anche le voci delle app che in quel momento non compaiono nella pagina.
+
 - **Automazioni: «Lavoro» legge, «Responsabile» scrive; le regole agiscono con i permessi di chi le ha salvate** —
   Automazioni 1.2.0, migrazione `automazioni.0002` (chi ha salvato la regola per ultimo, che per le regole esistenti
   parte da chi le ha create) e un gruppo nuovo, «Automazioni / Utente». `modulo aggiorna --tutti` crea il gruppo e

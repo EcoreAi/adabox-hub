@@ -62,21 +62,22 @@ ricevono le persone che la seguono.
 
 1. Quando cominci, porta lo «Stato» a «In corso», con «Modifica» oppure trascinando la scheda nel «Kanban».
 2. Quando hai finito, premi «Segna fatta» nella scheda. AdaBox conferma con il titolo e «segnata come fatta.».
-3. Se non va più fatta, porta lo «Stato» ad «Annullata».
+3. Se non va più fatta, porta lo «Stato» ad «Annullata». Per più attività insieme vedi sotto.
 
 Puoi cambiare ogni attività che vedi, anche quella creata da un collega. Se passi a un altro un'attività che non hai
 creato tu, non la vedi più. «Segna fatta» compare anche sulle attività già fatte o annullate: su un'attività
 annullata la rimette «Fatta».
 
-### Archiviare le attività {permesso: todo.change_attivita}
+### Annullare più attività insieme {permesso: todo.change_attivita}
 
 1. In [Attività](url:todo:attivita_lista) spunta le righe.
-2. Accanto a «Sulle righe selezionate:» premi «Archivia».
-3. AdaBox conferma con «Attività archiviate: …».
+2. Accanto a «Sulle righe selezionate:» premi «Annulla».
+3. AdaBox conferma con «Attività annullate: …», cioè quante ne ha annullate.
 
-Archiviare vuol dire portare lo stato ad «Annullata», anche per le attività fatte: dopo, nei filtri, nel grafico e
-per Ada risultano annullate. Per togliere dalla vista le attività finite senza perdere questa differenza, filtra per
-«Stato» o raggruppa per stato. Eliminare un'attività con «Elimina» può solo chi ha il livello «Responsabile».
+Diventano «Annullata» solo le attività «Aperta» o «In corso». Quelle «Fatta» restano fatte e quelle già annullate
+restano come sono: se tra le righe ce n'erano, il messaggio lo dice. Per togliere dalla vista le attività finite,
+filtra per «Stato» o raggruppa per stato. Eliminare un'attività con «Elimina» può solo chi ha il livello
+«Responsabile».
 
 ### Creare un tag {permesso: todo.add_tag}
 
@@ -100,7 +101,7 @@ Le attività non sono gli appuntamenti: per riunioni e impegni con un orario Ada
 
 Puoi chiederle, per esempio, «Crea un'attività per Marco: richiamare Rossi entro venerdì, con il tag Cliente»: Ada
 prepara l'attività e la salva solo quando confermi. Può anche cambiare scadenza, stato o assegnatario, premere «Segna
-fatta» o archiviare più attività insieme.
+fatta» o annullare più attività insieme (come «Annulla», solo quelle aperte o in corso).
 
 ## Per chi amministra {permesso: core.change_parametro}
 
@@ -130,7 +131,7 @@ di ritardo. Con l'evento «Si crea un'attività» puoi avvisare l'assegnatario a
 Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per il To-Do decide che cosa si fa.
 
 - **Sola lettura**: vede le attività assegnate a lui o create da lui e i tag. Non crea e non cambia nulla.
-- **Lavoro**: in più crea le attività, le assegna, le cambia, le segna fatte e le archivia. Non le elimina e non
+- **Lavoro**: in più crea le attività, le assegna, le cambia, le segna fatte e le annulla. Non le elimina e non
   crea i tag.
 - **Responsabile**: in più vede le attività di tutti (il permesso «Può vedere le attività di tutti»), le elimina e
   gestisce i tag.
