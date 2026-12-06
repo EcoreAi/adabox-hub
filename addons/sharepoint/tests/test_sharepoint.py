@@ -271,9 +271,12 @@ def test_un_giro_alla_volta(cartella):
 
 # --- modulo, pagine e permessi --------------------------------------------------------------------------------------
 
-def _utente(azienda, *permessi):
-    u = User.objects.create_user("prova", "prova@example.com", "x")
+def _utente(azienda, *permessi, nome="prova"):
+    """Un utente con i permessi di SharePoint indicati; vede i Documenti (le cartelle senza gruppi)."""
+    u = User.objects.create_user(nome, f"{nome}@example.com", "x")
     u.user_permissions.add(*Permission.objects.filter(content_type__app_label="sharepoint", codename__in=permessi))
+    if permessi:
+        u.user_permissions.add(Permission.objects.get(content_type__app_label="documenti", codename="view_documento"))
     u.profilo.aziende.set([azienda])
     u.profilo.azienda_predefinita = azienda
     u.profilo.save()
