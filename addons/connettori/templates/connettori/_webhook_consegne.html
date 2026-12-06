@@ -1,0 +1,9 @@
+{% load connettori %}{% ultime_consegne obj as consegne %}
+<section class="ui-card is-revealed ui-section">
+  <div class="ui-card-head"><div class="ui-card-title">Ultime consegne</div>{% if obj.disattivato_il %}<span class="ui-pill ui-pill-warn">Spento</span>{% endif %}</div>
+  {% if obj.disattivato_il %}<div class="ui-card-body"><p>Disattivato da solo il {{ obj.disattivato_il|date:"d/m/Y H:i" }} dopo troppi fallimenti di fila.</p></div>{% endif %}
+  {% if consegne %}<div class="ui-table-wrap"><table class="ui-table is-revealed">
+    <thead><tr><th>Evento</th><th>Stato</th><th class="ui-num">Tentativi</th><th class="ui-num">Risposta</th><th>Errore</th><th>Creata</th></tr></thead>
+    <tbody>{% for c in consegne %}<tr><td><a class="ui-link" href="{% url 'connettori:consegne_dettaglio' c.pk %}">{{ c.evento }}</a></td><td>{{ c.get_stato_display }}</td><td class="ui-num">{{ c.tentativi }}</td><td class="ui-num">{{ c.risposta|default_if_none:"" }}</td><td>{{ c.errore }}</td><td>{{ c.creata|date:"d/m/Y H:i" }}</td></tr>{% endfor %}</tbody>
+  </table></div>{% else %}<div class="ui-card-body">Ancora nessuna consegna.</div>{% endif %}
+</section>
