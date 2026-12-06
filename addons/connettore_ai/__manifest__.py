@@ -1,7 +1,7 @@
 {
     "name": "Connettore AI",
     "summary": "adabox dentro Claude, ChatGPT, Gemini e Le Chat: ognuno interroga dalla chat che usa già i dati che può vedere, con il suo abbonamento",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Integrazioni",
     "depends": ["ai"],
@@ -27,7 +27,8 @@
         {"chiave": "attivo", "label": "Le persone di questa azienda possono collegare adabox alle chat AI esterne", "tipo": "booleano",
          "default": False, "per_azienda": True,
          "help": "Claude, ChatGPT, Gemini, Le Chat: i dati che la persona può vedere arrivano al fornitore della chat che usa. "
-                 "Spento, nessuno si collega e i collegamenti esistenti smettono di rispondere"},
+                 "Spegnerlo scollega tutte le chat collegate nell'azienda: se lo riaccendi, ognuno collega di nuovo la sua "
+                 "chat e dà un consenso nuovo"},
         {"chiave": "maschera", "label": "Proteggi i dati personali verso le chat esterne", "tipo": "booleano", "default": False,
          "per_azienda": True,
          "help": "nomi, codici fiscali, IBAN ed email escono come segnaposto ([FULLNAME_1]) e nella chat si leggono così; serve il "
@@ -40,5 +41,7 @@
     ],
     "cron": [
         {"nome": "Pulizia di codici e token scaduti delle chat AI esterne", "funzione": "connettore_ai.lavori.pulisci", "ogni": "1d"},
+        {"nome": "Revoca dei collegamenti alle chat AI esterne non più ammessi", "funzione": "connettore_ai.lavori.revoca_non_ammessi",
+         "ogni": "1h"},
     ],
 }

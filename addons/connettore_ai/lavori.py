@@ -21,3 +21,10 @@ def pulisci():
     ClientOAuth.objects.filter(tipo=ClientOAuth.DCR, creato__lt=adesso - CLIENT_MAI_USATO, collegamenti__isnull=True).delete()
     Chiamata.objects.filter(creato__lt=adesso - CONSERVA_CHIAMATE).delete()
     return f"{quanti} collegamenti scaduti"
+
+
+def revoca_non_ammessi():
+    """Ogni ora: revocati i collegamenti che la persona non potrebbe più creare (permesso tolto dal ruolo, azienda tolta
+    o spenta, utente disattivato), anche se intanto nessuna chat ha chiesto niente. Non riprendono più da soli."""
+    from . import stato
+    return f"{stato.revoca_non_ammessi()} collegamenti revocati"

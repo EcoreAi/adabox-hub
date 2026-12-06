@@ -51,8 +51,9 @@ Documenti, e le note solo dei record delle app scelte.
 ### I limiti
 
 - Legge con i tuoi permessi di ogni momento: campi nascosti al tuo ruolo e dati sensibili restano fuori, come per Ada.
-  Se ti tolgono il permesso di collegare, se il tuo utente viene disattivato o se l'azienda spegne il collegamento, la
-  chat smette di leggere dalla richiesta successiva.
+  Se ti tolgono il permesso di collegare o l'azienda, se il tuo utente viene disattivato o se l'azienda spegne il
+  collegamento, la chat smette subito di leggere e AdaBox la scollega. Non riprende da sola se il permesso torna o se
+  l'azienda riaccende il collegamento: per usarla di nuovo collegala da capo.
 - Legge solo nell'azienda scelta nel consenso, mai più aziende insieme.
 - Con «Solo queste app» legge solo quelle. Per un'altra app AdaBox risponde alla chat «Questa app non è tra quelle
   comprese nel collegamento: l'utente può aggiungerla ricollegando adabox.»
@@ -107,7 +108,8 @@ scolleghi o non scade. Scollegalo tu.
 
 Ciò che la chat ha già letto resta nella sua cronologia. Una chat che non usi per 90 giorni si scollega da sola: per
 usarla di nuovo collegala da capo. AdaBox la scollega da sola anche quando vede usare due volte le stesse credenziali
-della chat, segno che qualcuno le ha copiate.
+della chat, segno che qualcuno le ha copiate, e quando non potresti più collegarla (vedi
+[I limiti](guida:connettore_ai#i-limiti)).
 
 ### Scollegare la chat di un collega {permesso: connettore_ai.delete_chatcollegata}
 
@@ -117,8 +119,8 @@ della chat, segno che qualcuno le ha copiate.
 3. In «Scollegata da» resta il tuo nome.
 
 Il pulsante c'è solo sui collegamenti ancora attivi. Per togliere a una persona anche i collegamenti futuri togli il
-permesso dal suo ruolo, in «Utenti e ruoli»: le sue chat smettono di leggere subito, ma riprendono se il permesso
-torna. Per chiuderle davvero scollegale da qui.
+permesso dal suo ruolo, in «Utenti e ruoli»: le sue chat smettono subito di leggere e AdaBox le scollega alla prima
+lettura che chiedono o, al più tardi, entro un'ora. Se il permesso torna, le deve collegare di nuovo.
 
 ### Controllare che cosa leggono le chat {permesso: connettore_ai.view_chiamata}
 
@@ -163,10 +165,10 @@ modelli locali.
 Dal menu con il tuo nome, «Impostazioni», scheda «Connettore AI»:
 
 - **Le persone di questa azienda possono collegare adabox alle chat AI esterne**: spenta di partenza. Accesa, chi ha
-  il permesso collega la sua chat, e i dati che vede arrivano al fornitore della chat che usa. Spenta, nessuno si
-  collega e i collegamenti che ci sono smettono di leggere; se la riaccendi, quelli non scollegati e non ancora scaduti
-  possono riprendere a leggere senza un consenso nuovo: per chiuderli davvero scollegali da
-  [Collegamenti](url:connettore_ai:collegamenti_lista). Vale per l'azienda in cui lavori.
+  il permesso collega la sua chat, e i dati che vede arrivano al fornitore della chat che usa. Spegnerla scollega
+  subito tutte le chat collegate nell'azienda: in [Collegamenti](url:connettore_ai:collegamenti_lista) restano come
+  scollegate, senza «Scollegata da». Se la riaccendi, ognuno collega di nuovo la sua chat e dà un consenso nuovo.
+  Vale per l'azienda in cui lavori.
 - **Proteggi i dati personali verso le chat esterne**: spenta di partenza. Accesa, nomi, codici fiscali, IBAN ed email
   escono come segnaposto (vedi [I dati personali](guida:connettore_ai#i-dati-personali)). Serve il servizio di
   protezione dei dati personali dell'assistente, quello di «URL del servizio di protezione dei dati personali» nella
@@ -180,14 +182,17 @@ Dal menu con il tuo nome, «Impostazioni», scheda «Connettore AI»:
 
 Le chat raggiungono AdaBox solo se è raggiungibile da internet in https: lo prepara chi installa AdaBox. Senza una
 licenza valida dell'assistente, o con l'Assistente AI o questa app spenti, il collegamento non risponde e «Le mie chat
-AI» dice «Il collegamento alle chat AI esterne non è attivo su questa istanza.»
+AI» dice «Il collegamento alle chat AI esterne non è attivo su questa istanza.» In questo caso le chat collegate non si
+scollegano: quando tutto torna attivo riprendono a leggere, se nel frattempo non sono scadute.
 
 ### Pulizia e limiti
 
 Ogni giorno il lavoro pianificato «Pulizia di codici e token scaduti delle chat AI esterne» toglie ciò che è scaduto,
 segna come scollegati i collegamenti che nessuno usa da 90 giorni (senza «Scollegata da»), toglie le chat che si sono
-registrate da sole e in 7 giorni nessuno ha collegato, e cancella le chiamate più vecchie di un anno. Ogni
-collegamento fa al massimo 120 letture al minuto: oltre, la chat deve aspettare un minuto.
+registrate da sole e in 7 giorni nessuno ha collegato, e cancella le chiamate più vecchie di un anno. Ogni ora il
+lavoro pianificato «Revoca dei collegamenti alle chat AI esterne non più ammessi» scollega, sempre senza «Scollegata
+da», le chat di chi non potrebbe più collegarle: permesso tolto dal ruolo, azienda tolta alla persona o disattivata,
+utente disattivato. Ogni collegamento fa al massimo 120 letture al minuto: oltre, la chat deve aspettare un minuto.
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 
