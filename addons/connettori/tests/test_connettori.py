@@ -10,6 +10,7 @@ from django.apps import apps
 from django.contrib.auth.models import Permission, User
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 from connettori import consegne, eventi, riferimenti
 from connettori.models import ConsegnaWebhook, RiferimentoEsterno, Webhook
@@ -144,6 +145,25 @@ def test_troppi_fallimenti_di_fila_spengono_il_webhook(azienda, ricevitore):
     Contatto.objects.create(azienda=azienda, nome="X")
     w.refresh_from_db()
     assert not w.attivo and w.disattivato_il is not None
+
+
+def test_riaccendere_un_webhook_spento_da_solo_azzera_i_fallimenti(client, azienda, ricevitore):
+    w = _webhook(azienda)
+    Webhook.objects.filter(pk=w.pk).update(attivo=False, fallimenti_di_fila=consegne.MAX_FALLIMENTI_DI_FILA, disattivato_il=timezone.now())
+    root = User.objects.create_superuser("root", "r@example.com", "x")
+    root.profilo.aziende.set([azienda])
+    client.force_login(root)
+    spento = 'class="ui-pill ui-pill-warn">Spento</span>'
+    assert spento in client.get(f"/connettori/webhook/{w.pk}/").content.decode()
+    r = client.post(f"/connettori/webhook/{w.pk}/modifica/", {"nome": w.nome, "url": w.url, "eventi": w.eventi, "attivo": "on"})
+    assert r.status_code == 302
+    w.refresh_from_db()
+    assert w.attivo and w.fallimenti_di_fila == 0 and w.disattivato_il is None
+    assert spento not in client.get(f"/connettori/webhook/{w.pk}/").content.decode()
+    ricevitore.stati[:] = [500]
+    Contatto.objects.create(azienda=azienda, nome="X")                  # un errore passeggero non lo rispegne
+    w.refresh_from_db()
+    assert w.attivo and w.fallimenti_di_fila == 1
 
 
 def test_consegne_doppie_in_coda_si_uniscono(azienda, ricevitore):

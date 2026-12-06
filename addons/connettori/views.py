@@ -29,6 +29,11 @@ class WebhookView(ModelView):
     company_field = "azienda"
     buttons = ["prova", "nuovo_segreto"]
 
+    def save_model(self, request, obj, form, change):
+        if change and obj.attivo and "attivo" in form.changed_data:      # riacceso: si riparte da zero, o al primo errore si rispegne
+            obj.fallimenti_di_fila, obj.disattivato_il = 0, None
+        super().save_model(request, obj, form, change)
+
     def prova(self, request, obj):
         eventi.prova(obj)
         return f"Prova accodata per {obj.host}: l'esito è tra le consegne."
