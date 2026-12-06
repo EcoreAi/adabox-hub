@@ -89,8 +89,10 @@ volte a ogni controllo: le altre al controllo dopo. Le azioni di una regola non 
 - «Cambia un campo»: mette un campo del record (non i collegamenti ad altri record) al valore scelto o scritto.
 - «Premi un bottone»: preme uno dei pulsanti della scheda del record, per esempio «Prendi in carico» o «Emetti».
   Lo preme con i permessi di chi ha creato la regola: se non li ha, o non è più attivo, l'azione salta.
-- «Chiama un webhook»: manda i dati del record all'indirizzo scritto, per un altro programma. Con il «Segreto per la
-  firma (facoltativo)» la chiamata arriva firmata, così chi la riceve sa che viene da AdaBox.
+- «Chiama un webhook»: manda i dati del record all'indirizzo scritto, per un altro programma. L'indirizzo comincia
+  con https:// ed è raggiungibile da internet, senza porta, nome utente o password: gli indirizzi della rete interna
+  non sono ammessi, e lo Storico lo dice. Con il «Segreto per la firma (facoltativo)» la chiamata arriva firmata, così
+  chi la riceve sa che viene da AdaBox.
 
 Se un tipo di record non si assegna, non ha campi da cambiare o non ha pulsanti, AdaBox lo dice quando aggiungi
 l'azione. Nei testi di attività, note e campi valgono solo i dati del record: il nome dell'azienda, per esempio,
