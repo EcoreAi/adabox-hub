@@ -11,7 +11,8 @@ ai contatti, ai prodotti e agli altri elementi che li accettano. Una vista adatt
 - [Viste](url:studio:indice): la pagina «Studio», con tutte le viste di AdaBox divise per app (con il nome tecnico
   dell'app). Una vista è una lista con le sue schede, per esempio «Contatti» o «Preventivi e ordini». Quelle già
   adattate hanno «personalizzata», con la data e chi le ha cambiate per ultimo. Il nome della vista apre l'editor. In
-  alto ci sono «Esporta» e «Importa…» (vedi [Per chi amministra](guida:studio#per-chi-amministra)).
+  alto c'è «Esporta» e, per chi può cambiare le viste, «Importa…» (vedi
+  [Per chi amministra](guida:studio#per-chi-amministra)).
 - [Campi personalizzati](url:core:campi_lista): i campi aggiunti, con «Etichetta», «Nome tecnico», «Modello», «Tipo»,
   «Azienda», «Mostra nella lista» e «Filtrabile». Si filtrano per modello, tipo e azienda.
 
@@ -26,8 +27,12 @@ l'originale» se la vista è personalizzata, e «Salva». Sotto ci sono le sched
 - «Kanban», solo nelle viste che hanno anche la vista «Kanban»: «Campi nella card»;
 - «Storico»: le versioni salvate prima.
 
+Chi vede le viste senza poterle cambiare apre l'editor in sola lettura, con «Sola lettura: vedi com'è adattata la
+vista, ma non la cambi.»: le schede mostrano la vista com'è adattata, senza «Salva», «Ripristina l'originale», i
+«Ripristina» dello «Storico» e i comandi per aggiungere, spostare e togliere.
+
 Le modifiche non toccano i dati: cambiano solo come si vedono. Come si usano filtri, «Raggruppa per» ed esportazione lo
-spiega [la guida di base](guida:adabox#le-liste). Chi può adattare le viste trova tra i widget della
+spiega [la guida di base](guida:adabox#le-liste). Chi apre le Viste trova tra i widget della
 [Dashboard](url:core:dashboard) anche «viste personalizzate» e «campi personalizzati».
 
 ## Come si fa
@@ -114,9 +119,11 @@ Il campo compare subito, per chi lavora nell'azienda giusta:
 - tra i filtri della lista, se è «Filtrabile»;
 - per Ada, che lo legge e lo compila.
 
-Non esce nell'esportazione in CSV o Excel e non si importa da file. Attenzione: se aggiorni degli elementi già esistenti
-importando un file, i loro campi personalizzati si svuotano; e con un campo personalizzato «Obbligatorio»
-l'importazione di elementi nuovi non riesce.
+Non esce nell'esportazione in CSV o Excel, ma si importa da file: in «Importa da CSV o Excel…», nel menu «Dati» della
+lista, il campo è tra quelli da associare alle colonne, con la sua etichetta, ed è già scelto se la colonna si chiama
+come l'etichetta o come il nome tecnico. Se aggiorni elementi già esistenti, i campi personalizzati che non associ a
+una colonna restano come sono. Per importare elementi nuovi un campo «Obbligatorio» va associato a una colonna con i
+valori: altrimenti la «Prova a secco» dà, per ogni riga, «Questo campo è obbligatorio.» con il nome del campo.
 
 Se elimini un campo, sparisce dalle pagine ma i valori restano negli elementi: ricreandolo sullo stesso modello con lo
 stesso nome tecnico ricompaiono.
@@ -156,10 +163,11 @@ che non è di Studio dà «Importazione non riuscita: …».
 
 Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Studio decide che cosa si fa.
 
-- **Sola lettura**: vede l'elenco dei campi personalizzati, senza cambiarlo. Non apre le Viste.
-- **Lavoro** e **Responsabile** sono uguali: adattano tutte le viste di tutte le app, per tutti e in ogni azienda, e
-  creano, cambiano ed eliminano i campi personalizzati.
+- **Sola lettura** e **Lavoro** sono uguali: aprono le Viste e l'editor in sola lettura, vedono com'è adattata ogni
+  vista e il suo «Storico», scaricano il file con «Esporta» e vedono l'elenco dei campi personalizzati. Non salvano,
+  non ripristinano, non importano e non creano, cambiano o eliminano campi personalizzati.
+- **Responsabile**: adatta tutte le viste di tutte le app, per tutti e in ogni azienda, le riporta a una versione di
+  prima, importa le personalizzazioni e crea, cambia ed elimina i campi personalizzati.
 
-Studio ha un solo livello pieno, e «Lavoro» lo dà intero: se un ruolo ha «Lavoro» come livello in tutti i moduli,
-scegli per Studio «Sola lettura» o «Nessun accesso» per chi non deve cambiare le pagine di tutti. Chi amministra utenti,
+Una vista adattata cambia le pagine di tutti: dai «Responsabile» in Studio solo a chi deve farlo. Chi amministra utenti,
 ruoli e impostazioni gestisce i campi personalizzati anche senza Studio.
