@@ -14,12 +14,12 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     creano, cambiano, accendono, spengono o eliminano le regole, non si usa «Riprova» e non si scrivono i modelli
     email. Prima «Lavoro» faceva tutto, come «Responsabile». Chi deve scrivere regole va portato a «Responsabile»
     nelle Automazioni, da «Utenti e ruoli»; chi non ha un ruolo tiene i gruppi che aveva.
-  - **Le regole esistenti agiscono con i permessi di chi le ha create, finché qualcuno non le salva di nuovo**: da
-    ora «Manda un'email», «Crea un'attività», «Scrivi una nota», «Assegna», «Cambia un campo», «Premi un bottone» e
-    «Chiama un webhook» agiscono come se le facesse dalla scheda chi ha salvato la regola per ultimo. Se non può vedere il record (o
-    modificarlo, per «Assegna» e «Cambia un campo»), non lavora più nell'azienda o non è più attivo, l'azione salta e
-    lo Storico dice perché. Le regole di una persona non più attiva saltano finché qualcuno non le salva di nuovo:
-    conviene aprire le regole accese, la pagina dice «Le azioni sui record usano i permessi di …».
+  - **Le regole esistenti agiscono con i permessi di chi le ha create, finché qualcuno non le salva di nuovo**: da ora
+    «Manda un'email», «Crea un'attività», «Scrivi una nota», «Assegna», «Cambia un campo», «Premi un bottone» e «Chiama
+    un webhook» agiscono come se le facesse dalla scheda chi ha salvato la regola per ultimo. Se non può vedere il
+    record (o modificarlo, per «Assegna» e «Cambia un campo»), non lavora più nell'azienda o non è più attivo, l'azione
+    salta e lo Storico dice perché. Le regole di una persona non più attiva saltano finché qualcuno non le salva di
+    nuovo: conviene aprire le regole accese, la pagina dice «Le azioni sui record usano i permessi di …».
   - Nel costruttore ci sono solo i tipi di record che chi scrive vede, e «Assegna», «Cambia un campo» e «Premi un
     bottone» solo dove li potrebbe usare lui dalla scheda; le «Regole pronte» sono solo quelle sui record che vede.
     Una regola su record che non vede la apre e la spegne, ma non la cambia, non la accende, non la prova e non la
@@ -30,6 +30,10 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     scheda non lascia modificare, e non scrive su un record che dalla scheda non si modifica più, come una fattura
     emessa. Le regole già salvate con questi campi saltano con «Il campo non si può più cambiare».
   - Nei motivi di «Saltata» il resto della frase tiene le maiuscole, per esempio nei nomi delle persone.
+
+- **Le guide di Analisi, Previsioni, Chiedi ad Ada e Rivendita** — Analisi 1.16.3, Previsioni 1.1.2, Chiedi ad Ada
+  1.0.5, Rivendita 1.6.2 (nessuna migrazione). Nella pagina «Guida» e per Ada, a chi vede le app; `modulo aggiorna
+  --tutti` aggiorna le versioni, poi ricaricare gunicorn perché le guide nuove compaiano.
 
 - **Automazioni: il webhook non chiama più la rete interna** — Automazioni 1.1.3, nessuna migrazione. «Chiama un
   webhook» accetta solo indirizzi https raggiungibili da internet, come i webhook dei Connettori: niente http,
