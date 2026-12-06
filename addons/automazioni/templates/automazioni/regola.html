@@ -10,6 +10,7 @@
   <div class="au-passo"><span class="au-passo-tag">Se</span>{% if se %}<ul>{% for c in se %}<li>{{ c }}</li>{% endfor %}</ul>{% else %}<p class="au-tenue">Sempre</p>{% endif %}</div>
   <div class="au-passo"><span class="au-passo-tag">Allora</span><ul class="au-regola-azioni">{% for a in allora %}<li><svg><use href="#icon-{{ a.icona }}"/></svg>{{ a.testo }}</li>{% endfor %}</ul></div>
 </div>
+<p class="au-sotto">{% if agisce_come %}Le azioni sui record usano i permessi di <strong>{{ agisce_come }}</strong>, che ha salvato la regola per ultimo.{% else %}Chi ha salvato la regola per ultimo non è più attivo: le azioni sui record saltano finché qualcuno non la salva di nuovo.{% endif %}</p>
 <section class="ui-card is-revealed ui-section"><div class="ui-card-head"><div class="ui-card-title">Prova senza conseguenze</div></div><div class="ui-card-body">
   <p class="au-sotto">Mostra che cosa farebbe la regola su un record vero. Non parte nessuna email e non si scrive nulla.</p>
   <button class="ui-btn ui-btn-secondary ui-btn-sm" type="button" hx-get="{% url 'automazioni:regola_prova' regola.pk %}" hx-target="#au-prova"><svg><use href="#icon-eye"/></svg> Prova</button><div id="au-prova"></div></div></section>

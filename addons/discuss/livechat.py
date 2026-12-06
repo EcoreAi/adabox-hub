@@ -251,7 +251,7 @@ def domanda_risolta(request, pk):
 
 
 @post_con_accesso
-@permission_required("discuss.view_canale", raise_exception=True)
+@permission_required(["discuss.view_canale", "discuss.add_messaggio"], raise_exception=True)
 def chiudi(request, pk):
     """L'operatore chiude: il visitatore lo vede e la chat esce dall'elenco, ma resta cercabile e nello storico."""
     canale = get_object_or_404(Canale, pk=pk, livechat=True)
