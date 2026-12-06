@@ -12,7 +12,7 @@ un'attività a un collega, scrive una nota o cambia il record. Ogni regola si le
 
 - [Regole](url:automazioni:regole): le regole dell'azienda, una scheda ciascuna, con «Accesa» o «Spenta», il quando,
   le azioni, quante volte ha agito, quante «con errori» e l'ultima volta. Sotto c'è «Regole pronte»: regole già
-  scritte, da creare con un clic. Ci sono solo quelle delle app installate.
+  scritte, da creare con un clic. Ci sono solo quelle sui record che vedi, delle app installate.
 - [Modelli email](url:automazioni:modelli): i testi delle email. In alto, divisi per app, quelli che le app mandano da
   sole (per esempio l'invio della fattura al cliente o gli avvisi dell'Helpdesk): quelli che l'azienda ha cambiato
   hanno «Personalizzato». In «Per le automazioni» ci sono i modelli che le regole possono mandare, ognuno con il tipo
@@ -21,7 +21,8 @@ un'attività a un collega, scrive una nota o cambia il record. Ogni regola si le
   record, la regola, data e ora e l'esito di ogni azione. I filtri sono «Tutte», «Fatta», «Con errori» e «Saltata»;
   50 righe per pagina, con «Più recenti» e «Meno recenti».
 
-Aprendo una regola vedi «Quando», «Se» («Sempre» se non ha condizioni) e «Allora», il riquadro «Prova senza
+Aprendo una regola vedi «Quando», «Se» («Sempre» se non ha condizioni) e «Allora», con i permessi di chi agisce («Le
+azioni sui record usano i permessi di …, che ha salvato la regola per ultimo.»), il riquadro «Prova senza
 conseguenze», il pulsante per accenderla o spegnerla e le «Ultime esecuzioni», le 30 più recenti.
 
 ## Come si fa
@@ -41,14 +42,15 @@ Ogni «Usa questa» crea una regola nuova e una copia nuova dei suoi modelli di 
 ### Creare una regola {permesso: automazioni.add_regola}
 
 1. In [Regole](url:automazioni:regole) premi «Nuova regola» e scrivi il «Nome della regola».
-2. In «Quando» scegli che cosa deve succedere. Per gli eventi a tempo scrivi anche i giorni, per esempio «da 7
-   giorni» o «tra 3 giorni al massimo»: AdaBox propone un numero, che puoi cambiare.
+2. In «Quando» scegli che cosa deve succedere: ci sono solo i tipi di record che vedi. Per gli eventi a tempo scrivi
+   anche i giorni, per esempio «da 7 giorni» o «tra 3 giorni al massimo»: AdaBox propone un numero, che puoi cambiare.
 3. In «Se» premi «Aggiungi una condizione» per ogni condizione: un dato del record, un confronto («è almeno», «è al
    massimo», «è uguale a», «contiene», «non contiene», «è vero», «non è vero», «è», «non è») e il valore. Devono valere
    tutte; senza condizioni la regola agisce sempre. Il testo si confronta senza badare a maiuscole e minuscole.
 4. In «Allora» aggiungi una o più azioni con i pulsanti. Nei testi puoi mettere i dati del record, elencati sotto i
    pulsanti in «Nei testi puoi usare»: per esempio `{{ cliente }}` diventa il nome del cliente.
-5. Premi «Salva». La regola si salva spenta: AdaBox dice «Regola «…» salvata.».
+5. Premi «Salva». La regola si salva spenta: AdaBox dice «Regola «…» salvata.». Da quel momento agisce con i tuoi
+   permessi (vedi sotto), anche se l'aveva scritta un altro.
 
 Cambiare il «Quando» toglie le condizioni e le azioni già scritte. Al massimo si mettono 10 condizioni e 10 azioni.
 Se cambi il «Quando» o i giorni di una regola accesa, AdaBox la spegne: «Hai cambiato il quando: la regola è spenta,
@@ -56,7 +58,7 @@ ricontrolla e riaccendila.».
 
 #### Che cosa può succedere
 
-Gli eventi sono divisi per tipo di record e ci sono solo quelli delle app installate:
+Gli eventi sono divisi per tipo di record e ci sono solo quelli delle app installate e dei record che vedi:
 
 - **Fattura**: «Una fattura viene emessa», «Una fattura è incassata tutta», «Una scadenza non è stata pagata» (a
   tempo), «Una scadenza si avvicina» (a tempo).
@@ -86,15 +88,29 @@ volte a ogni controllo: le altre al controllo dopo. Le azioni di una regola non 
   [Le mie attività](url:core:attivita).
 - «Scrivi una nota»: il testo resta tra i messaggi della scheda del record.
 - «Assegna»: assegna il record alla persona scelta: il ticket, l'opportunità, il preventivo o l'attività diventa suo.
-- «Cambia un campo»: mette un campo del record (non i collegamenti ad altri record) al valore scelto o scritto.
+- «Cambia un campo»: mette al valore scelto o scritto uno dei campi che si cambiano dal form della scheda. Non ci
+  sono i collegamenti ad altri record, lo stato (si cambia con i pulsanti, come «Emetti») e i campi in sola lettura.
+  Su un record che dalla scheda non si modifica più, come una fattura emessa, l'azione salta.
 - «Premi un bottone»: preme uno dei pulsanti della scheda del record, per esempio «Prendi in carico» o «Emetti».
-  Lo preme con i permessi di chi ha creato la regola: se non li ha, o non è più attivo, l'azione salta.
-- «Chiama un webhook»: manda i dati del record all'indirizzo scritto, per un altro programma. Con il «Segreto per la
-  firma (facoltativo)» la chiamata arriva firmata, così chi la riceve sa che viene da AdaBox.
+  Lo preme solo se in quel momento la scheda lo offre: «Emetti» su una fattura già emessa salta.
+- «Chiama un webhook»: manda i dati del record all'indirizzo scritto, per un altro programma. L'indirizzo comincia
+  con https:// ed è raggiungibile da internet, senza porta, nome utente o password: gli indirizzi della rete interna
+  non sono ammessi, e lo Storico lo dice. Con il «Segreto per la firma (facoltativo)» la chiamata arriva firmata, così
+  chi la riceve sa che viene da AdaBox.
 
-Se un tipo di record non si assegna, non ha campi da cambiare o non ha pulsanti, AdaBox lo dice quando aggiungi
-l'azione. Nei testi di attività, note e campi valgono solo i dati del record: il nome dell'azienda, per esempio,
-resta vuoto.
+«Assegna», «Cambia un campo» e «Premi un bottone» ci sono solo dove li potresti usare tu dalla scheda: se non modifichi
+quel tipo di record, o il tuo ruolo ha il campo in sola lettura, AdaBox dice che non si assegna, che non ha campi da
+cambiare o che non ha pulsanti quando aggiungi l'azione. Nei testi di attività, note e campi valgono solo i dati del
+record: il nome dell'azienda, per esempio, resta vuoto.
+
+#### Con i permessi di chi l'ha salvata
+
+«Manda un'email», «Crea un'attività», «Scrivi una nota», «Assegna», «Cambia un campo», «Premi un bottone» e «Chiama un
+webhook» agiscono come se le facesse dalla scheda chi ha salvato la regola per ultimo: deve essere attivo, lavorare
+nell'azienda e poter vedere il record (per «Assegna» e «Cambia un campo» anche modificarlo; per «Premi un bottone»
+poter usare quel pulsante). Se non può, l'azione salta e lo Storico dice perché, per esempio «…, che ha salvato la
+regola per ultimo, non può vedere questo record». Chi salva di nuovo la regola la fa agire con i suoi permessi. Le
+regole scritte prima che AdaBox tenesse conto di chi le salva agiscono con i permessi di chi le aveva create.
 
 ### Mandare un'email con i dati del record {permesso: core.change_modelloemail}
 
@@ -123,7 +139,7 @@ eliminare il modello.»).
 ### Provare e accendere una regola {permesso: automazioni.change_regola}
 
 1. Apri la regola e, in «Prova senza conseguenze», premi «Prova»: vedi che cosa farebbe su un record vero, con il
-   testo delle email, senza mandare né scrivere nulla.
+   testo delle email, senza mandare né scrivere nulla. Un'azione che salterebbe compare con il motivo.
 2. Premi «Accendi la regola». AdaBox dice «Regola «…» accesa.».
 3. Se la regola è a tempo e ci sono già dei record che la riguardano, AdaBox li elenca («In questo momento la regola
    riguarda già … record.») e chiede: «Solo da ora in poi», e quei record restano fuori, oppure «Anche su questi», e
@@ -140,7 +156,8 @@ salvataggi.
    dell'evento non è più attiva.
 2. Guarda le «Ultime esecuzioni» o lo [Storico](url:automazioni:storico) con il filtro «Con errori» o «Saltata». Sotto
    ogni riga c'è l'esito di ogni azione: per esempio «Il destinatario non ha un indirizzo email», «Non c'è una persona
-   a cui dare l'attività», «Chi ha creato la regola non è più attivo», oppure «Errore: …».
+   a cui dare l'attività», «Chi ha salvato la regola per ultimo non è più attivo: va salvata di nuovo», «…, che ha
+   salvato la regola per ultimo, non può vedere questo record», oppure «Errore: …».
 3. Se non c'è nessuna riga, la regola non ha trovato nulla da fare: l'evento non è successo, le condizioni non
    valevano (in quel caso nello Storico non resta traccia), non sono ancora le 8, i record in attesa erano più di 100
    e toccano al controllo dopo, oppure il record era già in attesa quando l'hai accesa con «Solo da ora in poi»
@@ -184,10 +201,13 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per le Automa
 All'installazione l'app la ricevono solo le persone con un ruolo, secondo il livello del ruolo, e chi ha l'accesso
 tecnico completo.
 
-- **Sola lettura**: vede regole, Storico e modelli email e usa «Prova». Non crea, non cambia e non accende nulla.
-- **Lavoro** e **Responsabile**: sono uguali e fanno tutto: creano, cambiano, accendono, spengono ed eliminano le
-  regole, usano «Riprova», scrivono ed eliminano i modelli email, anche i testi che mandano le altre app.
+- **Sola lettura** e **Lavoro**: vedono regole, Storico e modelli email e usano «Prova». Non creano, non cambiano,
+  non accendono e non eliminano le regole e non scrivono i modelli email.
+- **Responsabile**: crea, cambia, accende, spegne ed elimina le regole, usa «Riprova», scrive ed elimina i modelli
+  email, anche i testi che mandano le altre app.
 
-Chi crea le regole sceglie tra tutti i tipi di record, anche quelli delle app che non vede, e le azioni (tranne «Premi
-un bottone») non guardano i suoi permessi: una regola può mandare, assegnare o cambiare record che lui non potrebbe
-toccare. Dai questo livello solo a chi può vedere e cambiare tutto; un ruolo con «Lavoro» in tutte le app lo dà già.
+Chi scrive una regola sceglie solo tra i tipi di record che vede, e assegna, cambia campi o preme pulsanti solo dove
+lo potrebbe fare lui dalla scheda. La regola agisce poi con i permessi di chi l'ha salvata per ultimo: se li perde, o
+non è più attivo, le sue azioni sui record saltano finché un altro Responsabile non la salva di nuovo. Una regola su
+record che non vedi la apri e la spegni, ma non la cambi, non la accendi, non la provi e non usi «Riprova»: «Questa
+regola è su «…», record che non vedi: la cambia solo chi li vede.».

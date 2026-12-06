@@ -16,8 +16,9 @@ vedere. Non arriva per email e non ha un orario: si apre da solo quando entri, e
   scheda, e «e altri…» se sono di più. In ogni sezione vengono prima le voci urgenti, in evidenza, poi le più
   numerose. Le voci a zero non compaiono; se non c'è nulla: «Niente di nuovo e niente in sospeso: buona giornata.».
 - [Cosa mostrare](url:riepilogo:impostazioni): «Cosa mostrare nel riepilogo», tutte le voci che potresti vedere,
-  divise per app, anche quelle che oggi sono a zero. Accanto a ognuna c'è la sezione e, se non è a zero, «adesso …»:
-  quante sono adesso, con le novità contate sugli ultimi 7 giorni.
+  divise per app, anche quelle che oggi sono a zero. Quelle che vedi hanno la spunta, quelle silenziate no. Accanto a
+  ognuna c'è la sezione e, se non è a zero, «adesso …»: quante sono adesso, con le novità contate sugli ultimi 7
+  giorni.
 
 L'icona [[icona icon-clipboard|Il mio riepilogo]] nella barra in alto apre lo stesso riepilogo in una finestra sopra la
 pagina in cui sei, con «Aggiorna» per ricalcolarlo e, in fondo, «Cosa mostrare» e «Apri come pagina». La finestra si
@@ -95,15 +96,16 @@ contano ancora da quando eri entrato la volta prima. Aprila con l'icona.
    rimetti la spunta e salva.
 
 La scelta vale solo per te. Nella finestra e nella pagina il link «Cosa mostrare» dice quante voci hai silenziato.
-Attenzione: oggi la pagina «Cosa mostrare» non ricorda le voci silenziate e le mostra tutte con la spunta, anche
-quelle tolte con la ×; in fondo dice solo quante ne silenzi («Oggi silenzi … voci»). Quando premi «Salva» vale ciò che
-vedi: togli di nuovo la spunta alle voci che non vuoi, altrimenti tornano tutte.
+In «Cosa mostrare» le voci silenziate, anche quelle tolte con la ×, sono senza spunta, e in fondo c'è quante ne silenzi
+(«Oggi silenzi … voci»). «Salva» lascia silenziate quelle senza spunta e riaccende solo quelle a cui l'hai rimessa.
+Le voci silenziate di un'app che in quel momento non compare nella pagina, per esempio perché non la vedi nell'azienda
+in cui stai lavorando, restano silenziate.
 
 ### Non farlo aprire da solo {permesso: riepilogo.view_preferenza}
 
 1. In fondo alla finestra o alla pagina togli la spunta a «Apri da solo quando accedo»: vale subito.
 2. Oppure, in [Cosa mostrare](url:riepilogo:impostazioni), togli «Apri il riepilogo da solo quando accedo» e premi
-   «Salva» (con le voci silenziate spuntate come vuoi, vedi sopra).
+   «Salva»: le voci silenziate restano come sono.
 
 Lo riapri quando vuoi con l'icona; per farlo tornare all'accesso rimetti la spunta.
 
