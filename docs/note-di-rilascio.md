@@ -3,6 +3,28 @@
 Ciò che chi aggiorna un'istanza deve sapere: cambi di comportamento, azioni da fare, migrazioni. Il dettaglio è nei
 commit; qui solo ciò che si vede o che chiede un intervento.
 
+## 2026-12-06
+
+- **Chat AI esterne che si scollegano davvero, cartelle riservate anche nelle viste di SharePoint** — Connettore AI
+  1.2.2, Assistente AI 1.77.1, nessuna migrazione. `modulo aggiorna --tutti` (crea il lavoro pianificato nuovo
+  «Revoca dei collegamenti alle chat AI esterne non più ammessi», ogni ora), poi ricaricare gunicorn.
+  - Spegnere «Le persone di questa azienda possono collegare adabox alle chat AI esterne» scollega subito tutte le
+    chat collegate nell'azienda. Riaccendendola, ognuno collega di nuovo la sua chat e dà un consenso nuovo: i
+    collegamenti di prima non riprendono più a leggere da soli.
+  - Lo stesso quando alla persona si toglie il permesso di collegare o l'azienda, o quando il suo utente viene
+    disattivato: la chat si scollega (subito per l'utente disattivato, altrimenti alla prima lettura che chiede o al
+    più tardi entro un'ora) e non riprende se il permesso torna. In «Collegamenti» resta come scollegata, senza
+    «Scollegata da».
+  - Dopo l'aggiornamento, i collegamenti rimasti aperti nelle aziende che avevano già spento il collegamento, o di
+    persone che non hanno più il permesso, si scollegano al primo giro del lavoro nuovo.
+  - Le cartelle dei Documenti riservate per l'assistente valgono anche in «File allineati» e «Collegamenti» di
+    SharePoint, che mostrano nomi e percorsi dei file: una chat di Ada che apre un file allineato di una cartella
+    riservata, o un collegamento che ne contiene una, o che cerca e conta in quelle liste mentre ce n'è uno, diventa
+    riservata e risponde solo con i modelli locali; le chat esterne ricevono «Fonte riservata: si consulta solo
+    dentro adabox, con modelli locali.» Vale anche per «Chiedi ad Ada» aperto da quelle pagine. La regola è generale:
+    vale per ogni vista di un'app che punta a un documento o a una cartella dei Documenti.
+  - Nei conteggi di Ada su più aziende contano anche le cartelle riservate delle altre aziende lette.
+
 ## 2026-12-04
 
 - **Le guide di Privacy, Connettori, Connettore AI, SharePoint e Studio** — Privacy 1.0.2, Connettori 1.4.2,
