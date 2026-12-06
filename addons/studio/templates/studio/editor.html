@@ -8,9 +8,9 @@
     <div class="sub"><a class="ui-link" href="{% url 'studio:indice' %}">Studio</a> · {{ vista.modulo }}:{{ vista.slug }}{% if personalizzata %} · <span class="ui-pill ui-pill-info">personalizzata</span>{% endif %}</div></div>
   <div class="ui-pagehead-actions">
     <a class="ui-btn ui-btn-ghost" href="{{ url_vista }}" target="_blank" rel="noopener"><svg><use href="#icon-eye"/></svg> Apri la vista</a>
-    {% if personalizzata %}<form method="post" action="{% url 'studio:ripristina' vista.modulo vista.slug %}">{% csrf_token %}
+    {% if not stato.sola_lettura %}{% if personalizzata %}<form method="post" action="{% url 'studio:ripristina' vista.modulo vista.slug %}">{% csrf_token %}
       <button class="ui-btn ui-btn-secondary" type="submit" onclick="return confirm('Tornare alla vista originale del modulo?')">Ripristina l'originale</button></form>{% endif %}
-    <button class="ui-btn ui-btn-primary" type="submit" form="studio-form"><svg><use href="#icon-save"/></svg> Salva</button>
+    <button class="ui-btn ui-btn-primary" type="submit" form="studio-form"><svg><use href="#icon-save"/></svg> Salva</button>{% endif %}
   </div>
 </div>
 
@@ -21,6 +21,7 @@
   {% if stato.kanban %}<a href="#kanban" data-scheda="kanban">Kanban</a>{% endif %}
   <a href="#storico" data-scheda="storico">Storico</a>
 </nav>
+{% if stato.sola_lettura %}<p class="ui-help">Sola lettura: vedi com'è adattata la vista, ma non la cambi.</p>{% endif %}
 
 <form id="studio-form" method="post">{% csrf_token %}<input type="hidden" name="dati" data-studio-dati></form>
 
@@ -47,9 +48,9 @@
   {% if stato.form_modificabile %}
   <div class="ui-alert" data-mancanti hidden></div>
   <div data-layout></div>
-  <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" data-nuova-sezione><svg><use href="#icon-plus"/></svg> Nuova sezione</button>
+  {% if not stato.sola_lettura %}<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" data-nuova-sezione><svg><use href="#icon-plus"/></svg> Nuova sezione</button>
   <p class="ui-help">Trascina i campi tra le righe; più campi nella stessa riga stanno affiancati. I campi nuovi si creano in
-    <a class="ui-link" href="{% url 'core:campi_nuovo' %}">Campi personalizzati</a> e compaiono qui da collocare.</p>
+    <a class="ui-link" href="{% url 'core:campi_nuovo' %}">Campi personalizzati</a> e compaiono qui da collocare.</p>{% endif %}
   {% else %}<p class="ui-help">Il form di questa vista è scritto dal modulo e non si personalizza.</p>{% endif %}
 </div>
 
@@ -68,8 +69,8 @@
   <section class="ui-card is-revealed ui-section"><div class="ui-card-body">
     {% if versioni %}{% for v in versioni %}<div class="ui-allegato">
       <span>{{ v.quando|date:"d/m/Y H:i"|default:"—" }}{% if v.utente %} · {{ v.utente }}{% endif %}{% if v.originale %} · originale del modulo{% endif %}</span>
-      <form method="post" action="{% url 'studio:ripristina' vista.modulo vista.slug %}" style="display:inline">{% csrf_token %}
-        <input type="hidden" name="versione" value="{{ v.indice }}"><button class="ui-btn ui-btn-ghost ui-btn-sm" type="submit">Ripristina</button></form>
+      {% if not stato.sola_lettura %}<form method="post" action="{% url 'studio:ripristina' vista.modulo vista.slug %}" style="display:inline">{% csrf_token %}
+        <input type="hidden" name="versione" value="{{ v.indice }}"><button class="ui-btn ui-btn-ghost ui-btn-sm" type="submit">Ripristina</button></form>{% endif %}
     </div>{% endfor %}{% else %}<p class="ui-help">Nessuna versione precedente.</p>{% endif %}
   </div></section>
 </div>
