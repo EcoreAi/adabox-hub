@@ -15,7 +15,7 @@ from core import modelli_email
 from core.generici import url_record
 from core.models import ModelloEmail, TipoAttivita
 
-from . import catalogo, motore, regole as controlli, ricette
+from . import catalogo, motore, permessi, regole as controlli, ricette
 from .models import Esecuzione, Regola
 
 VEDI, CAMBIA = "automazioni.view_regola", "automazioni.change_regola"
@@ -24,6 +24,13 @@ VEDI_MODELLI, CAMBIA_MODELLI = "core.view_modelloemail", "core.change_modelloema
 
 def _regola(request, pk):
     return get_object_or_404(Regola.objects.select_related("azienda"), pk=pk, azienda=request.azienda)
+
+
+def _fuori_vista(request, regola):
+    """Il tipo di record della regola, se chi chiede non lo vede (la regola si apre e si spegne, il resto no); None
+    se lo vede o se l'evento non c'è più."""
+    dominio = catalogo.dominio_di(regola.evento)
+    return dominio if dominio is not None and not permessi.vede_tipo(dominio, request) else None
 
 
 def _scheda(regola):
@@ -41,30 +48,35 @@ def regole(request):
         errori=Count("esecuzioni", filter=Q(esecuzioni__esito=Esecuzione.ERRORE)), ultima=Max("esecuzioni__creata")))
     schede = [{**_scheda(r), "volte": r.volte, "errori": r.errori, "ultima": r.ultima} for r in tutte]
     return render(request, "automazioni/regole.html", {
-        "schede": schede, "attive": sum(1 for r in tutte if r.attiva), "ricette": ricette.disponibili(),
+        "schede": schede, "attive": sum(1 for r in tutte if r.attiva), "ricette": ricette.disponibili(request),
         "puo_cambiare": request.user.has_perm(CAMBIA)})
 
 
-def _dati_costruttore(azienda):
+def _dati_costruttore(request):
+    """Il catalogo per il costruttore, solo con i tipi di record che chi scrive vede e con i campi da cambiare, le
+    assegnazioni e i pulsanti che lui stesso può usare: il resto non si offre (e pulisci non lo accetta)."""
+    azienda, visibili = request.azienda, permessi.domini_visibili(request)
     gruppi = {}
     for e in catalogo.eventi().values():
-        d = catalogo.domini()[e.dominio]
+        d = visibili.get(e.dominio)
+        if d is None:
+            continue
         gruppi.setdefault(d.nome, []).append({"codice": e.codice, "nome": e.nome, "dominio": e.dominio, "giorni": e.giorni,
                                               "giorni_default": e.giorni_default})
     modelli = {}
     for m in ModelloEmail.objects.filter(azienda=azienda).exclude(dominio=""):
         modelli.setdefault(m.dominio, []).append({"codice": m.codice, "nome": m.nome})
     domini = {}
-    for d in catalogo.domini().values():
+    for d in visibili.values():
         domini[d.codice] = {
-            "nome": d.nome, "assegna": bool(d.assegna), "modelli": modelli.get(d.codice, []),
+            "nome": d.nome, "assegna": permessi.assegnabile(d, request), "modelli": modelli.get(d.codice, []),
             "campi": [{"nome": n, "etichetta": v[0]} for n, v in d.campi.items()],
             "esterni": [{"ruolo": r, "etichetta": v[0]} for r, v in d.esterni.items()],
             "interni": [{"ruolo": r, "etichetta": v[0]} for r, v in d.interni.items()],
             "condizioni": [{"nome": n, "etichetta": v[0], "tipo": v[1],
                             "scelte": [[str(k), str(t)] for k, t in v[3]] if len(v) > 3 else []} for n, v in d.condizioni.items()],
-            "modificabili": [{"nome": n, "etichetta": e, "tipo": t, "scelte": s} for n, e, t, s in catalogo.modificabili(d)],
-            "bottoni": [{"nome": n, "etichetta": e} for n, e in catalogo.bottoni(d)]}
+            "modificabili": [{"nome": n, "etichetta": e, "tipo": t, "scelte": s} for n, e, t, s in permessi.modificabili(d, request)],
+            "bottoni": [{"nome": n, "etichetta": e} for n, e in permessi.bottoni(d, request)]}
     return {"gruppi": [{"nome": n, "eventi": v} for n, v in gruppi.items()], "domini": domini,
             "utenti": [{"id": u.pk, "nome": catalogo._nome(u)} for u in controlli.utenti_di(azienda)],
             "tipi": [{"id": t.pk, "nome": t.nome} for t in TipoAttivita.objects.all()]}
@@ -76,11 +88,14 @@ def regola_form(request, pk=None):
     if pk is None and not request.user.has_perm("automazioni.add_regola"):
         raise PermissionDenied
     regola = _regola(request, pk) if pk else None
+    if regola and (dominio := _fuori_vista(request, regola)):
+        messages.error(request, f"Questa regola è su «{dominio.nome}», record che non vedi: la cambia solo chi li vede.")
+        return redirect("automazioni:regola", pk=regola.pk)
     iniziale = {"nome": regola.nome, "evento": regola.evento, "giorni": regola.giorni, "condizioni": regola.condizioni,
                 "azioni": regola.azioni} if regola else {"nome": "", "evento": "", "giorni": "", "condizioni": [], "azioni": []}
     if request.method == "POST":
         try:
-            valori = controlli.pulisci(request.POST, request.azienda)
+            valori = controlli.pulisci(request.POST, request)
         except ValidationError as e:
             for testo in e.messages:
                 messages.error(request, testo)
@@ -92,6 +107,7 @@ def regola_form(request, pk=None):
             cambiato = regola.pk and (regola.evento, regola.giorni) != (valori["evento"], valori["giorni"])
             for campo, valore in valori.items():
                 setattr(regola, campo, valore)
+            regola.salvata_da = request.user        # da ora le azioni usano i permessi di chi l'ha salvata
             if cambiato and regola.attiva:      # con un evento diverso le attese sono altre: si ricontrolla prima di riaccendere
                 regola.attiva = False
                 messages.warning(request, "Hai cambiato il quando: la regola è spenta, ricontrolla e riaccendila.")
@@ -99,7 +115,7 @@ def regola_form(request, pk=None):
             messages.success(request, f"Regola «{regola}» salvata.")
             return redirect("automazioni:regola", pk=regola.pk)
     return render(request, "automazioni/regola_form.html", {"regola": regola, "iniziale": iniziale,
-                                                            "dati": _dati_costruttore(request.azienda)})
+                                                            "dati": _dati_costruttore(request)})
 
 
 def _json_sicuro(testo):
@@ -130,6 +146,7 @@ def regola(request, pk):
         "a_tempo": bool(catalogo.evento(r.evento) and catalogo.evento(r.evento).a_tempo),
         "esecuzioni": [{"e": e, "url": url_record(e.record) if e.record else None}
                        for e in r.esecuzioni.select_related("content_type")[:30]],
+        "agisce_come": catalogo._nome(r.salvata_da) if r.salvata_da and r.salvata_da.is_active else "",
         "puo_cambiare": request.user.has_perm(CAMBIA)})
 
 
@@ -138,6 +155,8 @@ def regola(request, pk):
 def regola_prova(request, pk):
     """Che cosa succederebbe, senza mandare né scrivere nulla."""
     r = _regola(request, pk)
+    if _fuori_vista(request, r):                # la prova mostra i dati di un record vero
+        return render(request, "automazioni/_prova.html", {"fuori_vista": True})
     record, extra = _esempio(r)
     return render(request, "automazioni/_prova.html", {"record": record, "passi": motore.simula(r, record, extra) if record else []})
 
@@ -148,6 +167,9 @@ def regola_attiva(request, pk):
     r = _regola(request, pk)
     if catalogo.evento(r.evento) is None:
         messages.error(request, "Questa regola usa un modulo che non è più attivo.")
+        return redirect("automazioni:regola", pk=pk)
+    if dominio := _fuori_vista(request, r):
+        messages.error(request, f"Questa regola è su «{dominio.nome}», record che non vedi: la accende solo chi li vede.")
         return redirect("automazioni:regola", pk=pk)
     motore.accendi(r, anche_esistenti=request.POST.get("esistenti") == "si")
     messages.success(request, f"Regola «{r}» accesa.")
@@ -177,7 +199,7 @@ def regola_elimina(request, pk):
 @post_con_accesso
 @permission_required("automazioni.add_regola", raise_exception=True)
 def ricetta(request, codice):
-    voce = ricette.per_codice(codice)
+    voce = ricette.per_codice(codice, request)
     if voce is None:
         raise Http404
     r = ricette.crea(voce, request.azienda, request.user)
@@ -206,6 +228,9 @@ def riprova(request, pk):
     esecuzione = get_object_or_404(Esecuzione.objects.select_related("regola"), pk=pk, regola__azienda=request.azienda)
     if esecuzione.esito == Esecuzione.FATTA:
         messages.error(request, "Questa esecuzione è già riuscita: rifarla manderebbe tutto una seconda volta.")
+        return redirect("automazioni:storico")
+    if dominio := _fuori_vista(request, esecuzione.regola):
+        messages.error(request, f"Questa regola è su «{dominio.nome}», record che non vedi: la riprova solo chi li vede.")
         return redirect("automazioni:storico")
     nuova = motore.riprova(esecuzione)
     if nuova is None:

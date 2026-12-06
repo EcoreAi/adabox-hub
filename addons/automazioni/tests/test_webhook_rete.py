@@ -36,7 +36,7 @@ def _regola(azienda, url):
     della correzione, con indirizzi che oggi il form rifiuta. Il contatto va creato prima, se no la regola scatta già
     alla sua nascita."""
     root = User.objects.create_superuser("root", "r@x.it", "x")
-    return Regola.objects.create(azienda=azienda, creata_da=root, attiva=True, nome="Avvisa il gestionale",
+    return Regola.objects.create(azienda=azienda, creata_da=root, salvata_da=root, attiva=True, nome="Avvisa il gestionale",
                                  evento="v_contatti_contatto.creato", condizioni=[],
                                  azioni=[{"tipo": "webhook", "url": url, "segreto": ""}])
 
@@ -72,6 +72,8 @@ def test_un_indirizzo_pubblico_si_chiama_su_quell_indirizzo(azienda, ricevute, m
 @pytest.mark.parametrize("url", ["http://gestionale.example.com/hook", "https://u:p@gestionale.example.com/",
                                  "https://gestionale.example.com:8443/", "ftp://gestionale.example.com/"])
 def test_il_form_della_regola_vuole_un_indirizzo_https_normale(azienda, url):
+    from types import SimpleNamespace
+    richiesta = SimpleNamespace(user=User.objects.create_superuser("root", "r@x.it", "x"), azienda=azienda)
     with pytest.raises(ValidationError, match="https"):
         controlli.pulisci({"nome": "X", "evento": "v_contatti_contatto.creato",
-                           "azioni": json.dumps([{"tipo": "webhook", "url": url}])}, azienda)
+                           "azioni": json.dumps([{"tipo": "webhook", "url": url}])}, richiesta)
