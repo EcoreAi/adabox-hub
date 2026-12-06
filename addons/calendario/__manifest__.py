@@ -1,7 +1,7 @@
 {
     "name": "Calendario",
     "summary": "Appuntamenti e riunioni con inviti, promemoria e file .ics",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "misure": "calendario.misure",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Produttività",

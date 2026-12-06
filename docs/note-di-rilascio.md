@@ -9,6 +9,18 @@ commit; qui solo ciò che si vede o che chiede un intervento.
   1.0.5, Rivendita 1.6.2 (nessuna migrazione). Nella pagina «Guida» e per Ada, a chi vede le app; `modulo aggiorna
   --tutti` aggiorna le versioni, poi ricaricare gunicorn perché le guide nuove compaiano.
 
+- **Automazioni: il webhook non chiama più la rete interna** — Automazioni 1.1.3, nessuna migrazione. «Chiama un
+  webhook» accetta solo indirizzi https raggiungibili da internet, come i webhook dei Connettori: niente http,
+  indirizzi della rete interna o dei metadati del cloud, porte non standard, nome utente e password nell'indirizzo;
+  nessun reindirizzamento seguito. Prima chiamava qualsiasi indirizzo e lo Storico diceva che cosa rispondeva. Le
+  regole già salvate con un indirizzo così non partono più: lo Storico dice «non ammesso» e il perché, senza aver
+  fatto la chiamata. `modulo aggiorna --tutti` (riparte anche il worker), poi ricaricare gunicorn.
+
+- **Le guide di To-Do, Calendario, Discuss, Documenti, Wiki, Riepilogo giornaliero e Automazioni** — To-Do 1.3.5,
+  Calendario 1.2.2, Discuss 1.14.3, Documenti 1.3.1, Wiki 1.1.1, Riepilogo giornaliero 1.1.1, Automazioni 1.1.2
+  (nessuna migrazione). Nella pagina «Guida» e per Ada, a chi vede le app; `modulo aggiorna --tutti` aggiorna le
+  versioni, poi ricaricare gunicorn perché le guide nuove compaiano.
+
 - **Suggerimenti della chat: «Ripristina i predefiniti» e cinque ritocchi** — Assistente AI 1.77.0, nessuna
   migrazione. `modulo aggiorna --tutti`; cambiano solo viste e template, niente `collectstatic`.
   - Nella finestra «Modifica suggerimenti» c'è **«Ripristina i predefiniti»**: la lista dell'area si cancella e
