@@ -20,8 +20,8 @@ WhatsApp e Telegram rispondi da qui anche ai clienti, da solo o con un assistent
   record che segui», le notifiche non lette in cima. I filtri sono «Tutte», «Non lette», «Menzioni e risposte»,
   «Messaggi diretti» (qui ci sono anche i messaggi dei canali che segui con «Tutti i messaggi»), «Record seguiti» e
   «Attività».
-- [Canali](url:discuss:canali_lista): tutti i canali, anche quelli privati, e le chat con i clienti, con «Canale»,
-  «Tipo», «Creato da», «Creato il» e «Archiviato». I messaggi diretti non ci sono, e i messaggi non si leggono da
+- [Canali](url:discuss:canali_lista): tutti i canali, anche quelli privati, con «Canale», «Tipo», «Creato da»,
+  «Creato il» e «Archiviato». I messaggi diretti e le chat con i clienti non ci sono, e i messaggi non si leggono da
   qui: vedi [I canali](guida:discuss#i-canali).
 - [Livechat](url:discuss:sportelli_lista): gli sportelli, con «Nome», «Attivo» e «Creato il». Uno sportello è la chat
   sul vostro sito e decide chi risponde ai clienti, anche a quelli di WhatsApp e Telegram.
@@ -88,7 +88,8 @@ Se chi amministra ha collegato un servizio di trascrizione, sotto un vocale c'è
 ### Seguire i canali
 
 1. In [Conversazioni](url:discuss:home) apri «Altri canali pubblici» e scegli un canale: lo leggi anche senza entrare.
-   Per scriverci premi «Entra nel canale». In un canale privato si entra solo se un membro ti aggiunge.
+   Per scriverci premi «Entra nel canale», che c'è solo se puoi scrivere messaggi. In un canale privato si entra solo
+   se un membro ti aggiunge.
 2. In [[icona icon-users|Membri e impostazioni]] scegli «Le tue notifiche»: «Solo le menzioni» (di partenza), «Tutti
    i messaggi» o «Niente». Con «Niente» non ti arrivano nemmeno le menzioni.
 3. «Metti tra i preferiti» porta il canale in cima, nei «Preferiti»; «Esci dal canale» lo toglie dal tuo elenco.
@@ -162,14 +163,16 @@ pubblico, altrimenti solo «Citato in una conversazione privata.».
 te, con chi segue il record (se usa Discuss e può vederlo) e con la scheda del record fissata in cima. Chi può vedere
 il record e preme di nuovo «Conversazione» ci entra. Serve poter creare canali.
 
-#### Dal messaggio a un'attività o a un record nuovo
+#### Dal messaggio a un'attività o a un record nuovo {permesso: discuss.add_messaggio}
 
 In «Altro», sopra il messaggio, premi «Crea attività o record…»: si apre «Dal messaggio al lavoro».
 
-- **Attività su un record**, se il messaggio cita un record: scegli «Record», «Tipo», «Scadenza», «Per chi» e
-  «Riepilogo» e premi «Crea l'attività». Nella conversazione compare «… ha creato un'attività su «…» per …, entro il
-  …». La persona la trova in [Le mie attività](url:core:attivita) e, se l'hai scelta tu per lei, nella Posta in
-  arrivo. Basta poter vedere il record.
+- **Attività su un record**, se il messaggio cita un record che puoi modificare: scegli «Record», «Tipo», «Scadenza»,
+  «Per chi» e «Riepilogo» e premi «Crea l'attività». Nella conversazione compare «… ha creato un'attività su «…» per
+  …, entro il …». La persona la trova in [Le mie attività](url:core:attivita) e, se l'hai scelta tu per lei, nella
+  Posta in arrivo. Serve poter modificare il record, come per «Pianifica un'attività» nella sua pagina: se il
+  messaggio cita solo record che puoi vedere, leggi «Per creare un'attività su un record serve poterlo modificare, e
+  questo messaggio non ne cita nessuno che puoi modificare.».
 - **Crea un record nuovo**: scegli che cosa in «Scegli cosa creare…» e premi «Continua». Si apre il modulo già
   compilato con il testo del messaggio e il link alla conversazione; salvato entro un'ora, il record compare sotto il
   messaggio come scheda, con «… ha creato «…» da un messaggio». Da una chat del sito, nome ed email del visitatore
@@ -330,19 +333,22 @@ salvo che il file abbia una didascalia o sia un vocale trascritto. Un bot Telegr
 3. Premi «Salva» e, nella scheda, «Invia a Meta per l'approvazione»; con una connessione di prova, «Approvalo dalla
    sandbox».
 
-Lo stato è in «Approvazione: …»: «In attesa di Meta», «Approvato» o «Rifiutato», con il motivo. AdaBox lo chiede a
-Meta ogni ora. Se cambi il «Testo» di un modello approvato lo stato resta «Approvato», ma WhatsApp manda ancora il
-testo che Meta ha approvato, mentre nella conversazione compare quello nuovo: per un testo diverso crea un modello
-nuovo e mandalo in approvazione.
+Lo stato è in «Approvazione: …»: «Da inviare a Meta» finché non lo mandi, poi «In attesa di Meta», «Approvato» o
+«Rifiutato», con il motivo. AdaBox lo chiede a Meta ogni ora. Inviato a Meta, in attesa o approvato, il modello non
+cambia più: «Connessione», «Nome», «Lingua» e «Testo» restano fermi, e sotto il «Testo» leggi «Inviato a Meta: non si
+cambia più. Per un testo diverso crea un modello nuovo e mandalo in approvazione.». La «Categoria» si corregge sempre;
+un modello rifiutato si corregge e si manda di nuovo.
 
 ### I canali
 
 Chi ha il livello «Responsabile» può cambiare le impostazioni, i ruoli e i membri di ogni canale che vede ed eliminare i
 messaggi degli altri, anche senza essere amministratore del canale. I messaggi diretti restano di chi li scrive: nessuno
-li gestisce. In [Canali](url:discuss:canali_lista) vede anche i nomi dei canali privati e delle chat con i clienti, ma i
-messaggi di un canale privato li legge solo se ne fa parte. Da lì conviene solo rinominare e archiviare: un canale
-creato con «Nuovo» non ha membri (se è privato non può aprirlo nessuno), e il tipo «Diretto» lo toglie dall'elenco e lo
-trasforma in un gruppo di messaggi diretti. I canali si creano dalle [Conversazioni](url:discuss:home).
+li gestisce. In [Canali](url:discuss:canali_lista) vede anche i nomi dei canali privati, ma i messaggi di un canale
+privato li legge solo se ne fa parte. Lì rinomina e archivia i canali e, con «Nuovo», ne crea uno: il «Tipo»
+(«Pubblico» o «Privato») si sceglie alla creazione e chi lo crea ne diventa l'amministratore, così anche un canale
+privato si apre subito dalle [Conversazioni](url:discuss:home). Dopo, pubblico o privato lo cambia chi gestisce il
+canale, da «Impostazioni del canale». Le chat con i clienti non sono in Canali e restano private: nelle loro
+impostazioni il tipo non c'è, e si chiudono con «Chiudi la chat».
 
 ### Le impostazioni {permesso: core.change_parametro}
 
@@ -364,13 +370,15 @@ chiamate abbandonate» e «Pulizia dei messaggi già visti da WhatsApp e Telegra
 
 Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Discuss decide che cosa si fa.
 
-- **Sola lettura**: legge i canali pubblici, le conversazioni di cui fa parte e la Posta in arrivo. Non scrive
-  messaggi, non crea canali e non condivide record; nel campo in basso legge «In questo canale scrivono
-  amministratori, moderatori e contributori.» anche nei canali che non sono gestiti. Può però entrare nei canali
-  pubblici, aggiungere persone alle conversazioni in cui è, reagire, fissare messaggi, avviare chiamate, chiudere le
-  chat dei clienti e creare attività dai messaggi.
-- **Lavoro**: in più scrive nei canali e nei messaggi diretti, crea canali, condivide i record, apre la
-  «Conversazione» di un record e, se è operatore di uno sportello, risponde ai clienti.
+- **Sola lettura**: legge i canali pubblici, le conversazioni di cui fa parte e la Posta in arrivo, ed entra nelle
+  chiamate avviate da altri. Non scrive né modifica messaggi, non crea canali e non condivide record; non entra nei
+  canali, non aggiunge persone, non apre messaggi diretti o gruppi nuovi, non reagisce, non fissa messaggi, non avvia
+  chiamate, non crea attività o record dai messaggi, non prende in carico né chiude le chat dei clienti. Anche se in
+  un canale è amministratore o moderatore, non lo gestisce e non elimina i messaggi degli altri. Nel campo in basso
+  legge «In questo canale scrivono amministratori, moderatori e contributori.» anche nei canali che non sono gestiti.
+- **Lavoro**: in più scrive nei canali e nei messaggi diretti, entra nei canali pubblici e aggiunge persone, reagisce,
+  fissa i messaggi, avvia chiamate, crea canali, crea attività o record dai messaggi, condivide i record, apre la
+  «Conversazione» di un record e, se è operatore di uno sportello, risponde ai clienti e chiude le loro chat.
 - **Responsabile**: può fare tutto: anche le pagine Canali, Livechat, WhatsApp e Telegram, Modelli WhatsApp e
   Conoscenza del sito, e gestisce tutti i canali che vede.
 
