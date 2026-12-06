@@ -5,6 +5,26 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-04
 
+- **Documenti e Wiki: link, cartelle, richieste e pagine solo a chi li può vedere o cambiare** — Documenti 1.3.2,
+  Wiki 1.1.2 (nessuna migrazione). `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano viste e template).
+  - **Condivisioni**: nell'elenco, nella scheda e per Ada ognuno trova i link che ha creato e quelli che mostrano
+    solo cartelle e documenti che vede; i responsabili dei Documenti li vedono tutti, come prima. L'indirizzo nella
+    sezione «Link pubblico» compare solo a chi vede la cartella e i documenti del link; agli altri la sezione dice
+    «L'indirizzo lo vede solo chi vede la cartella e i documenti condivisi.».
+  - **Chi crea un link lo revoca e lo proroga**, anche con il livello «Lavoro»: «Revoca il link» e «Modifica» sui
+    propri link; i responsabili su tutti. Prima serviva un responsabile.
+  - **«Cartella» nella scheda del documento** («Modifica», e Ada che usa lo stesso form): solo le cartelle in cui si
+    carica; spostando in un altro spazio valgono le quote, con «Spostamento non fatto: …» come per «Sposta».
+  - **Cartelle**: la pagina, e Ada, elencano solo le cartelle che la persona vede nell'archivio.
+  - **Richieste**: le vedono chi le ha fatte, chi le riceve, chi vede la cartella in cui vanno archiviate e i
+    responsabili; finché sono aperte le modificano solo chi le ha fatte e i responsabili. «Annulla la richiesta»
+    compare solo a chi la può annullare.
+  - **Wiki**: spostando una pagina in un altro spazio la seguono tutte le pagine sotto di lei. «Pagine qui sotto»
+    mostra solo pagine degli spazi che si leggono, e il percorso sopra il testo solo le madri dello stesso spazio:
+    le pagine rimaste divise da uno spostamento fatto prima restano dove sono. «Ripristina» una versione chiede il
+    permesso di modifica, come «Modifica»: con «Sola lettura» non compare più, nemmeno a chi è membro con «Legge e
+    scrive».
+
 - **Calendario: la prenotazione comanda il suo evento; To-Do: «Annulla» al posto di «Archivia»; Riepilogo: le voci
   silenziate restano silenziate** — Calendario 1.2.3 (ora chiede il kernel 1.27), To-Do 1.3.6, Riepilogo giornaliero
   1.1.2, nessuna migrazione. `modulo aggiorna --tutti`, poi ricaricare gunicorn.

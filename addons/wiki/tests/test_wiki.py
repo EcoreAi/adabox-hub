@@ -58,3 +58,70 @@ def test_versioni_collegamenti_albero(client, s):
     p.padre = rimborsi
     with pytest.raises(ValidationError):
         p.full_clean()
+
+
+def test_spostando_una_pagina_il_ramo_la_segue(client, s):
+    qualita = SpazioWiki.objects.create(azienda=s["azienda"], nome="Qualità", aperto=False)
+    MembroWiki.objects.create(spazio=qualita, utente=s["anna"], ruolo="scrive")
+    manuale = PaginaWiki.objects.create(azienda=s["azienda"], spazio=s["procedure"], titolo="Manuale")
+    capitolo = PaginaWiki.objects.create(azienda=s["azienda"], spazio=s["procedure"], titolo="Capitolo", padre=manuale)
+    paragrafo = PaginaWiki.objects.create(azienda=s["azienda"], spazio=s["procedure"], titolo="Paragrafo", padre=capitolo)
+    client.force_login(s["anna"])
+    r = client.post(f"/wiki/pagine/{manuale.pk}/modifica/", {"titolo": "Manuale", "spazio": qualita.pk, "ordine": 10,
+                                                             "testo": "", "padre": ""})
+    assert r.status_code == 302
+    for p in (manuale, capitolo, paragrafo):
+        p.refresh_from_db()
+        assert p.spazio == qualita
+    assert [x.titolo for x in paragrafo.percorso()] == ["Manuale", "Capitolo"]
+    client.force_login(s["luca"])                     # non è membro di «Qualità»: non legge più nessuna delle tre
+    for p in (manuale, capitolo, paragrafo):
+        assert client.get(f"/wiki/pagine/{p.pk}/").status_code == 404
+
+
+def test_pagine_qui_sotto_e_percorso_solo_degli_spazi_che_si_leggono(client, s):
+    """Pagine rimaste in uno spazio diverso da quello della madre (spostate prima che il ramo la seguisse)."""
+    from wiki.views import PaginaWikiView
+    licenziamento = PaginaWiki.objects.create(azienda=s["azienda"], spazio=s["hr"], titolo="Licenziamento di Rossi",
+                                              padre=s["ferie"])
+    pubblica = PaginaWiki.objects.create(azienda=s["azienda"], spazio=s["procedure"], titolo="Orari",
+                                         padre=s["riservata"])
+    client.force_login(s["luca"])
+    html = client.get(f"/wiki/pagine/{s['ferie'].pk}/").content.decode()
+    assert "Licenziamento di Rossi" not in html and "Pagine qui sotto" not in html
+    assert pubblica.percorso() == [] and PaginaWikiView.conoscenza_percorso(None, pubblica) == ["Procedure", "Orari"]
+    client.force_login(s["anna"])                     # legge «HR»
+    assert "Licenziamento di Rossi" in client.get(f"/wiki/pagine/{s['ferie'].pk}/").content.decode()
+    assert licenziamento.spazio == s["hr"]
+
+
+def test_ripristina_chiede_il_permesso_di_modifica(client, s):
+    """Con «Sola lettura» non si modifica dal form, e quindi nemmeno ripristinando una versione."""
+    from pathlib import Path
+
+    from django.contrib.auth.models import Group
+
+    import wiki
+    from core import ruoli
+    from core.registry import manifest
+    from core.registry.groups import crea_gruppi
+    m = manifest.leggi(Path(wiki.__file__).parent)
+    crea_gruppi(m)
+    lettore = User.objects.create_user("lettore", password="x")
+    lettore.groups.set(Group.objects.filter(name__in=ruoli.gruppi_per_livello(m, ruoli.LETTURA)))
+    MembroWiki.objects.create(spazio=s["procedure"], utente=lettore, ruolo="scrive")
+    p = s["ferie"]
+    for testo in ("Prima stesura", "Seconda stesura"):
+        p.testo = testo
+        p.save()
+        servizi.salva_versione(p, s["anna"])
+    client.force_login(lettore)
+    assert client.get(f"/wiki/pagine/{p.pk}/modifica/").status_code == 403
+    assert client.post(f"/wiki/pagine/{p.pk}/versione/1/ripristina/").status_code == 403
+    p.refresh_from_db()
+    assert p.testo == "Seconda stesura"
+    html = client.get(f"/wiki/pagine/{p.pk}/").content.decode()
+    assert "Seconda stesura" in html and "Ripristina" not in html and "Pagina qui sotto" not in html
+    client.force_login(s["anna"])
+    html = client.get(f"/wiki/pagine/{p.pk}/").content.decode()
+    assert "Ripristina" in html and "Pagina qui sotto" in html
