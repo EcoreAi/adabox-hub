@@ -230,3 +230,54 @@ def test_l_esportazione_comprende_i_dati_legati_uno_a_uno(client, s):
     assert [(c["dati"]["iban"], c["dati"]["bic"], c["dati"]["banca"]) for c in coordinate] == [
         (IBAN, "BPMOIT22", "Banca di Mario")]
     assert dati["collegati"]["condizioni di vendita dei clienti"][0]["dati"]["sconto"] == "5.00"
+
+
+def test_l_esportazione_di_un_azienda_ha_solo_i_nomi_delle_persone_collegate(client, s, acme):
+    r = client.get(reverse("privacy:esporta", args=[acme["acme"].pk]))
+    dati, testo = json.loads(r.content), r.content.decode()
+    assert dati["contatto"]["dati"]["email"] == "info@acme.it"
+    assert sorted(dati["persone"]) == ["Acme Sud Srl", "Luca Bianchi"]
+    assert "contatti" not in dati["collegati"]
+    for di_altri in ("luca@acme.it", "347 222", "BNCLCU80A01H501X", "chiamato la mattina", "sud@acme.it"):
+        assert di_altri not in testo
+    persona = json.loads(client.get(reverse("privacy:esporta", args=[acme["luca"].pk])).content)
+    assert persona["contatto"]["dati"]["email"] == "luca@acme.it" and "info@acme.it" not in json.dumps(persona)
+
+
+def test_esportare_e_anonimizzare_solo_al_livello_responsabile(db):
+    from django.contrib.auth.models import Permission
+
+    from core import ruoli
+    from core.registry import manifest
+    from core.registry.groups import crea_gruppi
+    m = manifest.leggi(Path(privacy.__file__).parent)
+    crea_gruppi(m)
+    ruoli.gruppi_del_kernel(m)
+
+    def permessi(livello):
+        return set(Permission.objects.filter(group__name__in=ruoli.gruppi_per_livello(m, livello))
+                   .values_list("codename", flat=True))
+    assert not {"esporta_dati", "anonimizza_contatto"} & (permessi(ruoli.LETTURA) | permessi(ruoli.LAVORO))
+    assert {"esporta_dati", "anonimizza_contatto"} <= permessi(ruoli.RESPONSABILE)
+
+
+def test_il_file_comprende_anche_i_record_delle_app_che_chi_esporta_non_vede(client, s):
+    """Il file è di tutto ciò che riguarda la persona: per questo lo scarica solo chi ha il permesso di esportare."""
+    _servono("crm")
+    from django.contrib.auth.models import Permission, User
+
+    from crm.models import FaseCrm, Opportunita
+    fase = FaseCrm.objects.first() or FaseCrm.objects.create(nome="Nuova")
+    Opportunita.objects.create(azienda=s["az"], titolo="Offerta riservata", contatto=s["mario"], fase=fase)
+    responsabile = User.objects.create_user("privacy", password="x")
+    responsabile.profilo.aziende.set([s["az"]])
+    responsabile.profilo.azienda_predefinita = s["az"]
+    responsabile.profilo.save()
+    responsabile.user_permissions.add(
+        Permission.objects.get(content_type__app_label="privacy", codename="esporta_dati"),
+        Permission.objects.get(content_type__app_label="contatti", codename="view_contatto"))
+    responsabile = User.objects.get(pk=responsabile.pk)
+    assert not responsabile.has_perm("crm.view_opportunita")
+    client.force_login(responsabile)
+    r = client.get(reverse("privacy:esporta", args=[s["mario"].pk]))
+    assert r.status_code == 200 and "Offerta riservata" in r.content.decode()

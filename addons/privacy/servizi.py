@@ -6,7 +6,8 @@ IVA, codice fiscale, indirizzo di fatturazione, codice SDI e PEC) e i record leg
 bancarie, condizioni, posizione fiscale), e si toglie tutto il resto. Senza documenti da conservare l'anonimizzazione è
 completa e anche quei record si cancellano.
 
-Le persone che hanno il contatto in «Società» sono altri interessati: anonimizzare un'azienda non le tocca."""
+Le persone che hanno il contatto in «Società» sono altri interessati: anonimizzare un'azienda non le tocca, ed
+esportarne i dati dà solo i loro nomi."""
 import datetime
 import json
 from decimal import Decimal
@@ -77,12 +78,17 @@ def _persone_collegate(rel, contatto):
 
 
 def esporta(contatto):
-    """Tutti i dati del contatto, in ogni app: anagrafica, indirizzi, consensi, i record che lo citano, quelli legati uno
-    a uno (coordinate bancarie, condizioni, posizione fiscale) e i messaggi."""
-    collegati = {}
+    """Tutti i dati del contatto, in ogni app, anche dove chi esporta non ha accesso: anagrafica, consensi, i record che
+    lo citano, quelli legati uno a uno (coordinate bancarie, condizioni, posizione fiscale) e i messaggi. Delle persone
+    collegate a un'azienda solo i nomi: le loro schede sono dati di altri."""
+    collegati, persone = {}, []
     for rel in contatto._meta.related_objects:
         modello = rel.related_model
         if modello is Consenso:
+            continue
+        if _persone_collegate(rel, contatto):
+            persone = list(modello._default_manager.filter(**{rel.field.name: contatto})
+                           .values_list("nome", flat=True)[:500])
             continue
         try:
             if rel.one_to_one:
@@ -93,7 +99,7 @@ def esporta(contatto):
             continue
         if righe:
             collegati[str(modello._meta.verbose_name_plural)] = [_record(r) for r in righe]
-    return {
+    dati = {
         "esportato_il": timezone.now().isoformat(), "contatto": _record(contatto),
         "consensi": [{"finalita": c.finalita.nome, "dato": c.dato, "il": c.il.isoformat(), "come": c.get_fonte_display(),
                       "note": c.note} for c in Consenso.objects.filter(contatto=contatto).select_related("finalita")],
@@ -101,6 +107,9 @@ def esporta(contatto):
         "messaggi": [{"il": m.creato.isoformat(), "tipo": m.get_tipo_display(), "testo": m.corpo,
                       "modifiche": m.modifiche} for m in chatter.messaggi_di(contatto)[:500]],
     }
+    if persone:
+        dati["persone"] = persone
+    return dati
 
 
 def esporta_json(contatto):
