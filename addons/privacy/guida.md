@@ -73,19 +73,24 @@ scadenza. Se poi anonimizzi il contatto, nella richiesta resta ciò che hai scri
 3. Tra i messaggi del contatto resta «Dati del contatto esportati (richiesta di accesso o portabilità).».
 
 Nel file ci sono i campi dell'anagrafica, tutte le registrazioni dei consensi, i record delle altre app che citano il
-contatto, ognuno con i suoi campi (indirizzi, opportunità, ticket, preventivi e ordini, fatture, accessi al portale,
-richieste e così via, fino a 500 per tipo), e i messaggi della scheda del contatto, fino a 500, note interne comprese.
-Non ci sono i file allegati, i messaggi scritti nelle schede degli altri record (per esempio nei ticket), le coordinate
-bancarie, le condizioni di vendita o d'acquisto e la posizione fiscale del cliente.
+contatto (indirizzi, opportunità, ticket, preventivi e ordini, fatture, accessi al portale, richieste e così via, fino
+a 500 per tipo), le coordinate bancarie, le condizioni di vendita o d'acquisto, la posizione fiscale del cliente e i
+messaggi della scheda del contatto, fino a 500, note interne comprese. Ogni record ha i suoi campi, anche quelli che
+non si scrivono a mano, come numero, stato e totale di una fattura. Non ci sono i file allegati e i messaggi
+scritti nelle schede degli altri record (per esempio nei ticket).
 
-Il file comprende i record delle altre app anche se lì non hai accesso e, per un'azienda, le schede complete delle
-persone che ci lavorano. Rileggilo prima di consegnarlo.
+Il file è completo: comprende anche i record delle app in cui non hai accesso. Per questo lo scarica solo chi ha il
+permesso «Esporta i dati di un contatto», cioè, con i ruoli, il livello Responsabile di Privacy.
+
+Di un'azienda escono la sua scheda e i suoi record; delle persone collegate, quelle della sezione «Persone» della sua
+scheda, solo i nomi, senza i loro dati. Ciò che è scritto nei record resta com'è: le note, i messaggi e i nomi e
+recapiti copiati, per esempio di chi ha aperto un ticket per l'azienda. Rileggilo prima di consegnarlo.
 
 ### Anonimizzare un contatto {permesso: privacy.anonimizza_contatto}
 
 1. Apri il contatto e, nella sezione «Privacy», premi «Anonimizza…».
 2. La pagina «Anonimizza …» elenca che cosa si toglie e, se ci sono, i documenti da conservare che citano il contatto,
-   con il loro numero.
+   con il loro numero. Per un'azienda con delle persone collegate ricorda che loro restano come sono.
 3. Scrivi ANONIMIZZA nel campo «Per procedere scrivi ANONIMIZZA» e premi «Anonimizza». «Annulla» torna alla scheda.
 4. AdaBox conferma con «Contatto anonimizzato.» oppure, se ci sono documenti da conservare, «Contatto anonimizzato in
    parte: restano i dati dei documenti da conservare.». Nella sezione «Privacy» compare «Anonimizzato il …».
@@ -99,11 +104,14 @@ record lo citano.
 Sul contatto, se non ci sono documenti da conservare, si toglie tutto: il nome diventa «Contatto anonimizzato» seguito
 da un numero e si svuotano email, PEC, telefono, cellulare, sito, ruolo, indirizzo, CAP, città, provincia, partita
 IVA, codice fiscale, codice SDI e note, ma anche il «Codice» e il «Tipo» (Azienda o Persona); si tolgono «Società»,
-«Responsabile» e «Fido». Restano la nazione e le spunte «Cliente», «Fornitore» e «Pubblica Amministrazione».
+«Responsabile» e «Fido». Restano la nazione e le spunte «Cliente», «Fornitore» e «Pubblica Amministrazione». Si
+cancellano anche le coordinate bancarie (IBAN, BIC e banca), le condizioni di vendita o d'acquisto e la posizione
+fiscale del cliente, e dal registro delle modifiche spariscono i loro valori di prima.
 
 Se ci sono documenti da conservare l'anonimizzazione è in parte: restano nome, tipo, codice, partita IVA, codice
 fiscale, indirizzo con CAP, città, provincia e nazione, codice SDI, PEC e le spunte «Cliente», «Fornitore» e «Pubblica
-Amministrazione». Si tolgono email, telefono, cellulare, sito, ruolo, note, «Società», «Responsabile» e «Fido».
+Amministrazione», e restano le coordinate bancarie, le condizioni di vendita o d'acquisto e la posizione fiscale. Si
+tolgono email, telefono, cellulare, sito, ruolo, note, «Società», «Responsabile» e «Fido».
 
 In tutti e due i casi:
 
@@ -118,8 +126,8 @@ In tutti e due i casi:
 - nelle opportunità, nei ticket e nelle prenotazioni che lo citano si svuotano email, telefono, cellulare e nome del
   contatto copiati lì.
 
-Attenzione con le aziende: anche le persone che hanno l'azienda anonimizzata in «Società» perdono email, telefono e
-cellulare, pur restando con il loro nome e senza essere anonimizzate (vedi
+Le persone collegate a un'azienda, quelle che l'hanno in «Società», non si toccano: restano con i loro dati e
+collegate all'azienda anonimizzata. Per anonimizzare anche loro apri le loro schede (vedi
 [Collegare le persone a un'azienda](guida:contatti#collegare-le-persone-a-unazienda)).
 
 #### Che cosa resta
@@ -128,9 +136,11 @@ cellulare, pur restando con il loro nome e senza essere anonimizzate (vedi
   d'intento, consegne e resi, ricevimenti, ordini e contratti dei fornitori, fatture ricevute, contratti di assistenza
   e ricorrenti, riparazioni, finanziamenti, mandati SDD. Basta un preventivo, anche mai inviato, perché
   l'anonimizzazione sia in parte.
+- Le persone collegate a un'azienda, con i loro dati.
 - Nelle prenotazioni restano nome, azienda e note; nei ticket oggetto e descrizione, nelle opportunità titolo e note,
   e in tutti e due i messaggi; nelle richieste «Chi la fa»; nei consensi le note.
-- Le coordinate bancarie del contatto (IBAN, BIC e banca).
+- Se l'anonimizzazione è in parte, le coordinate bancarie, le condizioni di vendita o d'acquisto e la posizione
+  fiscale.
 - I messaggi e il registro delle modifiche degli altri record, le chat con Ada e ciò che è già uscito da AdaBox, come
   le email inviate e i file esportati.
 

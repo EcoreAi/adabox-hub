@@ -3,6 +3,25 @@
 Ciò che chi aggiorna un'istanza deve sapere: cambi di comportamento, azioni da fare, migrazioni. Il dettaglio è nei
 commit; qui solo ciò che si vede o che chiede un intervento.
 
+## 2026-12-06
+
+- **Privacy: anonimizzare un'azienda non tocca le persone collegate; coordinate bancarie anonimizzate ed esportate;
+  nel file esportato niente schede di altri** — Privacy 1.0.3, nessuna migrazione. `modulo aggiorna --tutti`, poi
+  ricaricare gunicorn.
+  - **«Anonimizza…» su un'azienda** non svuota più email, telefono e cellulare delle persone collegate (quelle con
+    l'azienda in «Società»): restano con i loro dati e collegate all'azienda anonimizzata. La pagina «Anonimizza …»
+    lo ricorda; per anonimizzare una persona si apre la sua scheda. I recapiti tolti da un'anonimizzazione fatta
+    prima dell'aggiornamento non tornano.
+  - **L'anonimizzazione completa cancella anche le coordinate bancarie** (IBAN, BIC e banca), le condizioni di
+    vendita o d'acquisto e la posizione fiscale del contatto, e dal registro delle modifiche spariscono i loro valori
+    di prima. Con documenti da conservare, cioè nell'anonimizzazione in parte, restano come i dati fiscali.
+  - **«Esporta i dati»** mette nel file anche le coordinate bancarie, le condizioni di vendita o d'acquisto e la
+    posizione fiscale, e di ogni record anche i campi che non si scrivono a mano (codice del contatto, numero, stato
+    e totali di fatture e ordini, numero del ticket, punteggio dell'opportunità, date calcolate). Di un'azienda, delle
+    persone collegate escono solo i nomi, non più le loro schede. Il file resta completo per il contatto, anche con i
+    record delle app che chi esporta non vede: per questo lo scarica solo chi ha il livello Responsabile di Privacy,
+    come prima.
+
 ## 2026-12-04
 
 - **Le guide di Privacy, Connettori, Connettore AI, SharePoint e Studio** — Privacy 1.0.2, Connettori 1.4.2,
