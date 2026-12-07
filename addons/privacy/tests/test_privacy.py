@@ -291,3 +291,30 @@ def test_il_file_ha_anche_i_campi_che_non_si_scrivono_a_mano(client, s):
     dati = json.loads(client.get(reverse("privacy:esporta", args=[s["mario"].pk])).content)
     assert (dati["contatto"]["dati"]["codice"], dati["contatto"]["dati"]["classe_abc"]) == ("CLI-0042", "A")
     assert dati["collegati"]["richieste degli interessati"][0]["dati"]["scadenza"] == "2026-12-01"
+
+
+# ---------- relazioni nascoste, registro degli indirizzi, nomi accanto ai collegamenti
+
+@pytest.mark.parametrize("in_parte", [False, True])
+def test_il_registro_degli_indirizzi_cancellati_non_li_tiene_piu(s, in_parte):
+    """Come per i record legati uno a uno: chi si cancella perde anche i valori di prima nel registro; in parte gli
+    indirizzi di fatturazione restano, con il loro registro."""
+    from core.generici import ct_di
+    consegna = s["mario"].indirizzi.get()
+    consegna.indirizzo = "Via Magazzino 3"
+    consegna.save()
+    fatture = IndirizzoContatto.objects.create(azienda=s["az"], contatto=s["mario"], tipo="fatturazione",
+                                               indirizzo="Via Conti 4", citta="Roma")
+    if in_parte:
+        _servono("vendite")
+        from vendite.models import OrdineVendita
+        OrdineVendita.objects.create(azienda=s["az"], cliente=s["mario"])
+
+    def registro(indirizzo):
+        righe = RegistroModifica.objects.filter(content_type=ct_di(IndirizzoContatto), object_id=indirizzo.pk)
+        return json.dumps(list(righe.values_list("oggetto", "modifiche")))
+    assert "Via Magazzino 2" in registro(consegna) and "Via Conti 4" in registro(fatture)
+    assert servizi.anonimizza(s["mario"], s["io"]).parziale == in_parte
+    assert "Magazzino" not in registro(consegna) and "Via Magazzino" not in json.dumps(
+        list(RegistroModifica.objects.values_list("oggetto", "modifiche")))
+    assert ("Via Conti 4" in registro(fatture)) == in_parte

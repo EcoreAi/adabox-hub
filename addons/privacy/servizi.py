@@ -130,18 +130,25 @@ def documenti_da_conservare(contatto):
     return trovati
 
 
-def _cancella_legati(modello, righe, contatto, tolti):
-    """I record legati uno a uno al contatto (coordinate bancarie, condizioni…) si cancellano, e il registro delle
-    modifiche non tiene più i loro valori di prima (per esempio l'IBAN)."""
+def _cancella(righe, contatto):
+    """Cancella i record, e il registro delle modifiche non tiene più i loro valori di prima (per esempio l'IBAN o un
+    indirizzo), neanche nel nome del record. Restituisce quanti erano."""
     from core.generici import ct_di
     from core.models import RegistroModifica
+    modello = righe.model
     pk = list(righe.values_list("pk", flat=True))
-    if not pk:
-        return
-    righe.delete()
-    RegistroModifica.objects.filter(content_type=ct_di(modello), object_id__in=pk).update(
-        modifiche=[], oggetto=f"{contatto}: {modello._meta.verbose_name}"[:200])
-    tolti.append(str(modello._meta.verbose_name))
+    if pk:
+        modello._default_manager.filter(pk__in=pk).delete()
+        RegistroModifica.objects.filter(content_type=ct_di(modello), object_id__in=pk).update(   # anche «eliminato»
+            modifiche=[], oggetto=f"{contatto}: {modello._meta.verbose_name}"[:200])
+    return len(pk)
+
+
+def _cancella_legati(modello, righe, contatto, tolti):
+    """I record legati uno a uno al contatto (coordinate bancarie, condizioni…) si cancellano, con i loro valori di
+    prima nel registro delle modifiche."""
+    if _cancella(righe, contatto):
+        tolti.append(str(modello._meta.verbose_name))
 
 
 def _pulisci_collegati(contatto, tolti, parziale):
@@ -224,7 +231,7 @@ def anonimizza(contatto, utente=None):
     indirizzi = contatto.indirizzi.all()
     if parziale:
         indirizzi = indirizzi.exclude(tipo="fatturazione")
-    n, _ = indirizzi.delete()
+    n = _cancella(indirizzi, contatto)
     if n:
         tolti.append(f"{n} indirizzi")
     _pulisci_collegati(contatto, tolti, parziale)
