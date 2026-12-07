@@ -7,9 +7,13 @@ bancarie, condizioni, posizione fiscale), e si toglie tutto il resto. Senza docu
 completa e anche quei record si cancellano.
 
 Le persone che hanno il contatto in «Società» sono altri interessati: anonimizzare un'azienda non le tocca, ed
-esportarne i dati dà solo i loro nomi."""
+esportarne i dati dà solo i loro nomi.
+
+Si guardano tutte le relazioni verso il contatto, anche quelle nascoste (related_name="+"), che Django non mette in
+`_meta.related_objects`: ognuna di queste è decisa qui sotto, e un test fallisce se ne compare una nuova."""
 import datetime
 import json
+from collections import Counter
 from decimal import Decimal
 
 from django.apps import apps
@@ -27,6 +31,21 @@ DATI_FISCALI = {"nome", "partita_iva", "codice_fiscale", "indirizzo", "cap", "ci
                 "pec", "pubblica_amministrazione", "tipo", "codice", "azienda", "cliente", "fornitore"}
 PERSONALI_COLLEGATI = ("email", "telefono", "cellulare", "nome_contatto", "email_cliente", "nome_cliente")
 SEGNAPOSTO = "Contatto anonimizzato"
+
+# Le relazioni nascoste verso il contatto, decise una per una. Quelle non elencate qui, nascoste o no, escono nel file
+# e si puliscono tutte allo stesso modo (vedi esporta e _pulisci_collegati).
+DOMANDE_PORTALE = "discuss.DomandaPortale.cliente"       # dati della persona: nel file e cancellate (_domande_portale)
+CONSEGNE_DIRETTE = "acquisti.OrdineAcquisto.consegna_a"  # ordini del fornitore, con i prezzi d'acquisto: non nel file;
+                                                         # si svuota l'indirizzo copiato (_pulisci_consegne_dirette)
+NASCOSTE_ESCLUSE = {                                     # dati commerciali di un fornitore: né nel file né toccati
+    "magazzino.CostoAccessorio.fornitore",               # costi accessori dei ricevimenti
+    "flotta.ContrattoVeicolo.fornitore",                 # contratti dei veicoli aziendali
+}
+NASCOSTE_COME_LE_ALTRE = {                               # i segmenti in cui il contatto è aggiunto o escluso a mano
+    "contatti.Segmento.aggiunti",
+    "contatti.Segmento.esclusi",
+}
+NASCOSTE_DECISE = {DOMANDE_PORTALE, CONSEGNE_DIRETTE, *NASCOSTE_ESCLUSE, *NASCOSTE_COME_LE_ALTRE}
 
 
 # ---------- consensi
@@ -88,9 +107,40 @@ def _record(obj):
     return {"tipo": str(obj._meta.verbose_name), "id": obj.pk, "descrizione": str(obj), "dati": dati}
 
 
+def _relazioni(contatto):
+    """Le relazioni verso il contatto, anche quelle nascoste, senza le tabelle di collegamento che Django crea per i
+    molti a molti (quelli si trattano dalla loro relazione)."""
+    return [rel for rel in contatto._meta.get_fields(include_hidden=True)
+            if isinstance(rel, models.ForeignObjectRel) and not rel.related_model._meta.auto_created]
+
+
+def _chiave(rel):
+    return f"{rel.related_model._meta.label}.{rel.field.name}"
+
+
+def _righe(rel, contatto):
+    """I record che citano il contatto in questa relazione: dal modello, perché le relazioni nascoste non hanno un
+    accessor sul contatto."""
+    return rel.related_model._default_manager.filter(**{rel.field.name: contatto})
+
+
 def _persone_collegate(rel, contatto):
     """La relazione inversa di «Società»: le persone (e le società controllate) che hanno il contatto come azienda."""
     return rel.related_model is contatto._meta.model
+
+
+def _domande_portale(contatto):
+    """Le domande della persona all'assistente del portale, con le risposte: quelle fatte con il suo accesso, anche
+    come persona di un'azienda (che allora è il «cliente» della domanda), e quelle con lei come cliente fatte da chi non
+    ha più un accesso. Non quelle fatte con l'accesso di un altro contatto, come le persone collegate a un'azienda: sono
+    dati di altri."""
+    from discuss.models import DomandaPortale
+    if not apps.is_installed("portale"):
+        return DomandaPortale.objects.filter(cliente=contatto)
+    from portale.models import AccessoPortale
+    return DomandaPortale.objects.filter(
+        models.Q(utente__in=AccessoPortale.objects.filter(contatto=contatto).values("utente"))
+        | models.Q(cliente=contatto, utente__accesso_portale__isnull=True))
 
 
 def esporta(contatto):
@@ -98,23 +148,21 @@ def esporta(contatto):
     lo citano, quelli legati uno a uno (coordinate bancarie, condizioni, posizione fiscale) e i messaggi. Delle persone
     collegate a un'azienda solo i nomi: le loro schede sono dati di altri."""
     collegati, persone = {}, []
-    for rel in contatto._meta.related_objects:
-        modello = rel.related_model
-        if modello is Consenso:
+    relazioni = _relazioni(contatto)
+    per_modello = Counter(rel.related_model for rel in relazioni)
+    for rel in relazioni:
+        modello, chiave = rel.related_model, _chiave(rel)
+        if modello is Consenso or chiave in NASCOSTE_ESCLUSE or chiave == CONSEGNE_DIRETTE:
             continue
         if _persone_collegate(rel, contatto):
-            persone = list(modello._default_manager.filter(**{rel.field.name: contatto})
-                           .values_list("nome", flat=True)[:500])
+            persone = list(_righe(rel, contatto).values_list("nome", flat=True)[:500])
             continue
-        try:
-            if rel.one_to_one:
-                righe = list(modello._default_manager.filter(**{rel.field.name: contatto}))
-            else:
-                righe = list(getattr(contatto, rel.get_accessor_name()).all()[:500])
-        except Exception:                                  # noqa: BLE001 - relazione senza manager leggibile
-            continue
+        righe = list((_domande_portale(contatto) if chiave == DOMANDE_PORTALE else _righe(rel, contatto))[:500])
         if righe:
-            collegati[str(modello._meta.verbose_name_plural)] = [_record(r) for r in righe]
+            nome = str(modello._meta.verbose_name_plural)
+            if rel.hidden and per_modello[modello] > 1:    # es. «segmenti (esclusi a mano)» accanto a «segmenti»
+                nome += f" ({rel.field.verbose_name})"
+            collegati[nome] = [_record(r) for r in righe]
     dati = {
         "esportato_il": timezone.now().isoformat(), "contatto": _record(contatto),
         "consensi": [{"finalita": c.finalita.nome, "dato": c.dato, "il": c.il.isoformat(), "come": c.get_fonte_display(),
@@ -137,7 +185,7 @@ def esporta_json(contatto):
 def documenti_da_conservare(contatto):
     """{nome dei record: quanti} legati al contatto con PROTECT: documenti che la legge chiede di conservare."""
     trovati = {}
-    for rel in contatto._meta.related_objects:
+    for rel in _relazioni(contatto):
         if (rel.one_to_many or rel.one_to_one) and getattr(rel, "on_delete", None) is models.PROTECT:
             n = rel.related_model._default_manager.filter(**{rel.field.name: contatto}).count()
             if n:
@@ -166,13 +214,42 @@ def _cancella_legati(modello, righe, contatto, tolti):
         tolti.append(str(modello._meta.verbose_name))
 
 
+def _indirizzi_che_restano(contatto):
+    """Gli indirizzi che l'anonimizzazione in parte lascia: la sede dell'anagrafica e gli indirizzi di fatturazione,
+    scritti come li copia la triangolazione negli ordini ai fornitori (acquisti.triangolazione)."""
+    c = contatto
+    sede = ", ".join(x for x in (c.indirizzo, f"{c.cap} {c.citta}".strip(), c.provincia,
+                                 c.nazione if c.nazione != "IT" else "") if x)
+    return [sede, *(str(i) for i in c.indirizzi.filter(tipo="fatturazione"))]
+
+
+def _pulisci_consegne_dirette(rel, contatto, tolti, parziale):
+    """Negli ordini ai fornitori che spediscono direttamente al contatto si svuota l'indirizzo di consegna copiato lì.
+    In parte restano la sede e gli indirizzi di fatturazione, come negli ordini e nelle consegne del contatto, che dopo
+    l'anonimizzazione in parte puntano solo a quelli. L'ordine resta collegato al contatto."""
+    ordini = _righe(rel, contatto).exclude(indirizzo_consegna="")
+    if parziale:
+        ordini = ordini.exclude(indirizzo_consegna__in=_indirizzi_che_restano(contatto))
+    n = ordini.update(indirizzo_consegna="")
+    if n:
+        tolti.append(f"indirizzo di consegna in {n} {rel.related_model._meta.verbose_name_plural}")
+
+
 def _pulisci_collegati(contatto, tolti, parziale):
     """Nei record non fiscali che citano il contatto si tolgono email, telefoni e nomi copiati (opportunità, ticket…);
-    nell'anonimizzazione completa si cancellano i record legati uno a uno a lui. Le persone collegate a un'azienda
-    (quelle che l'hanno in «Società») non si toccano: sono altri interessati, e restano collegate."""
-    for rel in contatto._meta.related_objects:
-        modello = rel.related_model
-        if modello in (Consenso, Anonimizzazione) or _persone_collegate(rel, contatto):
+    nell'anonimizzazione completa si cancellano i record legati uno a uno a lui. Le domande all'assistente del portale
+    si cancellano sempre. Le persone collegate a un'azienda (quelle che l'hanno in «Società») non si toccano: sono altri
+    interessati, e restano collegate."""
+    for rel in _relazioni(contatto):
+        modello, chiave = rel.related_model, _chiave(rel)
+        if modello in (Consenso, Anonimizzazione) or chiave in NASCOSTE_ESCLUSE or _persone_collegate(rel, contatto):
+            continue
+        if chiave == DOMANDE_PORTALE:                      # prima di togliere l'accesso, che dice di chi sono
+            if _cancella(_domande_portale(contatto), contatto):
+                tolti.append(str(modello._meta.verbose_name_plural))
+            continue
+        if chiave == CONSEGNE_DIRETTE:
+            _pulisci_consegne_dirette(rel, contatto, tolti, parziale)
             continue
         if rel.many_to_many:
             # Sulla tabella di collegamento e non con l'accessor: con related_name="+" l'accessor non esiste.
@@ -182,7 +259,7 @@ def _pulisci_collegati(contatto, tolti, parziale):
             continue
         if getattr(rel, "on_delete", None) is models.PROTECT:
             continue
-        righe = modello._default_manager.filter(**{rel.field.name: contatto})
+        righe = _righe(rel, contatto)
         if rel.one_to_one and getattr(rel, "on_delete", None) is models.CASCADE:
             if not parziale:                              # con documenti da conservare servono a loro (es. pagamenti)
                 _cancella_legati(modello, righe, contatto, tolti)

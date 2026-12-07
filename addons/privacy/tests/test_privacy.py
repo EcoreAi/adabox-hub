@@ -295,6 +295,91 @@ def test_il_file_ha_anche_i_campi_che_non_si_scrivono_a_mano(client, s):
 
 # ---------- relazioni nascoste, registro degli indirizzi, nomi accanto ai collegamenti
 
+def test_ogni_relazione_nascosta_verso_il_contatto_e_decisa():
+    """Le chiavi esterne con related_name="+" non compaiono in `_meta.related_objects`: una nuova va decisa in servizi
+    (nel file e tolta come le altre, trattata a parte o esclusa), altrimenti si esporterebbe senza che nessuno l'abbia
+    guardata."""
+    from django.apps import apps
+    nascoste = {servizi._chiave(rel) for rel in servizi._relazioni(Contatto) if rel.hidden}
+    assert nascoste - servizi.NASCOSTE_DECISE == set()
+    for chiave in servizi.NASCOSTE_DECISE:                 # e l'elenco non tiene relazioni che non ci sono più
+        app, modello, campo = chiave.split(".")
+        if apps.is_installed(app):
+            assert chiave in nascoste, chiave
+
+
+def _domanda(accesso, testo):
+    from discuss.models import DomandaPortale, Sportello
+    sportello = Sportello.objects.first() or Sportello.objects.create(nome="Assistenza")
+    return DomandaPortale.objects.create(sportello=sportello, utente=accesso.utente, cliente=accesso.cliente, domanda=testo,
+                                         risposta="Risposta dell'assistente")
+
+
+@pytest.mark.parametrize("in_parte", [False, True])
+def test_le_domande_al_portale_sono_della_persona_che_le_ha_fatte(client, s, acme, in_parte):
+    """Nel file della persona, anche quelle fatte come persona di un'azienda (il «cliente» della domanda è l'azienda);
+    non nel file dell'azienda. L'anonimizzazione le cancella, anche in parte: non sono documenti da conservare."""
+    _servono("discuss", "portale", "vendite")
+    from discuss.models import DomandaPortale
+    from portale.inviti import invita
+    from portale.models import AccessoPortale
+    from vendite.models import OrdineVendita
+    di_mario = _domanda(invita(s["mario"], s["io"]), "Quando arriva il mio ordine?")
+    di_luca = _domanda(invita(acme["luca"], s["io"]), "Avete la fattura di Acme?")
+    assert di_luca.cliente == acme["acme"]
+
+    def domande(contatto):
+        dati = json.loads(client.get(reverse("privacy:esporta", args=[contatto.pk])).content)
+        return [d["dati"]["domanda"] for d in dati["collegati"].get("domande dal portale", [])]
+    assert domande(s["mario"]) == ["Quando arriva il mio ordine?"]
+    assert domande(acme["luca"]) == ["Avete la fattura di Acme?"]
+    assert domande(acme["acme"]) == []                      # sono di Luca: un altro interessato
+    AccessoPortale.objects.filter(contatto=s["mario"]).delete()
+    assert domande(s["mario"]) == ["Quando arriva il mio ordine?"]      # resta sua anche senza più l'accesso
+    if in_parte:
+        OrdineVendita.objects.create(azienda=s["az"], cliente=s["mario"])
+        OrdineVendita.objects.create(azienda=s["az"], cliente=acme["luca"])
+    servizi.anonimizza(acme["acme"], s["io"])
+    assert DomandaPortale.objects.filter(pk=di_luca.pk).exists()
+    assert servizi.anonimizza(s["mario"], s["io"]).parziale == in_parte
+    assert servizi.anonimizza(acme["luca"], s["io"]).parziale == in_parte
+    assert not DomandaPortale.objects.exists()
+
+
+@pytest.mark.parametrize("in_parte", [False, True])
+def test_consegne_dirette_al_contatto(client, s, in_parte):
+    """Gli ordini ai fornitori che spediscono al contatto non escono nel suo file (sono documenti del fornitore, con i
+    prezzi d'acquisto). L'anonimizzazione svuota l'indirizzo copiato; in parte restano solo la sede e gli indirizzi di
+    fatturazione, che restano anche nella scheda, come negli ordini e nelle consegne del contatto."""
+    _servono("acquisti", "vendite")
+    from acquisti.models import OrdineAcquisto
+    from acquisti.triangolazione import _indirizzo
+    from vendite.models import OrdineVendita
+    mario, az = s["mario"], s["az"]
+    fornitore = Contatto.objects.create(azienda=az, nome="Fornitore Spa", fornitore=True)
+    cantiere = IndirizzoContatto.objects.create(azienda=az, contatto=mario, tipo="consegna", indirizzo="Via Lontana 9",
+                                                citta="Bari")
+    fatture = IndirizzoContatto.objects.create(azienda=az, contatto=mario, tipo="fatturazione", indirizzo="Via Conti 4",
+                                               citta="Roma")
+    vendita = OrdineVendita.objects.create(azienda=az, cliente=mario)
+    ordini = {}
+    for nome, indirizzo in (("sede", None), ("cantiere", cantiere), ("fatture", fatture)):
+        vendita.indirizzo_consegna = indirizzo
+        ordini[nome] = OrdineAcquisto.objects.create(azienda=az, fornitore=fornitore, consegna_a=mario,
+                                                     indirizzo_consegna=_indirizzo(vendita))
+    assert "Via Roma 1" in ordini["sede"].indirizzo_consegna and "Via Lontana 9" in ordini["cantiere"].indirizzo_consegna
+    dati = json.loads(client.get(reverse("privacy:esporta", args=[mario.pk])).content)
+    assert "ordini ai fornitori" not in dati["collegati"]
+    if not in_parte:
+        vendita.delete()
+    assert servizi.anonimizza(mario, s["io"]).parziale == in_parte
+    for nome, ordine in ordini.items():
+        ordine.refresh_from_db()
+        assert ordine.consegna_a_id == mario.pk
+        resta = in_parte and nome in ("sede", "fatture")
+        assert bool(ordine.indirizzo_consegna) == resta, nome
+
+
 @pytest.mark.parametrize("in_parte", [False, True])
 def test_il_registro_degli_indirizzi_cancellati_non_li_tiene_piu(s, in_parte):
     """Come per i record legati uno a uno: chi si cancella perde anche i valori di prima nel registro; in parte gli
@@ -334,3 +419,14 @@ def test_nel_file_accanto_ai_collegamenti_c_e_il_nome(client, s, acme):
     indirizzo, = dati["collegati"]["indirizzi"]
     assert indirizzo["dati"]["contatto"] == {"id": luca.pk, "descrizione": str(luca)}
     assert s["io"].username not in json.dumps(dati)
+
+
+def test_il_file_ha_i_segmenti_in_cui_il_contatto_e_aggiunto_o_escluso_a_mano(client, s):
+    from contatti.models import Segmento
+    clienti = Segmento.objects.create(azienda=s["az"], nome="Clienti di Roma")
+    newsletter = Segmento.objects.create(azienda=s["az"], nome="Newsletter")
+    clienti.aggiunti.add(s["mario"])
+    newsletter.esclusi.add(s["mario"])
+    collegati = json.loads(client.get(reverse("privacy:esporta", args=[s["mario"].pk])).content)["collegati"]
+    assert [r["descrizione"] for r in collegati["segmenti (aggiunti a mano)"]] == ["Clienti di Roma"]
+    assert [r["descrizione"] for r in collegati["segmenti (esclusi a mano)"]] == ["Newsletter"]
