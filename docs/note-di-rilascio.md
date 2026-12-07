@@ -5,6 +5,25 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-06
 
+- **SharePoint segue i permessi dei Documenti; niente più contenuti persi nei conflitti né file sostituiti su
+  SharePoint** — SharePoint 1.1.0, migrazioni `sharepoint.0002` e `sharepoint.0003`. `modulo aggiorna --tutti`, poi
+  ricaricare gunicorn (cambiano viste e template, niente `collectstatic`).
+  - Nella «Cartella dei Documenti» di un collegamento, nella pagina e con Ada, compaiono solo le cartelle che chi lo
+    crea o lo modifica vede nei Documenti insieme a tutte le loro sottocartelle. Un collegamento su una cartella che
+    non si vede tutta si guarda soltanto: niente «Modifica», «Elimina» né pulsanti. Un Responsabile di SharePoint
+    senza accesso ai Documenti non collega più nessuna cartella: se deve farlo, gli serve anche il ruolo dei Documenti.
+  - «File allineati» (lista, ricerca, Ada) mostra solo i file delle cartelle che chi guarda vede nei Documenti.
+    L'«Ultimo esito» non elenca più i file: dice «Da guardare: … file, nella scheda del collegamento.», e la scheda li
+    elenca sotto «Da guardare:» solo a chi vede le loro cartelle; agli altri dice quanti sono. La migrazione toglie i
+    nomi dagli esiti già salvati, fino al giro dopo. «Sulla SharePoint finta» la vede solo chi vede la cartella
+    collegata con le sottocartelle.
+  - Con «Versioni precedenti da tenere per ogni documento» a 0, un file cambiato sia in AdaBox sia su SharePoint non
+    perde più il contenuto di AdaBox: resta in un documento accanto, «Nome (copia di adabox).pdf», e la scheda lo dice.
+  - Caricamenti e rinomine verso SharePoint non sostituiscono più un altro file che là ha lo stesso nome: il documento
+    arriva come «Nome (2).pdf» e la scheda lo dice. Il file già abbinato si aggiorna come prima, anche se su
+    SharePoint l'hanno spostato. Dopo aver cambiato cartella, sito o percorso di un collegamento verso SharePoint, i
+    documenti che là trovano file con il loro nome arrivano con un nome nuovo invece di sostituirli.
+
 - **Connettori: «Lavoro» legge, «Responsabile» scrive; i dati di Odoo per utente restano nascosti; un collegamento
   esterno rotto non ferma i giri** — Connettori 1.5.0, migrazioni `connettori.0009`, `0010` e `0011` (i collegamenti
   esterni ricordano se sono arrivati con la chiave di un utente, e ciò che ognuno vede è legato a lui invece che al suo

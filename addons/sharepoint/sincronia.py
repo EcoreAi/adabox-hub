@@ -3,12 +3,17 @@
 
 Chi è cambiato si capisce da FileSharePoint: il cTag di SharePoint e la versione del documento all'ultimo
 allineamento. Se cambiano entrambi, vince SharePoint e il file di adabox resta tra le versioni precedenti del
-documento: non si perde nulla. Un file tolto da SharePoint finisce nel cestino dei Documenti; su SharePoint non si
-cancella mai nulla."""
+documento, o in una copia accanto se l'azienda non tiene versioni: non si perde nulla. Un file tolto da SharePoint
+finisce nel cestino dei Documenti; su SharePoint non si cancella mai nulla, nemmeno sostituendolo: un documento che
+là trova un altro file con il suo nome prende un nome nuovo («Nome (2).pdf»).
+
+L'esito che si salva sul collegamento è in breve, senza nomi di file; ciò che c'è da guardare file per file va negli
+avvisi (AvvisoSharePoint), con la cartella dei Documenti, e la scheda li mostra solo a chi vede quella cartella."""
 import datetime
 import logging
 
 from django.core.files.base import ContentFile
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -17,12 +22,23 @@ from documenti import quote, servizi
 from documenti.models import Cartella, Documento
 
 from . import graph, prova
-from .models import CollegamentoSharePoint, FileSharePoint
+from .models import AvvisoSharePoint, CollegamentoSharePoint, FileSharePoint
 
 log = logging.getLogger("sharepoint")
 MAX_FILE_PER_GIRO = 200                 # copie per verso in un giro; il resto al giro dopo
 BLOCCO_SCADE = datetime.timedelta(minutes=30)
 PROFONDITA = 20
+MAX_AVVISI = 100                        # avvisi tenuti per giro (l'esito li conta tutti)
+MAX_NOMI = 50                           # nomi nuovi provati: «Nome (2).pdf» … «Nome (50).pdf», o le copie di adabox
+
+
+def con_aggiunta(nome, aggiunta, massimo):
+    """«Offerta.pdf» → «Offerta (aggiunta).pdf», entro `massimo` caratteri (si accorcia il nome, non l'estensione)."""
+    radice, punto, estensione = nome.rpartition(".")
+    if not radice or len(estensione) > 10:
+        radice, punto, estensione = nome, "", ""
+    coda = f" ({aggiunta}){punto}{estensione}"
+    return radice[:max(1, massimo - len(coda))] + coda
 
 
 class DepositoCollegamento(graph.Deposito):
@@ -93,9 +109,10 @@ def giro(collegamento_id):
         return "collegamento spento o tolto"
     if not _prendi(c.pk):
         return "c'è già un giro in corso"
-    esito, in_errore = "", False
+    esito, in_errore, lavoro = "", False, None
     try:
-        esito = Giro(c).esegui()
+        lavoro = Giro(c)
+        esito = lavoro.esegui()
         return esito
     except graph.ErroreTemporaneo as e:
         esito, in_errore = f"{e} Si riprova.", True
@@ -106,6 +123,14 @@ def giro(collegamento_id):
     finally:
         CollegamentoSharePoint.objects.filter(pk=c.pk).update(in_corso_dal=None, ultimo_giro=timezone.now(),
                                                               ultimo_esito=esito[:1000], in_errore=in_errore)
+        salva_avvisi(c, lavoro.problemi if lavoro is not None else [])
+
+
+def salva_avvisi(collegamento, problemi):
+    """Gli avvisi dell'ultimo giro al posto di quelli di prima."""
+    AvvisoSharePoint.objects.filter(collegamento=collegamento).delete()
+    AvvisoSharePoint.objects.bulk_create([AvvisoSharePoint(collegamento=collegamento, cartella_id=cartella_id, testo=testo[:500])
+                                          for testo, cartella_id in problemi[:MAX_AVVISI]])
 
 
 giro.senza_transazione = True                # la rete non deve tenere aperta una transazione
@@ -149,9 +174,13 @@ class Giro:
         testo = testo[:1].upper() + testo[1:] + "."
         if not completo:
             testo += f" La cartella su SharePoint ha più di {graph.MAX_VOCI} voci: lette solo le prime, nessun documento cestinato."
-        if self.problemi:
-            testo += " Da guardare: " + "; ".join(self.problemi[:5]) + ("; …" if len(self.problemi) > 5 else "") + "."
+        if self.problemi:                           # i nomi dei file solo negli avvisi: li vede chi vede le cartelle
+            testo += f" Da guardare: {len(self.problemi)} file, nella scheda del collegamento."
         return testo
+
+    def problema(self, testo, cartella_id):
+        """Un file da guardare, con la cartella dei Documenti in cui sta (o in cui arriverebbe)."""
+        self.problemi.append((testo, cartella_id))
 
     # --- le cartelle dei Documenti sotto quella collegata --------------------------------------------------------------
 
@@ -198,11 +227,11 @@ class Giro:
                 if self._copia_qui(item, percorso, legame):
                     copiati += 1
             except (allegati.AllegatoNonValido, quote.QuotaSuperata) as e:
-                self.problemi.append(str(e))
+                self.problema(str(e), self._cartella_di(percorso, legame))
             except graph.ErroreTemporaneo:
                 raise
             except graph.ErroreSharePoint as e:
-                self.problemi.append(f"«{percorso}»: {e}")
+                self.problema(f"«{percorso}»: {e}", self._cartella_di(percorso, legame))
         self.copiati_qui = copiati
         if completo:
             for id_esterno, legame in mappa.items():
@@ -210,39 +239,74 @@ class Giro:
                     self.cestinati += servizi.cestina([legame.documento])
                     legame.delete()
 
+    def _cartella_di(self, percorso, legame):
+        """La cartella dei Documenti del file di SharePoint al `percorso`: quella del suo documento, o dove arriva."""
+        if legame is not None:
+            return legame.documento.cartella_id
+        return self.cartella_per(percorso.rpartition("/")[0]).pk
+
     def _segui_spostamento(self, legame, percorso):
-        """Un file rinominato o spostato su SharePoint: il documento lo segue."""
+        """Un file rinominato o spostato su SharePoint: il documento lo segue (e prende il nome che ha là)."""
         if legame.percorso == percorso:
             return
         doc, cartella_rel, _, nome = legame.documento, *percorso.rpartition("/")
         cartella = self.cartella_per(cartella_rel)
         Documento.objects.filter(pk=doc.pk).update(nome=servizi.nome_visibile(nome) or doc.nome, cartella=cartella)
-        FileSharePoint.objects.filter(pk=legame.pk).update(percorso=percorso)
-        legame.percorso = percorso
+        FileSharePoint.objects.filter(pk=legame.pk).update(percorso=percorso, percorso_adabox="")
+        legame.percorso, legame.percorso_adabox = percorso, ""
+        doc.cartella = cartella
 
     def _copia_qui(self, item, percorso, legame):
         nome = servizi.nome_visibile(item["name"]) or "senza nome"
         if (item.get("size") or 0) > self.max_byte:
-            self.problemi.append(f"«{percorso}» supera {self.max_byte // (1024 * 1024)} MB, il massimo dei Documenti")
+            self.problema(f"«{percorso}» supera {self.max_byte // (1024 * 1024)} MB, il massimo dei Documenti",
+                          self._cartella_di(percorso, legame))
             return False
         doc = legame.documento if legame is not None else None
         if doc is not None and doc.bloccato_da_id:
-            self.problemi.append(f"«{percorso}» è bloccato in adabox da {doc.bloccato_da}: si aggiorna dopo lo sblocco")
+            self.problema(f"«{percorso}» è bloccato in adabox da {doc.bloccato_da}: si aggiorna dopo lo sblocco", doc.cartella_id)
             return False
         contenuto = ContentFile(self.g.scarica(self.c.drive_id, item["id"], self.max_byte), name=nome)
         if doc is None:
             doc = servizi.carica(self.cartella_per(percorso.rpartition("/")[0]), contenuto, None)
         else:
-            if self.c.scrive and doc.versione != legame.versione:
-                self.problemi.append(f"«{percorso}» cambiato da entrambe le parti: tenuto quello di SharePoint, "
-                                     "quello di adabox è tra le versioni precedenti")
             contenuto.name = allegati.valida(contenuto, max_mb=quote.max_file_mb(doc.azienda))
             quote.controlla(doc.cartella, contenuto.size)
-            doc = servizi.nuova_versione(doc, contenuto, None)
+            cambiato_qui = doc.versione != legame.versione
+            with transaction.atomic():
+                # senza versioni precedenti il contenuto di adabox si perderebbe: resta in una copia accanto
+                copia = self._tieni_copia(doc) if cambiato_qui and not self._versioni() else None
+                doc = servizi.nuova_versione(doc, contenuto, None)
+            if copia is not None:
+                self.problema(f"«{percorso}» cambiato da entrambe le parti: tenuto quello di SharePoint, quello di "
+                              f"adabox è nel documento «{copia.nome}»", doc.cartella_id)
+            elif cambiato_qui and self.c.scrive:
+                self.problema(f"«{percorso}» cambiato da entrambe le parti: tenuto quello di SharePoint, quello di "
+                              "adabox è tra le versioni precedenti", doc.cartella_id)
         FileSharePoint.objects.filter(collegamento=self.c, documento=doc).exclude(id_esterno=item["id"]).delete()
         FileSharePoint.objects.update_or_create(collegamento=self.c, id_esterno=item["id"], defaults={
             "azienda": self.c.azienda, "documento": doc, "percorso": percorso, "ctag": item.get("cTag") or "", "versione": doc.versione})
         return True
+
+    def _versioni(self):
+        """Quante versioni precedenti tengono i Documenti dell'azienda (0 = nessuna)."""
+        try:
+            return int(quote.parametro("versioni_max", self.c.azienda, 10))
+        except (TypeError, ValueError):
+            return 10
+
+    def _tieni_copia(self, doc):
+        """Il contenuto attuale del documento in un documento nuovo della stessa cartella, «Nome (copia di adabox).pdf»,
+        con chi l'aveva caricato. Se non si può (quote, regole degli allegati) non arriva nemmeno SharePoint."""
+        with doc.file.open("rb") as f:
+            dati = f.read()
+        usati = set(Documento.objects.filter(cartella_id=doc.cartella_id, cestinato_il__isnull=True).values_list("nome", flat=True))
+        nome = next((n for n in (con_aggiunta(doc.nome, "copia di adabox" + (f" {i}" if i > 1 else ""), 200)
+                                 for i in range(1, MAX_NOMI + 1)) if n not in usati),
+                    con_aggiunta(doc.nome, f"copia di adabox {timezone.now():%Y-%m-%d %H.%M.%S}", 200))
+        copia = servizi.carica(doc.cartella, ContentFile(dati, name=nome), None)
+        Documento.objects.filter(pk=copia.pk).update(proprietario=doc.proprietario, caricato_da=doc.caricato_da)
+        return copia
 
     # --- da adabox a SharePoint ----------------------------------------------------------------------------------------
 
@@ -259,7 +323,7 @@ class Giro:
             base = "/".join(graph.nome_per_sharepoint(p) for p in percorsi[doc.cartella_id].split("/") if p)
             percorso = f"{base}/{graph.nome_per_sharepoint(doc.nome)}" if base else graph.nome_per_sharepoint(doc.nome)
             legame = legami.get(doc.pk)
-            if legame is not None and legame.versione == doc.versione and legame.percorso == percorso and legame.id_esterno in presenti:
+            if legame is not None and legame.versione == doc.versione and legame.atteso == percorso and legame.id_esterno in presenti:
                 continue
             if copiati >= MAX_FILE_PER_GIRO:
                 break
@@ -269,7 +333,7 @@ class Giro:
             except graph.ErroreTemporaneo:
                 raise
             except graph.ErroreSharePoint as e:
-                self.problemi.append(f"«{doc.nome}»: {e}")
+                self.problema(f"«{doc.nome}»: {e}", doc.cartella_id)
         self.copiati_li = copiati
 
     def _cartella_sp(self, base, cartelle_sp):
@@ -280,14 +344,41 @@ class Giro:
         return cartelle_sp[base]
 
     def _copia_li(self, doc, base, percorso, legame, presenti, cartelle_sp):
+        """Il documento su SharePoint: il file già allineato si aggiorna (per id, anche se là l'hanno spostato), uno
+        nuovo si carica senza mai sostituire un altro file con lo stesso nome."""
         padre = self._cartella_sp(base, cartelle_sp)
         nome = percorso.rpartition("/")[2]
-        if legame is not None and legame.id_esterno in presenti and legame.percorso != percorso:
-            self.g.sposta(self.c.drive_id, legame.id_esterno, padre, nome)       # rinominato in adabox: niente doppioni
         with doc.file.open("rb") as f:
             contenuto = f.read()
-        item = self.g.carica(self.c.drive_id, padre, nome, contenuto)
+        item = None
+        if legame is not None:
+            reale = presenti[legame.id_esterno]["percorso"] if legame.id_esterno in presenti else legame.percorso
+            try:
+                if legame.atteso != percorso:                  # rinominato o spostato in adabox: niente doppioni
+                    _, reale = self._con_nome_libero(
+                        doc, base, percorso, lambda n: self.g.sposta(self.c.drive_id, legame.id_esterno, padre, n))
+                item = self.g.aggiorna(self.c.drive_id, legame.id_esterno, contenuto)
+            except graph.NonTrovato:                            # tolto da SharePoint: si ricarica come nuovo
+                item = None
+        if item is None:
+            item, reale = self._con_nome_libero(doc, base, percorso, lambda n: self.g.carica(self.c.drive_id, padre, n, contenuto))
         FileSharePoint.objects.filter(collegamento=self.c, id_esterno=item["id"]).exclude(documento=doc).delete()
         FileSharePoint.objects.update_or_create(collegamento=self.c, documento=doc, defaults={
-            "azienda": self.c.azienda, "id_esterno": item["id"], "percorso": percorso, "ctag": item.get("cTag") or "",
-            "versione": doc.versione})
+            "azienda": self.c.azienda, "id_esterno": item["id"], "percorso": reale,
+            "percorso_adabox": percorso if reale != percorso else "", "ctag": item.get("cTag") or "", "versione": doc.versione})
+
+    def _con_nome_libero(self, doc, base, percorso, scrivi):
+        """Chiama `scrivi(nome)` con il nome del documento, poi «Nome (2)», «Nome (3)»… finché il nome non è libero su
+        SharePoint; restituisce (ciò che restituisce `scrivi`, percorso usato). Un nome cambiato finisce tra gli avvisi."""
+        nome = percorso.rpartition("/")[2]
+        for i in range(1, MAX_NOMI + 1):
+            candidato = nome if i == 1 else con_aggiunta(nome, str(i), 250)
+            try:
+                risultato = scrivi(candidato)
+            except graph.NomeOccupato:
+                continue
+            if i > 1:
+                self.problema(f"«{percorso}»: su SharePoint c'è già un altro file con questo nome, il documento è lì "
+                              f"come «{candidato}»", doc.cartella_id)
+            return risultato, f"{base}/{candidato}" if base else candidato
+        raise graph.ErroreSharePoint(f"su SharePoint ci sono già file con questo nome fino a «{candidato}»: non caricato")
