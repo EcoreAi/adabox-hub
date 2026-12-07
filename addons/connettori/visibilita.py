@@ -3,7 +3,11 @@
 Un record di Odoo esiste una volta sola in adabox (RiferimentoEsterno), ma lo vede solo chi, con la sua chiave, lo
 vede in Odoo (VisibilitaEsterna, allineata a ogni giro). I record nati in adabox seguono le regole di sempre. Il
 filtro vale per ogni vista, come le regole sui ruoli: liste, API, esportazioni, assistente, portale. Chi ha il
-permesso «Vede anche i dati esterni che il sistema mostra ad altri utenti» li vede tutti."""
+permesso «Vede anche i dati esterni che il sistema mostra ad altri utenti» li vede tutti.
+
+Il filtro dipende dal riferimento (`per_utente`), non dallo stato del collegamento: spegnerlo, togliere «ogni utente
+con la sua chiave» o eliminarlo non allarga la visibilità. Il record torna a seguire le regole di sempre solo quando
+il suo collegamento esterno si elimina."""
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 
@@ -13,12 +17,11 @@ from .models import CollegamentoEsterno, RiferimentoEsterno, VisibilitaEsterna
 PER_UTENTE = {"contatti.contatto", "crm.opportunita", "calendario.evento", "vendite.ordinevendita"}
 
 
-def _sistemi_per_utente(request, azienda_id):
-    """I sistemi dell'azienda con un collegamento per utente attivo (una volta per richiesta)."""
+def _con_dati_per_utente(request, azienda_id):
+    """Se l'azienda ha record arrivati con la chiave di un utente (una volta per richiesta)."""
     cache = getattr(request, "_connettori_per_utente", None)
     if cache is None or cache[0] != azienda_id:
-        sistemi = list(CollegamentoEsterno.objects.filter(azienda_id=azienda_id, attivo=True, per_utente=True).values_list("sistema", flat=True))
-        cache = (azienda_id, sistemi)
+        cache = (azienda_id, RiferimentoEsterno.objects.filter(azienda_id=azienda_id, per_utente=True).exists())
         try:
             request._connettori_per_utente = cache
         except AttributeError:                            # richieste finte senza attributi liberi
@@ -32,13 +35,12 @@ def filtro(vista, request, qs):
     utente = getattr(request, "user", None)
     if azienda_id is None or utente is None or not getattr(utente, "is_authenticated", False) or vista.opts.label_lower not in PER_UTENTE:
         return qs
-    sistemi = _sistemi_per_utente(request, azienda_id)
-    if not sistemi or utente.has_perm("connettori.vede_tutti_i_dati_esterni"):
+    if not _con_dati_per_utente(request, azienda_id) or utente.has_perm("connettori.vede_tutti_i_dati_esterni"):
         return qs
-    rif = RiferimentoEsterno.objects.filter(azienda_id=azienda_id, sistema__in=sistemi, content_type=ContentType.objects.get_for_model(vista.model))
+    rif = RiferimentoEsterno.objects.filter(azienda_id=azienda_id, per_utente=True, content_type=ContentType.objects.get_for_model(vista.model))
     if not rif.exists():
         return qs
-    visibili = VisibilitaEsterna.objects.filter(riferimento__in=rif, account__utente=utente, account__collegamento__sistema__in=sistemi)
+    visibili = VisibilitaEsterna.objects.filter(riferimento__in=rif, utente=utente)
     return qs.exclude(Q(pk__in=rif.values("object_id")) & ~Q(pk__in=visibili.values("riferimento__object_id")))
 
 

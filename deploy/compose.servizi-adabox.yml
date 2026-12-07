@@ -1,6 +1,7 @@
 # Esempio: collega l'hub ai servizi locali di adabox (embeddings, pii, decider, forecast) già attivi sullo stesso
 # server, sulla loro rete Docker. Copialo come docker-compose.override.yml (non versionato) e imposta in
-# /impostazioni/ l'URL del servizio, es. http://adabox-embeddings-1:8080.
+# /impostazioni/ l'URL del servizio, es. http://adabox-embeddings-1:8080 (quello di forecast nella pagina
+# /previsioni/servizio/, del Global Admin).
 services:
   web:
     networks: [default, adabox]

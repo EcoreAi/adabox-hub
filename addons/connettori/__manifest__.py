@@ -1,7 +1,7 @@
 {
     "name": "Connettori",
     "summary": "Adabox accanto al software che hai già: avvisi firmati verso l'esterno, collegamenti ai record esterni e i CRM HubSpot, Salesforce, Zoho e Odoo (persone, aziende, opportunità)",
-    "version": "1.4.2",
+    "version": "1.5.0",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Integrazioni",
     "depends": [],
@@ -17,7 +17,11 @@
     "menu_profilo": [
         {"label": "I miei account esterni", "url_name": "connettori:account", "icon": "user"},
     ],
+    # «Lavoro» (e «Sola lettura») vede collegamenti, webhook, consegne e collegamenti esterni; cambiarli, la chiave dei
+    # webhook e «Vede anche i dati esterni che il sistema mostra ad altri utenti» sono del Responsabile
     "groups": {
+        "Connettori / Utente": ["connettori.view_collegamentoesterno", "connettori.view_webhook", "connettori.view_consegnawebhook",
+                                "connettori.view_riferimentoesterno"],
         "Connettori / Responsabile": ["connettori.*"],
     },
     "cron": [

@@ -6,9 +6,8 @@ from django.apps import apps
 from django.contrib.auth.models import Permission, User
 from django.urls import reverse
 
-from core import parametri
 from core.models import Azienda, Modulo
-from previsioni import pronte
+from previsioni import pronte, servizio
 from previsioni.models import EtichettaPrevisione
 
 pytestmark = [pytest.mark.django_db,
@@ -24,7 +23,7 @@ SEZIONE = 'id="prev-mie"'
 
 @pytest.fixture(autouse=True)
 def servizio_acceso():
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
 
 
 @pytest.fixture

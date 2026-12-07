@@ -1,4 +1,4 @@
-"""Dati della sezione del webhook: la chiave, l'esempio di verifica e le ultime consegne."""
+"""Dati delle sezioni del webhook (la chiave, solo per chi può modificarlo; le ultime consegne) e del collegamento."""
 from django import template
 
 register = template.Library()
@@ -6,7 +6,12 @@ register = template.Library()
 
 @register.simple_tag
 def dati_webhook(webhook):
-    return {"segreto": webhook.segreto(), "consegne": list(webhook.consegne.all()[:10])}
+    return {"segreto": webhook.segreto()}
+
+
+@register.simple_tag
+def ultime_consegne(webhook):
+    return list(webhook.consegne.all()[:10])
 
 
 @register.simple_tag

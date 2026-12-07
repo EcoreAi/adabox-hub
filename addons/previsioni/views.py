@@ -26,16 +26,19 @@ PERMESSI_AGGIORNA = {StatoCalcolo.MAGAZZINO: "previsioni.change_previsioneartico
 
 @login_required
 def pagina_servizio(request):
+    """Indirizzo e chiave del servizio, per tutta l'installazione: solo il Global Admin (il server manda la chiave a
+    quell'indirizzo, anche nella rete interna)."""
     if not request.user.is_superuser:
         raise PermissionDenied
     corrente = ServizioPrevisioni.corrente()
-    form = ServizioForm(request.POST or None)
+    form = ServizioForm(request.POST or None, initial={"url": corrente.url})
     if request.method == "POST" and form.is_valid():
         form.salva(corrente)
         messages.success(request, "Impostazione del servizio di previsione salvata.")
         return redirect("previsioni:servizio")
     return render(request, "previsioni/servizio.html", {
-        "form": form, "chiave_impostata": bool(corrente.chiave_cifrata), "url_servizio": servizio.url()})
+        "form": form, "chiave_impostata": bool(corrente.chiave_cifrata), "url_servizio": servizio.url(),
+        "in_chiaro": servizio.chiave_in_chiaro(corrente.url, corrente.chiave_cifrata)})
 
 
 @login_required
@@ -102,8 +105,11 @@ class ArticoliInEsaurimentoView(ModelView):
     template_tabella = "previsioni/_esaurimenti_tabella.html"
 
     def get_queryset(self, request):
-        """Per data di riordino, senza data in fondo; `?entro=N` (7, 30, 90) tiene chi va riordinato entro N giorni."""
-        qs = super().get_queryset(request).order_by(F("riordino").asc(nulls_last=True), "pk")
+        """Per data di riordino, senza data in fondo; `?entro=N` (7, 30, 90) tiene chi va riordinato entro N giorni.
+        Solo le righe che le regole sulle righe di Magazzino lasciano vedere (esaurimenti.visibili): da qui passano
+        lista, pagina, riquadro del prodotto e Ada."""
+        qs = esaurimenti.visibili(request, super().get_queryset(request))
+        qs = qs.order_by(F("riordino").asc(nulls_last=True), "pk")
         entro = request.GET.get("entro", "")
         if entro in ENTRO:
             qs = qs.filter(riordino__lte=timezone.localdate() + datetime.timedelta(days=int(entro)))

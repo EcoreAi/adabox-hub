@@ -19,20 +19,37 @@ from .ics import ics
 from .models import Evento, Prenotazione, TipoAppuntamento
 
 SALE = "calendario.prenotazione"
+DUE_GIORNI = datetime.timedelta(days=2)
+
+
+def _mezzanotte(giorno):
+    return timezone.make_aware(datetime.datetime.combine(giorno, datetime.time.min), timezone.get_current_timezone())
+
+
+def _occupa(evento):
+    """(inizio, fine) del tempo che l'evento toglie. «Tutto il giorno» occupa le giornate intere, da quella di «Inizio»
+    a quella di «Fine» compresa, come nel file .ics: anche quando è salvato con le sole date (inizio = fine = 00:00)."""
+    if not evento.tutto_il_giorno:
+        return evento.inizio, evento.fine
+    primo = timezone.localdate(evento.inizio)
+    ultimo = max(timezone.localdate(evento.fine), primo)
+    return _mezzanotte(primo), _mezzanotte(ultimo + datetime.timedelta(days=1))
 
 
 def _occupati(operatori, dal, al):
-    """{operatore_id: [(inizio, fine), ...]} degli eventi che toccano l'intervallo."""
+    """{operatore_id: [(inizio, fine), ...]} degli eventi che toccano l'intervallo. Gli eventi «Tutto il giorno» si
+    cercano con un margine, perché occupano più dei loro orari (_occupa)."""
     ids = [o.pk for o in operatori]
     occupati = {i: [] for i in ids}
-    eventi = (Evento.objects.filter(inizio__lt=al, fine__gt=dal)
+    eventi = (Evento.objects.filter(Q(inizio__lt=al, fine__gt=dal)
+                                    | Q(tutto_il_giorno=True, inizio__lt=al + DUE_GIORNI, fine__gt=dal - DUE_GIORNI))
               .filter(Q(organizzatore_id__in=ids) | Q(partecipanti__in=ids))
               .prefetch_related("partecipanti").distinct())
     for e in eventi:
         persone = {p.pk for p in e.partecipanti.all()} | {e.organizzatore_id}
         for i in ids:
             if i in persone:
-                occupati[i].append((e.inizio, e.fine))
+                occupati[i].append(_occupa(e))
     return occupati
 
 
@@ -149,6 +166,34 @@ def prenota(tipo, inizio, nome, email, telefono="", societa="", note=""):
         transaction.on_commit(lambda: lavori.accoda("calendario.prenotazioni.invia_conferma", prenotazione_id=p.pk))
         transaction.on_commit(lambda: lavori.accoda("calendario.lavori.invia_inviti", evento_id=evento.pk))
     return p
+
+
+def di_evento(evento):
+    """La prenotazione confermata di cui l'evento è l'appuntamento, o None. Comanda lei: l'evento non si elimina e
+    non cambia orario dal Calendario."""
+    if evento is None or evento.pk is None:
+        return None
+    return Prenotazione.objects.filter(evento=evento, stato=Prenotazione.CONFERMATA).select_related("tipo").first()
+
+
+def allinea_evento(p):
+    """L'evento segue la prenotazione: orario, organizzatore e operatore tra i partecipanti (gli altri partecipanti
+    restano). Così il calendario del nuovo operatore risulta occupato e quello del vecchio libero."""
+    evento = p.evento
+    if evento is None or p.stato != Prenotazione.CONFERMATA:
+        return
+    vecchio = evento.organizzatore_id
+    if (evento.inizio, evento.fine, vecchio) == (p.inizio, p.fine, p.operatore_id):
+        return
+    if evento.inizio != p.inizio or vecchio != p.operatore_id:
+        evento.promemoria_inviato = False                   # il promemoria va a chi riceve il cliente, all'ora giusta
+    evento.inizio, evento.fine, evento.organizzatore_id = p.inizio, p.fine, p.operatore_id
+    evento.save()
+    if vecchio != p.operatore_id:
+        if vecchio:
+            evento.partecipanti.remove(vecchio)
+        if p.operatore_id:
+            evento.partecipanti.add(p.operatore_id)
 
 
 def _quando(p):

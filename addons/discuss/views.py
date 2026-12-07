@@ -1,7 +1,8 @@
 from core.viste import ModelView, register
 
+from . import eventi, servizi
 from .forms import ConnessioneForm, SportelloForm
-from .models import Canale, Connessione, DomandaPortale, ModelloWhatsApp, Sportello, VoceConoscenza
+from .models import Canale, Connessione, DomandaPortale, Iscrizione, ModelloWhatsApp, Sportello, VoceConoscenza
 
 
 @register
@@ -16,7 +17,36 @@ class CanaleView(ModelView):
     readonly_fields = ["creato_da", "creato"]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).exclude(tipo=Canale.DIRETTO)    # i messaggi diretti restano privati
+        # i messaggi diretti restano privati; le chat con i clienti si chiudono dalla conversazione («Chiudi la chat»)
+        return super().get_queryset(request).exclude(tipo=Canale.DIRETTO).exclude(livechat=True)
+
+    def get_form_class(self, request=None):
+        """Il tipo si sceglie alla creazione, tra pubblico e privato: un canale «Diretto» diventerebbe un gruppo di
+        messaggi diretti che nessuno gestisce. Dopo, pubblico o privato lo decide chi gestisce il canale, dalle sue
+        impostazioni nella conversazione."""
+        base = super().get_form_class(request)
+
+        class TipoAllaCreazione(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                campo = self.fields.get("tipo")
+                if campo is None:
+                    return
+                campo.choices = [(v, e) for v, e in Canale.TIPI if v != Canale.DIRETTO]
+                if self.instance.pk:
+                    campo.disabled = True
+                    campo.help_text = "Si sceglie alla creazione: dopo lo cambia chi gestisce il canale, dalle sue impostazioni."
+        return TipoAllaCreazione
+
+    def save_model(self, request, obj, form, change):
+        """Chi crea il canale da qui ne è l'amministratore, come dalle Conversazioni: senza membri un canale privato
+        non lo aprirebbe nessuno."""
+        if not change:
+            obj.creato_da = request.user
+        super().save_model(request, obj, form, change)
+        if not change:
+            servizi.iscrivi(obj, request.user, 0, ruolo=Iscrizione.AMMINISTRATORE)
+            eventi.emetti("barra", utente=request.user)
 
 
 @register
@@ -81,6 +111,26 @@ class ModelloWhatsAppView(ModelView):
     list_filter = ["stato", "categoria", "connessione"]
     search_fields = ["nome", "corpo"]
     form_layout = [("Modello", ["connessione", ("nome", "lingua"), "categoria", "corpo"])]
+    # Meta riconosce il modello da connessione, nome e lingua, e consegna il testo che ha approvato
+    BLOCCATI = ("connessione", "nome", "lingua", "corpo")
+
+    def get_form_class(self, request=None):
+        """Inviato a Meta (in attesa o approvato), il modello non cambia più: altrimenti il cliente riceverebbe il
+        testo approvato e la conversazione ne mostrerebbe un altro. Per un testo diverso se ne crea uno nuovo."""
+        base = super().get_form_class(request)
+        bloccati = self.BLOCCATI
+
+        class InviatoNonCambia(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                if self.instance.pk and self.instance.bloccato:
+                    for nome in bloccati:
+                        if nome in self.fields:
+                            self.fields[nome].disabled = True
+                    if "corpo" in self.fields:
+                        self.fields["corpo"].help_text = ("Inviato a Meta: non si cambia più. Per un testo diverso crea un "
+                                                          "modello nuovo e mandalo in approvazione.")
+        return InviatoNonCambia
 
 
 @register
