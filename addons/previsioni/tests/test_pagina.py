@@ -8,7 +8,7 @@ from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
 
-from core import dashboard, parametri
+from core import dashboard
 from core.models import Azienda, Modulo
 from core.viste.interroga import richiesta_di
 from previsioni import pronte, servizio
@@ -64,7 +64,7 @@ def azienda(db):
 @pytest.fixture
 def servizi(monkeypatch):
     """Il servizio configurato; le chiamate vere sono vietate: la pagina non deve mai calcolare per un utente intero."""
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
     cache.clear()
 
     def chiama(percorso, dati):

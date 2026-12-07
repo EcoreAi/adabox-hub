@@ -81,3 +81,12 @@ def controlla(cartella, aggiunta):
                                 "all'amministratore")
     elif spazio.quota_mb and uso_spazi([spazio]) + aggiunta > spazio.quota_mb * MB:
         raise QuotaSuperata(f"quota dello spazio «{spazio}» esaurita ({spazio.quota_mb} MB)")
+
+
+def controlla_spostamento(documenti, cartella):
+    """Come `controlla`, per dei documenti da spostare in `cartella`: pesano quelli che cambiano spazio, con le loro
+    versioni (non gli allegati dei record)."""
+    aggiunta = sum(d.dimensione + sum(v.dimensione for v in d.versioni.all()) for d in documenti
+                   if d.cartella.spazio_id != cartella.spazio_id and not d.allegato_id)
+    if aggiunta:
+        controlla(cartella, aggiunta)

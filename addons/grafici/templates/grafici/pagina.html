@@ -10,7 +10,7 @@
     {% if mio %}
     <button type="button" class="ui-btn ui-btn-secondary" id="wd-aggiungi"><svg><use href="#icon-plus"/></svg> Aggiungi widget <span class="ui-gruppo-n" id="wd-nascosti-n">{{ nascosti|length }}</span></button>
     <button type="button" class="ui-btn ui-btn-secondary" id="wd-modifica" aria-pressed="false"><svg><use href="#icon-edit"/></svg> Personalizza</button>
-    {% if not area %}<form method="post" action="{% url 'grafici:ripristina' pagina.pk %}" id="wd-ripristina"{% if not personalizzata %} hidden{% endif %}>{% csrf_token %}<button class="ui-btn ui-btn-ghost" type="submit" title="Torna all'ordine di partenza">Ripristina</button></form>{% endif %}
+    {% if pagina.app %}<form method="post" action="{% url 'grafici:ripristina' pagina.pk %}" id="wd-ripristina"{% if not personalizzata %} hidden{% endif %}>{% csrf_token %}<button class="ui-btn ui-btn-ghost" type="submit" title="Torna all'ordine di partenza">Ripristina</button></form>{% endif %}
     {% endif %}
     <form method="post" action="{% url 'grafici:aggiorna_pagina' pagina.pk %}">{% csrf_token %}<button class="ui-btn ui-btn-ghost" type="submit" title="Ricalcola tutti i grafici adesso"><svg><use href="#icon-refresh"/></svg> Aggiorna</button></form>
     {% if mio and not area %}

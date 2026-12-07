@@ -42,7 +42,7 @@ class AttivitaView(ModelView):
     graph = {"tipi": ["barre", "torta", "linee"], "misure": ["count"], "per": ["stato", "assegnatario", "scadenza:mese"]}
     import_key = "numero"
     reports = [{"nome": "Scheda attività", "template": "todo/report/attivita.html"}]
-    actions = ["archivia"]
+    actions = ["annulla"]
     buttons = ["segna_fatta"]
     api = True
 
@@ -78,12 +78,20 @@ class AttivitaView(ModelView):
         obj.save(update_fields=["stato"])
         chatter.traccia(obj, vecchi, request.user)
 
-    def archivia(self, request, queryset):
-        righe = list(queryset.exclude(stato=Attivita.ANNULLATA))
+    def annulla(self, request, queryset):
+        """Porta ad «Annullata» le attività aperte o in corso. Quelle fatte restano «Fatta» (prima, come «Archivia»,
+        diventavano annullate e si perdeva che erano finite) e quelle già annullate restano come sono."""
+        righe = list(queryset.filter(stato__in=[Attivita.APERTA, Attivita.IN_CORSO]))
         for obj in righe:
             self._cambia_stato(request, obj, Attivita.ANNULLATA)
-        return f"Attività archiviate: {len(righe)}."
-    archivia.short_description = "Archivia"
+        esito = f"Attività annullate: {len(righe)}."
+        restano = queryset.count() - len(righe)
+        if restano == 1:
+            esito += " Resta com'è quella già fatta o annullata."
+        elif restano:
+            esito += f" Restano come sono le {restano} già fatte o annullate."
+        return esito
+    annulla.short_description = "Annulla"
 
     def segna_fatta(self, request, obj):
         self._cambia_stato(request, obj, Attivita.FATTA)
