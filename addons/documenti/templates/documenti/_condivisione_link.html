@@ -1,9 +1,10 @@
-<section class="ui-card is-revealed ui-section">
+{% load documenti %}<section class="ui-card is-revealed ui-section">
   <div class="ui-card-head"><div class="ui-card-title">Link pubblico</div></div>
   <div class="ui-card-body">
-    {% if obj.attiva %}
+    {% if obj.attiva %}{% vede_link obj as vede %}
     <p class="ui-help">Chi ha questo link vede {% if obj.cartella %}la cartella «{{ obj.cartella.nome }}»{% if obj.documenti.exists %} e i documenti scelti{% endif %}{% else %}i documenti scelti{% endif %} fino al {{ obj.scadenza|date:"d/m/Y" }}, senza accedere.</p>
-    <input class="ui-input" readonly value="{{ request.scheme }}://{{ request.get_host }}{% url 'documenti:condivisione' obj.token %}" onclick="this.select()" aria-label="Link pubblico">
+    {% if vede %}<input class="ui-input" readonly value="{{ request.scheme }}://{{ request.get_host }}{% url 'documenti:condivisione' obj.token %}" onclick="this.select()" aria-label="Link pubblico">
+    {% else %}<p class="ui-help">L'indirizzo lo vede solo chi vede la cartella e i documenti condivisi.</p>{% endif %}
     {% else %}<p class="ui-help">Il link {% if obj.revocata %}è stato revocato{% else %}è scaduto il {{ obj.scadenza|date:"d/m/Y" }}{% endif %}.</p>{% endif %}
     {% with accessi=obj.accessi.all|slice:":20" %}{% if accessi %}
     <h3 class="ui-card-title" style="margin-top:14px">Ultimi accessi</h3>

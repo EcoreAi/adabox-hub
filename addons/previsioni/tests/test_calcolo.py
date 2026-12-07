@@ -11,7 +11,6 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from core import parametri
 from core.models import Azienda, Lavoro, Modulo
 from previsioni import calcolo, motore, servizio
 from previsioni.models import PrevisioneArticolo, StatoCalcolo
@@ -44,7 +43,7 @@ def _storia(azienda, prodotto, magazzino, periodi, consumo, per="settimana", car
 
 @pytest.fixture
 def servizi(monkeypatch):
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
     chiamate = []
 
     def chiama(percorso, dati):
@@ -184,7 +183,7 @@ def test_servizio_giu_restano_le_vecchie(s, capo, servizi, monkeypatch):
 
 def test_i_lavori_aspettano_il_servizio_piu_a_lungo(s, capo, monkeypatch):
     """La notte e «Aggiorna» girano in background: ogni chiamata al servizio può aspettare TIMEOUT_LAVORO (120 s)."""
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
     attese = []
 
     def chiama(percorso, dati):
@@ -221,11 +220,11 @@ def test_notturno_salta_aziende_senza_modulo_o_magazzino(s, capo, servizi, monke
     spenta.save()
     Modulo.objects.update_or_create(slug="previsioni", defaults={"nome": "Previsioni"})[0].aziende.add(s["azienda"], spenta)
 
-    parametri.scrivi("previsioni.url_servizio", "")                   # servizio non configurato: niente
+    servizio.imposta_url("")                   # servizio non configurato: niente
     calcolo.notturno()
     assert not PrevisioneArticolo.objects.exists() and not StatoCalcolo.objects.exists() and servizi == []
 
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
     installata = apps.is_installed
     monkeypatch.setattr(apps, "is_installed", lambda nome: nome != "magazzino" and installata(nome))
     calcolo.notturno()                                                # senza Magazzino: niente

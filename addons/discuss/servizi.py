@@ -38,16 +38,22 @@ def _ruolo(utente, canale):
     return i.ruolo if i else None
 
 
+def puo_agire(utente):
+    """Le azioni che cambiano qualcosa nelle conversazioni (entrare, invitare, reagire, fissare, chiamare, chiudere una
+    chat con un cliente…) chiedono di poter scrivere messaggi: il livello «Sola lettura» legge e basta."""
+    return utente.has_perm("discuss.add_messaggio")
+
+
 def puo_gestire(utente, canale):
     """Nome, descrizione, tipo, ruoli, archiviazione: gli amministratori del canale e i responsabili del modulo."""
-    if canale.diretto:
+    if canale.diretto or not puo_agire(utente):
         return False
     return _ruolo(utente, canale) == Iscrizione.AMMINISTRATORE or utente.has_perm("discuss.change_canale")
 
 
 def puo_moderare(utente, canale):
     """Togliere i messaggi altrui e, nei canali gestiti, fissarli."""
-    if canale.diretto:
+    if canale.diretto or not puo_agire(utente):
         return False
     return (_ruolo(utente, canale) in (Iscrizione.AMMINISTRATORE, Iscrizione.MODERATORE)
             or utente.has_perm("discuss.change_canale"))
@@ -63,7 +69,7 @@ def puo_scrivere(utente, canale):
 
 
 def puo_fissare(utente, canale):
-    if iscrizione(utente, canale) is None:
+    if not puo_agire(utente) or iscrizione(utente, canale) is None:
         return False
     return not canale.gestito or puo_moderare(utente, canale)
 

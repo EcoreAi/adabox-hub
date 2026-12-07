@@ -87,7 +87,8 @@ def test_pagina_nuova_grafico_dalla_vista_e_disposizione_dei_widget(client, supe
     r = client.get(reverse("grafici:pagina", args=[p.pk]))
     assert [(w["id"], w["w"]) for w in r.context["widget"]] == [(f"g:{lib.pk}", 4), (f"g:{g.pk}", 1)]
     assert client.post(reverse("grafici:layout", args=[p.pk]), "[1]", content_type="application/json").status_code == 400
-    assert client.post(reverse("grafici:ripristina", args=[p.pk])).status_code == 302 and Pagina.objects.get(pk=p.pk).layout == {}
+    # una pagina libera non ha una disposizione di partenza: «Ripristina» non la svuota
+    assert client.post(reverse("grafici:ripristina", args=[p.pk])).status_code == 403 and Pagina.objects.get(pk=p.pk).n_widget == 2
     # rinomina, condividi, elimina (i grafici restano in libreria)
     client.post(reverse("grafici:modifica", args=[p.pk]), {"titolo": "Direzione 2026", "icona": "briefcase"})
     client.post(reverse("grafici:condividi", args=[p.pk]))
@@ -239,7 +240,7 @@ def test_apri_in_grande_di_una_tabella_salvata_dalla_chat(client, superuser):
     """«Apri in grande» di una tabella (salvata dalla chat): le sue colonne, il link della prima, niente canvas."""
     from django.utils import timezone
     g = Grafico.objects.create(utente=superuser, titolo="Attività aperte", tipo=Grafico.TABELLA,
-                               spec={"vista": "todo.attivita"}, aggiornato=timezone.now(),
+                               spec={"vista": "todo.attivita"}, aggiornato=timezone.now(), azienda_dati=Azienda.objects.get(pk=1),
                                dati={"colonne": ["Titolo", "Stato", "Scadenza"], "righe": [["Alfa", "Da fare", "—"]],
                                      "link": ["/todo/attivita/1/"], "totale": 1})
     r = client.get(reverse("grafici:grafico", args=[g.pk]))

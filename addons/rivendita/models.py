@@ -258,8 +258,10 @@ class Richiesta(models.Model):
 
 class ConsumoAI(models.Model):
     """Il consumo dell'assistente di un'istanza in un mese, come lo riferisce lei (ai.consumi_portale). Con la formula
-    «a consumo» dice che cosa fatturare, con quella «inclusa» quanto margine resta sulla quota. Formula e importo sono
-    quelli dell'ultimo aggiornamento: l'istanza rimanda il mese fino alla fine di quello dopo, poi la riga resta ferma."""
+    «a consumo» dice che cosa fatturare, con quella «inclusa» quanto margine resta sulla quota. La riga tiene le
+    condizioni con cui è contata (formula, quote, ricarico, cambio): nel mese in corso sono quelle di oggi; al primo
+    invio dopo la fine del mese si fissano (`fissate_il`) e non cambiano più. L'istanza rimanda il mese fino alla fine
+    di quello dopo: le quantità arrivate in ritardo si contano con le condizioni fissate. Poi la riga resta ferma."""
     istanza = models.ForeignKey(Istanza, on_delete=models.CASCADE, related_name="consumi_ai", verbose_name="istanza")
     mese = models.DateField("mese", help_text="il primo giorno")
     costo = models.DecimalField("costo dei modelli ($)", max_digits=12, decimal_places=4, default=0)
@@ -273,6 +275,12 @@ class ConsumoAI(models.Model):
     costo_voce = models.DecimalField("di cui voce cloud ($)", max_digits=12, decimal_places=4, default=0)
     quota_voce = models.DecimalField("quota della voce ($)", max_digits=12, decimal_places=2, default=0, help_text="0 = senza")
     extra_voce = models.DecimalField("voce oltre la quota, da fatturare (€)", max_digits=12, decimal_places=2, default=0)
+    ricarico = models.DecimalField("ricarico (%)", max_digits=6, decimal_places=2, null=True, blank=True,
+                                   help_text="vuoto = non registrato (mesi chiusi prima di Rivendita 1.7)")
+    cambio = models.DecimalField("cambio dollaro → euro", max_digits=12, decimal_places=6, null=True, blank=True,
+                                 help_text="euro per un dollaro; vuoto = non registrato (mesi chiusi prima di Rivendita 1.7)")
+    fissate_il = models.DateTimeField("condizioni fissate il", null=True, blank=True,
+                                      help_text="vuoto = mese in corso: segue le condizioni di oggi")
     aggiornato = models.DateTimeField("aggiornato il", auto_now=True)
 
     class Meta:
