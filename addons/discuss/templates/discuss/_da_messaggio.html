@@ -8,7 +8,7 @@
     <label class="ui-label">Per chi<select class="ui-input" name="assegnatario" required>{% for u in persone %}<option value="{{ u.pk }}"{% if u.pk == request.user.pk %} selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></label>
     <label class="ui-label">Riepilogo<input class="ui-input" name="riepilogo" maxlength="200" value="{{ riepilogo }}"></label>
     <div class="ds-dialogo-azioni"><button class="ui-btn ui-btn-primary" type="submit">Crea l'attività</button></div>
-  </form>{% else %}<p class="ui-help">Questo messaggio non cita un record: per un'attività su un record, incolla qui il suo link o usa «Condividi» dalla sua pagina.</p>{% endif %}
+  </form>{% elif citati %}<p class="ui-help">Per creare un'attività su un record serve poterlo modificare, e questo messaggio non ne cita nessuno che puoi modificare.</p>{% else %}<p class="ui-help">Questo messaggio non cita un record: per un'attività su un record, incolla qui il suo link o usa «Condividi» dalla sua pagina.</p>{% endif %}
   {% if creabili %}<form method="get" action="{% url 'discuss:crea_da' m.pk %}" class="ds-modulo ds-sezione-dialogo">
     <label class="ui-label">Crea un record nuovo<select class="ui-input" name="vista" required><option value="">Scegli cosa creare…</option>{% for modulo, voci in creabili %}<optgroup label="{{ modulo }}">{% for v, e in voci %}<option value="{{ v }}">{{ e }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
     <p class="ui-help">Si apre il modulo già compilato col testo del messaggio; una volta salvato, il record compare qui come scheda.</p>

@@ -2,18 +2,22 @@
 
 Anonimizzare non cancella i documenti: i record legati al contatto con PROTECT (fatture, ordini, consegne, contratti,
 mandati) vanno conservati per legge, quindi se ce ne sono restano i dati che servono a loro (ragione sociale, partita
-IVA, codice fiscale, indirizzo di fatturazione, codice SDI e PEC) e si toglie tutto il resto. Senza documenti da
-conservare l'anonimizzazione è completa."""
+IVA, codice fiscale, indirizzo di fatturazione, codice SDI e PEC) e i record legati uno a uno al contatto (coordinate
+bancarie, condizioni, posizione fiscale), e si toglie tutto il resto. Senza documenti da conservare l'anonimizzazione è
+completa e anche quei record si cancellano.
+
+Le persone che hanno il contatto in «Società» sono altri interessati: anonimizzare un'azienda non le tocca, ed
+esportarne i dati dà solo i loro nomi."""
 import datetime
 import json
 from decimal import Decimal
 
 from django.apps import apps
 from django.db import models, transaction
-from django.forms.models import model_to_dict
 from django.utils import timezone
 
 from core import chatter
+from core.viste.interroga import SENSIBILE
 
 from .models import Anonimizzazione, Consenso, Finalita, RegolaConservazione
 
@@ -63,25 +67,40 @@ def _valore(v):
 
 
 def _record(obj):
-    campi = [f.name for f in obj._meta.concrete_fields if not f.name.endswith(("_cifrato", "_hash"))]
-    dati = {k: _valore(v) for k, v in model_to_dict(obj, fields=campi).items()}
+    """Un record con tutti i suoi campi, anche quelli che non si scrivono a mano (codice, numero, stato, totali, date
+    calcolate), ma mai segreti e valori cifrati."""
+    dati = {f.name: _valore(f.value_from_object(obj)) for f in obj._meta.concrete_fields if not SENSIBILE.search(f.name)}
     return {"tipo": str(obj._meta.verbose_name), "id": obj.pk, "descrizione": str(obj), "dati": dati}
 
 
+def _persone_collegate(rel, contatto):
+    """La relazione inversa di «Società»: le persone (e le società controllate) che hanno il contatto come azienda."""
+    return rel.related_model is contatto._meta.model
+
+
 def esporta(contatto):
-    """Tutti i dati del contatto, in ogni app: anagrafica, indirizzi, consensi, i record che lo citano e i messaggi."""
-    collegati = {}
+    """Tutti i dati del contatto, in ogni app, anche dove chi esporta non ha accesso: anagrafica, consensi, i record che
+    lo citano, quelli legati uno a uno (coordinate bancarie, condizioni, posizione fiscale) e i messaggi. Delle persone
+    collegate a un'azienda solo i nomi: le loro schede sono dati di altri."""
+    collegati, persone = {}, []
     for rel in contatto._meta.related_objects:
-        if rel.related_model is Consenso:
+        modello = rel.related_model
+        if modello is Consenso:
             continue
-        accessore = rel.get_accessor_name()
+        if _persone_collegate(rel, contatto):
+            persone = list(modello._default_manager.filter(**{rel.field.name: contatto})
+                           .values_list("nome", flat=True)[:500])
+            continue
         try:
-            righe = list(getattr(contatto, accessore).all()[:500]) if rel.one_to_many or rel.many_to_many else []
+            if rel.one_to_one:
+                righe = list(modello._default_manager.filter(**{rel.field.name: contatto}))
+            else:
+                righe = list(getattr(contatto, rel.get_accessor_name()).all()[:500])
         except Exception:                                  # noqa: BLE001 - relazione senza manager leggibile
             continue
         if righe:
-            collegati[str(rel.related_model._meta.verbose_name_plural)] = [_record(r) for r in righe]
-    return {
+            collegati[str(modello._meta.verbose_name_plural)] = [_record(r) for r in righe]
+    dati = {
         "esportato_il": timezone.now().isoformat(), "contatto": _record(contatto),
         "consensi": [{"finalita": c.finalita.nome, "dato": c.dato, "il": c.il.isoformat(), "come": c.get_fonte_display(),
                       "note": c.note} for c in Consenso.objects.filter(contatto=contatto).select_related("finalita")],
@@ -89,6 +108,9 @@ def esporta(contatto):
         "messaggi": [{"il": m.creato.isoformat(), "tipo": m.get_tipo_display(), "testo": m.corpo,
                       "modifiche": m.modifiche} for m in chatter.messaggi_di(contatto)[:500]],
     }
+    if persone:
+        dati["persone"] = persone
+    return dati
 
 
 def esporta_json(contatto):
@@ -101,28 +123,51 @@ def documenti_da_conservare(contatto):
     """{nome dei record: quanti} legati al contatto con PROTECT: documenti che la legge chiede di conservare."""
     trovati = {}
     for rel in contatto._meta.related_objects:
-        if rel.one_to_many and getattr(rel, "on_delete", None) is models.PROTECT:
+        if (rel.one_to_many or rel.one_to_one) and getattr(rel, "on_delete", None) is models.PROTECT:
             n = rel.related_model._default_manager.filter(**{rel.field.name: contatto}).count()
             if n:
                 trovati[str(rel.related_model._meta.verbose_name_plural)] = n
     return trovati
 
 
-def _pulisci_collegati(contatto, tolti):
-    """Nei record non fiscali che citano il contatto si tolgono email, telefoni e nomi copiati (opportunità, ticket…)."""
+def _cancella_legati(modello, righe, contatto, tolti):
+    """I record legati uno a uno al contatto (coordinate bancarie, condizioni…) si cancellano, e il registro delle
+    modifiche non tiene più i loro valori di prima (per esempio l'IBAN)."""
+    from core.generici import ct_di
+    from core.models import RegistroModifica
+    pk = list(righe.values_list("pk", flat=True))
+    if not pk:
+        return
+    righe.delete()
+    RegistroModifica.objects.filter(content_type=ct_di(modello), object_id__in=pk).update(
+        modifiche=[], oggetto=f"{contatto}: {modello._meta.verbose_name}"[:200])
+    tolti.append(str(modello._meta.verbose_name))
+
+
+def _pulisci_collegati(contatto, tolti, parziale):
+    """Nei record non fiscali che citano il contatto si tolgono email, telefoni e nomi copiati (opportunità, ticket…);
+    nell'anonimizzazione completa si cancellano i record legati uno a uno a lui. Le persone collegate a un'azienda
+    (quelle che l'hanno in «Società») non si toccano: sono altri interessati, e restano collegate."""
     for rel in contatto._meta.related_objects:
         modello = rel.related_model
+        if modello in (Consenso, Anonimizzazione) or _persone_collegate(rel, contatto):
+            continue
         if rel.many_to_many:
             # Sulla tabella di collegamento e non con l'accessor: con related_name="+" l'accessor non esiste.
             n, _ = rel.through._default_manager.filter(**{rel.field.m2m_reverse_field_name(): contatto}).delete()
             if n:
                 tolti.append(f"collegamenti con {modello._meta.verbose_name_plural}")
             continue
-        if not rel.one_to_many or getattr(rel, "on_delete", None) is models.PROTECT or modello is Consenso:
+        if getattr(rel, "on_delete", None) is models.PROTECT:
+            continue
+        righe = modello._default_manager.filter(**{rel.field.name: contatto})
+        if rel.one_to_one and getattr(rel, "on_delete", None) is models.CASCADE:
+            if not parziale:                              # con documenti da conservare servono a loro (es. pagamenti)
+                _cancella_legati(modello, righe, contatto, tolti)
             continue
         campi = [f.name for f in modello._meta.concrete_fields if f.name in PERSONALI_COLLEGATI]
         if campi:
-            n = modello._default_manager.filter(**{rel.field.name: contatto}).update(**{c: "" for c in campi})
+            n = righe.update(**{c: "" for c in campi})
             if n:
                 tolti.append(f"{', '.join(campi)} in {n} {modello._meta.verbose_name_plural}")
 
@@ -182,7 +227,7 @@ def anonimizza(contatto, utente=None):
     n, _ = indirizzi.delete()
     if n:
         tolti.append(f"{n} indirizzi")
-    _pulisci_collegati(contatto, tolti)
+    _pulisci_collegati(contatto, tolti, parziale)
     if apps.is_installed("portale"):
         _anonimizza_portale(contatto, tolti)
     from core import allegati

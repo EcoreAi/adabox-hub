@@ -20,7 +20,7 @@
           <form method="post" action="{% url 'grafici:grafico_aggiorna' w.grafico.pk %}" hx-post="{% url 'grafici:grafico_aggiorna' w.grafico.pk %}" hx-target="#an-widget-{{ w.grafico.pk }}" hx-swap="outerHTML">{% csrf_token %}<button type="submit"><svg><use href="#icon-refresh"/></svg> Aggiorna ora</button></form>
           {% if w.mio and w.tipi %}<div class="an-menu-titolo">Tipo</div>
           <div class="an-menu-tipi" data-tipi="{{ w.dom }}" data-salva="{% url 'grafici:grafico_tipo' w.grafico.pk %}">{% for t, e in w.tipi %}<button type="button" data-tipo="{{ t }}" aria-pressed="{% if t == w.grafico.tipo %}true{% else %}false{% endif %}">{{ e }}</button>{% endfor %}</div>{% endif %}
-          {% if w.mio and w.grafico.tipo != "previsione" %}<a href="{% url 'grafici:grafico_costruttore' w.grafico.pk %}"><svg><use href="#icon-edit"/></svg> Modifica la query</a>{% endif %}
+          {% if w.mio and w.grafico.modificabile and w.grafico.tipo != "previsione" %}<a href="{% url 'grafici:grafico_costruttore' w.grafico.pk %}"><svg><use href="#icon-edit"/></svg> Modifica la query</a>{% endif %}
           <div class="an-menu-sep"></div>
           <button type="button" data-an-ada="Spiegami «{{ w.titolo }}»: cosa dice e cosa mi conviene guardare."><svg><use href="#icon-zap"/></svg> Chiedi ad Ada</button>
           <a href="{% url 'grafici:grafico' w.grafico.pk %}"><svg><use href="#icon-layout"/></svg> Apri in grande</a>

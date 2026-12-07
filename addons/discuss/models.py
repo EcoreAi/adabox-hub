@@ -428,16 +428,19 @@ class Connessione(models.Model):
 
 
 class ModelloWhatsApp(models.Model):
-    """Un testo approvato da Meta: l'unico modo di scrivere a un cliente dopo le 24 ore dal suo ultimo messaggio."""
-    IN_ATTESA, APPROVATO, RIFIUTATO = "in_attesa", "approvato", "rifiutato"
-    STATI = [(IN_ATTESA, "In attesa di Meta"), (APPROVATO, "Approvato"), (RIFIUTATO, "Rifiutato")]
+    """Un testo approvato da Meta: l'unico modo di scrivere a un cliente dopo le 24 ore dal suo ultimo messaggio.
+    Inviato a Meta (in attesa o approvato) non si cambia più: Meta consegna il testo che ha approvato, e la conversazione
+    deve mostrare quello. Per un testo diverso si crea un modello nuovo."""
+    DA_INVIARE, IN_ATTESA, APPROVATO, RIFIUTATO = "da_inviare", "in_attesa", "approvato", "rifiutato"
+    STATI = [(DA_INVIARE, "Da inviare a Meta"), (IN_ATTESA, "In attesa di Meta"), (APPROVATO, "Approvato"), (RIFIUTATO, "Rifiutato")]
+    BLOCCATI = (IN_ATTESA, APPROVATO)
     UTILITY, MARKETING = "UTILITY", "MARKETING"
     connessione = models.ForeignKey(Connessione, on_delete=models.CASCADE, related_name="modelli", verbose_name="connessione", limit_choices_to={"tipo": Connessione.WHATSAPP})
     nome = models.CharField("nome", max_length=80, validators=[RegexValidator(r"^[a-z0-9_]+$", "Solo minuscole, cifre e trattino basso: lo chiede Meta.")], help_text="Es. ripresa_contatto")
     lingua = models.CharField("lingua", max_length=10, default="it")
     categoria = models.CharField("categoria", max_length=12, default=UTILITY, choices=[(UTILITY, "Servizio (aggiornamenti su una richiesta)"), (MARKETING, "Marketing (serve il consenso del cliente)")])
     corpo = models.TextField("testo", max_length=1024, help_text="Le parti variabili si scrivono {{1}}, {{2}}… Il testo non si può cambiare senza una nuova approvazione.")
-    stato = models.CharField("stato", max_length=10, choices=STATI, default=IN_ATTESA, editable=False)
+    stato = models.CharField("stato", max_length=10, choices=STATI, default=DA_INVIARE, editable=False)
     motivo = models.CharField("motivo", max_length=300, blank=True, editable=False)
     aggiornato = models.DateTimeField("aggiornato il", auto_now=True)
 
@@ -449,6 +452,11 @@ class ModelloWhatsApp(models.Model):
 
     def __str__(self):
         return f"{self.nome} ({self.lingua})"
+
+    @property
+    def bloccato(self):
+        """Inviato a Meta: in attesa o approvato. Testo, nome, lingua e connessione non si cambiano più."""
+        return self.stato in self.BLOCCATI
 
     @property
     def n_variabili(self):

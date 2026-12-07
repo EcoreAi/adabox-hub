@@ -124,6 +124,7 @@ def scheda(request, ct_id, pk):
     puo_modificare = vista.has_change_permission(request, obj)
     return {**base, "stato": "ok", "titolo": titolo, "tipo": str(vista.opts.verbose_name).capitalize(), "campi": campi,
             "url": vista.url("dettaglio", pk=obj.pk), "url_modifica": vista.url("modifica", pk=obj.pk) if puo_modificare else "",
+            "modificabile": puo_modificare,
             "segue": chatter.segue(obj, request.user), "ha_chatter": bool(vista.chatter),
             # (etichetta, url, testo chiesto): con `chiede_testo` si apre la finestra del kernel, come nel dettaglio
             "bottoni": [(e, vista.url("bottone", pk=obj.pk, nome=n), chiede_testo(getattr(vista, n)))
@@ -145,7 +146,7 @@ def arricchisci(request, elenco):
 
 
 def record_di(request, messaggio):
-    """I record del messaggio che chi legge può vedere, per scegliere dove creare un'attività."""
+    """I record del messaggio che chi legge può vedere; dove creare un'attività si sceglie tra quelli «modificabile»."""
     return [s for c in messaggio.collegamenti.all() if (s := scheda(request, c.content_type_id, c.object_id))["stato"] == "ok"]
 
 

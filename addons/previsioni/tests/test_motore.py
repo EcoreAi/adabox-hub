@@ -10,7 +10,6 @@ from django.apps import apps
 from django.contrib.auth.models import User
 from django.utils import timezone
 
-from core import parametri
 from core.models import Azienda, Lavoro, Parametro
 from core.viste.interroga import richiesta_di
 from previsioni import motore, servizio
@@ -115,7 +114,7 @@ def test_risposta_del_servizio_non_valida(monkeypatch):
 
 
 def test_servizio_giu_messaggio_chiaro(scena, monkeypatch):
-    parametri.scrivi("previsioni.url_servizio", "http://127.0.0.1:9")                # porta chiusa
+    servizio.imposta_url("http://127.0.0.1:9")                # porta chiusa
     monkeypatch.setattr(servizio, "TIMEOUT_WEB", 2)
     with pytest.raises(ErrorePrevisione, match="non risponde"):
         motore.calcola_previsione(_spec(), scena["request"])
@@ -184,6 +183,11 @@ def test_prevedi_molte_senza_storie_non_chiama(servizi):
     assert not servizi
 
 
+def _url_nelle_impostazioni():
+    """L'indirizzo che la migrazione 0002 ha scritto nelle impostazioni del modulo (da lì la 0007 lo sposta)."""
+    return Parametro.objects.get(chiave="previsioni.url_servizio", azienda__isnull=True).valore
+
+
 def test_l_url_dell_assistente_si_copia_una_volta(db):
     migrazione = importlib.import_module("previsioni.migrations.0002_url_da_ai")
     migrazione.copia_url(apps, None)                                       # niente da copiare: nessun effetto
@@ -193,11 +197,11 @@ def test_l_url_dell_assistente_si_copia_una_volta(db):
     migrazione.copia_url(apps, None)
     assert list(Parametro.objects.filter(chiave="previsioni.url_servizio").values_list("valore", "azienda")) == \
         [("http://adabox-forecast-1:8080", None)]
-    assert servizio.url() == "http://adabox-forecast-1:8080"
+    assert _url_nelle_impostazioni() == "http://adabox-forecast-1:8080"
     # una volta sola: quella nuova, se c'è, non si tocca più
     Parametro.objects.filter(chiave="ai.url_forecast", azienda__isnull=True).update(valore="http://altro:8080")
     migrazione.copia_url(apps, None)
-    assert servizio.url() == "http://adabox-forecast-1:8080"
+    assert _url_nelle_impostazioni() == "http://adabox-forecast-1:8080"
 
 
 def test_l_url_vuoto_dell_assistente_non_si_copia(db):
@@ -209,4 +213,4 @@ def test_l_url_vuoto_dell_assistente_non_si_copia(db):
     Parametro.objects.filter(chiave="ai.url_forecast").update(valore="http://forecast:8080")
     Parametro.objects.create(chiave="previsioni.url_servizio", valore="")
     migrazione.copia_url(apps, None)
-    assert servizio.url() == "http://forecast:8080"
+    assert _url_nelle_impostazioni() == "http://forecast:8080"

@@ -16,7 +16,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from core import parametri, regole
+from core import regole
 from core.models import Azienda, Lavoro, Modulo, PermessoCampo, RegolaRiga, Ruolo
 from core.viste.interroga import richiesta_di
 from previsioni import calcolo, motore, pronte, servizio
@@ -42,7 +42,7 @@ def _riserva(slug, *aziende):
 
 @pytest.fixture
 def servizi(monkeypatch):
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
     chiamate = []
 
     def chiama(percorso, dati):
@@ -261,11 +261,11 @@ def test_notturno_salva_le_pronte_di_vendite(s, servizi, monkeypatch):
     spenta = Azienda.objects.create(nome="Spenta", attiva=False)
     _riserva("vendite", azienda, spenta)
 
-    parametri.scrivi("previsioni.url_servizio", "")                           # servizio non configurato: niente
+    servizio.imposta_url("")                           # servizio non configurato: niente
     calcolo.notturno()
     assert not PrevisionePronta.objects.exists() and not StatoCalcolo.objects.exists() and servizi == []
 
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
     installata = apps.is_installed                                            # Vendite senza Magazzino: si calcola
     monkeypatch.setattr(apps, "is_installed", lambda nome: nome != "magazzino" and installata(nome))
     risultato = calcolo.notturno()
@@ -363,7 +363,7 @@ def test_solo_con_i_permessi_delle_viste_di_origine(s, servizi):
 def test_senza_vendite_nessuna_pronta(db, monkeypatch):
     azienda = Azienda.objects.get(pk=1)
     capo = User.objects.create_superuser("capo", "capo@example.com", "x")
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
 
     chiamate = []
     monkeypatch.setattr(servizio, "chiama", lambda percorso, dati: chiamate.append(dati))
@@ -486,7 +486,7 @@ def test_misura_o_data_nascoste_al_ruolo_non_si_prevedono(s, servizi):
 def test_un_calcolo_dal_vivo_fallito_resta_in_cache_un_minuto(s, monkeypatch):
     """Ruling 27: chi calcola al momento e trova il servizio giù non lo richiama a ogni pagina: il fallimento resta in
     cache 60 s, per utente, azienda e chiave."""
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    servizio.imposta_url("http://forecast:8080")
     chiamate, scadenze = [], {}
 
     def giu(percorso, dati):

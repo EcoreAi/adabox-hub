@@ -144,3 +144,150 @@ def test_anonimizzazione_toglie_l_email_anche_dal_nome_utente_del_portale(s):
     assert not User.objects.filter(username__icontains="mario@rossi.it").exists()
     nuovo = Contatto.objects.create(azienda=s["az"], tipo="persona", nome="Mario Rossi", email="mario@rossi.it")
     assert invita(nuovo, s["io"]).utente_id != utente.pk                      # l'email si invita di nuovo
+
+
+# ---------- aziende e persone collegate, dati legati uno a uno, che cosa esce nel file
+
+IBAN = "IT60X0542811101000000123456"
+
+
+def _servono(*app):
+    from django.apps import apps
+    mancanti = [a for a in app if not apps.is_installed(a)]
+    if mancanti:
+        pytest.skip(f"{', '.join(mancanti)} non installato")
+
+
+@pytest.fixture
+def acme(s):
+    """Un'azienda con una persona che ci lavora (Acme in «Società») e una società controllata."""
+    acme = Contatto.objects.create(azienda=s["az"], tipo="azienda", nome="Acme Srl", email="info@acme.it", telefono="06 555")
+    luca = Contatto.objects.create(azienda=s["az"], tipo="persona", nome="Luca Bianchi", societa=acme, email="luca@acme.it",
+                                   telefono="06 555 1", cellulare="347 222", codice_fiscale="BNCLCU80A01H501X",
+                                   note="preferisce essere chiamato la mattina")
+    filiale = Contatto.objects.create(azienda=s["az"], tipo="azienda", nome="Acme Sud Srl", societa=acme, email="sud@acme.it")
+    return {"acme": acme, "luca": luca, "filiale": filiale}
+
+
+def test_anonimizzare_un_azienda_non_tocca_le_persone_collegate(client, s, acme):
+    """Le persone che lavorano nell'azienda sono altri interessati: tengono i loro recapiti e restano collegate."""
+    html = client.get(reverse("privacy:anonimizza", args=[acme["acme"].pk])).content.decode()
+    assert "Le persone collegate" in html
+    esito = servizi.anonimizza(acme["acme"], s["io"])
+    for chi, email in ((acme["luca"], "luca@acme.it"), (acme["filiale"], "sud@acme.it")):
+        chi.refresh_from_db()
+        assert chi.email == email and chi.societa_id == acme["acme"].pk and chi.attivo
+    assert acme["luca"].telefono == "06 555 1" and acme["luca"].cellulare == "347 222"
+    assert not esito.parziale and not any("contatti" in voce for voce in esito.dettagli)
+    acme["acme"].refresh_from_db()
+    assert acme["acme"].nome.startswith("Contatto anonimizzato") and not acme["acme"].email
+
+
+def test_anonimizzazione_completa_toglie_i_dati_legati_uno_a_uno(client, s):
+    """Coordinate bancarie, condizioni del cliente e del fornitore, posizione fiscale: legati solo al contatto."""
+    _servono("distinte", "acquisti", "vendite", "fatturazione")
+    from acquisti.models import CondizioniFornitore
+    from distinte.models import CoordinateBancarie
+    from fatturazione.models import PosizioneContatto, PosizioneFiscale
+    from vendite.models import CondizioniCliente
+    mario = s["mario"]
+    CoordinateBancarie.objects.create(contatto=mario, iban=IBAN, bic="BPMOIT22", banca="Banca di Mario")
+    condizioni = CondizioniFornitore.objects.create(azienda=s["az"], fornitore=mario, iban="IT02L1234512345123456789012",
+                                                    note="paga solo il venerdì")
+    condizioni.iban = IBAN
+    condizioni.save()                                      # una voce nel registro con l'IBAN di prima e di adesso
+    CondizioniCliente.objects.create(azienda=s["az"], contatto=mario, sconto=5)
+    PosizioneContatto.objects.create(azienda=s["az"], contatto=mario,
+                                     posizione=PosizioneFiscale.objects.create(nome="Prova anonimizzazione"))
+    assert "coordinate bancarie" in client.get(reverse("privacy:anonimizza", args=[mario.pk])).content.decode()
+    esito = servizi.anonimizza(mario, s["io"])
+    assert not esito.parziale and "coordinate bancarie" in esito.dettagli
+    for modello in (CoordinateBancarie, CondizioniFornitore, CondizioniCliente, PosizioneContatto):
+        assert not modello.objects.exists(), modello
+    registro = json.dumps(list(RegistroModifica.objects.values_list("oggetto", "modifiche")))
+    assert IBAN not in registro and "IT02L" not in registro and "Mario" not in registro
+
+
+def test_anonimizzazione_in_parte_tiene_le_coordinate_bancarie(s):
+    """Con documenti da conservare restano, come i dati fiscali: servono per esempio a pagare le fatture aperte."""
+    _servono("distinte", "vendite")
+    from distinte.models import CoordinateBancarie
+    from vendite.models import OrdineVendita
+    OrdineVendita.objects.create(azienda=s["az"], cliente=s["mario"])
+    CoordinateBancarie.objects.create(contatto=s["mario"], iban=IBAN)
+    assert servizi.anonimizza(s["mario"], s["io"]).parziale
+    assert CoordinateBancarie.objects.get().iban == IBAN
+
+
+def test_l_esportazione_comprende_i_dati_legati_uno_a_uno(client, s):
+    _servono("distinte", "vendite")
+    from distinte.models import CoordinateBancarie
+    from vendite.models import CondizioniCliente
+    CoordinateBancarie.objects.create(contatto=s["mario"], iban=IBAN, bic="BPMOIT22", banca="Banca di Mario")
+    CondizioniCliente.objects.create(azienda=s["az"], contatto=s["mario"], sconto=5)
+    dati = json.loads(client.get(reverse("privacy:esporta", args=[s["mario"].pk])).content)
+    coordinate = dati["collegati"]["coordinate bancarie"]
+    assert [(c["dati"]["iban"], c["dati"]["bic"], c["dati"]["banca"]) for c in coordinate] == [
+        (IBAN, "BPMOIT22", "Banca di Mario")]
+    assert dati["collegati"]["condizioni di vendita dei clienti"][0]["dati"]["sconto"] == "5.00"
+
+
+def test_l_esportazione_di_un_azienda_ha_solo_i_nomi_delle_persone_collegate(client, s, acme):
+    r = client.get(reverse("privacy:esporta", args=[acme["acme"].pk]))
+    dati, testo = json.loads(r.content), r.content.decode()
+    assert dati["contatto"]["dati"]["email"] == "info@acme.it"
+    assert sorted(dati["persone"]) == ["Acme Sud Srl", "Luca Bianchi"]
+    assert "contatti" not in dati["collegati"]
+    for di_altri in ("luca@acme.it", "347 222", "BNCLCU80A01H501X", "chiamato la mattina", "sud@acme.it"):
+        assert di_altri not in testo
+    persona = json.loads(client.get(reverse("privacy:esporta", args=[acme["luca"].pk])).content)
+    assert persona["contatto"]["dati"]["email"] == "luca@acme.it" and "info@acme.it" not in json.dumps(persona)
+
+
+def test_esportare_e_anonimizzare_solo_al_livello_responsabile(db):
+    from django.contrib.auth.models import Permission
+
+    from core import ruoli
+    from core.registry import manifest
+    from core.registry.groups import crea_gruppi
+    m = manifest.leggi(Path(privacy.__file__).parent)
+    crea_gruppi(m)
+    ruoli.gruppi_del_kernel(m)
+
+    def permessi(livello):
+        return set(Permission.objects.filter(group__name__in=ruoli.gruppi_per_livello(m, livello))
+                   .values_list("codename", flat=True))
+    assert not {"esporta_dati", "anonimizza_contatto"} & (permessi(ruoli.LETTURA) | permessi(ruoli.LAVORO))
+    assert {"esporta_dati", "anonimizza_contatto"} <= permessi(ruoli.RESPONSABILE)
+
+
+def test_il_file_comprende_anche_i_record_delle_app_che_chi_esporta_non_vede(client, s):
+    """Il file è di tutto ciò che riguarda la persona: per questo lo scarica solo chi ha il permesso di esportare."""
+    _servono("crm")
+    from django.contrib.auth.models import Permission, User
+
+    from crm.models import FaseCrm, Opportunita
+    fase = FaseCrm.objects.first() or FaseCrm.objects.create(nome="Nuova")
+    Opportunita.objects.create(azienda=s["az"], titolo="Offerta riservata", contatto=s["mario"], fase=fase)
+    responsabile = User.objects.create_user("privacy", password="x")
+    responsabile.profilo.aziende.set([s["az"]])
+    responsabile.profilo.azienda_predefinita = s["az"]
+    responsabile.profilo.save()
+    responsabile.user_permissions.add(
+        Permission.objects.get(content_type__app_label="privacy", codename="esporta_dati"),
+        Permission.objects.get(content_type__app_label="contatti", codename="view_contatto"))
+    responsabile = User.objects.get(pk=responsabile.pk)
+    assert not responsabile.has_perm("crm.view_opportunita")
+    client.force_login(responsabile)
+    r = client.get(reverse("privacy:esporta", args=[s["mario"].pk]))
+    assert r.status_code == 200 and "Offerta riservata" in r.content.decode()
+
+
+def test_il_file_ha_anche_i_campi_che_non_si_scrivono_a_mano(client, s):
+    """Codice, classe, scadenze, numeri, stati e totali sono dati del record anche se non compaiono nel form."""
+    Contatto.objects.filter(pk=s["mario"].pk).update(codice="CLI-0042", classe_abc="A")
+    RichiestaInteressato.objects.create(azienda=s["az"], richiedente="Mario Rossi", tipo="accesso",
+                                        ricevuta_il=datetime.date(2026, 11, 1), contatto=s["mario"])
+    dati = json.loads(client.get(reverse("privacy:esporta", args=[s["mario"].pk])).content)
+    assert (dati["contatto"]["dati"]["codice"], dati["contatto"]["dati"]["classe_abc"]) == ("CLI-0042", "A")
+    assert dati["collegati"]["richieste degli interessati"][0]["dati"]["scadenza"] == "2026-12-01"

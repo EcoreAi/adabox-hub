@@ -84,6 +84,8 @@ def vista(request, pk):
     canale = get_object_or_404(Canale, pk=pk, livechat=True)
     if not request.user.has_perm("discuss.view_canale") or servizi.iscrizione(request.user, canale) is None:
         raise Http404
+    if not servizi.puo_agire(request.user):
+        raise PermissionDenied                     # chi non può rispondere al cliente non prende né passa la chat
     conv = get_object_or_404(ConversazioneEsterna.objects.select_related("canale", "sportello"), canale=canale)
     valore = request.POST.get("utente", "")
     if valore == "0":

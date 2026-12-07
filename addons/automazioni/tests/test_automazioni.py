@@ -50,7 +50,13 @@ def _modello(azienda, dominio="fattura", codice="personale.a", oggetto="Sollecit
     return ModelloEmail.objects.create(azienda=azienda, codice=codice, nome="Prova", dominio=dominio, oggetto=oggetto, corpo=corpo)
 
 
+def _autore():
+    """Chi ha salvato le regole dei test: le azioni sui record usano i suoi permessi."""
+    return User.objects.filter(username="autore").first() or User.objects.create_superuser("autore", "autore@x.it", "x")
+
+
 def _regola(azienda, evento, azioni, **altri):
+    altri.setdefault("salvata_da", _autore())
     return Regola.objects.create(azienda=azienda, nome="R", evento=evento, azioni=azioni, attiva=altri.pop("attiva", True), **altri)
 
 
@@ -314,7 +320,7 @@ def test_il_costruttore_salva_spenta_e_rifiuta_il_resto(client, superuser, scena
     assert not Regola.objects.exists()
     assert _invia(client, azioni='[{"tipo":"nota","testo":"Ciao {{ numero }}"}]', condizioni='[{"campo":"priorita","op":"uguale","valore":"alta"}]').status_code == 302
     r = Regola.objects.get()
-    assert not r.attiva and r.creata_da == superuser and r.azioni[0]["testo"] == "Ciao {{ numero }}"
+    assert not r.attiva and r.creata_da == superuser == r.salvata_da and r.azioni[0]["testo"] == "Ciao {{ numero }}"
     assert client.get(f"/automazioni/{r.pk}/modifica/").status_code == 200
 
 
