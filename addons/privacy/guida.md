@@ -73,18 +73,26 @@ scadenza. Se poi anonimizzi il contatto, nella richiesta resta ciò che hai scri
 3. Tra i messaggi del contatto resta «Dati del contatto esportati (richiesta di accesso o portabilità).».
 
 Nel file ci sono i campi dell'anagrafica, tutte le registrazioni dei consensi, i record delle altre app che citano il
-contatto (indirizzi, opportunità, ticket, preventivi e ordini, fatture, accessi al portale, richieste e così via, fino
-a 500 per tipo), le coordinate bancarie, le condizioni di vendita o d'acquisto, la posizione fiscale del cliente e i
-messaggi della scheda del contatto, fino a 500, note interne comprese. Ogni record ha i suoi campi, anche quelli che
-non si scrivono a mano, come numero, stato e totale di una fattura. Non ci sono i file allegati e i messaggi
-scritti nelle schede degli altri record (per esempio nei ticket).
+contatto (indirizzi, opportunità, ticket, preventivi e ordini, fatture, accessi al portale, richieste, segmenti, anche
+quelli in cui è aggiunto o escluso a mano, e così via, fino a 500 per tipo), le coordinate bancarie, le condizioni di
+vendita o d'acquisto, la posizione fiscale del cliente, le domande che ha fatto all'assistente del portale, con le
+risposte, e i messaggi della scheda del contatto, fino a 500, note interne comprese. Ogni record ha i suoi campi, anche
+quelli che non si scrivono a mano, come numero, stato e totale di una fattura. Dove un record ne cita un altro, accanto
+al numero c'è il nome: per esempio la società di una persona o la fase di un'opportunità. Degli utenti di AdaBox, come
+il responsabile del contatto o il commerciale di un ordine, c'è solo il numero.
+
+Non ci sono i file allegati e i messaggi scritti nelle schede degli altri record (per esempio nei ticket). Non ci sono
+nemmeno gli ordini ai fornitori che spediscono direttamente al contatto, che sono documenti del fornitore con i prezzi
+d'acquisto, né i costi accessori dei ricevimenti di Magazzino e i contratti dei veicoli di Flotta che hanno il
+contatto come fornitore.
 
 Il file è completo: comprende anche i record delle app in cui non hai accesso. Per questo lo scarica solo chi ha il
 permesso «Esporta i dati di un contatto», cioè, con i ruoli, il livello Responsabile di Privacy.
 
 Di un'azienda escono la sua scheda e i suoi record; delle persone collegate, quelle della sezione «Persone» della sua
-scheda, solo i nomi, senza i loro dati. Ciò che è scritto nei record resta com'è: le note, i messaggi e i nomi e
-recapiti copiati, per esempio di chi ha aperto un ticket per l'azienda. Rileggilo prima di consegnarlo.
+scheda, solo i nomi, senza i loro dati e senza le domande che hanno fatto all'assistente del portale. Ciò che è scritto
+nei record resta com'è: le note, i messaggi e i nomi e recapiti copiati, per esempio di chi ha aperto un ticket per
+l'azienda. Rileggilo prima di consegnarlo.
 
 ### Anonimizzare un contatto {permesso: privacy.anonimizza_contatto}
 
@@ -118,17 +126,22 @@ In tutti e due i casi:
 - il contatto diventa non attivo e perde categorie e campi personalizzati;
 - si cancellano gli indirizzi in più (in parte restano quelli di fatturazione) e i file allegati alla scheda;
 - il testo dei messaggi e delle note della scheda diventa «[anonimizzato]»; restano i messaggi automatici di AdaBox;
-- dal registro delle modifiche del contatto spariscono i valori di prima;
+- dal registro delle modifiche del contatto e degli indirizzi cancellati spariscono i valori di prima;
 - i consensi dati diventano revocati, con la nota «revocato con l'anonimizzazione»; le registrazioni di prima restano;
 - l'accesso al portale clienti, se c'era, si toglie: l'utente è disattivato, senza nome, email e password, e non entra
   più con Google o Microsoft. Si può invitare di nuovo la stessa email, come una persona nuova;
+- si cancellano le domande che ha fatto all'assistente del portale, con le risposte, anche quelle fatte per l'azienda
+  di cui fa parte;
+- negli ordini ai fornitori che spediscono direttamente al contatto si svuota l'indirizzo di consegna copiato lì. Se
+  l'anonimizzazione è in parte resta quando è la sede o un indirizzo di fatturazione, che restano anche nella scheda.
+  Gli ordini restano collegati al contatto;
 - il contatto esce dai segmenti, dagli eventi del calendario e dalle gare dei fornitori;
 - nelle opportunità, nei ticket e nelle prenotazioni che lo citano si svuotano email, telefono, cellulare e nome del
   contatto copiati lì.
 
-Le persone collegate a un'azienda, quelle che l'hanno in «Società», non si toccano: restano con i loro dati e
-collegate all'azienda anonimizzata. Per anonimizzare anche loro apri le loro schede (vedi
-[Collegare le persone a un'azienda](guida:contatti#collegare-le-persone-a-unazienda)).
+Le persone collegate a un'azienda, quelle che l'hanno in «Società», non si toccano: restano con i loro dati, comprese
+le domande all'assistente del portale, e collegate all'azienda anonimizzata. Per anonimizzare anche loro apri le loro
+schede (vedi [Collegare le persone a un'azienda](guida:contatti#collegare-le-persone-a-unazienda)).
 
 #### Che cosa resta
 
@@ -138,11 +151,15 @@ collegate all'azienda anonimizzata. Per anonimizzare anche loro apri le loro sch
   l'anonimizzazione sia in parte.
 - Le persone collegate a un'azienda, con i loro dati.
 - Nelle prenotazioni restano nome, azienda e note; nei ticket oggetto e descrizione, nelle opportunità titolo e note,
-  e in tutti e due i messaggi; nelle richieste «Chi la fa»; nei consensi le note.
+  e in tutti e due i messaggi; nelle richieste «Chi la fa»; nei consensi le note; negli ordini ai fornitori che
+  spediscono direttamente al contatto le «Note per il fornitore», dove AdaBox, se crea l'ordine da una vendita,
+  scrive a chi e dove spedire.
 - Se l'anonimizzazione è in parte, le coordinate bancarie, le condizioni di vendita o d'acquisto e la posizione
   fiscale.
 - I messaggi e il registro delle modifiche degli altri record, le chat con Ada e ciò che è già uscito da AdaBox, come
   le email inviate e i file esportati.
+- I costi accessori dei ricevimenti di Magazzino e i contratti dei veicoli di Flotta che hanno il contatto come
+  fornitore: sono dati commerciali.
 
 ### Decidere per quanto si tengono i dati {permesso: privacy.add_regolaconservazione}
 
