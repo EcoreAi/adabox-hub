@@ -308,14 +308,10 @@ def _insiemi_unici(modello):
 
 
 def _vincoli(vista, request, form, n, unici):
-    """Su un form valido: i vincoli unici con l'azienda, come il form delle viste (core.viste.form), e i doppioni tra
-    le righe del file, che i controlli sul database non vedono perché nessuna riga è ancora salvata. `unici` ricorda
-    i valori delle righe già valide: {(campi, valori): riga}. Gli errori vanno nel form."""
-    from core.viste.form import _vincoli_con_azienda
-    _vincoli_con_azienda(vista, request, form)
-    if not form.is_valid():
-        return
-    obj = form.instance
+    """Su un form valido (che ha già controllato i vincoli unici con l'azienda: core.viste.form.con_vincoli_azienda):
+    i doppioni tra le righe del file, che i controlli sul database non vedono perché nessuna riga è ancora salvata.
+    `unici` ricorda i valori delle righe già valide: {(campi, valori): riga}. Gli errori vanno nel form."""
+    obj = form.instance                                       # con l'azienda già assegnata da quel controllo
     trovati = []
     for campi in _insiemi_unici(type(obj)):
         valori = tuple(getattr(obj, obj._meta.get_field(c).attname) for c in campi)

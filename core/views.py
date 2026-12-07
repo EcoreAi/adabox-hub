@@ -621,6 +621,10 @@ def attivita_mie(request):
 
 @register
 class CampoPersonalizzatoView(ModelView):
+    """I campi personalizzati valgono per tutte le aziende («Azienda» vuota) o per una sola: chi non è superutente
+    vede, apre, cambia ed elimina quelli per tutte e quelli delle aziende in cui lavora (core.azienda.consentite), e
+    nell'«Azienda» sceglie solo tra le sue; il filtro «Azienda» propone le aziende dei campi che vede. Il superutente
+    (Global Admin) vede e cambia tutti. Vale per la pagina, la API, Ada e l'importazione, che passano da qui."""
     model = CampoPersonalizzato
     slug = "campi"
     list_display = ["label", "nome", "modello", "tipo", "azienda", "in_lista", "filtrabile"]
@@ -630,6 +634,27 @@ class CampoPersonalizzatoView(ModelView):
     form_class = CampoPersonalizzatoForm
     form_layout = [("Campo", ["modello", ("label", "nome"), ("tipo", "ordine"), "scelte", "collega_a", "aiuto"]),
                    ("Comportamento", [("obbligatorio", "in_lista", "filtrabile"), "azienda"])]
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if request.user.is_superuser:
+            return qs
+        return qs.filter(Q(azienda__isnull=True) | Q(azienda__in=[a.pk for a in az.consentite(request.user)]))
+
+    def get_form_class(self, request=None):
+        classe = super().get_form_class(request)
+        if request is None or request.user.is_superuser:
+            return classe
+        ammesse = [a.pk for a in az.consentite(request.user)]
+
+        def __init__(self, *args, **kwargs):
+            classe.__init__(self, *args, **kwargs)
+            if "azienda" in self.fields:
+                self.fields["azienda"].queryset = self.fields["azienda"].queryset.filter(pk__in=ammesse)
+
+        nuova = type(classe)(classe.__name__, (classe,), {"__init__": __init__, "__module__": classe.__module__})
+        nuova.base_fields = classe.base_fields
+        return nuova
 
 
 def salute(request):

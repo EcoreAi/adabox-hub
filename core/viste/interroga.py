@@ -162,8 +162,48 @@ CAMPI_UTENTE = {"id", "first_name", "last_name", "username"}
 NOMI_COLLEGATO = {"id", "nome", "titolo", "name", "ragione_sociale", "numero", "codice", "sigla"}
 
 
-def _percorso(vista, chiave, con_operatore=True):
-    """'cliente__nome__icontains' → (lookup Django, campo finale, operatore). Al massimo un salto su una relazione."""
+def _proposti(vista):
+    """I campi (o percorsi) che la vista stessa propone per filtrare e raggruppare, con i loro valori: filtri della
+    lista, «Raggruppa per», assi del grafico, colonne del kanban, date di calendario e Gantt."""
+    nomi = [*(vista.list_filter or ()), *(vista.list_group_by or ()), *((vista.graph or {}).get("per") or ()),
+            vista.kanban_group, vista.calendar_date, vista.calendar_end, vista.calendar_color, vista.gantt_inizio,
+            vista.gantt_fine, vista.gantt_colore]
+    return {n.split(":", 1)[0] for n in nomi if isinstance(n, str) and n}
+
+
+def raggruppabili(vista):
+    """I nomi dei campi per cui si raggruppa la vista: quelli di campi_leggibili più quelli che la vista propone da sé
+    (_proposti: per esempio un filtro su una relazione inversa, come i segmenti di un contatto)."""
+    return {f.name for f in campi_leggibili(vista)} | _proposti(vista)
+
+
+def _controlla_raggruppabile(vista, parti, collegato):
+    """Per raggruppare: il primo campo deve essere tra i raggruppabili della vista e il secondo, dopo un salto su una
+    relazione, tra quelli della vista del modello collegato. Un modello collegato senza vista non ha campi «mostrati»:
+    di lui si usano solo i campi che fanno da nome del record e l'id (NOMI_COLLEGATO; per gli utenti CAMPI_UTENTE, già
+    controllati in _percorso), che compaiono ovunque la relazione è mostrata. Un percorso che la vista propone da sé
+    (fattura__cliente tra i suoi filtri) vale così com'è."""
+    ammessi = raggruppabili(vista)
+    if "__".join(parti) in ammessi:
+        return
+    if parti[0] not in ammessi:
+        raise ErroreInterrogazione(f"Non si raggruppa per «{parti[0]}»: non è tra i campi che la vista mostra.")
+    if len(parti) == 2:
+        from django.contrib.auth import get_user_model
+        collegata = registry.per_modello(collegato)
+        if collegata is not None:
+            if parti[1] not in raggruppabili(collegata):
+                raise ErroreInterrogazione(f"Non si raggruppa per «{parti[0]}__{parti[1]}»: «{parti[1]}» non è tra i "
+                                           f"campi che «{collegata.verbose_name_plural}» mostra.")
+        elif collegato is not get_user_model() and parti[1] not in NOMI_COLLEGATO:
+            raise ErroreInterrogazione(f"Non si raggruppa per «{parti[0]}__{parti[1]}»: di «{parti[0]}» si usa il nome "
+                                       f"(raggruppa per «{parti[0]}»).")
+
+
+def _percorso(vista, chiave, con_operatore=True, per_raggruppare=False):
+    """'cliente__nome__icontains' → (lookup Django, campo finale, operatore). Al massimo un salto su una relazione.
+    Con `per_raggruppare` (il «per» di aggrega, gli assi del pivot, la data di un KPI) solo i campi che la vista mostra:
+    i valori del raggruppamento diventano i nomi dei gruppi (_controlla_raggruppabile)."""
     parti = chiave.split("__")
     operatore = parti.pop() if con_operatore and len(parti) > 1 and parti[-1] in OPERATORI else ""
     if not 1 <= len(parti) <= 2:
@@ -171,6 +211,7 @@ def _percorso(vista, chiave, con_operatore=True):
     f = _campo(vista.model, parti[0])
     if f is None:
         raise ErroreInterrogazione(f"La vista non ha il campo «{parti[0]}».")
+    collegato = None
     if len(parti) == 2:
         if not f.is_relation:
             raise ErroreInterrogazione(f"«{parti[0]}» non è una relazione.")
@@ -181,6 +222,8 @@ def _percorso(vista, chiave, con_operatore=True):
         from django.contrib.auth import get_user_model
         if collegato is get_user_model() and parti[1] not in CAMPI_UTENTE:
             raise ErroreInterrogazione(f"Di «{parti[0]}» si usano solo nome, cognome e nome utente ({parti[0]}__first_name…).")
+    if per_raggruppare:
+        _controlla_raggruppabile(vista, parti, collegato)
     return "__".join(parti), f, operatore
 
 
@@ -433,7 +476,7 @@ def aggrega(vista, request, per="", misura="count", filtri=None, testo="", lista
     if not per:
         return risultato
     nome, _, parte = per.partition(":")
-    lookup, f, _ = _percorso(vista, nome, con_operatore=False)
+    lookup, f, _ = _percorso(vista, nome, con_operatore=False, per_raggruppare=True)
     if parte:
         if parte not in TRONCATURE or not isinstance(f, (models.DateField, models.DateTimeField)):
             raise ErroreInterrogazione("«per» con :giorno, :settimana, :mese o :anno vale solo per i campi data.")
@@ -688,7 +731,7 @@ def kpi(spec, request, storia=12):
     periodo = spec.get("periodo", "mese") or "mese"
     if periodo not in PERIODI:
         raise ErroreInterrogazione("«periodo» è giorno, settimana, mese o anno.")
-    lookup, f, _ = _percorso(vista, data, con_operatore=False)
+    lookup, f, _ = _percorso(vista, data, con_operatore=False, per_raggruppare=True)     # i periodi sono gruppi
     if not isinstance(f, (models.DateField, models.DateTimeField)):
         raise ErroreInterrogazione(f"«{data}» non è un campo data.")
     attuale = inizio_periodo(timezone.localdate(), periodo)

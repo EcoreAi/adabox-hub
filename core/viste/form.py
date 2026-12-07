@@ -1,26 +1,67 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import router, transaction
+from django.forms.models import BaseModelForm
 from django.shortcuts import redirect, render
 
 from .lista import VistaBase, urls_di
 
 
-def _vincoli_con_azienda(vista, request, form):
-    """I vincoli del modello che comprendono l'azienda (es. una scheda per persona e azienda). L'azienda non è nel form,
-    quindi Django li salta e il salvataggio finiva in IntegrityError, un errore 500: qui si controllano con l'azienda
-    in cui si lavora, la stessa che save_model assegna, e l'errore va nel form."""
-    campo = vista.company_field
-    if not campo or not form.instance._meta.constraints:
-        return
+def vincoli_con_azienda(modello, campo):
+    """[(classe, vincolo)] dei vincoli unici del modello (e dei suoi genitori) che comprendono il campo dell'azienda."""
+    if not campo:
+        return []
+    return [(classe, c) for classe in [modello, *modello._meta.get_parent_list()] for c in classe._meta.constraints
+            if campo in (getattr(c, "fields", None) or ())]
+
+
+def _controlla_vincoli(form, campo, vincoli, azienda):
+    """Controlla i vincoli che comprendono l'azienda con l'azienda del record o, per un record nuovo, con quella in cui
+    si lavora, che gli si assegna già qui come farebbe save_model (l'importazione la usa per i doppioni nel file). Si
+    saltano i campi che non sono nel form e quelli che hanno già un errore, come fa Django; un errore già presente (una
+    vista che lo controlla da sé) non si ripete."""
     obj = form.instance
+    if campo in form.fields:                         # l'azienda è nel form: la controlla già Django
+        return
     if getattr(obj, f"{campo}_id", None) is None:
-        setattr(obj, campo, getattr(request, "azienda", None))
-    fuori = {f.name for f in obj._meta.concrete_fields if f.name not in form.fields} - {campo}
-    try:
-        obj.validate_constraints(exclude=fuori)
-    except ValidationError as e:
-        form.add_error(None, e)
+        if azienda is None:
+            return
+        setattr(obj, f"{campo}_id", azienda.pk)
+    fuori = {f.name for f in obj._meta.concrete_fields if f.name not in form.fields or f.name in form.errors} - {campo}
+    using = router.db_for_write(type(obj), instance=obj)
+    gia, nuovi = set(form.errors.get("__all__", [])), []
+    for classe, vincolo in vincoli:
+        try:
+            vincolo.validate(classe, obj, exclude=fuori, using=using)
+        except ValidationError as e:
+            if not set(e.messages) <= gia:
+                nuovi.append(e)
+                gia |= set(e.messages)
+    if nuovi:
+        form.add_error(None, nuovi)
+
+
+def con_vincoli_azienda(form_class, vista, request):
+    """Il form della vista che controlla anche i vincoli unici con l'azienda (es. una targa per azienda, una scheda per
+    persona e azienda). L'azienda non è nel form, quindi Django li salta e il salvataggio finiva in IntegrityError, un
+    errore 500: così la pagina, la API, Ada e l'importazione, che usano tutte questo form, danno lo stesso errore di
+    validazione e non salvano nulla. Il controllo viene dopo quelli del form e delle sottoclassi che le viste ne fanno."""
+    if not (isinstance(form_class, type) and issubclass(form_class, BaseModelForm)):
+        return form_class
+    campo = vista.company_field
+    vincoli = vincoli_con_azienda(form_class._meta.model or vista.model, campo)
+    if not vincoli:
+        return form_class
+    azienda = getattr(request, "azienda", None)
+
+    def _post_clean(self):
+        form_class._post_clean(self)
+        _controlla_vincoli(self, campo, vincoli, azienda)
+
+    classe = type(form_class)(form_class.__name__, (form_class,),
+                              {"_post_clean": _post_clean, "__module__": form_class.__module__})
+    classe.base_fields = form_class.base_fields      # come scelte.limita: i campi già adattati dalla vista
+    return classe
 
 
 def sezioni_form(vista, form):
@@ -80,8 +121,6 @@ class FormView(VistaBase):
         obj = self._oggetto(request, pk)
         form = vista.get_form_class(request)(request.POST, request.FILES, instance=obj)
         formsets = vista.formsets(request, obj, request.POST, request.FILES)
-        if form.is_valid():
-            _vincoli_con_azienda(vista, request, form)
         if not form.is_valid() or not all(fs.is_valid() for _, fs in formsets):
             return self._rendi(request, form, obj, formsets)
         with transaction.atomic():

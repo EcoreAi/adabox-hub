@@ -319,7 +319,9 @@ class ModelView:
             if definizioni:
                 base = proprieta.form_con_proprieta(base, definizioni)
         from . import scelte
-        return scelte.limita(base, request, self)          # scelte dei campi collegati: azienda e ciò che vede
+        from .form import con_vincoli_azienda
+        base = scelte.limita(base, request, self)          # scelte dei campi collegati: azienda e ciò che vede
+        return con_vincoli_azienda(base, self, request)    # i vincoli unici con l'azienda, che non è nel form
 
     def formsets(self, request, obj, data=None, files=None):
         """[(inline, formset)] delle righe del documento (vuoto se la vista non ne ha). Le scelte delle righe sono
