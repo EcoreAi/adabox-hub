@@ -73,9 +73,9 @@ def cartelle_con_riservate(azienda):
     return risultato
 
 
-def _documenti_riservati(azienda, ids):
+def _documenti_riservati(azienda, ids, cartelle=None):
     """{id documento: percorso della cartella riservata} per gli id dati."""
-    cartelle = cartelle_riservate(azienda)
+    cartelle = cartelle_riservate(azienda) if cartelle is None else cartelle
     if not cartelle or not ids:
         return {}
     from documenti.models import Documento
@@ -223,24 +223,38 @@ def _motivo_coppie(coppie, azienda, app):
     return ""
 
 
-def _motivo_viste_documenti(nome, argomenti, azienda):
-    """cerca_record, leggi_record, aggrega_record e anteprime sulle viste documenti.*: mostrano nomi, descrizioni e
-    percorsi. Con un id si guarda il record; senza, se ci sono cartelle riservate la lettura conta come riservata."""
-    vista = argomenti.get("vista")
-    if not isinstance(vista, str) or vista.partition(".")[0] != "documenti":
-        return ""
+# le sole viste dei Documenti la cui scheda può essere libera: mostra quel documento o quella cartella e basta
+SCHEDE_DOCUMENTI = {"documenti", "cartelle"}
+MOTIVO_DOCUMENTI = "Documenti con cartelle riservate"
+
+
+def motivo_documenti(slug, pk, azienda):
+    """Le regole dei Documenti, uguali per gli strumenti di Ada, le pagine (Chiedi ad Ada) e i record: `slug` è la
+    vista (documenti, cartelle, richieste…; "" per l'archivio e le altre pagine del modulo), `pk` il record di cui si
+    guarda la scheda (None per una lista, una ricerca, un form). Con cartelle riservate nell'azienda è libera solo la
+    scheda di un documento o di una cartella che non ne fanno parte: archivio, liste, ricerche, form e schede degli
+    altri record (richieste, condivisioni, spazi…) mostrano o possono mostrare nomi di documenti e cartelle riservate.
+    Senza cartelle riservate: ""."""
     cartelle = cartelle_riservate(azienda)
     if not cartelle:
         return ""
-    slug = vista.partition(".")[2]
+    if pk is None or slug not in SCHEDE_DOCUMENTI:
+        return MOTIVO_DOCUMENTI
+    percorso = _documenti_riservati(azienda, [pk], cartelle).get(pk) if slug == "documenti" else cartelle.get(pk)
+    return f"cartella «{percorso}»" if percorso else ""
+
+
+def _motivo_viste_documenti(nome, argomenti, azienda):
+    """cerca_record, leggi_record, aggrega_record e anteprime sulle viste documenti.*: mostrano nomi, descrizioni e
+    percorsi. Solo leggi_record con un id guarda un record (la sua scheda); le altre letture sono come la lista."""
+    vista = argomenti.get("vista")
+    if not isinstance(vista, str) or vista.partition(".")[0] != "documenti":
+        return ""
     try:
-        pk = int(argomenti.get("id"))
+        pk = int(argomenti.get("id")) if nome == "leggi_record" else None
     except (TypeError, ValueError):
         pk = None
-    if nome == "leggi_record" and pk is not None and slug in ("documenti", "cartelle"):
-        percorso = _documenti_riservati(azienda, [pk]).get(pk) if slug == "documenti" else cartelle.get(pk)
-        return f"cartella «{percorso}»" if percorso else ""
-    return "Documenti con cartelle riservate"
+    return motivo_documenti(vista.partition(".")[2], pk, azienda)
 
 
 def _aziende_lette(argomenti, pezzi, utente):
@@ -342,7 +356,7 @@ def filtra(catena, conversazione, azienda=None):
 # ---------- dati che entrano nella chat prima di qualunque strumento ----------
 
 PAGINE_DI_TUTTE = {"", "grafici", "riepilogo"}           # home, Analisi, riepilogo: dati di ogni app (sono app)
-_PAGINA_DOCUMENTI = re.compile(r"^/documenti/(documenti|cartelle)/(\d+)")
+_SCHEDA_DOCUMENTI = re.compile(r"^/documenti/(documenti|cartelle)/(\d+)/?$")   # la scheda, non il form
 # strumenti che portano testo fuori dal server (catalogo_agenti: il testo del modello va al negozio esterno)
 USCITE = {"cerca_web", "leggi_pagina", "catalogo_agenti", "richiedi_squadra", "stato_richieste_agenti"}
 
@@ -354,12 +368,11 @@ def motivo_record(vista, obj, azienda):
         return f"app «{modulo}»"
     if legami_documenti(vista):                          # un'altra app che ne mostra i file (SharePoint…)
         return _motivo_legami(vista, azienda, obj.pk) if getattr(obj, "pk", None) is not None else ""
-    cartelle = cartelle_riservate(azienda)
-    if not cartelle:
+    if modulo != "documenti" or getattr(obj, "pk", None) is None:     # un record nuovo: ad Ada va solo il tipo
         return ""
-    from documenti.models import Cartella
-    pk = obj.pk if isinstance(obj, Cartella) else getattr(obj, "cartella_id", None)
-    return f"cartella «{cartelle[pk]}»" if pk in cartelle else ""
+    from documenti.models import Cartella, Documento
+    slug = "cartelle" if isinstance(obj, Cartella) else "documenti" if isinstance(obj, Documento) else ""
+    return motivo_documenti(slug, obj.pk, azienda)                    # come la sua scheda e leggi_record
 
 
 def _app_installate():
@@ -379,11 +392,9 @@ def motivo_pagina(url, azienda):
     # Le mie attività, Approvazioni mostrano dati di tutte le app (prima l'elenco ne conosceva tre)
     if app and (slug in PAGINE_DI_TUTTE or slug not in _app_installate()):
         return "pagina con dati di app riservate"
-    if (m := _PAGINA_DOCUMENTI.match(percorso)):
-        pk = int(m.group(2))
-        percorso_cartella = (_documenti_riservati(azienda, [pk]).get(pk) if m.group(1) == "documenti"
-                             else cartelle_riservate(azienda).get(pk))
-        return f"cartella «{percorso_cartella}»" if percorso_cartella else ""
+    if slug == "documenti":         # libera solo la scheda di un documento o di una cartella libera (motivo_documenti)
+        m = _SCHEDA_DOCUMENTI.match(percorso)
+        return motivo_documenti(m.group(1), int(m.group(2)), azienda) if m else motivo_documenti("", None, azienda)
     # la pagina di una vista di un'altra app che mostra file dei Documenti: un record, o la lista e le altre viste
     parti = percorso.strip("/").split("/")
     if len(parti) >= 2 and slug != "documenti" and (vista := _vista(f"{slug}.{parti[1]}")) is not None \

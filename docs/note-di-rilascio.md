@@ -24,6 +24,41 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     «Azienda» sceglie solo tra le sue aziende (o lo lascia vuoto, per tutte) e il filtro «Azienda» della lista propone
     solo quelle. Il Global Admin vede e cambia tutti i campi, come prima.
 
+- **Privacy: domande del portale nel file e tolte con l'anonimizzazione, indirizzi delle consegne dirette e registro
+  degli indirizzi puliti, nomi accanto ai collegamenti** — Privacy 1.0.4, nessuna migrazione. `modulo aggiorna
+  --tutti`, poi ricaricare gunicorn (cambia la pagina «Anonimizza …»).
+  - **«Esporta i dati»** mette nel file le domande che la persona ha fatto all'assistente del portale, con le
+    risposte, anche quelle fatte per l'azienda di cui fa parte; nel file di un'azienda non ci sono quelle delle
+    persone collegate. Escono anche i segmenti in cui il contatto è aggiunto o escluso a mano.
+  - Nel file, dove un record ne cita un altro, accanto al numero c'è il nome: per esempio `"societa": {"id": 12,
+    "descrizione": "Acme Srl"}` invece di `"societa": 12`. Per gli utenti di AdaBox (responsabile, commerciale…)
+    resta solo il numero.
+  - Gli ordini ai fornitori che spediscono direttamente al contatto, i costi accessori dei ricevimenti e i contratti
+    dei veicoli che hanno il contatto come fornitore non escono nel file, come prima: sono documenti del fornitore o
+    dati commerciali.
+  - **«Anonimizza…»** cancella le domande della persona all'assistente del portale, anche se l'anonimizzazione è in
+    parte; quelle delle persone collegate a un'azienda restano. Negli ordini ai fornitori che spediscono direttamente
+    al contatto svuota l'indirizzo di consegna copiato lì (in parte resta se è la sede o un indirizzo di
+    fatturazione); l'ordine resta collegato al contatto. Dal registro delle modifiche degli indirizzi cancellati
+    spariscono gli indirizzi e i valori di prima, come già per le coordinate bancarie.
+  - Le anonimizzazioni fatte prima dell'aggiornamento non si ripetono: le domande, gli indirizzi copiati e il
+    registro degli indirizzi rimasti allora restano.
+
+- **Chiedi ad Ada: le pagine dei Documenti con cartelle riservate restano nei server dell'azienda** — Assistente AI
+  1.77.2, Chiedi ad Ada 1.1.1 e Documenti 1.3.3 (solo le guide), nessuna migrazione. `modulo aggiorna --tutti`, poi
+  ricaricare gunicorn.
+  - Quando nell'azienda c'è una cartella «Riservata per l'assistente», «Chiedi ad Ada» da una pagina dei Documenti
+    rende la chat riservata e risponde solo con i modelli locali: l'archivio aperto su qualunque cartella, anche
+    libera, o con una ricerca (l'albero mostra tutte le cartelle che la persona vede), le liste di documenti e
+    cartelle, le richieste, le condivisioni, gli spazi, le quote, i tag, i form di modifica e le altre pagine del
+    modulo. Prima era riservata solo la scheda di un documento o di una cartella riservata. La finestra dice
+    «Questa pagina è riservata…» e in «Domande fatte» restano solo la pagina, senza la parte dopo «?», e la data.
+  - Restano libere la scheda di un documento e quella di una cartella che non stanno in una cartella riservata.
+  - «Riassumi con Ada» e «Scrivi con Ada» su una richiesta, una condivisione o uno spazio seguono la stessa regola,
+    come già le letture di Ada in chat: prima contava solo la cartella della richiesta o della condivisione, non i
+    documenti scelti in una condivisione.
+  - Senza cartelle riservate nell'azienda non cambia nulla.
+
 ## 2026-12-06
 
 - **Chat AI esterne che si scollegano davvero, cartelle riservate anche nelle viste di SharePoint** — Connettore AI

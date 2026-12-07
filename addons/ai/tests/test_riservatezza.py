@@ -261,3 +261,77 @@ def test_consolidato_con_cartelle_riservate_in_un_altra_azienda(azienda):
     argomenti = {"vista": "documenti.documenti", "per": "cartella", "aziende": "tutte"}
     assert riservatezza.fonte_riservata("aggrega_record", {"vista": "documenti.documenti"}, "{}", azienda, utente=utente) == ""
     assert riservatezza.fonte_riservata("aggrega_record", argomenti, "{}", azienda, utente=utente) != ""
+
+
+# --- Chiedi ad Ada sulle pagine dei Documenti: con cartelle riservate è libera solo la scheda di un record libero ---
+
+MOTIVO_DOCUMENTI = "Documenti con cartelle riservate"
+
+
+def _documenti_con_altri_record(azienda):
+    from documenti.models import Condivisione, Richiesta
+    c = _cartelle(azienda)
+    u = User.objects.create_user("chiede")
+    scadenza = "2030-01-01"
+    c["richiesta_libera"] = Richiesta.objects.create(azienda=azienda, titolo="Listino nuovo", cartella=c["altro"],
+                                                     destinatario=u, richiesta_da=u, scadenza=scadenza)
+    c["link_documenti"] = Condivisione.objects.create(azienda=azienda, nome="Per il notaio", creata_da=u,
+                                                      scadenza=scadenza)
+    c["link_documenti"].documenti.set([c["doc_buste"]])
+    return c
+
+
+@pytest.mark.parametrize("pagina", [
+    "/documenti/", "/documenti/?cartella={personale}", "/documenti/?cartella={altro}", "/documenti/?q=busta",
+    "/documenti/?cartella=cestino", "/documenti/documenti/", "/documenti/documenti/?q=busta", "/documenti/cartelle/",
+    "/documenti/documenti/pivot/", "/documenti/richieste/", "/documenti/richieste/kanban/", "/documenti/condivisioni/",
+    "/documenti/spazi/", "/documenti/quote/", "/documenti/tag/", "/documenti/carica/", "/documenti/richiesta/1/carica/",
+    "/documenti/documenti/{doc_altro}/modifica/", "/documenti/cartelle/{altro}/modifica/", "/documenti/cartelle/nuovo/",
+    "/documenti/richieste/{richiesta_libera}/", "/documenti/condivisioni/{link_documenti}/",
+])
+def test_pagine_dei_documenti_riservate_se_ci_sono_cartelle_riservate(azienda, pagina):
+    """Archivio (con qualunque cartella o ricerca), liste e altre pagine mostrano nomi di documenti e cartelle di tutto
+    l'archivio (l'albero, le scelte di un form, i record collegati): contano come riservate, come per gli strumenti."""
+    c = _documenti_con_altri_record(azienda)
+    url = pagina.format(**{k: v.pk for k, v in c.items()})
+    assert riservatezza.motivo_pagina(url, azienda) == MOTIVO_DOCUMENTI
+
+
+def test_schede_dei_documenti_e_delle_cartelle(azienda):
+    c = _cartelle(azienda)
+    from documenti.models import Cartella
+    buste = Cartella.objects.get(nome="Buste paga")
+    assert riservatezza.motivo_pagina(f"/documenti/documenti/{c['doc_altro'].pk}/", azienda) == ""
+    assert riservatezza.motivo_pagina(f"/documenti/documenti/{c['doc_altro'].pk}", azienda) == ""
+    assert riservatezza.motivo_pagina(f"/documenti/documenti/{c['doc_altro'].pk}/?pagina=2", azienda) == ""
+    assert riservatezza.motivo_pagina(f"/documenti/cartelle/{c['altro'].pk}/", azienda) == ""
+    assert riservatezza.motivo_pagina(f"/documenti/documenti/{c['doc_buste'].pk}/", azienda) == "cartella «Personale»"
+    assert riservatezza.motivo_pagina(f"/documenti/cartelle/{buste.pk}/", azienda) == "cartella «Personale»"
+
+
+def test_pagine_dei_documenti_senza_cartelle_riservate(azienda):
+    c = _cartelle(azienda)
+    c["personale"].riservata = False
+    c["personale"].save()
+    for url in ("/documenti/", f"/documenti/?cartella={c['personale'].pk}", "/documenti/documenti/",
+                "/documenti/richieste/", f"/documenti/documenti/{c['doc_buste'].pk}/modifica/"):
+        assert riservatezza.motivo_pagina(url, azienda) == "", url
+
+
+def test_pagine_strumenti_e_record_dei_documenti_con_la_stessa_regola(azienda):
+    """La pagina di un record, leggi_record di Ada e il record mandato a «Riassumi» o «Scrivi con Ada» dicono lo
+    stesso: una condivisione che porta un documento riservato non è più libera perché non ha una cartella."""
+    from core.viste import registry
+    c = _documenti_con_altri_record(azienda)
+    viste = {v.slug: v for v in registry.viste_di("documenti")}
+    for slug, chiave in [("documenti", "doc_buste"), ("documenti", "doc_altro"), ("cartelle", "altro"),
+                         ("cartelle", "personale"), ("richieste", "richiesta_libera"),
+                         ("condivisioni", "link_documenti")]:
+        pk = c[chiave].pk
+        pagina = riservatezza.motivo_pagina(f"/documenti/{slug}/{pk}/", azienda)
+        strumento = riservatezza.fonte_riservata("leggi_record", {"vista": f"documenti.{slug}", "id": pk}, "{}", azienda)
+        record = riservatezza.motivo_record(viste[slug], c[chiave], azienda)
+        assert pagina == strumento == record, (slug, chiave)
+    assert riservatezza.motivo_record(viste["condivisioni"], c["link_documenti"], azienda) == MOTIVO_DOCUMENTI
+    from documenti.models import Cartella
+    assert riservatezza.motivo_record(viste["cartelle"], Cartella(), azienda) == ""     # nuovo: ad Ada va solo il tipo
