@@ -13,6 +13,8 @@ import json
 from decimal import Decimal
 
 from django.apps import apps
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import models, transaction
 from django.utils import timezone
 
@@ -66,10 +68,23 @@ def _valore(v):
     return v
 
 
+def _collegato(obj, campo):
+    """Una chiave esterna: il numero e il nome del record collegato, con «id» e «descrizione» come i record del file.
+    Per gli utenti di AdaBox resta solo il numero: il loro nome è un dato di altri."""
+    pk = campo.value_from_object(obj)
+    if pk is None or campo.related_model is get_user_model():
+        return pk
+    try:
+        return {"id": pk, "descrizione": str(getattr(obj, campo.name))}
+    except ObjectDoesNotExist:                             # chiave senza vincolo verso un record che non c'è più
+        return {"id": pk, "descrizione": ""}
+
+
 def _record(obj):
     """Un record con tutti i suoi campi, anche quelli che non si scrivono a mano (codice, numero, stato, totali, date
     calcolate), ma mai segreti e valori cifrati."""
-    dati = {f.name: _valore(f.value_from_object(obj)) for f in obj._meta.concrete_fields if not SENSIBILE.search(f.name)}
+    dati = {f.name: _collegato(obj, f) if f.is_relation else _valore(f.value_from_object(obj))
+            for f in obj._meta.concrete_fields if not SENSIBILE.search(f.name)}
     return {"tipo": str(obj._meta.verbose_name), "id": obj.pk, "descrizione": str(obj), "dati": dati}
 
 

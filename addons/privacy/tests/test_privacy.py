@@ -318,3 +318,19 @@ def test_il_registro_degli_indirizzi_cancellati_non_li_tiene_piu(s, in_parte):
     assert "Magazzino" not in registro(consegna) and "Via Magazzino" not in json.dumps(
         list(RegistroModifica.objects.values_list("oggetto", "modifiche")))
     assert ("Via Conti 4" in registro(fatture)) == in_parte
+
+
+def test_nel_file_accanto_ai_collegamenti_c_e_il_nome(client, s, acme):
+    """Il numero di un record collegato non dice niente a chi riceve il file: accanto c'è il nome. Per gli utenti di
+    AdaBox resta solo il numero, perché il loro nome è un dato di altri."""
+    luca = acme["luca"]
+    Contatto.objects.filter(pk=luca.pk).update(responsabile=s["io"])
+    IndirizzoContatto.objects.create(azienda=s["az"], contatto=luca, tipo="consegna", indirizzo="Via Acme 1", citta="Roma")
+    dati = json.loads(client.get(reverse("privacy:esporta", args=[luca.pk])).content)
+    anagrafica = dati["contatto"]["dati"]
+    assert anagrafica["societa"] == {"id": acme["acme"].pk, "descrizione": "Acme Srl"}
+    assert anagrafica["azienda"] == {"id": s["az"].pk, "descrizione": str(s["az"])}
+    assert anagrafica["responsabile"] == s["io"].pk
+    indirizzo, = dati["collegati"]["indirizzi"]
+    assert indirizzo["dati"]["contatto"] == {"id": luca.pk, "descrizione": str(luca)}
+    assert s["io"].username not in json.dumps(dati)
