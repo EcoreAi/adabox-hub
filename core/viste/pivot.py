@@ -20,7 +20,7 @@ MISURE_MASSIME = 3
 
 def _espressione(vista, asse):
     nome, _, parte = asse.partition(":")
-    lookup, f, _ = _percorso(vista, nome, con_operatore=False)
+    lookup, f, _ = _percorso(vista, nome, con_operatore=False, per_raggruppare=True)
     if parte:
         if parte not in TRONCATURE or not isinstance(f, (models.DateField, models.DateTimeField)):
             raise ErroreInterrogazione(f"Asse «{asse}» non valido.")
