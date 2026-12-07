@@ -24,7 +24,7 @@ class ImportaView(VistaBase):
     def _rendi(self, request, **ctx):
         vista = self.vista
         return render(request, "core/vista/importa.html", {
-            "vista": vista, "urls": urls_di(vista), "campi": importa.campi(vista),
+            "vista": vista, "urls": urls_di(vista), "campi": importa.campi(vista, request),
             "con_chiave": bool(vista.import_key), "chiave": " e ".join(vista.etichetta(k) for k in importa.chiavi(vista)),
             **ctx})
 
@@ -47,7 +47,7 @@ class ImportaView(VistaBase):
             messages.error(request, str(e))
             return redirect(self.vista.url("importa"))
         mappa = [request.POST.get(f"col_{i}", "") for i in range(len(intestazioni))]
-        validi = dict(importa.campi(self.vista))
+        validi = dict(importa.campi(self.vista, request))
         mappa = [m if m in validi else "" for m in mappa]
         aggiorna = request.POST.get("aggiorna") == "1"
         ctx = {"fase": "mappa", "intestazioni": list(zip(range(len(intestazioni)), intestazioni, mappa)),
@@ -89,6 +89,6 @@ class ImportaView(VistaBase):
         if precedente:
             importa.percorso(precedente["file"]).unlink(missing_ok=True)
         request.session[self._chiave()] = {"file": nome, "nome": file.name}
-        mappa = importa.proponi(self.vista, intestazioni)
+        mappa = importa.proponi(self.vista, intestazioni, request)
         return self._rendi(request, fase="mappa", intestazioni=list(zip(range(len(intestazioni)), intestazioni, mappa)),
                            anteprima=righe[:ANTEPRIMA], totale=len(righe), nome=file.name, aggiorna=False)

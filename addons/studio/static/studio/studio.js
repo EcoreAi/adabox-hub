@@ -1,6 +1,8 @@
 // Studio: editor di una vista. Lo stato arriva dal server (json_script), si modifica qui e si invia come JSON.
+// In sola lettura (chi non può salvare) si disegna la vista com'è, senza comandi per cambiarla.
 (function () {
   const stato = JSON.parse(document.getElementById('studio-stato').textContent);
+  const sola = Boolean(stato.sola_lettura);
   const dati = JSON.parse(JSON.stringify(stato.attuali));
   dati.etichette = dati.etichette || {};
   const nomi = {};
@@ -18,6 +20,7 @@
     return e;
   }
   const bottone = (testo, titolo, azione) => el('button', { type: 'button', title: titolo, 'aria-label': titolo, onclick: azione }, testo);
+  const azioni = (...bottoni) => (sola ? '' : el('span', { class: 'studio-azioni' }, ...bottoni));
   const sposta = (lista, da, a) => { if (a < 0 || a >= lista.length) return; lista.splice(a, 0, lista.splice(da, 1)[0]); };
 
   // ---- Schede ----
@@ -40,7 +43,12 @@
       const usati = new Set(valori.map((v) => v.replace(/^-/, '')));
       const corpo = el('div', { class: 'studio-elenco' });
       valori.forEach((v, i) => {
-        const chip = el('span', { class: 'studio-chip', draggable: 'true' }, etichetta(v));
+        const chip = el('span', { class: 'studio-chip', draggable: sola ? 'false' : 'true' }, etichetta(v));
+        if (sola) {
+          if (conDirezione) chip.append(v.startsWith('-') ? ' ↓' : ' ↑');
+          corpo.append(chip);
+          return;
+        }
         if (conDirezione) {
           chip.append(bottone(v.startsWith('-') ? '↓' : '↑', 'Inverti la direzione', () => { valori[i] = v.startsWith('-') ? v.slice(1) : `-${v}`; disegna(); }));
         }
@@ -55,7 +63,8 @@
         corpo.append(chip);
       });
       const liberi = disponibili.filter(([n]) => !usati.has(n));
-      if (liberi.length) {
+      if (sola && !valori.length) corpo.append(el('span', { class: 'ui-help' }, '—'));
+      if (liberi.length && !sola) {
         const scelta = el('select', { class: 'ui-input studio-aggiungi', 'aria-label': 'Aggiungi' },
           el('option', { value: '' }, '+ Aggiungi…'), liberi.map(([n, e]) => el('option', { value: n }, e)));
         scelta.addEventListener('change', () => { if (scelta.value) { valori.push(scelta.value); disegna(); } });
@@ -70,6 +79,7 @@
   const perPagina = document.querySelector('[data-per-pagina]');
   if (perPagina) {
     perPagina.value = dati.per_page;
+    perPagina.disabled = sola;
     perPagina.addEventListener('input', () => { dati.per_page = parseInt(perPagina.value, 10) || dati.per_page; });
   }
 
@@ -86,14 +96,17 @@
     avviso.textContent = mancanti.length ? `Campi obbligatori da collocare: ${mancanti.map(etichetta).join(', ')}.` : '';
     const sezioni = dati.form_layout.map(([titolo, righe], s) => {
       const nome = el('input', { class: 'ui-input', value: titolo, placeholder: 'Titolo della sezione', 'aria-label': 'Titolo della sezione' });
+      nome.disabled = sola;
       nome.addEventListener('input', () => { dati.form_layout[s][0] = nome.value; });
-      const testa = el('div', { class: 'studio-sezione-testa' }, nome, el('span', { class: 'studio-azioni' },
+      const testa = el('div', { class: 'studio-sezione-testa' }, nome, azioni(
         bottone('↑', 'Sezione su', () => { sposta(dati.form_layout, s, s - 1); disegnaLayout(); }),
         bottone('↓', 'Sezione giù', () => { sposta(dati.form_layout, s, s + 1); disegnaLayout(); }),
         bottone('✕', 'Elimina la sezione', () => { dati.form_layout.splice(s, 1); disegnaLayout(); })));
       const corpoRighe = righe.map((riga, r) => {
         const chips = riga.map((campo, i) => {
-          const chip = el('span', { class: `studio-chip${stato.obbligatori.includes(campo) ? ' is-obbligatorio' : ''}`, draggable: 'true' }, etichetta(campo),
+          const classe = `studio-chip${stato.obbligatori.includes(campo) ? ' is-obbligatorio' : ''}`;
+          if (sola) return el('span', { class: classe, draggable: 'false' }, etichetta(campo));
+          const chip = el('span', { class: classe, draggable: 'true' }, etichetta(campo),
             bottone('◀', 'Sposta prima', () => { sposta(riga, i, i - 1); disegnaLayout(); }),
             bottone('▶', 'Sposta dopo', () => { sposta(riga, i, i + 1); disegnaLayout(); }),
             bottone('✕', 'Togli dal form', () => { riga.splice(i, 1); disegnaLayout(); }));
@@ -104,11 +117,12 @@
         const aggiungi = el('select', { class: 'ui-input studio-aggiungi', 'aria-label': 'Aggiungi un campo alla riga' },
           el('option', { value: '' }, '+ Campo…'), liberi.map(([n, e]) => el('option', { value: n }, e)));
         aggiungi.addEventListener('change', () => { if (aggiungi.value) { riga.push(aggiungi.value); disegnaLayout(); } });
-        const contenitore = el('div', { class: 'studio-riga' }, el('div', { class: 'studio-elenco' }, chips, liberi.length ? aggiungi : ''),
-          el('span', { class: 'studio-azioni' },
+        const contenitore = el('div', { class: 'studio-riga' }, el('div', { class: 'studio-elenco' }, chips, liberi.length && !sola ? aggiungi : ''),
+          azioni(
             bottone('↑', 'Riga su', () => { sposta(righe, r, r - 1); disegnaLayout(); }),
             bottone('↓', 'Riga giù', () => { sposta(righe, r, r + 1); disegnaLayout(); }),
             bottone('✕', 'Elimina la riga', () => { righe.splice(r, 1); disegnaLayout(); })));
+        if (sola) return contenitore;
         contenitore.addEventListener('dragover', (ev) => { ev.preventDefault(); contenitore.classList.add('is-sopra'); });
         contenitore.addEventListener('dragleave', () => contenitore.classList.remove('is-sopra'));
         contenitore.addEventListener('drop', (ev) => {
@@ -122,7 +136,7 @@
         });
         return contenitore;
       });
-      const nuovaRiga = el('button', { type: 'button', class: 'ui-btn ui-btn-ghost ui-btn-sm', onclick: () => { righe.push([]); disegnaLayout(); } }, '+ Riga');
+      const nuovaRiga = sola ? '' : el('button', { type: 'button', class: 'ui-btn ui-btn-ghost ui-btn-sm', onclick: () => { righe.push([]); disegnaLayout(); } }, '+ Riga');
       return el('div', { class: 'studio-sezione' }, testa, corpoRighe, nuovaRiga);
     });
     layout.replaceChildren(...sezioni);
@@ -136,6 +150,7 @@
   if (tabellaEtichette) {
     Object.entries(stato.etichette_base).forEach(([n, base]) => {
       const campo = el('input', { class: 'ui-input', value: dati.etichette[n] || '', placeholder: base, 'aria-label': `Etichetta di ${base}` });
+      campo.disabled = sola;
       campo.addEventListener('input', () => {
         if (campo.value.trim()) dati.etichette[n] = campo.value; else delete dati.etichette[n];
       });

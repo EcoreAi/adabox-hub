@@ -213,7 +213,9 @@ import_key = "numero"                                       # l'import aggiorna 
   arriva per email.
 - **Import** (menu "Dati"): carica CSV o Excel, associa le colonne ai campi (proposta automatica), **prova a secco**
   con l'elenco degli errori per riga, poi importa tutto o niente. FK e tag si scrivono per nome, le scelte con la
-  loro etichetta, le date come `gg/mm/aaaa`. Oltre `IMPORT_SINCRONO_MAX` righe (1000) nel worker.
+  loro etichetta, le date come `gg/mm/aaaa`. Si associano anche i campi personalizzati dell'azienda (`prop_<nome>`,
+  con la loro etichetta); aggiornando, quelli senza colonna nel file restano come sono. Oltre `IMPORT_SINCRONO_MAX`
+  righe (1000) nel worker.
 
 ## Stampe PDF e campi personalizzati
 

@@ -5,9 +5,9 @@
   <div><h1>Studio</h1><div class="sub">Scegli una vista da adattare: colonne, filtri, form, etichette.</div></div>
   <div class="ui-pagehead-actions">
     <a class="ui-btn ui-btn-secondary" href="{% url 'studio:esporta' %}"><svg><use href="#icon-download"/></svg> Esporta</a>
-    <form method="post" action="{% url 'studio:importa' %}" enctype="multipart/form-data" class="studio-importa">{% csrf_token %}
+    {% if scrive %}<form method="post" action="{% url 'studio:importa' %}" enctype="multipart/form-data" class="studio-importa">{% csrf_token %}
       <label class="ui-btn ui-btn-secondary">Importa…<input type="file" name="file" accept="application/json,.json" hidden onchange="this.form.submit()"></label>
-    </form>
+    </form>{% endif %}
   </div>
 </div>
 {% for modulo, viste in gruppi %}

@@ -4,7 +4,7 @@ from datetime import datetime
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 
@@ -12,7 +12,8 @@ from . import campi, servizi
 from .models import Personalizzazione
 from core.decoratori import post_con_accesso
 
-PERMESSO = "studio.change_personalizzazione"
+LEGGE = "studio.view_personalizzazione"           # elenco, editor in sola lettura, esportazione
+PERMESSO = "studio.change_personalizzazione"      # salvare, ripristinare, importare
 
 
 def _vista(modulo, slug):
@@ -23,17 +24,21 @@ def _vista(modulo, slug):
 
 
 @login_required
-@permission_required(PERMESSO, raise_exception=True)
+@permission_required(LEGGE, raise_exception=True)
 def indice(request):
     personalizzate = {(p.modulo, p.vista): p for p in Personalizzazione.objects.exclude(dati={})}
     gruppi = [(modulo, [(v, personalizzate.get((modulo, v.slug))) for v in viste]) for modulo, viste in servizi.tutte()]
-    return render(request, "studio/indice.html", {"gruppi": gruppi})
+    return render(request, "studio/indice.html", {"gruppi": gruppi, "scrive": request.user.has_perm(PERMESSO)})
 
 
 @login_required
-@permission_required(PERMESSO, raise_exception=True)
+@permission_required(LEGGE, raise_exception=True)
 def editor(request, modulo, slug):
+    """Chi ha solo LEGGE vede la vista com'è adattata, senza poterla salvare."""
     vista = _vista(modulo, slug)
+    scrive = request.user.has_perm(PERMESSO)
+    if request.method == "POST" and not scrive:
+        raise PermissionDenied
     riga = Personalizzazione.objects.filter(modulo=modulo, vista=slug).first()
     originali = campi.valori_originali(vista)
     problemi = []
@@ -56,7 +61,7 @@ def editor(request, modulo, slug):
     disponibili = campi.disponibili(vista)
     stato = {"attuali": attuali, "originali": originali, "disponibili": disponibili,
              "obbligatori": campi.obbligatori(vista), "kanban": bool(vista.kanban_group),
-             "form_modificabile": not vista.form_class,
+             "form_modificabile": not vista.form_class, "sola_lettura": not scrive,
              "etichette_base": {n: str(vista.etichetta(n)) for n, _ in disponibili["list_display"] + disponibili["form"]
                                 if not n.startswith(("@", "prop_"))}}
     return render(request, "studio/editor.html", {
@@ -90,7 +95,7 @@ def ripristina(request, modulo, slug):
 
 
 @login_required
-@permission_required(PERMESSO, raise_exception=True)
+@permission_required(LEGGE, raise_exception=True)
 def esporta(request):
     risposta = JsonResponse(servizi.esporta(), json_dumps_params={"ensure_ascii": False, "indent": 2})
     risposta["Content-Disposition"] = 'attachment; filename="studio-personalizzazioni.json"'

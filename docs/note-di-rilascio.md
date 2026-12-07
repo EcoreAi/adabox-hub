@@ -5,6 +5,30 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-06
 
+- **Studio: «Lavoro» vede le viste adattate e i campi personalizzati, solo il «Responsabile» li cambia** — Studio
+  1.1.0, nessuna migrazione, un gruppo nuovo «Studio / Utente». `modulo aggiorna --tutti` crea il gruppo e riallinea
+  chi ha un ruolo; `collectstatic` (cambia `studio/studio.js`), poi ricaricare gunicorn.
+  - **Dopo l'aggiornamento chi aveva il livello «Lavoro» in Studio non cambia più le viste né i campi
+    personalizzati.** Con «Lavoro» (il livello di partenza dei ruoli) e con «Sola lettura» si aprono «Viste» e
+    l'editor in sola lettura («Sola lettura: vedi com'è adattata la vista, ma non la cambi.»), con lo «Storico», si
+    scarica il file con «Esporta» e si vede l'elenco dei «Campi personalizzati»; non si salva, non si ripristina, non
+    si usa «Importa…» e non si creano, cambiano o eliminano campi personalizzati. Prima «Lavoro» faceva tutto, come
+    «Responsabile», per tutte le viste e in tutte le aziende. Chi deve adattare le viste va portato a «Responsabile»
+    in Studio, da «Utenti e ruoli»; chi non ha un ruolo tiene i gruppi che aveva.
+  - Con «Sola lettura» ora si aprono anche le «Viste» (prima solo l'elenco dei campi personalizzati); i numeri di
+    Studio nella Dashboard li vede chi apre le Viste.
+
+- **Importazione da file e campi personalizzati** — kernel 1.27.1, nessuna migrazione. `modulo aggiorna --tutti`,
+  poi ricaricare gunicorn (cambia il kernel).
+  - **Aggiornando i record esistenti** («Aggiorna i record esistenti con lo stesso …»), i campi personalizzati che il
+    file non ha restano come sono; prima si svuotavano su tutti i record del file. Chi ha già aggiornato da file
+    elementi con campi personalizzati controlli quei valori.
+  - In «Importa da CSV o Excel…» i campi personalizzati dell'azienda si associano a una colonna come gli altri, con
+    la loro etichetta, e sono già scelti se la colonna si chiama come l'etichetta o come il nome tecnico; quelli
+    associati si aggiornano.
+  - Un campo personalizzato «Obbligatorio» non impedisce più di importare elementi nuovi: si importa dalla sua
+    colonna, e se il file non ce l'ha la «Prova a secco» lo dice con il suo nome («Zona», non «Prop zona»).
+
 - **SharePoint segue i permessi dei Documenti; niente più contenuti persi nei conflitti né file sostituiti su
   SharePoint** — SharePoint 1.1.0, migrazioni `sharepoint.0002` e `sharepoint.0003`. `modulo aggiorna --tutti`, poi
   ricaricare gunicorn (cambiano viste e template, niente `collectstatic`).

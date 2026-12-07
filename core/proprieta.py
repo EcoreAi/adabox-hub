@@ -115,7 +115,8 @@ def form_con_proprieta(base, definizioni_campi):
     def applica_proprieta(self, obj):
         valori = dict(obj.proprieta or {})                 # le chiavi di campi non definiti qui restano
         for d in definizioni_campi:
-            valori[d.nome] = in_json(d, self.cleaned_data.get(nome_campo(d)))
+            if nome_campo(d) in self.fields:               # tolto dal form (l'import senza la sua colonna): resta
+                valori[d.nome] = in_json(d, self.cleaned_data.get(nome_campo(d)))
         obj.proprieta = valori
 
     attributi.update({"__init__": __init__, "applica_proprieta": applica_proprieta,
