@@ -182,21 +182,14 @@ def test_versione_non_supportata_e_metodo_sconosciuto(client, token):
 
 # ---------- il collegamento non congela niente ----------
 
-def test_revocato_disattivato_o_spento_smette_subito(client, token, mario, azienda):
+def test_permesso_tolto_smette_subito_e_non_riprende(client, token, mario):
+    """Gli altri casi (azienda spenta o tolta, utente disattivato, lavoro periodico) sono in test_revoca."""
     assert rpc(client, token, "tools/list").status_code == 200
     mario.user_permissions.remove(Permission.objects.get(codename="add_chatcollegata"))
     assert rpc(client, token, "tools/list").status_code == 401
     mario.user_permissions.add(Permission.objects.get(codename="add_chatcollegata"))
-    parametri.scrivi("connettore_ai.attivo", False, azienda)
-    assert rpc(client, token, "tools/list").status_code == 401
-    parametri.scrivi("connettore_ai.attivo", True, azienda)
-    mario.profilo.aziende.clear()
-    assert rpc(client, token, "tools/list").status_code == 401
-    mario.profilo.aziende.set([azienda])
-    assert rpc(client, token, "tools/list").status_code == 200
-    mario.is_active = False
-    mario.save()
-    assert rpc(client, token, "tools/list").status_code == 401
+    assert rpc(client, token, "tools/list").status_code == 401          # revocato: serve un consenso nuovo
+    assert ChatCollegata.objects.get().revocato is not None
 
 
 @serve_contatti

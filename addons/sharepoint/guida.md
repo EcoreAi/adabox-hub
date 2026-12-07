@@ -176,6 +176,11 @@ pulsanti della prova.
 > **Esempio.** «Com'è andato l'ultimo giro del collegamento Contratti?» · «Quali file sono stati allineati oggi?» ·
 > «Quali cartelle sono collegate a SharePoint, e in che verso?»
 
+Se un file allineato è di una cartella dei Documenti riservata per l'assistente, o un collegamento ne contiene una, la
+chat che apre quel file o quel collegamento diventa riservata: da lì risponde solo un modello che gira nei server
+dell'azienda. Lo stesso se la chat cerca o conta tra i file allineati o i collegamenti finché ce n'è uno così. Le chat
+AI esterne collegate ad AdaBox non li leggono.
+
 ### Farle cambiare un collegamento {funzione: ai.scritture} {permesso: sharepoint.change_collegamentosharepoint}
 
 Puoi chiederle di spegnere un collegamento o di cambiarne il verso: Ada prepara la modifica e la salva solo quando

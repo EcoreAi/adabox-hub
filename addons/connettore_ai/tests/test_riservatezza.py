@@ -2,6 +2,7 @@
 import json
 
 import pytest
+from django.apps import apps
 from django.contrib.auth.models import User
 
 from connettore_ai import catalogo
@@ -70,3 +71,24 @@ def test_documenti_con_le_viste_generiche_rifiutati(coll, azienda):
                             ("leggi_record", {"vista": "documenti.documenti", "id": d.pk})):
         esito = catalogo.chiama(coll, nome, argomenti)
         assert esito.errore and esito.testo == RIFIUTO, nome
+
+
+@pytest.mark.skipif(not apps.is_installed("sharepoint"), reason="serve sharepoint")
+def test_file_delle_cartelle_riservate_nelle_viste_di_altre_app_rifiutati(coll, azienda):
+    """«File allineati» e collegamenti di SharePoint mostrano nomi e percorsi dei file dei Documenti."""
+    from documenti.models import Cartella, Documento
+    from sharepoint.models import CollegamentoSharePoint, FileSharePoint
+    personale = Cartella.objects.create(azienda=azienda, nome="Personale", riservata=True)
+    listini = Cartella.objects.create(azienda=azienda, nome="Listini")
+    busta = Documento.objects.create(azienda=azienda, cartella=personale, nome="Rossi 2026-11.pdf")
+    riservato = CollegamentoSharePoint.objects.create(azienda=azienda, nome="Personale", cartella=personale)
+    libero = CollegamentoSharePoint.objects.create(azienda=azienda, nome="Listini", cartella=listini)
+    FileSharePoint.objects.create(azienda=azienda, collegamento=riservato, documento=busta, id_esterno="1",
+                                  percorso="Rossi 2026-11.pdf")
+    for nome, argomenti in (("cerca_record", {"vista": "sharepoint.file"}),
+                            ("aggrega_record", {"vista": "sharepoint.file", "per": "collegamento"}),
+                            ("leggi_record", {"vista": "sharepoint.collegamenti", "id": riservato.pk})):
+        esito = catalogo.chiama(coll, nome, argomenti)
+        assert esito.errore and esito.testo == RIFIUTO, nome
+    esito = catalogo.chiama(coll, "leggi_record", {"vista": "sharepoint.collegamenti", "id": libero.pk})
+    assert not esito.errore and "Listini" in esito.testo

@@ -148,8 +148,9 @@ def _scambia_codice(p, client):
 
 
 def _rinnova(p, client):
-    """Fuori dalla transazione la revoca per riuso: deve restare anche se la richiesta finisce in errore."""
-    da_revocare = None
+    """Fuori dalla transazione le revoche (per riuso, o perché la persona non potrebbe più collegarsi): devono restare
+    anche se la richiesta finisce in errore."""
+    da_revocare, motivo = None, ""
     with transaction.atomic():
         token = (Token.objects.select_for_update().select_related("collegamento")
                  .filter(impronta=impronta(p.get("refresh_token", "")), tipo=Token.RINNOVO).first())
@@ -158,9 +159,13 @@ def _rinnova(p, client):
             raise ErroreOAuth("invalid_grant", "token di rinnovo sconosciuto o scaduto")
         collegamento = token.collegamento
         if token.usato is not None and adesso - token.usato > GRAZIA_RINNOVO:
-            da_revocare = collegamento
-        elif not stato.ancora_valido(collegamento):
-            raise ErroreOAuth("invalid_grant", "collegamento revocato o non più ammesso")
+            da_revocare, motivo = collegamento, "token di rinnovo già usato: il collegamento è stato revocato"
+        elif not collegamento.attivo:
+            raise ErroreOAuth("invalid_grant", "collegamento revocato")
+        elif not stato.ammesso(collegamento):            # come stato.controlla: si revoca, serve un consenso nuovo
+            da_revocare, motivo = collegamento, "collegamento non più ammesso: è stato revocato, serve un consenso nuovo"
+        elif stato.spento():
+            raise ErroreOAuth("invalid_grant", "connettore spento")
         elif client.impronta:                   # client con un segreto: lo stesso token, che dura altri 90 giorni
             token.scade = adesso + DURATA_RINNOVO
             token.save(update_fields=["scade"])
@@ -171,7 +176,7 @@ def _rinnova(p, client):
                 token.save(update_fields=["usato"])
             return _coppia(collegamento)
     da_revocare.revoca()
-    raise ErroreOAuth("invalid_grant", "token di rinnovo già usato: il collegamento è stato revocato")
+    raise ErroreOAuth("invalid_grant", motivo)
 
 
 def emetti(p, basic=None):
@@ -186,12 +191,13 @@ def emetti(p, basic=None):
 
 
 def collegamento_di(chiaro):
-    """Il collegamento di un token di accesso valido, None altrimenti. Si ricontrolla tutto a ogni chiamata."""
+    """Il collegamento di un token di accesso valido, None altrimenti. Si ricontrolla tutto a ogni chiamata, e un
+    collegamento che la persona non potrebbe più creare si revoca (stato.controlla)."""
     if not chiaro:
         return None
     token = (Token.objects.select_related("collegamento__utente", "collegamento__azienda", "collegamento__client")
              .filter(impronta=impronta(chiaro), tipo=Token.ACCESSO, scade__gt=timezone.now()).first())
-    if token is None or not stato.ancora_valido(token.collegamento):
+    if token is None or not stato.controlla(token.collegamento):
         return None
     return token.collegamento
 
