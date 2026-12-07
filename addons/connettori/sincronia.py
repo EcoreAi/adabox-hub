@@ -101,8 +101,8 @@ def _applica(collegamento, sistema, record, aziende_associate=None):
         return "dubbio"
     azienda = collegamento.azienda
     contatto = riferimenti.trova(Contatto, azienda, collegamento.sistema, record["id"])
-    if contatto is None and dati.get("email"):
-        stessi = list(Contatto.objects.filter(azienda=azienda, email__iexact=dati["email"])[:2])
+    if contatto is None and dati.get("email"):              # solo tra le persone: un'azienda con la stessa email non si tocca
+        stessi = list(Contatto.objects.filter(azienda=azienda, tipo=Contatto.PERSONA, email__iexact=dati["email"])[:2])
         if len(stessi) > 1:
             return "dubbio"
         if stessi:
@@ -427,8 +427,9 @@ def utenti_esterni(collegamento):
 
 def _importa_tipo(collegamento, sistema, tipo, fasi=None, account=None):
     """I record di un tipo cambiati dall'ultimo giro. Il cursore si salva a ogni pagina: un errore non fa ripartire
-    da capo."""
-    conti = {"creato": 0, "aggiornato": 0, "uguale": 0, "dubbio": 0}
+    da capo. Un record con un collegamento esterno rotto si salta (con ciò che aveva già scritto) e si ricorda in
+    «rotti»: il cursore va avanti lo stesso, così il giro non si ferma lì."""
+    conti = {"creato": 0, "aggiornato": 0, "uguale": 0, "dubbio": 0, "rotto": 0, "rotti": []}
     cursore = _cursore(collegamento, tipo, account)
     da = cursore - MARGINE if cursore else datetime.datetime(2000, 1, 1, tzinfo=datetime.timezone.utc)
     dopo = None
@@ -444,16 +445,22 @@ def _importa_tipo(collegamento, sistema, tipo, fasi=None, account=None):
                               {t for p in prodotti.values() for t in (p.get("taxes_id") or [])}) if righe else {}
         with eventi.senza_eventi(), transaction.atomic():
             for r in record:
-                if tipo == EVENTI:
-                    esito = _applica_evento(collegamento, sistema, r, utenti_dei_partner)
-                elif tipo == ORDINI:
-                    esito = _applica_ordine(collegamento, sistema, r, righe.get(str(r["id"]), []), prodotti, tasse)
-                elif tipo == AZIENDE:
-                    esito = _applica_azienda(collegamento, sistema, r)
-                elif tipo == OPPORTUNITA:
-                    esito = _applica_opportunita(collegamento, sistema, r, fasi or [], verso_aziende.get(str(r["id"])), verso_persone.get(str(r["id"])))
-                else:
-                    esito = _applica(collegamento, sistema, r, verso_aziende.get(str(r["id"])))
+                try:
+                    with transaction.atomic():
+                        if tipo == EVENTI:
+                            esito = _applica_evento(collegamento, sistema, r, utenti_dei_partner)
+                        elif tipo == ORDINI:
+                            esito = _applica_ordine(collegamento, sistema, r, righe.get(str(r["id"]), []), prodotti, tasse)
+                        elif tipo == AZIENDE:
+                            esito = _applica_azienda(collegamento, sistema, r)
+                        elif tipo == OPPORTUNITA:
+                            esito = _applica_opportunita(collegamento, sistema, r, fasi or [], verso_aziende.get(str(r["id"])),
+                                                         verso_persone.get(str(r["id"])))
+                        else:
+                            esito = _applica(collegamento, sistema, r, verso_aziende.get(str(r["id"])))
+                except riferimenti.RiferimentoRotto as e:
+                    esito = "rotto"
+                    conti["rotti"].append(e.id_esterno)
                 conti[esito] += 1
                 istante = sistema.istante(tipo, r)
                 if istante is not None and (cursore is None or istante > cursore):
@@ -509,16 +516,23 @@ def riconcilia(collegamento, sistema, account):
             rif = rif.exclude(id_esterno__startswith=chiave_azienda(""))
         visti = dict(rif.values_list("id_esterno", "pk"))
         dovuti = {visti[c] for c in chiavi if c in visti}
-        attuali = set(VisibilitaEsterna.objects.filter(account=account, riferimento__in=visti.values()).values_list("riferimento_id", flat=True))
-        VisibilitaEsterna.objects.bulk_create([VisibilitaEsterna(account=account, riferimento_id=r) for r in dovuti - attuali],
+        attuali = set(VisibilitaEsterna.objects.filter(utente_id=account.utente_id, riferimento__in=visti.values())
+                      .values_list("riferimento_id", flat=True))
+        VisibilitaEsterna.objects.bulk_create([VisibilitaEsterna(utente_id=account.utente_id, riferimento_id=r) for r in dovuti - attuali],
                                               ignore_conflicts=True)
-        conti["tolti"] += VisibilitaEsterna.objects.filter(account=account, riferimento_id__in=attuali - dovuti).delete()[0]
+        conti["tolti"] += VisibilitaEsterna.objects.filter(utente_id=account.utente_id, riferimento_id__in=attuali - dovuti).delete()[0]
         conti["aggiunti"] += len(dovuti - attuali)
     return conti
 
 
+def rotti(conti):
+    """Gli identificativi esterni saltati perché il loro collegamento esterno punta a un record che non c'è."""
+    return [i for c in conti.values() for i in c.get("rotti", [])]
+
+
 def riassunto(conti):
-    """«Creati 1, aggiornati 0, uguali 3» per le persone, poi le aziende e le opportunità se è successo qualcosa."""
+    """«Creati 1, aggiornati 0, uguali 3» per le persone, poi le aziende e le opportunità se è successo qualcosa, e i
+    record saltati per un collegamento esterno rotto."""
     p = conti.get(CONTATTI, {"creato": 0, "aggiornato": 0, "uguale": 0, "dubbio": 0})
     testo = f"Creati {p['creato']}, aggiornati {p['aggiornato']}, uguali {p['uguale']}"
     if p["dubbio"]:
@@ -531,6 +545,10 @@ def riassunto(conti):
         testo += f"; {nome}: {create} {c['creato']}, {aggiornate} {c['aggiornato']}, uguali {c['uguale']}"
         if c["dubbio"]:
             testo += f", saltate {c['dubbio']} (senza nome o con più record uguali)"
+    if ids := rotti(conti):
+        elenco = ", ".join(ids[:5]) + (" e altri" if len(ids) > 5 else "")
+        testo += (f"; saltati {len(ids)} record con un collegamento esterno a un record che in adabox non c'è ({elenco}): "
+                  "correggili o eliminali in «Collegamenti esterni»")
     return testo
 
 
@@ -552,7 +570,7 @@ def giro(collegamento_id):
         _esito(collegamento, str(e), errore=True)
         return str(e)
     testo = riassunto(conti)
-    _esito(collegamento, testo)
+    _esito(collegamento, testo, errore=bool(rotti(conti)))          # un collegamento esterno da sistemare: «Da controllare»
     return testo
 
 
@@ -582,8 +600,8 @@ def giro_account(account_id):
         return str(e)
     testo = riassunto(conti) + (f"; visibili in più {visibilita['aggiunti']}, non più visibili {visibilita['tolti']}"
                                 if visibilita["aggiunti"] or visibilita["tolti"] else "")
-    _esito_account(account, testo)
-    _esito(collegamento, f"{account.utente}: {testo}")
+    _esito_account(account, testo)                     # la chiave è buona: niente «Da ricollegare»
+    _esito(collegamento, f"{account.utente}: {testo}", errore=bool(rotti(conti)))
     return testo
 
 
@@ -631,7 +649,7 @@ def _rendi_visibile(account, *oggetti):
         rif = RiferimentoEsterno.objects.filter(azienda_id=obj.azienda_id, sistema=account.collegamento.sistema,
                                                 content_type=ContentType.objects.get_for_model(obj), object_id=obj.pk).first()
         if rif is not None:
-            VisibilitaEsterna.objects.get_or_create(riferimento=rif, account=account)
+            VisibilitaEsterna.objects.get_or_create(riferimento=rif, utente_id=account.utente_id)
 
 
 def _id_azienda_fuori(collegamento, sistema, contatto):
@@ -655,6 +673,7 @@ def _id_azienda_fuori(collegamento, sistema, contatto):
         if id_est is False:
             raise ErroreConnettore(f"Su {collegamento.get_sistema_display()} ci sono più aziende chiamate «{contatto.nome}»: collegane una a mano.")
         if id_est:
+            riferimenti.controlla_libero(contatto, collegamento.sistema, chiave_azienda(id_est))     # non è di un'altra azienda di adabox
             sistema.aggiorna(AZIENDE, id_est, proprieta)
         else:
             id_est = sistema.crea(AZIENDE, proprieta)
@@ -666,7 +685,9 @@ def _id_azienda_fuori(collegamento, sistema, contatto):
 def _id_persona_fuori(collegamento, sistema, contatto):
     """L'id esterno della persona (creata o aggiornata), con l'associazione alla sua azienda."""
     proprieta = sistema.fuori(PERSONE, contatto)
-    id_est = riferimenti.id_esterno(contatto, collegamento.sistema) or sistema.trova(PERSONE, "email", contatto.email) or None
+    id_est = riferimenti.id_esterno(contatto, collegamento.sistema)
+    if not id_est and (id_est := sistema.trova(PERSONE, "email", contatto.email) or None):
+        riferimenti.controlla_libero(contatto, collegamento.sistema, id_est)          # non è di un altro contatto di adabox
     if id_est:
         sistema.aggiorna(PERSONE, id_est, proprieta)
     else:

@@ -121,6 +121,35 @@ def test_sandbox_fa_le_veci_di_meta(client, wa):
     assert m.stato == "rifiutato" and m.motivo
 
 
+@pytest.mark.parametrize("stato,bloccato", [("da_inviare", False), ("in_attesa", True), ("approvato", True), ("rifiutato", False)])
+def test_inviato_a_meta_il_modello_non_cambia_piu(client, wa, stato, bloccato):
+    """Meta consegna il testo che ha approvato: se qui cambiasse, la conversazione mostrerebbe un testo diverso."""
+    r = _utente("rino", "view_modellowhatsapp", "change_modellowhatsapp", "view_connessione")
+    m = ModelloWhatsApp.objects.create(connessione=wa, nome="ripresa", corpo="Ciao {{1}}", stato=stato)
+    client.force_login(r)
+    html = client.get(reverse("discuss:modelliwa_modifica", args=[m.pk])).content.decode()
+    assert ("Inviato a Meta: non si cambia più" in html) is bloccato
+    client.post(reverse("discuss:modelliwa_modifica", args=[m.pk]), {
+        "connessione": wa.pk, "nome": "altro_nome", "lingua": "en", "categoria": "MARKETING", "corpo": "Testo nuovo {{1}}"})
+    m.refresh_from_db()
+    assert m.categoria == "MARKETING"                                          # la categoria si corregge sempre
+    if bloccato:
+        assert (m.corpo, m.nome, m.lingua, m.stato) == ("Ciao {{1}}", "ripresa", "it", stato)
+    else:
+        assert (m.corpo, m.nome, m.lingua) == ("Testo nuovo {{1}}", "altro_nome", "en")
+
+
+def test_un_modello_nuovo_e_da_inviare_e_l_invio_lo_mette_in_attesa(client, wa):
+    r = _utente("rino", "view_modellowhatsapp", "change_modellowhatsapp", "view_connessione")
+    m = ModelloWhatsApp.objects.create(connessione=wa, nome="nuovo", corpo="Ciao")
+    assert m.stato == ModelloWhatsApp.DA_INVIARE and not m.bloccato
+    client.force_login(r)
+    assert "Approvazione: Da inviare a Meta" in client.get(reverse("discuss:modelliwa_dettaglio", args=[m.pk])).content.decode()
+    client.post(reverse("discuss:wa_a_meta", args=[m.pk]))                     # connessione di prova: non esce nulla
+    m.refresh_from_db()
+    assert m.stato == ModelloWhatsApp.IN_ATTESA and m.bloccato
+
+
 def test_con_meta_vera_invio_e_stato(wa, monkeypatch):
     Connessione.objects.filter(pk=wa.pk).update(sandbox=False, id_account="WABA1", token_cifrato=cifratura.cifra("TOK"))
     wa.refresh_from_db()

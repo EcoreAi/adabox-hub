@@ -1,5 +1,6 @@
 """La finestra «Chiedi ad Ada»: la domanda parte con allegato ciò che la pagina mostra, e la risposta arriva in diretta dal modulo AI."""
 import json
+from urllib.parse import urlsplit
 
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
@@ -39,6 +40,18 @@ def suggerimenti(request):
     return voci
 
 
+def _riservata(url, azienda):
+    """Il motivo per cui la pagina rende riservata la chat (un'app riservata, una pagina con dati di tutte le app, una
+    cartella riservata: ai.riservatezza), "" se non lo è."""
+    from ai import riservatezza
+    return riservatezza.motivo_pagina(url, azienda)
+
+
+def _pagina_salvata(url, riservata):
+    """L'indirizzo che resta nella domanda: da una pagina riservata senza la parte dopo «?» (una ricerca, dei filtri)."""
+    return urlsplit(url).path if riservata else url
+
+
 def _nota(url):
     return (f"L'utente ha premuto «Chiedi ad Ada» sulla pagina {url} e chiede di quella pagina: rispondi in base a ciò che "
             "la pagina mostra (nel materiale), chiaro e breve; se la domanda riguarda altro, dillo.")
@@ -59,8 +72,12 @@ def _materiale(titolo, contesto, pagina):
 @permission_required(PERMESSO, raise_exception=True)
 def apri(request):
     url, titolo = request.GET.get("url", "")[:300], request.GET.get("titolo", "")[:200]
-    recenti = Domanda.objects.filter(utente=request.user, url=url, conversazione__isnull=False).select_related("conversazione")[:3]
-    return render(request, "askada/_modale.html", {"url": url, "titolo": titolo or "questa pagina", "suggerimenti": suggerimenti(request), "recenti": recenti})
+    riservata = bool(_riservata(url, getattr(request, "azienda", None)))
+    recenti = (Domanda.objects.filter(utente=request.user, url=_pagina_salvata(url, riservata), conversazione__isnull=False)
+               .select_related("conversazione")[:3])
+    return render(request, "askada/_modale.html", {"url": url, "titolo": titolo or "questa pagina", "suggerimenti": suggerimenti(request),
+                                                   "recenti": recenti, "riservata": riservata,
+                                                   "testo_riservata": Domanda.TESTO_RISERVATA})
 
 
 @post_con_accesso
@@ -92,8 +109,8 @@ def chiedi(request):
                                                      titolo=nome[:117] + ("…" if len(nome) > 117 else ""),
                                                      progetto=aree.corrente(request.user, getattr(request, "azienda", None)))
     from ai import riservatezza
-    if (motivo := riservatezza.motivo_pagina(url, getattr(request, "azienda", None))):   # la pagina va nel messaggio
-        riservatezza.segna(conversazione, motivo)
+    if (riservata := _riservata(url, getattr(request, "azienda", None))):    # la pagina va nel messaggio
+        riservatezza.segna(conversazione, riservata)
     primo = conversazione.messaggi.order_by("-pk").values_list("pk", flat=True).first() or 0
     try:                                             # il web solo dove l'azienda l'ha acceso per «Chiedi ad Ada»
         web = bool(parametri.leggi("askada.ricerca_web", getattr(request, "azienda", None)))
@@ -102,7 +119,11 @@ def chiedi(request):
     turno = motore.avvia(conversazione, testo, request.user, getattr(request, "azienda", None),
                          nota=_nota(url), materiale=_materiale(titolo, contesto, pagina), web=web)
     conversazione.save(update_fields=["aggiornata"])
-    Domanda.objects.create(utente=request.user, url=url, titolo=titolo, testo=testo, conversazione=conversazione)
+    # la domanda resta per i responsabili (e per Ada, che può usare un modello cloud): da una pagina riservata solo
+    # pagina e data, il resto è nella chat dell'utente
+    Domanda.objects.create(utente=request.user, azienda=getattr(request, "azienda", None),
+                           url=_pagina_salvata(url, riservata), titolo="" if riservata else titolo,
+                           testo=Domanda.TESTO_RISERVATA if riservata else testo, conversazione=conversazione)
     turno.refresh_from_db()
     return render(request, "askada/_risposta.html", {"messaggi": conversazione.messaggi.filter(pk__gt=primo),
                                                       "turno": None if turno.concluso else turno, "conversazione": conversazione})

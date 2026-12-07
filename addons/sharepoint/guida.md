@@ -16,15 +16,18 @@ solo ogni 15 minuti.
   righe nascono e si aggiornano da sole a ogni giro.
 
 La scheda di un collegamento ha le sezioni «Collegamento», «Dove, su SharePoint» e «Credenziali, solo per un
-collegamento vero», poi «Come funziona»: che cosa fa quel verso, quanti file sono allineati e l'esito dell'ultimo giro.
-In cima a «Come funziona» compare «Da controllare» quando l'ultimo giro non è riuscito. In prova c'è anche la sezione
-«Sulla SharePoint finta», con i file che ci sono.
+collegamento vero», poi «Come funziona»: che cosa fa quel verso, quanti file sono allineati, l'esito dell'ultimo giro
+e, sotto «Da guardare:», i file su cui l'ultimo giro ha qualcosa da dire, con il motivo. In cima a «Come funziona»
+compare «Da controllare» quando l'ultimo giro non è riuscito. In prova c'è anche la sezione «Sulla SharePoint finta»,
+con i file che ci sono.
 
 I documenti che arrivano da SharePoint sono documenti dei [Documenti](url:documenti:archivio) come gli altri: li vede
-solo chi vede la cartella collegata, e le sottocartelle create dall'allineamento ne prendono i permessi. Le due pagine
-di SharePoint invece mostrano a chiunque abbia accesso all'app i nomi di tutte le cartelle collegate e, in «File
-allineati», i percorsi e i nomi dei file, anche di cartelle che nei Documenti non vede; quei documenti però non si
-aprono.
+solo chi vede la cartella collegata, e le sottocartelle create dall'allineamento ne prendono i permessi. Anche le
+pagine di SharePoint seguono i permessi dei Documenti: chi ha accesso all'app vede tutti i collegamenti dell'azienda,
+con il nome della cartella collegata, ma i nomi e i percorsi dei file solo delle cartelle che vede nei Documenti. In
+«File allineati» le righe degli altri file non compaiono; sotto «Da guardare:» dei file delle cartelle che non vedi
+leggi solo quanti sono, e i file della SharePoint finta li vede solo chi vede la cartella collegata con tutte le
+sottocartelle. L'«Ultimo esito» non ha mai nomi di file: dice quanti sono da guardare.
 
 ## I tre versi
 
@@ -43,23 +46,30 @@ Il verso si cambia quando vuoi: i file già allineati restano abbinati.
 - Con «Da SharePoint ad adabox» e «Nei due versi», un file cambiato su SharePoint diventa una versione nuova del
   documento, e quella di prima resta tra le versioni precedenti; un file rinominato o spostato su SharePoint si porta
   dietro il documento, anche in un'altra sottocartella.
-- Con «Da adabox a SharePoint» e «Nei due versi», un documento cambiato in AdaBox sostituisce il file su SharePoint; un
-  documento rinominato o spostato fa rinominare o spostare il file su SharePoint, senza lasciare doppioni.
+- Con «Da adabox a SharePoint» e «Nei due versi», un documento cambiato in AdaBox aggiorna il suo file su SharePoint,
+  quello che il collegamento gli ha abbinato; un documento rinominato o spostato fa rinominare o spostare quel file,
+  senza lasciare doppioni.
 - Con «Da SharePoint ad adabox» un documento cambiato in AdaBox resta così finché il file non cambia su SharePoint:
   allora arriva il file di SharePoint e la tua versione resta tra le precedenti. Con «Da adabox a SharePoint» una
   modifica fatta su SharePoint resta lì finché il documento non cambia in AdaBox, che allora la sostituisce.
 - Con «Nei due versi», se tra un giro e l'altro un file cambia da tutte e due le parti vince SharePoint: il documento
-  prende il file di SharePoint e il tuo resta tra le versioni precedenti. L'esito lo segnala con «… cambiato da
+  prende il file di SharePoint e il tuo resta tra le versioni precedenti. Sotto «Da guardare:» c'è «… cambiato da
   entrambe le parti: tenuto quello di SharePoint, quello di adabox è tra le versioni precedenti».
-- Un documento bloccato in AdaBox non prende le modifiche di SharePoint finché non si sblocca, e l'esito dice «… è
-  bloccato in adabox da …: si aggiorna dopo lo sblocco». Con «Nei due versi», se intanto chi l'ha bloccato lo cambia,
-  al giro la sua versione va su SharePoint e sostituisce quella cambiata là.
+- Un documento bloccato in AdaBox non prende le modifiche di SharePoint finché non si sblocca, e sotto «Da guardare:»
+  c'è «… è bloccato in adabox da …: si aggiorna dopo lo sblocco». Con «Nei due versi», se intanto chi l'ha bloccato lo
+  cambia, al giro la sua versione va su SharePoint e sostituisce quella cambiata là.
 - Le versioni precedenti sono quelle che tengono i Documenti: al massimo quante ne dice l'impostazione «Versioni
   precedenti da tenere per ogni documento», di partenza 10. Con 0 non ne resta nessuna: il file che arriva da
-  SharePoint sostituisce il documento e il contenuto di prima si perde, anche in un conflitto.
-- Un documento che AdaBox carica, rinomina o sposta su SharePoint sostituisce il file che là ha già lo stesso nome
-  nella stessa cartella. I caratteri che SharePoint non ammette nei nomi diventano `_` su SharePoint; in AdaBox il nome
-  resta com'è.
+  SharePoint sostituisce il documento. Se però il documento era cambiato anche in AdaBox dall'ultimo giro, il tuo
+  contenuto non si perde: resta in un documento nuovo della stessa cartella, per esempio
+  «Listino (copia di adabox).txt», e sotto «Da guardare:» c'è «… cambiato da entrambe le parti: tenuto quello di
+  SharePoint, quello di adabox è nel documento …». Con «Nei due versi» nello stesso giro anche la copia va su
+  SharePoint.
+- Su SharePoint AdaBox non sostituisce mai un file che non è il suo: un documento che carica, rinomina o sposta e che
+  là trova già un altro file con lo stesso nome nella stessa cartella prende un nome nuovo, per esempio
+  «Offerta (2).pdf». Sotto «Da guardare:» c'è «… su SharePoint c'è già un altro file con questo nome, il documento è
+  lì come …»; in AdaBox il nome resta com'è, e ai giri dopo il documento aggiorna il file con il nome nuovo. Anche i
+  caratteri che SharePoint non ammette nei nomi diventano `_` solo su SharePoint.
 
 ### Eliminazioni
 
@@ -74,7 +84,7 @@ Il verso si cambia quando vuoi: i file già allineati restano abbinati.
 ### Che cosa non passa
 
 - I file oltre la dimensione massima dei Documenti, o di un tipo che i Documenti non accettano, restano fuori; valgono
-  anche le quote. L'esito dice quali dopo «Da guardare:».
+  anche le quote. L'esito dice quanti sono «Da guardare:», la scheda del collegamento quali e perché.
 - A ogni giro si copiano al massimo 200 file per verso: con tanti file il primo allineamento richiede più giri. Se la
   cartella su SharePoint ha più di 5000 voci, se ne leggono solo le prime e non si cestina niente, e l'esito lo dice.
 - Le sottocartelle vuote dei Documenti nascono su SharePoint solo quando ci entra un documento. I documenti che sono
@@ -92,9 +102,13 @@ Il verso si cambia quando vuoi: i file già allineati restano abbinati.
    raccolta), per esempio «Commerciale/Contratti».
 4. Lascia acceso «Attivo» e premi «Salva».
 
-La cartella può essere dell'archivio o di uno spazio condiviso, non di uno spazio personale. Una cartella sta in un
-solo collegamento, con le sue sottocartelle: se è già dentro un altro collegamento, o lo contiene, AdaBox non salva e
-dice quale.
+La cartella può essere dell'archivio o di uno spazio condiviso, non di uno spazio personale. Nella «Cartella dei
+Documenti» compaiono solo le cartelle che vedi nei Documenti insieme a tutte le loro sottocartelle: il collegamento le
+porta tutte su SharePoint, o ci scrive dentro. Una cartella sta in un solo collegamento, con le sue sottocartelle: se
+è già dentro un altro collegamento, o lo contiene, AdaBox non salva e dice quale.
+
+Un collegamento su una cartella che non vedi nei Documenti, o di cui non vedi qualche sottocartella, lo vedi ma non
+lo modifichi, non lo elimini e non ne premi i pulsanti: lo gestisce chi vede tutte le sue cartelle.
 
 ### Provare senza SharePoint {permesso: sharepoint.change_collegamentosharepoint}
 
@@ -123,8 +137,9 @@ cartella si copiano sulla SharePoint finta.
 
 Il «Client secret» si salva cifrato e non si rivede: per non cambiarlo lascia il campo vuoto. Cambiare modalità,
 sito, raccolta, cartella su SharePoint o cartella dei Documenti azzera gli abbinamenti dei file: al giro dopo tutto si
-riallinea da capo, e un file che arriva da SharePoint con lo stesso nome di un documento della cartella ne diventa una
-versione nuova (un documento nuovo, se l'azienda non tiene le versioni).
+riallinea da capo. Un file che arriva da SharePoint con lo stesso nome di un documento della cartella ne diventa una
+versione nuova (un documento nuovo, se l'azienda non tiene le versioni); un documento che parte verso SharePoint e là
+trova un file con il suo nome prende un nome nuovo, come «Offerta (2).pdf».
 
 ### Allineare subito e leggere l'esito {permesso: sharepoint.change_collegamentosharepoint}
 
@@ -132,7 +147,9 @@ versione nuova (un documento nuovo, se l'azienda non tiene le versioni).
    su un collegamento spento dice «Il collegamento è spento.»
 2. Dopo poco, in «Come funziona», leggi l'esito: per esempio «… file copiati da SharePoint, … file copiati su
    SharePoint.».
-3. Dopo «Da guardare:» ci sono i file che non sono passati, con il motivo. Se c'è «Da controllare» l'ultimo giro non è
+3. Se l'esito dice «Da guardare: … file, nella scheda del collegamento.», sotto c'è l'elenco con il motivo: i file che
+   non sono passati, quelli cambiati da entrambe le parti, i documenti che su SharePoint hanno preso un nome nuovo.
+   Dei file in cartelle che non vedi nei Documenti leggi solo quanti sono. Se c'è «Da controllare» l'ultimo giro non è
    riuscito, e l'esito dice che cosa sistemare: per esempio «Accesso a Microsoft rifiutato: controlla tenant, client
    id e client secret (…).»
 
@@ -151,7 +168,8 @@ Finché è collegata, la cartella dei Documenti non si elimina.
 ## Chiedilo ad Ada {app: ai}
 
 Ada legge i collegamenti che puoi vedere: nome, cartella dei Documenti, verso, modalità, se è attivo, sito, raccolta e
-cartella su SharePoint, ultimo giro e ultimo esito. Legge anche i file allineati: percorso su SharePoint, documento,
+cartella su SharePoint, ultimo giro e ultimo esito (in breve, senza nomi di file: l'elenco «Da guardare:» è solo nella
+scheda). Legge anche i file allineati delle cartelle che vedi nei Documenti: percorso su SharePoint, documento,
 collegamento, versione e quando è stato allineato. Non preme «Sincronizza ora», «Verifica il collegamento» né i
 pulsanti della prova.
 
@@ -166,7 +184,8 @@ AI esterne collegate ad AdaBox non li leggono.
 ### Farle cambiare un collegamento {funzione: ai.scritture} {permesso: sharepoint.change_collegamentosharepoint}
 
 Puoi chiederle di spegnere un collegamento o di cambiarne il verso: Ada prepara la modifica e la salva solo quando
-confermi. Il «Client secret» scrivilo tu nel collegamento, non nella chat.
+confermi. Valgono le regole della pagina: solo i collegamenti che puoi modificare, e come cartella solo una che vedi
+con tutte le sottocartelle. Il «Client secret» scrivilo tu nel collegamento, non nella chat.
 
 ## Per chi amministra {permesso: sharepoint.change_collegamentosharepoint}
 
@@ -189,9 +208,10 @@ scheda. Il tenant è nella panoramica di Microsoft Entra ID; va bene anche il do
 Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per SharePoint decide che cosa si fa.
 
 - **Sola lettura** e **Lavoro**: vedono «Collegamenti», «File allineati» e la scheda di ogni collegamento, senza
-  cambiare niente. Vedono i nomi delle cartelle collegate e dei file allineati di tutta l'azienda, anche di cartelle
-  che nei Documenti non vedono, ma quei documenti non si aprono.
+  cambiare niente. Vedono tutti i collegamenti dell'azienda, ma i nomi dei file solo delle cartelle che vedono nei
+  Documenti.
 - **Responsabile**: crea, modifica, spegne ed elimina i collegamenti, preme «Sincronizza ora», «Verifica il
   collegamento» e i pulsanti della prova, ed elimina le righe dei file allineati (al giro dopo il file si riabbina).
-  Nella «Cartella dei Documenti» sceglie tra tutte le cartelle dell'archivio e degli spazi condivisi dell'azienda,
-  anche quelle che nei Documenti non vede: dai questo livello solo a chi può vedere quelle cartelle.
+  Nella «Cartella dei Documenti» sceglie solo tra le cartelle dell'archivio e degli spazi condivisi che vede nei
+  Documenti con tutte le sottocartelle, e i collegamenti su cartelle che non vede tutte li guarda soltanto. Senza
+  l'accesso ai Documenti non collega nessuna cartella.

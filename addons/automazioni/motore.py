@@ -1,7 +1,9 @@
 """Il motore delle regole. Gli eventi al salvataggio accodano un lavoro; quelli a tempo li controlla un lavoro ogni ora.
 
 Tre garanzie: una regola non ne fa scattare altre (niente catene infinite), un evento a tempo agisce una volta sola per
-record (Esecuzione.chiave), e un giro non manda più di MAX_PER_GIRO esecuzioni per regola: le altre aspettano il prossimo."""
+record (Esecuzione.chiave), e un giro non manda più di MAX_PER_GIRO esecuzioni per regola: le altre aspettano il prossimo.
+Le azioni sul record (email, attività, nota, assegna, campo, bottone) usano i permessi di chi ha salvato la regola per
+ultimo, come se le facesse lui dalla scheda: se non può, l'azione salta e lo Storico dice perché."""
 import logging
 from contextvars import ContextVar
 from datetime import timedelta
@@ -17,7 +19,7 @@ from core.generici import ct_di
 from core.models import Messaggio, ModelloEmail, TipoAttivita
 from core.registry.modules import disattivati
 
-from . import catalogo
+from . import catalogo, permessi
 from .models import Esecuzione, Regola
 
 log = logging.getLogger("automazioni")
@@ -124,6 +126,35 @@ def tutte_vere(regola, dominio, record):
 
 # ---------- azioni
 
+def _richiesta(utente, azienda):
+    """Una richiesta finta dell'utente nell'azienda della regola: le viste rispondono come se fosse lui a chiedere."""
+    from types import SimpleNamespace
+    return SimpleNamespace(user=utente, azienda=azienda, method="POST", POST={}, GET={}, META={}, session={},
+                           _messages=_Messaggi())
+
+
+def _chi_risponde(regola, record, modificare=False):
+    """(richiesta finta, vista) di chi ha salvato la regola per ultimo, se lavora nell'azienda e vede il record dalla
+    sua scheda (con `modificare`, anche se lo può modificare: una fattura emessa no). Altrimenti l'azione salta."""
+    from core import azienda as aziende
+    from core.viste import registry
+    utente = regola.salvata_da
+    if utente is None or not utente.is_active:
+        raise Saltata("chi ha salvato la regola per ultimo non è più attivo: va salvata di nuovo")
+    nome = catalogo._nome(utente)
+    if regola.azienda_id not in {a.pk for a in aziende.consentite(utente)}:
+        raise Saltata(f"{nome}, che ha salvato la regola per ultimo, non lavora più in questa azienda")
+    finta = _richiesta(utente, regola.azienda)
+    vista = registry.per_modello(type(record))
+    if vista is None or not permessi.vede_record(vista, finta, record):
+        raise Saltata(f"{nome}, che ha salvato la regola per ultimo, non può vedere questo record")
+    if modificare and not vista.has_change_permission(finta, record):
+        if vista.has_change_permission(finta):
+            raise Saltata("questo record non si modifica più dalla sua scheda (per esempio una fattura emessa)")
+        raise Saltata(f"{nome}, che ha salvato la regola per ultimo, non può modificare questo record")
+    return finta, vista
+
+
 def _persona(azione, dominio, record):
     if azione.get("a") == "utente":
         return get_user_model().objects.filter(pk=azione.get("utente"), is_active=True).first()
@@ -142,6 +173,7 @@ def _indirizzo(azione, dominio, record):
 
 
 def _email(azione, regola, dominio, record, valori, simula):
+    _chi_risponde(regola, record)
     modello = ModelloEmail.objects.filter(azienda=regola.azienda, codice=azione.get("modello"), dominio=dominio.codice).first()
     if modello is None:
         raise Saltata("il modello dell'email non esiste più")
@@ -157,6 +189,7 @@ def _email(azione, regola, dominio, record, valori, simula):
 
 
 def _attivita(azione, regola, dominio, record, valori, simula):
+    _chi_risponde(regola, record)
     persona = _persona(azione, dominio, record)
     if persona is None:
         raise Saltata("non c'è una persona a cui dare l'attività")
@@ -172,6 +205,7 @@ def _attivita(azione, regola, dominio, record, valori, simula):
 
 
 def _nota(azione, regola, dominio, record, valori, simula):
+    _chi_risponde(regola, record)
     testo = modelli_email.riempi(azione.get("testo", ""), valori)
     if not simula:
         chatter.scrivi(record, None, testo, tipo=Messaggio.SISTEMA)
@@ -179,9 +213,12 @@ def _nota(azione, regola, dominio, record, valori, simula):
 
 
 def _assegna(azione, regola, dominio, record, valori, simula):
+    finta, vista = _chi_risponde(regola, record, modificare=True)
     persona = get_user_model().objects.filter(pk=azione.get("utente"), is_active=True).first()
     if not dominio.assegna or persona is None:
         raise Saltata("la persona non c'è più")
+    if dominio.assegna in permessi.campi_fermi(vista, finta):
+        raise Saltata(f"per {catalogo._nome(finta.user)} il campo dell'assegnatario è in sola lettura")
     if getattr(record, f"{dominio.assegna}_id") == persona.pk:
         return f"Già assegnato a {catalogo._nome(persona)}"
     if not simula:
@@ -194,10 +231,13 @@ def _assegna(azione, regola, dominio, record, valori, simula):
 
 def _campo(azione, regola, dominio, record, valori, simula):
     from django.core.exceptions import ValidationError
+    finta, vista = _chi_risponde(regola, record, modificare=True)
     nome = azione.get("campo")
     voce = next((m for m in catalogo.modificabili(dominio) if m[0] == nome), None)
     if voce is None:
         raise Saltata("il campo non si può più cambiare")
+    if nome in permessi.campi_fermi(vista, finta):
+        raise Saltata(f"per {catalogo._nome(finta.user)} «{voce[1]}» è in sola lettura")
     f = record._meta.get_field(nome)
     testo = modelli_email.riempi(str(azione.get("valore", "")), valori)
     try:
@@ -216,25 +256,20 @@ def _campo(azione, regola, dominio, record, valori, simula):
 
 
 def _bottone(azione, regola, dominio, record, valori, simula):
-    from types import SimpleNamespace
-
-    from django.contrib.messages.storage.fallback import FallbackStorage  # noqa: F401  (i bottoni possono scrivere messaggi)
-
-    from core.viste import registry
-    vista = registry.per_modello(type(record))
+    """Preme il pulsante come lo premerebbe dalla scheda chi ha salvato la regola per ultimo: deve vedere il record,
+    poter modificare quel tipo di record e trovare il pulsante tra quelli che la scheda gli offre in quello stato
+    (get_buttons). Un record bloccato, come una fattura emessa, ha ancora i suoi pulsanti (Invia, Nota di credito)."""
+    finta, vista = _chi_risponde(regola, record)
     nome = azione.get("bottone")
-    if vista is None or nome not in vista.buttons:
+    if nome not in dict(catalogo.bottoni(dominio)):
         raise Saltata("il bottone non c'è più")
-    etichetta = vista.etichetta_metodo(nome)
+    etichetta, utente = vista.etichetta_metodo(nome), finta.user
+    if not vista.has_change_permission(finta) or not vista.permesso_metodo(finta, getattr(vista, nome)):
+        raise Saltata(f"{catalogo._nome(utente)}, che ha salvato la regola per ultimo, non ha il permesso di «{etichetta}»")
+    if nome not in {n for n, _ in vista.get_buttons(finta, record)}:
+        raise Saltata(f"«{etichetta}» non si può premere su questo record adesso")
     if simula:
         return f"Premerebbe «{etichetta}»"
-    utente = regola.creata_da
-    if utente is None or not utente.is_active:
-        raise Saltata("chi ha creato la regola non è più attivo")
-    finta = SimpleNamespace(user=utente, azienda=regola.azienda, method="POST", POST={}, GET={}, META={}, session={},
-                            _messages=_Messaggi())
-    if not vista.permesso_metodo(finta, getattr(vista, nome)):
-        raise Saltata(f"{catalogo._nome(utente)} non ha il permesso di «{etichetta}»")
     esito = getattr(vista, nome)(finta, record)
     testo = esito if isinstance(esito, str) else "fatto"
     return f"«{etichetta}»: {testo}"[:300]
@@ -249,12 +284,18 @@ class _Messaggi(list):
 
 
 def _webhook(azione, regola, dominio, record, valori, simula):
-    """POST JSON firmato (HMAC SHA-256 nell'intestazione X-Adabox-Firma, se c'è un segreto) all'indirizzo indicato."""
+    """POST JSON firmato (HMAC SHA-256 nell'intestazione X-Adabox-Firma, se c'è un segreto) all'indirizzo indicato: solo
+    https verso indirizzi pubblici, come i webhook dei Connettori (core.rete). Vale anche per le regole scritte prima,
+    quando si accettavano http e la rete interna: oggi non partono, e lo Storico dice perché senza aver chiamato.
+    Manda fuori i dati del record: come le altre azioni, solo se chi ha salvato la regola per ultimo lo vede."""
     import hashlib
     import hmac
     import json
 
     import httpx2 as httpx
+
+    from core import rete
+    _chi_risponde(regola, record)
     url = azione.get("url", "")
     corpo = json.dumps({"regola": regola.nome, "evento": regola.evento, "modello": record._meta.label_lower, "id": record.pk,
                         "valori": valori}, ensure_ascii=False, default=str).encode()
@@ -263,17 +304,15 @@ def _webhook(azione, regola, dominio, record, valori, simula):
     intestazioni = {"Content-Type": "application/json", "User-Agent": "adabox-automazioni"}
     if azione.get("segreto"):
         intestazioni["X-Adabox-Firma"] = hmac.new(azione["segreto"].encode(), corpo, hashlib.sha256).hexdigest()
-    client = HTTP or httpx.Client(timeout=15, trust_env=False)
     try:
-        r = client.post(url, content=corpo, headers=intestazioni)
+        stato = rete.post_sicuro(url, corpo, intestazioni, tempo=15, http_client=HTTP)
+    except rete.Rifiutato as e:
+        raise RuntimeError(f"{url} non ammesso ({e})") from e
     except httpx.HTTPError as e:
         raise RuntimeError(f"{url} non risponde ({type(e).__name__})") from e
-    finally:
-        if HTTP is None:
-            client.close()
-    if r.status_code >= 400:
-        raise RuntimeError(f"{url} ha risposto {r.status_code}")
-    return f"Chiamato {url} ({r.status_code})"
+    if stato >= 400:
+        raise RuntimeError(f"{url} ha risposto {stato}")
+    return f"Chiamato {url} ({stato})"
 
 
 HTTP = None                                         # solo per i test: un client httpx finto
@@ -295,7 +334,8 @@ def _fai(regola, record, extra, simula):
                     fatto = AZIONI[azione["tipo"]](azione, regola, dominio, record, valori, simula)
                 risultato.append({"esito": Esecuzione.FATTA, **(fatto if isinstance(fatto, dict) else {"testo": fatto})})
             except Saltata as e:
-                risultato.append({"esito": Esecuzione.SALTATA, "testo": str(e).capitalize()})
+                testo = str(e)
+                risultato.append({"esito": Esecuzione.SALTATA, "testo": testo[:1].upper() + testo[1:]})
             except Exception as e:
                 log.exception("automazioni: regola %s su %s", regola.pk, record)
                 risultato.append({"esito": Esecuzione.ERRORE, "testo": f"Errore: {e}"[:300]})

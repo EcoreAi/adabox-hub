@@ -12,7 +12,7 @@ from documenti import servizi
 from documenti.models import Cartella, Documento, Versione
 from sharepoint import graph, prova, sincronia
 from sharepoint.forms import CollegamentoForm
-from sharepoint.models import CollegamentoSharePoint, FileProva, FileSharePoint
+from sharepoint.models import AvvisoSharePoint, CollegamentoSharePoint, FileProva, FileSharePoint
 
 pytestmark = pytest.mark.django_db
 URL = "/sharepoint/collegamenti/"
@@ -55,6 +55,10 @@ def _sp(c, percorso):
 
 def _carica(cartella, nome, testo):
     return servizi.carica(cartella, ContentFile(testo, name=nome), None)
+
+
+def _avvisi(c):
+    return [a.testo for a in AvvisoSharePoint.objects.filter(collegamento=c)]
 
 
 # --- valori scritti dall'utente -------------------------------------------------------------------------------------
@@ -205,7 +209,9 @@ def test_file_troppo_grandi_o_vietati_restano_fuori(cartella, settings):
     prova.scrivi(c, "Adabox/virus.exe", b"MZ")
     prova.scrivi(c, "Adabox/enorme.bin", b"x" * (21 * 1024 * 1024))
     esito = _giro(c)
-    assert "virus.exe" in esito and "enorme.bin" in esito and "supera 20 MB" in esito
+    assert "Da guardare: 2 file" in esito and "virus.exe" not in esito, esito     # i nomi negli avvisi
+    avvisi = " ".join(_avvisi(c))
+    assert "virus.exe" in avvisi and "enorme.bin" in avvisi and "supera 20 MB" in avvisi
     assert set(Documento.objects.values_list("nome", flat=True)) == {"Benvenuto.txt"}
 
 
@@ -256,7 +262,9 @@ def test_entrambi_senza_rimbalzi_e_con_il_conflitto(cartella):
     servizi.nuova_versione(qui, ContentFile(b"modificato qui", name="x.txt"))
     prova.scrivi(c, "Adabox/Da adabox.txt", b"modificato la")
     esito = _giro(c)
-    assert "cambiato da entrambe le parti" in esito
+    assert "Da guardare: 1 file" in esito
+    assert _avvisi(c) == ["«Da adabox.txt» cambiato da entrambe le parti: tenuto quello di SharePoint, quello di "
+                          "adabox è tra le versioni precedenti"]
     assert _testo(qui) == b"modificato la" and _sp(c, "Adabox/Da adabox.txt") == b"modificato la"
     with qui.versioni.get(numero=2).file.open("rb") as f:
         assert f.read() == b"modificato qui"                  # niente si perde
@@ -271,9 +279,12 @@ def test_un_giro_alla_volta(cartella):
 
 # --- modulo, pagine e permessi --------------------------------------------------------------------------------------
 
-def _utente(azienda, *permessi):
-    u = User.objects.create_user("prova", "prova@example.com", "x")
+def _utente(azienda, *permessi, nome="prova"):
+    """Un utente con i permessi di SharePoint indicati; vede i Documenti (le cartelle senza gruppi)."""
+    u = User.objects.create_user(nome, f"{nome}@example.com", "x")
     u.user_permissions.add(*Permission.objects.filter(content_type__app_label="sharepoint", codename__in=permessi))
+    if permessi:
+        u.user_permissions.add(Permission.objects.get(content_type__app_label="documenti", codename="view_documento"))
     u.profilo.aziende.set([azienda])
     u.profilo.azienda_predefinita = azienda
     u.profilo.save()

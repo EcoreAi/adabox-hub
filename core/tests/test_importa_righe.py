@@ -54,3 +54,21 @@ def test_il_formset_non_cambia_i_campi_delle_righe(s):
     prima = list(inline.fields)
     inline.formset_class(OrdineVendita, s["azienda"].pk)(instance=OrdineVendita())
     assert inline.fields == prima and "ordine" not in inline.form_class(s["azienda"].pk).base_fields
+
+
+def test_aggiornando_un_documento_i_campi_personalizzati_senza_colonna_restano(s, monkeypatch):
+    from django.contrib.contenttypes.models import ContentType
+
+    from core.models import CampoPersonalizzato
+    monkeypatch.setattr(s["vista"], "import_key", "riferimento_cliente")
+    CampoPersonalizzato.objects.create(modello=ContentType.objects.get_for_model(OrdineVendita), nome="canale",
+                                       label="Canale", obbligatorio=True)
+    ordine = OrdineVendita.objects.create(azienda=s["azienda"], cliente=Contatto.objects.get(nome="Rossi"),
+                                          riferimento_cliente="RIF-1", proprieta={"canale": "web"})
+    intestazioni = ["Riferimento", "Cliente", "Descrizione", "Quantità", "Prezzo"]
+    mappa = ["riferimento_cliente", "cliente", "riga.descrizione", "riga.quantita", "riga.prezzo"]
+    nuovi, aggiornati, errori = importa.esegui(s["vista"], s["r"], intestazioni, [["RIF-1", "Rossi", "Sito", "1", "900"]],
+                                               mappa, True)
+    assert errori == [] and (nuovi, aggiornati) == (0, 1)
+    ordine.refresh_from_db()
+    assert ordine.proprieta == {"canale": "web"} and ordine.righe.get().descrizione == "Sito"

@@ -18,6 +18,9 @@ class Regola(AziendaMixin):
     creata = models.DateTimeField("creata il", auto_now_add=True)
     creata_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
                                   verbose_name="creata da")
+    # le azioni sui record usano i suoi permessi (automazioni.motore): cambia a ogni salvataggio dal form
+    salvata_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+", verbose_name="salvata per ultima da")
 
     class Meta(AziendaMixin.Meta):
         verbose_name = "regola"

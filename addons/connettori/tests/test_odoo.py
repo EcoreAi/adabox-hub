@@ -12,7 +12,7 @@ from django.test import RequestFactory
 import crm
 from connettori import riferimenti, sincronia
 from connettori.forms import CollegamentoForm
-from connettori.models import AccountEsterno, CollegamentoEsterno, VisibilitaEsterna
+from connettori.models import AccountEsterno, CollegamentoEsterno, RiferimentoEsterno, VisibilitaEsterna
 from connettori.sistemi import odoo
 from connettori.sistemi import prova_odoo as finto
 from connettori.sistemi.base import AZIENDE, OPPORTUNITA, PERSONE, ErroreConnettore
@@ -129,7 +129,38 @@ def test_la_visibilita_segue_odoo_quando_cambia(s):
     finto.scrivi(s["c"], {"user_id": 29}, "1", OPPORTUNITA)                         # riassegnata a Lucia in Odoo
     assert "non più visibili 1" in sincronia.giro_account(s["conti"]["mario"].pk)
     assert _vede(s["mario"], s["azienda"]) == set()
-    assert not VisibilitaEsterna.objects.filter(account=s["conti"]["mario"]).filter(riferimento__content_type__model="opportunita").exists()
+    assert not VisibilitaEsterna.objects.filter(utente=s["mario"]).filter(riferimento__content_type__model="opportunita").exists()
+
+
+@pytest.mark.parametrize("come", ["spento", "senza ogni utente con la sua chiave", "eliminato"])
+def test_i_dati_per_utente_restano_nascosti_quando_il_collegamento_si_ferma(s, come):
+    """Spegnere il collegamento, togliere «Ogni utente con la sua chiave» o eliminarlo non allarga la visibilità:
+    ognuno continua a vedere solo i record arrivati da Odoo che vedeva, finché esiste il loro collegamento esterno."""
+    _giro(s, "mario", "lucia")
+    assert not RiferimentoEsterno.objects.filter(sistema=OD, per_utente=False).exists()
+    if come == "spento":
+        CollegamentoEsterno.objects.filter(pk=s["c"].pk).update(attivo=False)
+    elif come == "eliminato":
+        s["c"].delete()
+        assert not AccountEsterno.objects.exists() and RiferimentoEsterno.objects.filter(sistema=OD).exists()
+    else:
+        CollegamentoEsterno.objects.filter(pk=s["c"].pk).update(per_utente=False)
+    tutte = {"Impianto (di Mario)", "Manutenzione (di Lucia)", "Persa (di Lucia)"}
+    assert _vede(s["capo"], s["azienda"]) == set()
+    assert not _vede(s["capo"], s["azienda"], Contatto) & {"Verdi Srl", "Anna Verdi"}
+    assert _vede(s["mario"], s["azienda"]) == {"Impianto (di Mario)"}
+    assert _vede(s["lucia"], s["azienda"]) == tutte
+    RiferimentoEsterno.objects.filter(sistema=OD, content_type__model="opportunita", id_esterno="2").delete()
+    assert _vede(s["capo"], s["azienda"]) == {"Manutenzione (di Lucia)"}          # senza collegamento esterno: regole di sempre
+
+
+def test_scollegare_toglie_la_visibilita_solo_a_chi_scollega(client, s):
+    _giro(s, "mario", "lucia")
+    client.force_login(s["mario"])
+    client.post(f"/connettori/account/{s['conti']['mario'].pk}/scollega/")
+    assert not AccountEsterno.objects.filter(utente=s["mario"]).exists()
+    assert _vede(s["mario"], s["azienda"]) == set()
+    assert len(_vede(s["lucia"], s["azienda"])) == 3
 
 
 def test_azienda_agganciata_per_partita_iva_e_persona_per_nome_nell_azienda(s):

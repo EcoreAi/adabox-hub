@@ -59,12 +59,13 @@ def test_gli_strumenti_delle_funzioni_non_comprese_non_ci_sono(db, chiavi, super
 
 def test_la_previsione_dipende_dal_modulo_non_dalla_funzione_classificazioni(db, chiavi, superuser):  # noqa: F811
     """«previsione» è del modulo Previsioni: la licenza dell'assistente senza «specialisti» non la toglie."""
-    parametri.scrivi("previsioni.url_servizio", "http://forecast:8080")
+    from previsioni import servizio as servizio_previsioni
+    servizio_previsioni.imposta_url("http://forecast:8080")
     parametri.scrivi("ai.url_decider", "http://decider:8080")
     _solo(chiavi, "memoria")
     nomi = {s.nome for s in registro.disponibili(superuser)}
     assert "previsione" in nomi and "classifica" not in nomi
-    parametri.scrivi("previsioni.url_servizio", "")
+    servizio_previsioni.imposta_url("")
     assert "previsione" not in {s.nome for s in registro.disponibili(superuser)}
 
 

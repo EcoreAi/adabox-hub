@@ -9,7 +9,7 @@ from core import chatter
 from core.chatter import email as posta_core
 from core.chatter import entrata
 from core.generici import ct_di
-from core.models import Azienda, EmailRicevuta, Modulo, TipoAttivita
+from core.models import AttivitaPianificata, Azienda, EmailRicevuta, Modulo, TipoAttivita
 from core.models import Messaggio as MessaggioChatter
 from discuss import notifiche, posta_canali, schede, servizi
 from discuss.models import Canale, Collegamento, Notifica
@@ -152,6 +152,21 @@ def test_dal_messaggio_a_un_attivita_e_a_un_record_nuovo(client, persone, record
     assert client.get(reverse("discuss:crea_da", args=[m.pk]), {"vista": "todo:attivita"}).status_code == 404
     segreto = servizi.invia(servizi.crea_canale("x", Canale.PRIVATO, anna), anna, "no")
     assert client.get(reverse("discuss:da_messaggio", args=[segreto.pk])).status_code == 404
+
+
+def test_l_attivita_dal_messaggio_chiede_di_poter_modificare_il_record(client, persone, record):
+    """Come «Pianifica» nel chatter del record: chi può solo vedere il record non ci pianifica attività."""
+    anna, bruno, _ = persone                                         # bruno vede l'attività di To-Do, non la modifica
+    canale = servizi.crea_canale("team", Canale.PUBBLICO, anna, [bruno])
+    tipo = TipoAttivita.objects.create(nome="Chiamata prova")
+    m = servizi.invia(canale, anna, "chiamare Rossi", record=[record])
+    client.force_login(bruno)
+    html = client.get(reverse("discuss:da_messaggio", args=[m.pk])).content.decode()
+    assert "Crea l'attività" not in html and "serve poterlo modificare" in html
+    r = client.post(reverse("discuss:attivita_da", args=[m.pk]), {"record": f"{ct_di(record).pk}:{record.pk}", "tipo": tipo.pk,
+                                                                  "assegnatario": anna.pk, "scadenza": "2030-01-15"})
+    assert r.status_code == 403
+    assert not AttivitaPianificata.objects.exists() and not canale.messaggi.filter(tipo="sistema", corpo__contains="attività").exists()
 
 
 def test_la_posta_raccoglie_tutto_cio_che_si_segue_con_i_filtri(client, persone, record):

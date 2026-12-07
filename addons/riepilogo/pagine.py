@@ -50,9 +50,10 @@ def preferenza(request):
 
 
 def _catalogo(request, p):
-    """Tutte le voci che l'utente potrebbe vedere, raggruppate per modulo, anche quelle a zero."""
+    """Tutte le voci che l'utente potrebbe vedere, raggruppate per modulo, anche quelle a zero; le silenziate con
+    `silenziata`, perché la pagina le mostri senza spunta."""
     dal, _ = motore.da_quando(p, "settimana")
-    voci = motore.calcola(request, dal, tutte=True)["voci"]
+    voci = motore.calcola(request, dal, silenziate=p.silenziate, tutte=True)["voci"]
     moduli, sezioni = [], dict((c, t) for c, t, _ in motore.contratto.SEZIONI)
     for v in voci:
         if not moduli or moduli[-1]["nome"] != v["modulo"]:
@@ -69,7 +70,12 @@ def impostazioni(request):
     moduli = _catalogo(request, p)
     if request.method == "POST":
         mostrate = set(request.POST.getlist("mostra"))
-        p.silenziate = [v["chiave"] for m in moduli for v in m["voci"] if v["chiave"] not in mostrate]
+        in_pagina = [v["chiave"] for m in moduli for v in m["voci"]]
+        nella_pagina = set(in_pagina)
+        # le voci silenziate che adesso non sono nella pagina (un modulo in errore, un'app non visibile in questa
+        # azienda) restano silenziate: la pagina decide solo delle voci che mostra
+        altrove = [c for c in p.silenziate if c not in nella_pagina]
+        p.silenziate = altrove + [c for c in in_pagina if c not in mostrate]
         p.mostra_al_login = request.POST.get("mostra_al_login") == "1"
         p.save(update_fields=["silenziate", "mostra_al_login"])
         messages.success(request, f"Salvato: {len(p.silenziate)} voc{'e' if len(p.silenziate) == 1 else 'i'} silenziat{'a' if len(p.silenziate) == 1 else 'e'}.")

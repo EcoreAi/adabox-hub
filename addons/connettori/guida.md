@@ -12,12 +12,13 @@ record nasce, cambia o si elimina (i webhook); ricorda a quale record esterno co
 - [Collegamenti](url:connettori:collegamenti_lista): i legami con i CRM, uno per sistema in ogni azienda, con
   «Sistema», «Modalità», «Chi comanda», «Attivo», «Ultimo giro» e «Ultimo esito». Nella scheda, «Come funziona»
   riassume che cosa passa e in che verso, quanti record sono collegati («Collegati: … persone, … aziende, …
-  opportunità») e l'ultimo esito; «Da controllare» vuol dire che l'ultimo giro o l'ultima scrittura non è riuscita.
-  In prova c'è anche «Sul sistema finto», con i record che contiene il CRM finto.
+  opportunità») e l'ultimo esito; «Da controllare» vuol dire che l'ultimo giro o l'ultima scrittura non è riuscita,
+  o che il giro ha saltato dei record con un collegamento esterno rotto. In prova c'è anche «Sul sistema finto», con i
+  record che contiene il CRM finto.
 - [Webhook](url:connettori:webhook_lista): gli indirizzi da avvisare, con «Nome», «Indirizzo», «Attivo»,
-  «Fallimenti di fila» e «Disattivato da solo il». Nella scheda, chi può modificare i webhook vede anche «Chiave e
-  firma», con la chiave con cui il sistema che riceve riconosce gli avvisi di AdaBox, e «Ultime consegne», le ultime
-  dieci.
+  «Fallimenti di fila» e «Disattivato da solo il». Nella scheda c'è «Ultime consegne», le ultime dieci; chi può
+  modificare i webhook vede anche «Chiave e firma», con la chiave con cui il sistema che riceve riconosce gli avvisi
+  di AdaBox.
 - [Consegne](url:connettori:consegne_lista): ogni avviso partito o da partire, con «Evento», «Webhook», «Stato» («In
   coda», «Consegnata», «Fallita» o «Saltata»), «Tentativi», «Risposta HTTP», «Errore», «Creata il» e «Consegnata il».
   Si filtra per stato, webhook e data e si cerca per evento ed errore. Le consegne non si cambiano e non si eliminano:
@@ -77,8 +78,9 @@ opportunità. La prima volta legge tutto; se i record sono tanti, il resto arriv
 ora» fa partire subito un giro, e «Ultimo esito» dice com'è andato, per esempio «Creati 3, aggiornati 1, uguali 40».
 
 - Una persona si riconosce dal collegamento, poi dall'email e, senza email, dal nome tra le persone della sua azienda.
-  Se non c'è, nasce un contatto nuovo, segnato come cliente e collegato alla sua azienda. Passano nome, email,
-  telefoni, ruolo e indirizzo.
+  Per email si cerca solo tra i contatti di tipo persona: un'azienda di AdaBox con la stessa email (per esempio
+  l'indirizzo generico della ditta) non si tocca. Se non c'è, nasce un contatto nuovo, segnato come cliente e
+  collegato alla sua azienda. Passano nome, email, telefoni, ruolo e indirizzo.
 - Un'azienda si riconosce dal collegamento, poi dalla partita IVA (arriva solo da Odoo), poi dal nome. Passano nome,
   telefono, indirizzo, sito e nazione; da Odoo anche email, partita IVA e codice fiscale.
 - Un'opportunità porta titolo, valore atteso, chiusura prevista, fase e cliente: l'azienda o, se manca, la persona.
@@ -89,14 +91,23 @@ ora» fa partire subito un giro, e «Ultimo esito» dice com'è andato, per esem
 Le modifiche che fai in AdaBox non partono verso il CRM e, quando quel record cambia di là, i campi che arrivano
 tornano al valore di là.
 
+Se un record del CRM ha un collegamento esterno che punta a un record che in AdaBox non c'è (un numero sbagliato
+scritto a mano, o un contatto arrivato dal CRM e poi eliminato in AdaBox), il giro salta quel record e va avanti con
+gli altri. Il collegamento mostra «Da controllare» e «Ultimo esito» finisce con «saltati … record con un collegamento
+esterno a un record che in adabox non c'è (…): correggili o eliminali in «Collegamenti esterni»», con gli
+identificativi esterni tra parentesi: cercali in [Collegamenti esterni](url:connettori:riferimenti_lista).
+
 #### Quando comanda AdaBox
 
 Ogni contatto salvato in AdaBox (le persone con un'email e, con «Anche le aziende», le aziende) e, con «Anche le
 opportunità», ogni opportunità si scrive nel CRM poco dopo, con le associazioni: la persona alla sua azienda,
 l'opportunità al cliente. Di là una persona si cerca per email; un'azienda per partita IVA (solo in Odoo), poi per
-dominio del sito, poi per nome; se non c'è si crea. Le persone senza email non partono. «Sincronizza ora» manda di là
-tutti i contatti e le opportunità dell'azienda: «Scrittura accodata per … contatti e … opportunità.». Le modifiche
-fatte nel CRM non tornano qui, e i giri ogni 15 minuti non ci sono.
+dominio del sito, poi per nome; se non c'è si crea. Le persone senza email non partono. Se la persona o l'azienda
+trovata di là è già collegata a un altro contatto di AdaBox (per esempio due contatti con la stessa email), AdaBox non
+la cambia e «Ultimo esito» dice «Il record … è già collegato a un altro record di adabox (numero …): controlla in
+«Collegamenti esterni».». «Sincronizza ora» manda di là tutti i contatti e le opportunità dell'azienda: «Scrittura
+accodata per … contatti e … opportunità.». Le modifiche fatte nel CRM non tornano qui, e i giri ogni 15 minuti non ci
+sono.
 
 #### Che cosa vale sempre
 
@@ -105,8 +116,6 @@ fatte nel CRM non tornano qui, e i giri ogni 15 minuti non ci sono.
   sceglie a caso: salta il record e lo dice in «Ultimo esito», per esempio «saltati 1 (senza nome o con più contatti
   per la stessa email)». Quando nel CRM ci sono due aziende con lo stesso nome l'errore finisce con «collegane una a
   mano.»: vedi più sotto come si fa.
-- Una persona del CRM con la stessa email di un contatto di tipo azienda in AdaBox finisce su quel contatto e ne
-  cambia il nome: dai alle aziende l'email generica solo se nel CRM nessuna persona la usa.
 - Quello che arriva dal CRM non riparte verso il CRM e non fa partire i webhook.
 
 ### Collegare il tuo account esterno
@@ -187,10 +196,10 @@ Mentre il webhook è spento gli avvisi non nascono: ciò che cambia in quel peri
 coda diventano «Saltata», con errore «webhook disattivato». «Saltata» con «record non più presente» vuol dire che il
 record è stato eliminato prima della spedizione.
 
-Per riaccendere un webhook premi «Modifica», spunta «Attivo» e salva. Il conto dei fallimenti però non si azzera e
-«Spento» resta nella scheda: se il primo tentativo dopo va male, il webhook si rispegne subito. Quindi prima sistema
-il sistema che riceve, poi riaccendi e premi «Invia una prova». Anche «Riprova» va premuto a webhook acceso: su un
-webhook spento la consegna diventa subito «Saltata».
+Per riaccendere un webhook premi «Modifica», spunta «Attivo» e salva: «Fallimenti di fila» riparte da zero,
+«Disattivato da solo il» si svuota e «Spento» sparisce dalla scheda. Conviene prima sistemare il sistema che riceve,
+poi riaccendere e premere «Invia una prova». Anche «Riprova» va premuto a webhook acceso: su un webhook spento la
+consegna diventa subito «Saltata».
 
 ### Collegare a mano un record a quello esterno {permesso: connettori.add_riferimentoesterno}
 
@@ -206,11 +215,11 @@ crearne un doppione.
    esempio `companies:4711`: così AdaBox distingue le aziende dalle persone.
 5. Ricontrolla e premi «Salva».
 
-Quando lo crei AdaBox non controlla che il numero del record sia giusto (lo controlla solo quando lo modifichi: «Il
-record non esiste in questa azienda.»). Un numero sbagliato fa aggiornare il contatto sbagliato o, se il record non
-c'è, blocca i giri di quel CRM senza dire perché in «Ultimo esito». Un record ha un solo collegamento per sistema, e
-un record esterno uno solo per tipo. Se elimini un collegamento, la prossima volta che il record passa AdaBox prova a
-riconoscerlo di nuovo (per email, partita IVA o nome) e, se non ci riesce, ne crea uno nuovo.
+Se il record non c'è, o è di un'altra azienda, AdaBox risponde «Il record non esiste in questa azienda.». Un record
+ha un solo collegamento per sistema, e un record esterno uno solo per tipo: se c'è già, AdaBox non salva e lo dice.
+Che il numero sia quello giusto, invece, AdaBox non lo può sapere: con il numero di un altro contatto i dati del CRM
+finiscono su quello, quindi ricontrolla. Se elimini un collegamento, la prossima volta che il record passa AdaBox
+prova a riconoscerlo di nuovo (per email, partita IVA o nome) e, se non ci riesce, ne crea uno nuovo.
 
 ## Chiedilo ad Ada {app: ai}
 
@@ -261,15 +270,18 @@ comune e li vedono tutti. I record nati in AdaBox seguono le regole di sempre, f
 momento seguono le regole di Odoo, e i colleghi li rivedono al loro giro successivo se Odoo li mostra anche a loro.
 
 Chi non ha collegato il suo account non vede nessuno dei record arrivati da Odoo, a meno che abbia il permesso «Vede
-anche i dati esterni che il sistema mostra ad altri utenti». Il venditore di un'opportunità o di un ordine diventa il
-commerciale in AdaBox, e l'organizzatore di un appuntamento l'organizzatore, se ha collegato il suo account.
+anche i dati esterni che il sistema mostra ad altri utenti», che ha chi in Connettori è «Responsabile». Il
+venditore di un'opportunità o di un ordine diventa il commerciale in AdaBox, e l'organizzatore di un appuntamento
+l'organizzatore, se ha collegato il suo account.
 «Verifica il collegamento» qui risponde sempre che si legge con l'account di un utente: la prova la fa ognuno quando
 collega il suo account.
 
-Il filtro vale finché il collegamento è attivo e ha «Ogni utente con la sua chiave». Se togli la spunta ad «Attivo» o
-a «Ogni utente con la sua chiave», o elimini il collegamento, tutti i record arrivati da Odoo li vede chiunque può
-vedere contatti, opportunità, appuntamenti e ordini. Cambiare «Ogni utente con la sua chiave» fa anche rileggere
-tutto da capo.
+Il filtro vale finché il record ha il suo collegamento esterno, anche se togli la spunta ad «Attivo» o a «Ogni
+utente con la sua chiave», o elimini il collegamento: ognuno continua a vedere solo ciò che vedeva. I record che
+arrivano dopo senza «Ogni utente con la sua chiave» seguono le regole di sempre. Per rendere visibile a tutti un
+record arrivato con la chiave di qualcuno elimina il suo collegamento esterno in
+[Collegamenti esterni](url:connettori:riferimenti_lista). Cambiare «Ogni utente con la sua chiave» fa anche
+rileggere tutto da capo.
 
 ### I lavori pianificati {permesso: core.change_pianificazione}
 
@@ -286,12 +298,16 @@ In «Impostazioni», «Lavori pianificati»:
 
 Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Connettori decide che cosa si fa.
 
-- **Sola lettura**: vede collegamenti, webhook, consegne e collegamenti esterni. Non vede la chiave dei webhook né le
-  loro ultime consegne nella scheda, non crea e non cambia nulla e non preme i pulsanti.
-- **Lavoro** e **Responsabile**: in Connettori sono la stessa cosa, perché l'app ha un solo gruppo, e fanno tutto:
-  collegamenti e credenziali, webhook (con la loro chiave), «Riprova» sulle consegne, collegamenti a mano. Vedono
-  anche tutti i dati arrivati da Odoo con «Ogni utente con la sua chiave»: hanno il permesso «Vede anche i dati
-  esterni che il sistema mostra ad altri utenti». I ruoli di partenza «Collaboratore» e «Supervisore» hanno
-  «Lavoro» ovunque: per chi non amministra le integrazioni metti Connettori a «Nessun accesso» o «Sola lettura».
+- **Sola lettura** e **Lavoro**: vedono collegamenti, webhook, consegne e collegamenti esterni, e nella scheda di un
+  webhook «Ultime consegne». Non vedono la chiave dei webhook, non creano, non cambiano e non eliminano nulla e non
+  premono i pulsanti. Dei dati arrivati da Odoo con «Ogni utente con la sua chiave» vedono solo quelli che Odoo
+  mostra a loro.
+- **Responsabile**: fa tutto: collegamenti e credenziali, webhook (con la loro chiave), «Riprova» sulle consegne,
+  collegamenti a mano. Vede anche tutti i dati arrivati da Odoo con «Ogni utente con la sua chiave»: ha il permesso
+  «Vede anche i dati esterni che il sistema mostra ad altri utenti».
+
+Token, refresh token e client secret dei CRM non li vede nessuno, nemmeno il Responsabile: si scrivono nel
+collegamento e si salvano cifrati. I ruoli di partenza «Collaboratore» e «Supervisore» hanno «Lavoro» ovunque: chi
+amministra le integrazioni va portato a «Responsabile» in Connettori.
 
 «I miei account esterni» la usa ognuno per sé, con qualunque livello, anche «Nessun accesso».

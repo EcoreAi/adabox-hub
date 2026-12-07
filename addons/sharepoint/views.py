@@ -1,11 +1,12 @@
-"""Collegamenti a SharePoint e file allineati. Il client secret si scrive nel modulo, si salva cifrato e non si mostra più."""
+"""Collegamenti a SharePoint e file allineati. Il client secret si scrive nel modulo, si salva cifrato e non si mostra più.
+Chi vede e chi gestisce che cosa lo decidono i permessi dei Documenti (visibili.py)."""
 import random
 
 from core import lavori
 from core.viste import ModelView, register
 from core.viste.azioni import NonRiuscito
 
-from . import graph, prova, sincronia
+from . import graph, prova, sincronia, visibili
 from .forms import CollegamentoForm
 from .models import CollegamentoSharePoint, FileProva, FileSharePoint
 
@@ -30,7 +31,29 @@ class CollegamentoSharePointView(ModelView):
     ai_descrizione = ("I collegamenti tra le cartelle dei Documenti e le cartelle di SharePoint (Microsoft 365): verso, "
                       "sito, ultimo allineamento ed esito. Gli utenti dicono SharePoint, OneDrive aziendale o Teams.")
 
+    def get_form_class(self, request=None):
+        base = super().get_form_class(request)
+        if request is None:
+            return base
+        ammesse = visibili.gestibili(request)
+
+        class Form(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                if "cartella" in self.fields:          # solo le cartelle che vede nei Documenti, sottocartelle comprese
+                    self.fields["cartella"].queryset = self.fields["cartella"].queryset.filter(pk__in=ammesse)
+        Form.base_fields = base.base_fields            # i campi del form di partenza, come in core.viste.scelte
+        return Form
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and (obj is None or visibili.gestisce(request, obj))
+
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj) and (obj is None or visibili.gestisce(request, obj))
+
     def get_buttons(self, request, obj):
+        if not visibili.gestisce(request, obj):
+            return []
         voci = super().get_buttons(request, obj)
         return voci if obj.modalita == CollegamentoSharePoint.PROVA else [v for v in voci if not v[0].startswith("simula")]
 
@@ -94,6 +117,10 @@ class FileSharePointView(ModelView):
     readonly_fields = ["collegamento", "documento", "percorso", "versione", "sincronizzato"]
     company_field = "azienda"
     ai_descrizione = "Quale documento dei Documenti corrisponde a quale file di SharePoint, e quando sono stati allineati."
+
+    def get_queryset(self, request):
+        """Solo i file delle cartelle che chi guarda vede nei Documenti: i nomi e i percorsi sono già un dato."""
+        return super().get_queryset(request).filter(documento__cartella_id__in=visibili.cartelle(request))
 
     def has_add_permission(self, request):
         return False
