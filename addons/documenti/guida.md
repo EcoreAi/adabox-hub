@@ -189,7 +189,11 @@ solo la prima parte.».
 
 Una cartella «Riservata per l'assistente», con le sue sottocartelle, Ada la legge solo con i modelli locali, quelli
 installati in azienda: la chat che ne apre un documento continua solo con quelli, e senza un modello locale Ada si
-ferma.
+ferma. Finché nell'azienda c'è una cartella riservata vale anche per «Chiedi ad Ada» da tutte le pagine dei Documenti,
+che mostrano i nomi delle cartelle e dei documenti che vedi, riservati compresi: l'archivio con qualunque cartella o
+ricerca, le liste, le richieste, le condivisioni (vedi [la guida di Chiedi ad Ada](guida:askada)); e per
+«Riassumi con Ada» sulla scheda di una richiesta o di una condivisione. Fanno eccezione la scheda di un documento e
+quella di una cartella che non stanno in una cartella riservata.
 
 #### Far dimenticare un documento ad Ada {permesso: ai.add_obliodocumento}
 
