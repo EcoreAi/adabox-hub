@@ -226,3 +226,23 @@ def test_dalle_pagine_riservate_restano_solo_pagina_e_data(scena, client):
     assert c.messaggi.filter(testo="Quanto deve Rossi?").exists()
     html = client.get("/askada/apri/", {"url": "/todo/attivita/?q=Rossi", "titolo": "Attività"}).content.decode()
     assert "Hai già chiesto qui" in html and "Attività di Rossi" in html            # il titolo della sua chat
+
+
+def test_l_archivio_dei_documenti_con_cartelle_riservate_e_una_pagina_riservata(scena, client):
+    """Con una cartella riservata nell'azienda l'archivio dei Documenti, anche aperto su un'altra cartella, mostra
+    l'albero di tutte: la chat nasce riservata e in «Domande fatte» restano solo la pagina e la data."""
+    from core.models import Azienda
+    from documenti.models import Cartella
+    azienda = Azienda.objects.get(pk=1)
+    Cartella.objects.create(azienda=azienda, nome="Personale", riservata=True)
+    listini = Cartella.objects.create(azienda=azienda, nome="Listini")
+    url = f"/documenti/?cartella={listini.pk}"
+    html = client.get("/askada/apri/", {"url": url, "titolo": "Documenti"}).content.decode()
+    assert "Questa pagina è riservata" in html
+    with finto.con_copione([["Ecco."]]):
+        client.post("/askada/chiedi/", {"testo": "Che cosa c'è qui?", "url": url, "titolo": "Documenti",
+                                        "pagina": "Personale Listini listino-2027.pdf"})
+    domanda = Domanda.objects.get()
+    assert (domanda.testo, domanda.titolo, domanda.url) == ("Domanda da un'app riservata", "", "/documenti/")
+    c = Conversazione.objects.get()
+    assert c.riservata and c.riservata_motivo == "Documenti con cartelle riservate"
