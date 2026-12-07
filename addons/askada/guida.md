@@ -61,6 +61,11 @@ Se l'azienda ha delle app riservate nell'Assistente AI, la chat diventa riservat
 app o mostra dati di tutte le app (la Dashboard, Analisi, Il mio riepilogo e le altre pagine comuni): risponde solo un
 modello che gira nei server dell'azienda (vedi [In cima alla chat](guida:ai#in-cima-alla-chat)).
 
+Lo stesso succede nei Documenti quando l'azienda ha una cartella «Riservata per l'assistente», perché le loro pagine
+mostrano i nomi delle cartelle e dei documenti che vedi, riservati compresi: l'archivio, aperto su qualunque cartella
+o con una ricerca, le liste, le richieste, le condivisioni e le altre pagine dei Documenti. Resta libera solo la
+scheda di un documento o di una cartella che non sta in una cartella riservata.
+
 Ogni domanda resta in «Domande fatte» dell'azienda in cui lavori, con la pagina da cui l'hai fatta, e chi è
 Responsabile di Chiedi ad Ada la può leggere: la finestra lo ricorda in fondo, «La domanda resta salvata…». Non
 scrivere nelle domande quello che non vuoi far leggere ad altri. Da una pagina che rende riservata la chat restano solo

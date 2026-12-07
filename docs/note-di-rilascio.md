@@ -25,6 +25,21 @@ commit; qui solo ciò che si vede o che chiede un intervento.
   - Le anonimizzazioni fatte prima dell'aggiornamento non si ripetono: le domande, gli indirizzi copiati e il
     registro degli indirizzi rimasti allora restano.
 
+- **Chiedi ad Ada: le pagine dei Documenti con cartelle riservate restano nei server dell'azienda** — Assistente AI
+  1.77.2, Chiedi ad Ada 1.1.1 e Documenti 1.3.3 (solo le guide), nessuna migrazione. `modulo aggiorna --tutti`, poi
+  ricaricare gunicorn.
+  - Quando nell'azienda c'è una cartella «Riservata per l'assistente», «Chiedi ad Ada» da una pagina dei Documenti
+    rende la chat riservata e risponde solo con i modelli locali: l'archivio aperto su qualunque cartella, anche
+    libera, o con una ricerca (l'albero mostra tutte le cartelle che la persona vede), le liste di documenti e
+    cartelle, le richieste, le condivisioni, gli spazi, le quote, i tag, i form di modifica e le altre pagine del
+    modulo. Prima era riservata solo la scheda di un documento o di una cartella riservata. La finestra dice
+    «Questa pagina è riservata…» e in «Domande fatte» restano solo la pagina, senza la parte dopo «?», e la data.
+  - Restano libere la scheda di un documento e quella di una cartella che non stanno in una cartella riservata.
+  - «Riassumi con Ada» e «Scrivi con Ada» su una richiesta, una condivisione o uno spazio seguono la stessa regola,
+    come già le letture di Ada in chat: prima contava solo la cartella della richiesta o della condivisione, non i
+    documenti scelti in una condivisione.
+  - Senza cartelle riservate nell'azienda non cambia nulla.
+
 ## 2026-12-06
 
 - **Chat AI esterne che si scollegano davvero, cartelle riservate anche nelle viste di SharePoint** — Connettore AI
