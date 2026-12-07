@@ -3,6 +3,27 @@
 Ciò che chi aggiorna un'istanza deve sapere: cambi di comportamento, azioni da fare, migrazioni. Il dettaglio è nei
 commit; qui solo ciò che si vede o che chiede un intervento.
 
+## 2026-12-07
+
+- **Doppioni fermati anche dalla API e da Ada, raggruppamenti solo per i campi che la vista mostra, «Campi
+  personalizzati» delle proprie aziende** — kernel 1.27.2, nessuna migrazione. Dopo l'aggiornamento **ricaricare
+  gunicorn a mano**: cambia solo il kernel, e l'osservatore ricarica da solo soltanto quando cambia il
+  `__manifest__.py` di un modulo. Riavviare anche il worker e lo stream (`docker compose restart worker stream`):
+  i turni di Ada, le attività pianificate e gli aggiornamenti dei grafici usano il codice cambiato.
+  - Un doppione che la pagina già fermava (per esempio una seconda targa uguale in «Veicoli», una seconda scheda per
+    la stessa persona in «Capacità e consegne») ora lo fermano allo stesso modo anche la API e Ada: la API risponde
+    422 con il messaggio in «errori» (per esempio «Veicolo con questa Azienda e Targa esiste già.»), Ada lo dice
+    nella proposta, e non si salva nulla. Prima la API rispondeva con un errore 500 e Ada con un errore generico.
+  - Ada, Analisi, le misure aziendali e le chat esterne raggruppano solo per i campi che la vista mostra: quelli della
+    lista, della scheda e del form, più i filtri, «Raggruppa per» e gli assi del grafico della vista; lo stesso per il
+    campo data di un KPI. Per un campo di un elemento collegato (per esempio la città del cliente di un ordine) conta
+    ciò che mostra la vista di quell'elemento. Per un campo interno la risposta è «Non si raggruppa per «…»: non è tra
+    i campi che la vista mostra.». I filtri e le misure restano come prima.
+  - «Campi personalizzati»: chi non è superutente (il Global Admin) vede, apre, cambia ed elimina solo i campi validi
+    per tutte le aziende («Azienda» vuota) e quelli delle aziende in cui lavora, anche dalla API e con Ada. Nel campo
+    «Azienda» sceglie solo tra le sue aziende (o lo lascia vuoto, per tutte) e il filtro «Azienda» della lista propone
+    solo quelle. Il Global Admin vede e cambia tutti i campi, come prima.
+
 ## 2026-12-06
 
 - **Chat AI esterne che si scollegano davvero, cartelle riservate anche nelle viste di SharePoint** — Connettore AI
