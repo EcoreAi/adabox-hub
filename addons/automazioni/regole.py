@@ -1,4 +1,5 @@
-"""Controllo di quello che arriva dal costruttore delle regole: si salva solo ciò che il catalogo prevede."""
+"""Controllo di quello che arriva dal costruttore delle regole: si salva solo ciò che il catalogo prevede, e solo
+sui tipi di record e con le azioni che chi scrive potrebbe usare lui stesso (automazioni.permessi)."""
 import json
 
 from django.contrib.auth import get_user_model
@@ -8,7 +9,7 @@ from django.core.validators import validate_email
 from core import modelli_email
 from core.models import ModelloEmail, TipoAttivita
 
-from . import catalogo
+from . import catalogo, permessi
 
 MAX_VOCI = 10
 OPERATORI = {"numero": {"maggiore", "minore", "uguale"}, "testo": {"contiene", "non_contiene", "uguale"},
@@ -62,8 +63,8 @@ def _testo_campi(testo, dominio):
     return modelli_email.segnaposto_in(testo) - set(dominio.campi) - set(modelli_email.CAMPI_SEMPRE)
 
 
-def _azione(a, dominio, azienda, errori):
-    tipo = a.get("tipo")
+def _azione(a, dominio, richiesta, errori):
+    tipo, azienda = a.get("tipo"), richiesta.azienda
     if tipo == "email":
         if not ModelloEmail.objects.filter(azienda=azienda, codice=a.get("modello"), dominio=dominio.codice).exists():
             errori.append("Scegli il modello dell'email da mandare.")
@@ -112,12 +113,15 @@ def _azione(a, dominio, azienda, errori):
             return None
         pulita = {"tipo": tipo, "testo": testo}
     elif tipo == "assegna":
+        if dominio.assegna and not permessi.assegnabile(dominio, richiesta):
+            errori.append("Non puoi assegnare questo tipo di record: non lo puoi modificare.")
+            return None
         if not dominio.assegna or not _utente_valido(a.get("utente"), azienda):
             errori.append("Scegli la persona a cui assegnare il record.")
             return None
         return {"tipo": tipo, "utente": int(a["utente"])}
     elif tipo == "campo":
-        voce = next((m for m in catalogo.modificabili(dominio) if m[0] == a.get("campo")), None)
+        voce = next((m for m in permessi.modificabili(dominio, richiesta) if m[0] == a.get("campo")), None)
         valore = str(a.get("valore", "")).strip()[:200]
         if voce is None:
             errori.append("Scegli il campo da cambiare.")
@@ -127,14 +131,17 @@ def _azione(a, dominio, azienda, errori):
             return None
         return {"tipo": tipo, "campo": voce[0], "valore": valore}
     elif tipo == "bottone":
-        if a.get("bottone") not in {n for n, _ in catalogo.bottoni(dominio)}:
+        if a.get("bottone") not in {n for n, _ in permessi.bottoni(dominio, richiesta)}:
             errori.append("Scegli il bottone da premere.")
             return None
         return {"tipo": tipo, "bottone": a["bottone"]}
     elif tipo == "webhook":
+        from core import rete
         url = str(a.get("url", "")).strip()[:500]
-        if not url.startswith("https://") and not url.startswith("http://"):
-            errori.append("Scrivi l'indirizzo del webhook, che inizia con https://.")
+        try:
+            rete.controlla(url, solo_https=True)           # come i webhook dei Connettori: la rete non si tocca qui
+        except rete.Rifiutato:
+            errori.append("Scrivi l'indirizzo del webhook, che inizia con https://, senza porta, nome utente o password.")
             return None
         return {"tipo": tipo, "url": url, "segreto": str(a.get("segreto", "")).strip()[:200]}
     else:
@@ -146,8 +153,9 @@ def _azione(a, dominio, azienda, errori):
     return pulita
 
 
-def pulisci(dati, azienda):
-    """I valori puliti della regola, oppure ValidationError con tutti i problemi in parole."""
+def pulisci(dati, richiesta):
+    """I valori puliti della regola scritta da chi fa la richiesta (utente e azienda), oppure ValidationError con tutti
+    i problemi in parole. Si accettano solo i tipi di record che lui vede e i campi e i pulsanti che lui può usare."""
     errori = []
     nome = (dati.get("nome") or "").strip()[:120]
     if not nome:
@@ -156,6 +164,8 @@ def pulisci(dati, azienda):
     if evento is None:
         raise ValidationError(errori + ["Scegli quando deve scattare la regola."])
     dominio = catalogo.domini()[evento.dominio]
+    if not permessi.vede_tipo(dominio, richiesta):
+        raise ValidationError(errori + [f"Non puoi fare regole su «{dominio.nome}»: sono record che non vedi."])
     giorni = 0
     if evento.giorni:
         testo = str(dati.get("giorni", "")).strip()
@@ -165,7 +175,7 @@ def pulisci(dati, azienda):
             giorni = int(testo)
     grezze = [_lista(dati.get("condizioni"), "Condizioni"), _lista(dati.get("azioni"), "Azioni")]
     condizioni = [c for c in (_condizione(c, dominio, errori) for c in grezze[0]) if c]
-    azioni = [a for a in (_azione(a, dominio, azienda, errori) for a in grezze[1]) if a]
+    azioni = [a for a in (_azione(a, dominio, richiesta, errori) for a in grezze[1]) if a]
     if not azioni and not grezze[1]:
         errori.append("Aggiungi almeno un'azione: che cosa deve succedere?")
     if errori:

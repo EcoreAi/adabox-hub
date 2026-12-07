@@ -178,7 +178,7 @@ def salva_grafico(contesto, titolo="", vista="", tipo="barre", misura="count", p
     from django.utils import timezone
     g = Grafico.objects.create(
         utente=contesto.utente, titolo=(titolo or motore.descrizione(spec, vista=vista_obj, tipo=tipo))[:200],
-        tipo=tipo, spec=spec, dati=dati, aggiornato=timezone.now(), origine=Grafico.CHAT,
+        tipo=tipo, spec=spec, dati=dati, aggiornato=timezone.now(), azienda_dati=contesto.azienda, origine=Grafico.CHAT,
         opzioni={"obiettivo": float(obiettivo)} if obiettivo else {}, origine_url=_origine_url(contesto))
     if p is not None:
         motore.metti_in_pagina(p, g)
@@ -312,6 +312,7 @@ def crea_dashboard(contesto, titolo, pezzi, icona="bar-chart"):
         p = motore.nuova_pagina(contesto.utente, titolo, icona)
         grafici = [Grafico.objects.create(
             utente=contesto.utente, titolo=v["titolo"], tipo=v["tipo"], spec=v["spec"], dati=v["dati"], aggiornato=adesso,
+            azienda_dati=contesto.azienda,
             origine=Grafico.CHAT, origine_url=origine, opzioni={"obiettivo": v["obiettivo"]} if v["obiettivo"] is not None else {})
             for v in validi]
         p.layout = {"widget": [{"id": g.id_widget, "w": 1 if g.tipo == Grafico.KPI else 2} for g in grafici]}

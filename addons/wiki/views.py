@@ -41,9 +41,9 @@ class PaginaWikiView(ModelView):
     conoscenza_sezioni = "testo"              # l'assistente indicizza il testo per intero, una sezione per frammento
 
     def conoscenza_percorso(self, obj):
-        """«Procedure › Magazzino › Resi»: lo spazio, le pagine madri e la pagina."""
+        """«Procedure › Magazzino › Resi»: lo spazio, le pagine madri (dello stesso spazio) e la pagina."""
         madri, p, visti = [], obj.padre, {obj.pk}
-        while p is not None and p.pk not in visti:
+        while p is not None and p.pk not in visti and p.spazio_id == obj.spazio_id:
             madri.insert(0, p.titolo)
             visti.add(p.pk)
             p = p.padre

@@ -69,6 +69,10 @@ class Grafico(models.Model):
     opzioni = models.JSONField("opzioni", default=dict, blank=True)
     dati = models.JSONField("dati (ultima istantanea)", default=dict, blank=True)
     aggiornato = models.DateTimeField("dati aggiornati il", null=True, blank=True)
+    # l'azienda in cui è stata calcolata l'istantanea: in un'altra azienda il grafico si ricalcola. Non «azienda»: il
+    # grafico è di una persona, in qualunque azienda lavori; dell'azienda sono solo i numeri tenuti da parte
+    azienda_dati = models.ForeignKey("core.Azienda", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+                                     verbose_name="azienda dei dati")
     aggiorna_ogni = models.PositiveIntegerField("aggiorna ogni (ore)", default=0, help_text="0 = solo a mano")
     origine = models.CharField("origine", max_length=12, choices=ORIGINI, default=COSTRUTTORE)
     origine_url = models.CharField("indirizzo d'origine", max_length=300, blank=True)
@@ -95,3 +99,10 @@ class Grafico(models.Model):
     @property
     def vista(self):
         return (self.spec or {}).get("vista", "")
+
+    @property
+    def modificabile(self):
+        """Il costruttore lo sa riaprire: una query su una vista (non una misura aziendale di Ada) in un tipo che il
+        costruttore disegna (non una tabella salvata dalla chat)."""
+        spec = self.spec or {}
+        return bool(spec.get("vista")) and not spec.get("misura_aziendale") and self.tipo != self.TABELLA

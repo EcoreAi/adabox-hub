@@ -7,7 +7,10 @@ from core.mixins import AziendaMixin
 
 
 class ServizioPrevisioni(models.Model):
-    """Una sola riga: la chiave d'accesso al servizio, cifrata e mai mostrata. L'URL sta nelle impostazioni del modulo."""
+    """Una sola riga, che cambia solo il Global Admin (pagina «Servizio di previsione»): l'indirizzo del servizio e la
+    chiave d'accesso, cifrata e mai mostrata. Valgono per tutta l'installazione: il server manda la chiave
+    all'indirizzo, che per questo non sta nelle impostazioni del modulo (le cambia anche l'Admin di un'azienda)."""
+    url = models.CharField("indirizzo del servizio", max_length=300, blank=True, editable=False)
     chiave_cifrata = models.TextField(blank=True, editable=False)
 
     class Meta:
