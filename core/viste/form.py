@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import router, transaction
+from django.forms.models import BaseModelForm
 from django.shortcuts import redirect, render
 
 from .lista import VistaBase, urls_di
@@ -45,9 +46,11 @@ def con_vincoli_azienda(form_class, vista, request):
     persona e azienda). L'azienda non è nel form, quindi Django li salta e il salvataggio finiva in IntegrityError, un
     errore 500: così la pagina, la API, Ada e l'importazione, che usano tutte questo form, danno lo stesso errore di
     validazione e non salvano nulla. Il controllo viene dopo quelli del form e delle sottoclassi che le viste ne fanno."""
+    if not (isinstance(form_class, type) and issubclass(form_class, BaseModelForm)):
+        return form_class
     campo = vista.company_field
-    vincoli = vincoli_con_azienda(getattr(getattr(form_class, "_meta", None), "model", None) or vista.model, campo)
-    if not vincoli or not hasattr(form_class, "_post_clean"):
+    vincoli = vincoli_con_azienda(form_class._meta.model or vista.model, campo)
+    if not vincoli:
         return form_class
     azienda = getattr(request, "azienda", None)
 
