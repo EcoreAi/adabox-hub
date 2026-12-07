@@ -6,9 +6,11 @@ from unittest import mock
 
 import httpx2 as httpx
 import pytest
+from django.apps import apps
 from django.contrib.auth.models import Permission, User
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 from connettori import consegne, eventi, riferimenti
 from connettori.models import ConsegnaWebhook, RiferimentoEsterno, Webhook
@@ -145,6 +147,25 @@ def test_troppi_fallimenti_di_fila_spengono_il_webhook(azienda, ricevitore):
     assert not w.attivo and w.disattivato_il is not None
 
 
+def test_riaccendere_un_webhook_spento_da_solo_azzera_i_fallimenti(client, azienda, ricevitore):
+    w = _webhook(azienda)
+    Webhook.objects.filter(pk=w.pk).update(attivo=False, fallimenti_di_fila=consegne.MAX_FALLIMENTI_DI_FILA, disattivato_il=timezone.now())
+    root = User.objects.create_superuser("root", "r@example.com", "x")
+    root.profilo.aziende.set([azienda])
+    client.force_login(root)
+    spento = 'class="ui-pill ui-pill-warn">Spento</span>'
+    assert spento in client.get(f"/connettori/webhook/{w.pk}/").content.decode()
+    r = client.post(f"/connettori/webhook/{w.pk}/modifica/", {"nome": w.nome, "url": w.url, "eventi": w.eventi, "attivo": "on"})
+    assert r.status_code == 302
+    w.refresh_from_db()
+    assert w.attivo and w.fallimenti_di_fila == 0 and w.disattivato_il is None
+    assert spento not in client.get(f"/connettori/webhook/{w.pk}/").content.decode()
+    ricevitore.stati[:] = [500]
+    Contatto.objects.create(azienda=azienda, nome="X")                  # un errore passeggero non lo rispegne
+    w.refresh_from_db()
+    assert w.attivo and w.fallimenti_di_fila == 1
+
+
 def test_consegne_doppie_in_coda_si_uniscono(azienda, ricevitore):
     w = _webhook(azienda)
     c = Contatto.objects.create(azienda=azienda, nome="X")
@@ -197,6 +218,49 @@ def test_non_si_collega_un_record_di_un_altra_azienda(azienda):
                              object_id=c.pk, id_esterno="1")
     with pytest.raises(ValidationError):
         rif.full_clean()
+
+
+@pytest.mark.parametrize("dove", ["pagina", "api", "ada"])
+def test_il_nuovo_collegamento_esterno_vuole_un_record_dell_azienda(client, azienda, dove):
+    """Nel «Nuovo» di Collegamenti esterni, nella API e per Ada il record deve esistere ed essere dell'azienda; un
+    record o un identificativo già collegati danno un errore, non un errore del database."""
+    if dove == "ada" and not apps.is_installed("ai"):
+        pytest.skip("serve l'Assistente AI")
+    altra = Azienda.objects.create(nome="Altra")
+    mio = Contatto.objects.create(azienda=azienda, nome="Mio")
+    altrui = Contatto.objects.create(azienda=altra, nome="Altrui")
+    root = User.objects.create_superuser("root", "r@example.com", "x")
+    root.profilo.aziende.set([azienda])
+    root.profilo.azienda_predefinita = azienda
+    root.profilo.save()
+    client.force_login(root)
+    _, token = TokenApi.genera(root, "t")
+
+    def crea(object_id, id_esterno):
+        dati = {"sistema": "hubspot", "content_type": ContentType.objects.get_for_model(Contatto).pk, "object_id": object_id,
+                "id_esterno": id_esterno}
+        if dove == "pagina":
+            r = client.post("/connettori/riferimenti/nuovo/", dati)
+            return r.status_code == 302, r.content.decode()
+        if dove == "api":
+            r = client.post("/api/v1/connettori/riferimenti/", json.dumps(dati), content_type="application/json",
+                            HTTP_AUTHORIZATION=f"Bearer {token}")
+            return r.status_code == 201, r.content.decode()
+        from ai import strumenti
+        from ai.strumenti import scritture
+        try:
+            scritture.crea_record(strumenti.Contesto(utente=root, azienda=azienda), "connettori.riferimenti", dati)
+        except strumenti.ErroreStrumento as e:
+            return False, str(e)
+        return True, ""
+    for numero in (999999, altrui.pk):
+        fatto, testo = crea(numero, "1")
+        assert not fatto and "Il record non esiste in questa azienda." in testo, numero
+    assert not RiferimentoEsterno.objects.exists()
+    assert crea(mio.pk, "1")[0]
+    assert not crea(mio.pk, "2")[0]                                 # lo stesso record una seconda volta
+    assert not crea(Contatto.objects.create(azienda=azienda, nome="Altro").pk, "1")[0]      # lo stesso identificativo
+    assert RiferimentoEsterno.objects.count() == 1
 
 
 def _utente(azienda, *permessi):

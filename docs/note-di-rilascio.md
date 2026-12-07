@@ -5,6 +5,39 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-06
 
+- **Connettori: «Lavoro» legge, «Responsabile» scrive; i dati di Odoo per utente restano nascosti; un collegamento
+  esterno rotto non ferma i giri** — Connettori 1.5.0, migrazioni `connettori.0009`, `0010` e `0011` (i collegamenti
+  esterni ricordano se sono arrivati con la chiave di un utente, e ciò che ognuno vede è legato a lui invece che al suo
+  account) e un gruppo nuovo, «Connettori / Utente». `modulo aggiorna --tutti` applica le migrazioni, crea il gruppo e
+  riallinea chi ha un ruolo; poi ricaricare gunicorn.
+  - **Dopo l'aggiornamento chi aveva il livello «Lavoro» in Connettori non cambia più nulla.** Con «Lavoro» (il
+    livello di partenza dei ruoli, anche di «Collaboratore» e «Supervisore») e con «Sola lettura» si vedono
+    «Collegamenti», «Webhook», «Consegne» e «Collegamenti esterni», ma non si creano, cambiano o eliminano, non si
+    premono i pulsanti e non si vede la chiave dei webhook. Non c'è più nemmeno «Vede anche i dati esterni che il
+    sistema mostra ad altri utenti»: dei dati arrivati da Odoo con «Ogni utente con la sua chiave» ognuno vede solo i
+    suoi. Prima «Lavoro» faceva tutto, come «Responsabile». Chi amministra le integrazioni va portato a
+    «Responsabile» in Connettori, da «Utenti e ruoli»; chi non ha un ruolo tiene i gruppi che aveva.
+  - Nella scheda di un webhook «Ultime consegne» è una sezione a parte, per chi vede le consegne; «Chiave e firma»
+    resta a chi può modificare i webhook.
+  - **I contatti, le opportunità, gli appuntamenti e gli ordini arrivati da Odoo con «Ogni utente con la sua chiave»
+    restano visibili solo a chi li vede in Odoo** anche se il collegamento si spegne, perde «Ogni utente con la sua
+    chiave» o si elimina; prima diventavano visibili a chiunque vedesse quei record. Tornano alle regole di sempre
+    solo eliminando il loro collegamento esterno in «Collegamenti esterni».
+  - Quando comanda il sistema esterno, una persona del CRM si aggancia per email solo a un contatto di tipo persona:
+    un contatto di tipo azienda con la stessa email resta com'è.
+  - In «Collegamenti esterni» il «Nuovo», la API e Ada rifiutano un «Record» che non c'è o è di un'altra azienda
+    («Il record non esiste in questa azienda.»), e un record o un identificativo già collegati danno un errore invece
+    di un errore del server.
+  - Un collegamento esterno a un record che in AdaBox non c'è (salvato a mano con un numero sbagliato, o rimasto dopo
+    aver eliminato un contatto arrivato dal CRM) non ferma più i giri: quel record si salta, il collegamento mostra
+    «Da controllare» e «Ultimo esito» dice «saltati … record con un collegamento esterno a un record che in adabox
+    non c'è (…): correggili o eliminali in «Collegamenti esterni»». Dopo l'aggiornamento conviene guardare «Ultimo
+    esito» dei collegamenti fermi da tempo. Quando comanda AdaBox, una persona o un'azienda del CRM già collegata a un
+    altro contatto non si sovrascrive più: «Ultimo esito» dice «Il record … è già collegato a un altro record di
+    adabox …».
+  - Riaccendere un webhook (spuntare «Attivo») azzera «Fallimenti di fila» e «Disattivato da solo il»: un errore
+    passeggero non lo rispegne più subito, e «Spento» compare nella scheda solo a webhook spento.
+
 - **Privacy: anonimizzare un'azienda non tocca le persone collegate; coordinate bancarie anonimizzate ed esportate;
   nel file esportato niente schede di altri** — Privacy 1.0.3, nessuna migrazione. `modulo aggiorna --tutti`, poi
   ricaricare gunicorn.
