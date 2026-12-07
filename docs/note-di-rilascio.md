@@ -5,6 +5,24 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-04
 
+- **Analisi: «Modifica la query» tiene i filtri, numeri dell'azienda giusta, «Ripristina» solo nelle schede delle
+  app** — Analisi 1.17.0, migrazione `grafici.0005`. `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano
+  viste e template, niente `collectstatic`). Alla prima apertura dopo l'aggiornamento i grafici si ricalcolano una
+  volta: i numeri tenuti da parte prima non hanno un'azienda (se il ricalcolo non riesce restano, come in un guasto).
+  - «Modifica la query» → «Salva le modifiche» cambia solo quello che il costruttore mostra: i filtri e la ricerca
+    messi da Ada, i filtri scelti con «Filtra», il periodo dei pulsanti e «Confronta» restano. Il costruttore li
+    elenca sotto i «Filtri» («Restano anche, senza comparire qui») e l'«Anteprima» li conta. Cambiando vista, i
+    filtri della vista di prima si tolgono, e un messaggio lo dice; così il periodo dei pulsanti se il grafico non è
+    più raggruppato per una data.
+  - «Modifica la query» non compare più, nella card e nella pagina del grafico, dove il costruttore non sa riaprire
+    il grafico: quelli che Ada fa sulle misure dell'azienda (fatturato, ordinato…) e le tabelle salvate dalla chat.
+  - I numeri tenuti da parte di un grafico valgono per l'azienda in cui sono stati calcolati: chi lavora per più
+    aziende, dopo il cambio di azienda, vede il grafico ricalcolato per quella (anche «Scarica CSV»), non i numeri
+    dell'altra. Il «Ricalcolo automatico» calcola nell'azienda in cui il proprietario ha aperto o salvato il grafico
+    l'ultima volta (se non ci lavora più, nella sua predefinita).
+  - «Ripristina» resta solo nelle schede delle app, dove rimette i widget dell'app; nelle pagine libere, che non
+    hanno una disposizione di partenza, non c'è più.
+
 - **Previsioni e Chiedi ad Ada: l'indirizzo del servizio solo al Global Admin, le regole di Magazzino nelle
   previsioni, «Domande fatte» per azienda** — Previsioni 1.2.0 (migrazione `previsioni.0007`), Chiedi ad Ada 1.1.0
   (migrazione `askada.0002`). `modulo aggiorna --tutti`, poi ricaricare gunicorn; niente `collectstatic`.

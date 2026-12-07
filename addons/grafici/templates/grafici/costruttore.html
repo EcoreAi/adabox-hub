@@ -52,6 +52,7 @@
         <div class="an-cost-riga"><label class="ui-label">{{ f.label }} dal<input class="ui-input" type="date" name="f_{{ f.campo }}_da" value="{{ f.da }}"></label><label class="ui-label">al<input class="ui-input" type="date" name="f_{{ f.campo }}_a" value="{{ f.a }}"></label></div>
         {% else %}<label class="ui-label">{{ f.label }}<select class="ui-input" name="f_{{ f.campo }}"><option value="">Tutti</option>{% for valore, etichetta in f.opzioni %}<option value="{{ valore }}"{% if valore == f.valore %} selected{% endif %}>{{ etichetta }}</option>{% endfor %}</select></label>{% endif %}{% endfor %}
         {% if not filtri and not vista.search_fields %}<p class="ui-help">Questa vista non ha filtri.</p>{% endif %}
+        {% if restano %}<p class="ui-help">Restano anche, senza comparire qui: {{ restano|join:", " }}.</p>{% endif %}
       </section>
       {% endif %}
       <section class="an-cost-sezione"><h3>Salva</h3>
