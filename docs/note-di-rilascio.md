@@ -5,6 +5,26 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-07
 
+- **Privacy: domande del portale nel file e tolte con l'anonimizzazione, indirizzi delle consegne dirette e registro
+  degli indirizzi puliti, nomi accanto ai collegamenti** — Privacy 1.0.4, nessuna migrazione. `modulo aggiorna
+  --tutti`, poi ricaricare gunicorn (cambia la pagina «Anonimizza …»).
+  - **«Esporta i dati»** mette nel file le domande che la persona ha fatto all'assistente del portale, con le
+    risposte, anche quelle fatte per l'azienda di cui fa parte; nel file di un'azienda non ci sono quelle delle
+    persone collegate. Escono anche i segmenti in cui il contatto è aggiunto o escluso a mano.
+  - Nel file, dove un record ne cita un altro, accanto al numero c'è il nome: per esempio `"societa": {"id": 12,
+    "descrizione": "Acme Srl"}` invece di `"societa": 12`. Per gli utenti di AdaBox (responsabile, commerciale…)
+    resta solo il numero.
+  - Gli ordini ai fornitori che spediscono direttamente al contatto, i costi accessori dei ricevimenti e i contratti
+    dei veicoli che hanno il contatto come fornitore non escono nel file, come prima: sono documenti del fornitore o
+    dati commerciali.
+  - **«Anonimizza…»** cancella le domande della persona all'assistente del portale, anche se l'anonimizzazione è in
+    parte; quelle delle persone collegate a un'azienda restano. Negli ordini ai fornitori che spediscono direttamente
+    al contatto svuota l'indirizzo di consegna copiato lì (in parte resta se è la sede o un indirizzo di
+    fatturazione); l'ordine resta collegato al contatto. Dal registro delle modifiche degli indirizzi cancellati
+    spariscono gli indirizzi e i valori di prima, come già per le coordinate bancarie.
+  - Le anonimizzazioni fatte prima dell'aggiornamento non si ripetono: le domande, gli indirizzi copiati e il
+    registro degli indirizzi rimasti allora restano.
+
 - **Chiedi ad Ada: le pagine dei Documenti con cartelle riservate restano nei server dell'azienda** — Assistente AI
   1.77.2, Chiedi ad Ada 1.1.1 e Documenti 1.3.3 (solo le guide), nessuna migrazione. `modulo aggiorna --tutti`, poi
   ricaricare gunicorn.
