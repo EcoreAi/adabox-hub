@@ -204,6 +204,22 @@ def test_errore_temporaneo_si_rilancia_per_ritentare(esterno, monkeypatch):
         sincronia.giro(esterno.pk)
 
 
+def test_un_errore_temporaneo_non_accende_da_controllare(esterno, azienda, monkeypatch):
+    """HubSpot per un momento non risponde: si riprova da solo, non serve che una persona controlli."""
+    monkeypatch.setattr(hubspot.HubSpot, "modificati", lambda *a, **k: (_ for _ in ()).throw(ErroreTemporaneo("HubSpot risponde 429")))
+    with pytest.raises(ErroreTemporaneo):
+        sincronia.giro(esterno.pk)
+    esterno.refresh_from_db()
+    assert not esterno.in_errore and esterno.ultimo_esito == "HubSpot risponde 429, si riprova più tardi"
+    monkeypatch.setattr(hubspot.HubSpot, "trova", lambda *a, **k: (_ for _ in ()).throw(ErroreTemporaneo("HubSpot non raggiungibile")))
+    c = Contatto.objects.create(azienda=azienda, nome="Mario", email="m@x.it", tipo=Contatto.PERSONA)
+    CollegamentoEsterno.objects.filter(pk=esterno.pk).update(comanda=CollegamentoEsterno.ADABOX)     # e scrivendo di là
+    with pytest.raises(ErroreTemporaneo):
+        sincronia.scrivi_fuori(esterno.pk, c.pk)
+    esterno.refresh_from_db()
+    assert not esterno.in_errore and esterno.ultimo_esito == "HubSpot non raggiungibile, si riprova più tardi"
+
+
 def test_vero_senza_token_si_ferma_prima_di_chiamare(azienda):
     c = CollegamentoEsterno.objects.create(azienda=azienda, modalita=CollegamentoEsterno.VERA)
     with pytest.raises(ErroreConnettore):
@@ -238,6 +254,15 @@ def test_email_gia_presente_di_la_non_crea_un_doppione(adabox, azienda, django_c
     r = prova.scrivi(adabox, {"email": "m@x.it", "firstname": "Vecchio"})
     c = _salva(azienda, django_capture_on_commit_callbacks, nome="Mario", email="M@x.it", tipo=Contatto.PERSONA)
     assert RecordProva.objects.count() == 1 and riferimenti.id_esterno(c, "hubspot") == r.id_esterno
+
+
+def test_due_persone_con_la_stessa_email_di_la_non_si_crea_un_doppione(adabox, azienda, django_capture_on_commit_callbacks):
+    for nome in ("Primo", "Secondo"):
+        prova.scrivi(adabox, {"email": "m@x.it", "firstname": nome})
+    c = _salva(azienda, django_capture_on_commit_callbacks, nome="Mario", email="M@x.it", tipo=Contatto.PERSONA)
+    assert RecordProva.objects.count() == 2 and riferimenti.id_esterno(c, "hubspot") is None
+    adabox.refresh_from_db()
+    assert adabox.in_errore and adabox.ultimo_esito.endswith("Su HubSpot ci sono più persone con l'email M@x.it: collegane una a mano.")
 
 
 def test_stessa_email_su_due_contatti_di_adabox_si_segnala(adabox, azienda, django_capture_on_commit_callbacks):

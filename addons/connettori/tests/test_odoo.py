@@ -201,6 +201,14 @@ def test_stessa_partita_iva_su_due_contatti_non_si_sceglie(s):
     assert "saltate 1" in testo and Contatto.objects.filter(tipo=Contatto.AZIENDA).count() == 2
 
 
+def test_un_errore_temporaneo_non_chiede_di_ricollegare_l_account(s, monkeypatch):
+    monkeypatch.setattr(odoo.Odoo, "modificati", lambda *a, **k: (_ for _ in ()).throw(ErroreTemporaneo("Odoo risponde 503")))
+    with pytest.raises(ErroreTemporaneo):
+        sincronia.giro_account(s["conti"]["mario"].pk)
+    conto = AccountEsterno.objects.get(pk=s["conti"]["mario"].pk)
+    assert not conto.in_errore and conto.ultimo_esito == "Odoo risponde 503, si riprova più tardi"
+
+
 def test_il_cron_accoda_un_giro_per_account(s):
     from core.models import Lavoro
     Lavoro.objects.all().delete()
@@ -305,6 +313,30 @@ def test_senza_account_o_senza_utente_non_si_scrive(s, django_capture_on_commit_
         cambia("Dal sistema")()
     assert RecordProva.objects.get(collegamento=s["c"], tipo=OPPORTUNITA, id_esterno="2").proprieta["name"] == "Manutenzione (di Lucia)"
     assert Lavoro.objects.filter(funzione="connettori.sincronia.scrivi_opportunita").count() == 1     # solo quello del capo, saltato
+
+
+def test_senza_account_o_da_un_lavoro_il_record_dice_che_non_e_passato(s, django_capture_on_commit_callbacks):
+    from core.models import Messaggio
+    CollegamentoEsterno.objects.filter(pk=s["c"].pk).update(scrive_da_adabox=True)
+    _giro(s, "lucia")
+    sua = Opportunita.objects.get(titolo="Manutenzione (di Lucia)")
+
+    def cambia(titolo):
+        def f():
+            sua.titolo = titolo
+            sua.save()
+        return f
+
+    def note():
+        return list(Messaggio.objects.filter(object_id=sua.pk, content_type__model="opportunita", tipo=Messaggio.SISTEMA,
+                                             corpo__startswith="Non scritto").values_list("corpo", flat=True))
+    _salva(django_capture_on_commit_callbacks, s["capo"], cambia("Dal capo"))
+    assert note() == ["Non scritto in Odoo: capo non ha collegato il suo account in «I miei account esterni»."]
+    for titolo in ("Dal sistema", "Ancora dal sistema"):                         # la stessa nota una volta sola
+        with django_capture_on_commit_callbacks(execute=True):
+            cambia(titolo)()
+    assert note()[0] == "Non scritto in Odoo: l'ha salvato un lavoro automatico, che non ha la chiave di un utente."
+    assert len(note()) == 2
 
 
 def test_azienda_creata_in_adabox_va_in_odoo_e_resta_visibile(s, django_capture_on_commit_callbacks):
