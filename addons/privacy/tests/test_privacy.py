@@ -866,3 +866,55 @@ def test_la_regola_delle_richieste_evase_conta_da_evasa_il(s):
     RegolaConservazione.objects.create(chiave="privacy.richieste", giorni=365)
     assert servizi.applica_conservazione() == 1
     assert list(RichiestaInteressato.objects.all()) == [in_ritardo] and vecchia.pk
+
+
+# ---------- consensi da «Nuovo», finalità e regole solo del Global Admin, finalità senza consenso
+
+def test_un_consenso_da_nuovo_scrive_nel_chatter_e_non_accetta_finalita_spente_ne_anonimizzati(client, s):
+    mario, news = s["mario"], s["news"]
+    dati = {"contatto": mario.pk, "finalita": news.pk, "dato": "on", "fonte": "email", "il": "2026-11-30T10:00",
+            "note": "risposta alla email del 30"}
+    assert client.post("/privacy/consensi/nuovo/", dati).status_code == 302
+    assert servizi.ha_consenso(mario, news)
+    assert chatter.messaggi_di(mario).first().corpo == "Consenso «Comunicazioni commerciali e newsletter» dato (email)."
+    Finalita.objects.filter(pk=news.pk).update(attiva=False)
+    assert client.post("/privacy/consensi/nuovo/", dati).status_code == 200
+    anna = Contatto.objects.create(azienda=s["az"], tipo="persona", nome="Anna Verdi", email="anna@verdi.it")
+    servizi.anonimizza(anna, s["io"])
+    profilazione = Finalita.objects.get(pk=2)
+    assert client.post("/privacy/consensi/nuovo/", {**dati, "contatto": anna.pk, "finalita": profilazione.pk}).status_code == 200
+    assert Consenso.objects.filter(contatto=mario).count() == 1 and not Consenso.objects.filter(contatto=anna, dato=True).exists()
+
+
+def test_finalita_e_regole_di_conservazione_le_cambia_solo_il_global_admin(client, s):
+    """Valgono per tutte le aziende: il Responsabile di Privacy le legge, non le crea, cambia o elimina."""
+    from django.contrib.auth.models import Group, User
+
+    from core.registry import manifest
+    from core.registry.groups import crea_gruppi
+    crea_gruppi(manifest.leggi(Path(privacy.__file__).parent))
+    regola = RegolaConservazione.objects.create(chiave="core.lavori", giorni=90)
+    responsabile = User.objects.create_user("resp.privacy", password="x")
+    responsabile.groups.add(Group.objects.get(name="Privacy / Responsabile"))
+    responsabile.profilo.aziende.set([s["az"]])
+    responsabile.profilo.azienda_predefinita = s["az"]
+    responsabile.profilo.save()
+    client.force_login(responsabile)
+    for lista in ("/privacy/finalita/", "/privacy/conservazione/"):
+        r = client.get(lista)
+        assert r.status_code == 200 and f'href="{lista}nuovo/"' not in r.content.decode()
+    for url in ("/privacy/finalita/nuovo/", f"/privacy/finalita/{s['news'].pk}/modifica/", "/privacy/conservazione/nuovo/",
+                f"/privacy/conservazione/{regola.pk}/modifica/"):
+        assert client.get(url).status_code == 403, url
+    assert client.post("/privacy/finalita/nuovo/", {"nome": "Sondaggi", "base_giuridica": "consenso", "attiva": "on"}).status_code == 403
+    assert not Finalita.objects.filter(nome="Sondaggi").exists()
+    client.force_login(s["io"])
+    assert client.post("/privacy/finalita/nuovo/", {"nome": "Sondaggi", "base_giuridica": "consenso", "attiva": "on"}).status_code == 302
+
+
+def test_le_finalita_che_non_chiedono_il_consenso_non_si_registrano_dalla_scheda(client, s):
+    Finalita.objects.create(nome="Fatturazione", base_giuridica="contratto")
+    Finalita.objects.create(nome="Conservazione delle fatture", base_giuridica="obbligo")
+    html = client.get(f"/contatti/contatti/{s['mario'].pk}/").content.decode()
+    assert html.count("non serve il consenso") == 2 and html.count(">non chiesto<") == 3
+    assert html.count(reverse("privacy:consenso", args=[s["mario"].pk])) == 3       # solo le tre con il consenso

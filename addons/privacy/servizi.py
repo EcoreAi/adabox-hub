@@ -97,9 +97,14 @@ def stato_consensi(contatto):
 def registra(contatto, finalita, dato, fonte="persona", utente=None, note=""):
     c = Consenso.objects.create(azienda=contatto.azienda, contatto=contatto, finalita=finalita, dato=dato, fonte=fonte,
                                 note=note[:250], registrato_da=utente)
-    chatter.scrivi(contatto, utente, f"Consenso «{finalita}» {'dato' if dato else 'revocato'} ({c.get_fonte_display().lower()}).",
-                   tipo="sistema")
+    scrivi_registrato(c, utente)
     return c
+
+
+def scrivi_registrato(consenso, utente):
+    """Il messaggio tra quelli del contatto, per ogni registrazione: dalla sezione «Privacy», da «Nuovo» e da Ada."""
+    chatter.scrivi(consenso.contatto, utente, f"Consenso «{consenso.finalita}» {'dato' if consenso.dato else 'revocato'} "
+                                              f"({consenso.get_fonte_display().lower()}).", tipo="sistema")
 
 
 def ha_consenso(contatto, finalita):

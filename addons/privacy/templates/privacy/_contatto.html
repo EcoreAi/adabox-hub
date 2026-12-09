@@ -11,8 +11,8 @@
     <div class="pv-riga">
       <div><strong>{{ finalita }}</strong>
         <div class="ui-help">{% if ultimo %}{% if ultimo.dato %}Dato{% else %}Revocato{% endif %} il {{ ultimo.il|date:"d/m/Y" }} · {{ ultimo.get_fonte_display|lower }}{% if ultimo.registrato_da %} · {{ ultimo.registrato_da.get_full_name|default:ultimo.registrato_da.username }}{% endif %}{% endif %}</div></div>
-      <span class="ui-pill {% if ultimo.dato %}ui-pill-success{% elif ultimo %}ui-pill-danger{% endif %}">{% if ultimo.dato %}dato{% elif ultimo %}revocato{% else %}non chiesto{% endif %}</span>
-      {% if perms.privacy.add_consenso and not p.anonimizzato %}
+      <span class="ui-pill {% if ultimo.dato %}ui-pill-success{% elif ultimo %}ui-pill-danger{% endif %}">{% if ultimo.dato %}dato{% elif ultimo %}revocato{% elif not finalita.serve_consenso %}non serve il consenso{% else %}non chiesto{% endif %}</span>
+      {% if perms.privacy.add_consenso and not p.anonimizzato and finalita.serve_consenso %}
       <form method="post" action="{% url 'privacy:consenso' obj.pk %}" class="pv-form">{% csrf_token %}
         <input type="hidden" name="finalita" value="{{ finalita.pk }}"><input type="hidden" name="dato" value="{% if ultimo.dato %}0{% else %}1{% endif %}">
         <select class="ui-input" name="fonte" aria-label="Come">{% for v, e in p.fonti %}<option value="{{ v }}">{{ e }}</option>{% endfor %}</select>

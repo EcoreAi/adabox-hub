@@ -7,9 +7,11 @@ from core.mixins import AziendaMixin
 
 
 class Finalita(models.Model):
-    """Per che cosa si usano i dati (es. «Newsletter»): ogni consenso è per una finalità."""
+    """Per che cosa si usano i dati (es. «Newsletter»): ogni consenso è per una finalità. Vale per tutta l'istanza."""
     BASI = [("consenso", "Consenso"), ("contratto", "Esecuzione di un contratto"), ("obbligo", "Obbligo di legge"),
             ("interesse", "Legittimo interesse")]
+    SENZA_CONSENSO = ("contratto", "obbligo")              # basi per cui il consenso non serve
+    SCELTA_SOLO_ATTIVI = "attiva"                           # nei form (Consensi → Nuovo, Ada) solo le attive
     nome = models.CharField("nome", max_length=100, unique=True)
     descrizione = models.TextField("descrizione", blank=True, help_text="come la legge chi dà il consenso")
     base_giuridica = models.CharField("base giuridica", max_length=10, choices=BASI, default="consenso")
@@ -22,6 +24,10 @@ class Finalita(models.Model):
 
     def __str__(self):
         return self.nome
+
+    @property
+    def serve_consenso(self):
+        return self.base_giuridica not in self.SENZA_CONSENSO
 
 
 class Consenso(AziendaMixin):
@@ -99,7 +105,8 @@ class Anonimizzazione(models.Model):
 
 
 class RegolaConservazione(models.Model):
-    """Per quanto si tengono i dati di un tipo dichiarato dai moduli (privacy.conservazione): poi il cron li cancella."""
+    """Per quanto si tengono i dati di un tipo dichiarato dai moduli (privacy.conservazione): poi il cron li cancella.
+    Vale per tutta l'istanza, come le finalità."""
     chiave = models.CharField("dati", max_length=80, unique=True)
     giorni = models.PositiveIntegerField("giorni", help_text="dopo, i record si cancellano")
     attiva = models.BooleanField("attiva", default=True)
