@@ -110,3 +110,10 @@ def test_calendario_e_manifest(client, persone, prima):
     assert client.get("/calendario/eventi/calendario/").status_code == 200
     m = manifest.leggi(CARTELLA)
     assert m.depends == ["contatti"] and m.cron[0]["ogni"] == "5m"
+
+
+def test_il_form_dice_che_i_contatti_non_ricevono_l_invito(client, persone):
+    """L'invito va solo ai «Partecipanti»: accanto ai «Contatti», nella stessa sezione, il form lo dice."""
+    client.force_login(persone[0])
+    pagina = client.get("/calendario/eventi/nuovo/").content.decode()
+    assert "non ricevono l&#x27;invito" in pagina or "non ricevono l'invito" in pagina

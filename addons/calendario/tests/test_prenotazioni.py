@@ -285,3 +285,14 @@ def test_un_evento_tutto_il_giorno_occupa_le_giornate_intere(tipo):
         prenotazioni.prenota(tipo, _alle(lun, 9), "Ugo", "ugo@example.com")
     martedi = lun + datetime.timedelta(days=1)                              # il giorno dopo è libero
     assert liberi(martedi) == {"09:00": ["anna", "bruno"], "09:30": ["anna", "bruno"]}
+
+
+def test_indirizzo_gia_usato_anche_da_un_altra_azienda(tipo):
+    """L'«Indirizzo» è unico per tutte le aziende (sta nel link pubblico): l'errore lo dice, invece di far credere che
+    il tipo esista nell'azienda in cui si lavora. L'aiuto di «Operatori» dice come si sceglie davvero l'operatore."""
+    from django.core.exceptions import ValidationError
+    altra = Azienda.objects.create(nome="Altra srl")
+    with pytest.raises(ValidationError, match="di questa o di un'altra azienda"):
+        TipoAppuntamento(azienda=altra, nome="Consulenza", codice="consulenza").validate_unique()
+    aiuto = TipoAppuntamento._meta.get_field("operatori").help_text
+    assert "meno prenotazioni confermate" in aiuto and "primo libero" not in aiuto
