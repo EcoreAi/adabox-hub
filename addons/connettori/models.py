@@ -43,6 +43,11 @@ class Webhook(AziendaMixin):
         errate = [v for v in self.voci_eventi() if not SCHEMA_EVENTO.match(v)]
         if errate or not self.voci_eventi():
             raise ValidationError({"eventi": f"Eventi non validi: {', '.join(errate)}." if errate else "Indica almeno un evento."})
+        from . import eventi
+        tipi = eventi.tipi_disponibili()
+        if inesistenti := [v for v in self.voci_eventi() if not eventi.esiste(v, tipi)]:
+            raise ValidationError({"eventi": f"Eventi che non esistono: {', '.join(inesistenti)}. I tipi di record sono "
+                                             "nell'elenco sotto il campo."})
 
     def save(self, *args, **kwargs):
         if not self.segreto_cifrato:

@@ -75,3 +75,14 @@ def test_fuori_stato_non_riesce(rf, root, azienda):
         registry.per_modello(ConsegnaWebhook).riprova(richiesta, consegna)
     consegna.refresh_from_db()
     assert consegna.stato == ConsegnaWebhook.CONSEGNATA
+
+
+def test_riprova_con_il_webhook_spento_dice_di_riaccenderlo(client, root, azienda):
+    w = Webhook.objects.create(azienda=azienda, nome="CRM", url="https://crm.example.com/hook", eventi="contatti.*", attivo=False)
+    consegna = ConsegnaWebhook.objects.create(webhook=w, azienda=azienda, evento="contatti.contatto.creato", stato=ConsegnaWebhook.FALLITA,
+                                              tentativi=5, errore="HTTP 500")
+    r = client.post(f"/connettori/consegne/{consegna.pk}/bottone/riprova/")
+    assert _messaggi(r) == [("error", "Il webhook è spento: riaccendilo prima (in «Modifica» spunta «Attivo»), poi premi «Riprova».")]
+    consegna.refresh_from_db()
+    assert consegna.stato == ConsegnaWebhook.FALLITA and consegna.tentativi == 5 and consegna.errore == "HTTP 500"
+

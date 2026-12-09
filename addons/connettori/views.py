@@ -16,6 +16,13 @@ NOMI_DI_PROVA = ["Giulia Ferrari", "Marco Galli", "Sara Conti", "Luca Moretti", 
 DITTE_DI_PROVA = ["Verdi Arredamenti Srl", "Officine Lombarde Spa", "Bianco Logistica Srl", "Studio Neri Associati"]
 
 
+def aiuto_eventi():
+    """L'aiuto di «Eventi»: il formato e i tipi di record che mandano avvisi."""
+    return ("Uno per riga: tipo di record e azione (creato, aggiornato o eliminato), es. contatti.contatto.creato; "
+            "l'asterisco vale per qualsiasi cosa: contatti.contatto.*, *.eliminato, *. Tipi di record: "
+            + ", ".join(eventi.tipi_disponibili()) + ".")
+
+
 @register
 class WebhookView(ModelView):
     model = Webhook
@@ -28,6 +35,19 @@ class WebhookView(ModelView):
     readonly_fields = ["fallimenti_di_fila", "disattivato_il"]
     company_field = "azienda"
     buttons = ["prova", "nuovo_segreto"]
+
+    def get_form_class(self, request=None):
+        """«Eventi» con l'elenco dei tipi di record che in questa istanza mandano avvisi."""
+        base = super().get_form_class(request)
+
+        class Form(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                if "eventi" in self.fields:
+                    self.fields["eventi"].help_text = aiuto_eventi()
+        Form.__name__ = base.__name__
+        Form.base_fields = base.base_fields
+        return Form
 
     def save_model(self, request, obj, form, change):
         if change and obj.attivo and "attivo" in form.changed_data:      # riacceso: si riparte da zero, o al primo errore si rispegne
@@ -45,6 +65,9 @@ class WebhookView(ModelView):
         obj.save(update_fields=["segreto_cifrato"])
         return "Nuova chiave generata: aggiornala anche sul sistema che riceve."
     nuovo_segreto.short_description = "Cambia la chiave"
+    nuovo_segreto.chiede_testo = ("La chiave di adesso smette subito di valere: finché non metti quella nuova nel sistema che "
+                                  "riceve, i suoi controlli scartano gli avvisi. Per confermare premi «Cambia la chiave»; qui "
+                                  "non serve scrivere niente.")
     nuovo_segreto.rischio = "irreversibile"
     nuovo_segreto.ai = False
 
@@ -83,6 +106,8 @@ class ConsegnaView(ModelView):
     def riprova(self, request, obj):
         if obj.stato != ConsegnaWebhook.FALLITA:
             raise NonRiuscito("Si riprovano solo le consegne fallite.")
+        if not obj.webhook.attivo:                   # l'invio la segnerebbe subito «Saltata»
+            raise NonRiuscito("Il webhook è spento: riaccendilo prima (in «Modifica» spunta «Attivo»), poi premi «Riprova».")
         ConsegnaWebhook.objects.filter(pk=obj.pk).update(stato=ConsegnaWebhook.IN_CODA, tentativi=0, errore="")
         eventi._accoda(obj)
         return "Consegna rimessa in coda."
