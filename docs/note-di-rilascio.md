@@ -28,25 +28,6 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     «Modifica» di un grafico salvato si apre (prima dava un errore) e cambia «Titolo» e «Aggiorna ogni (ore)»; il
     tipo si cambia dalla card o da «Modifica la query».
 
-- **Chiedi ad Ada con le cartelle riservate: «Cerca ovunque», le schede con documenti riservati e le pagine con le
-  attività restano nei server dell'azienda** — Assistente AI 1.77.3, Chiedi ad Ada 1.1.2 e Documenti 1.3.4 (solo le
-  guide), nessuna migrazione. `modulo aggiorna --tutti`, poi ricaricare gunicorn.
-  - Quando nell'azienda c'è una cartella «Riservata per l'assistente», anche senza app riservate, «Chiedi ad Ada»
-    rende la chat riservata e risponde solo con i modelli locali da queste pagine, che prima restavano libere:
-    - «Cerca ovunque», sempre: tra i risultati ci sono anche i nomi dei documenti e delle cartelle;
-    - la scheda di un record di qualunque app (un cliente, un ordine…) quando la sua sezione «Documenti» ha un
-      documento di una cartella riservata o di una sua sottocartella, per esempio un allegato raccolto da una
-      cartella dentro quella riservata;
-    - «Le mie attività», «Il mio riepilogo» e la «Posta in arrivo» di Discuss quando nell'azienda c'è una richiesta
-      di documenti aperta verso una cartella riservata: mostrano «Carica il documento: …» con il titolo della
-      richiesta. Quando nessuna è più aperta tornano libere.
-  - La finestra dice «Questa pagina è riservata…» e in «Domande fatte» restano solo la pagina, senza la parte dopo
-    «?», e la data.
-  - Restano libere la Dashboard, Analisi, le liste delle altre app e la scheda di un record senza documenti riservati.
-    «Riassumi con Ada» e «Scrivi con Ada» su un record di un'altra app non cambiano: ad Ada vanno i campi e i messaggi
-    del record, non i suoi documenti.
-  - Senza cartelle riservate nell'azienda non cambia nulla.
-
 - **Privacy: la frase della consegna diretta esce dalle note per il fornitore, nel file anche categorie ed elenchi
   collegati; assistente del portale con le sole domande del cliente di adesso** — Privacy 1.0.5, Acquisti 1.6.5 e
   Discuss 1.16.0, con la migrazione di soli dati `discuss.0018_domande_portale_degli_anonimizzati`. `modulo aggiorna
