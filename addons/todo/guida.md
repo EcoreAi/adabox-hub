@@ -9,9 +9,9 @@ Con il To-Do tieni le cose da fare, tue e dei colleghi: ogni attività ha un num
 ## Le pagine
 
 - [Attività](url:todo:attivita_lista): le attività in una tabella, con «Titolo», «Numero», «Scadenza», «Assegnatario»
-  e «Stato»: «Aperta», «In corso», «Fatta» o «Annullata». In alto ci sono quelle con la scadenza più lontana: per
-  averle dalla più vicina premi il titolo della colonna «Scadenza». Si filtrano per stato, assegnatario e tag e si
-  cercano per titolo, descrizione e numero. «Raggruppa per» le divide per stato, assegnatario o mese di scadenza. Ci
+  e «Stato»: «Aperta», «In corso», «Fatta» o «Annullata». In alto ci sono quelle con la scadenza più vicina, prima
+  le scadute; quelle senza scadenza sono in fondo. Si filtrano per stato, assegnatario e tag e si cercano per titolo,
+  descrizione e numero. «Raggruppa per» le divide per stato, assegnatario o mese di scadenza. Ci
   sono anche le viste «Kanban», «Calendario», «Grafico» e «Pivot».
 - [Tag](url:todo:tag_lista): le etichette delle attività, con «Nome» e «Colore». All'inizio ci sono «Urgente»,
   «Cliente» e «Interno». I tag sono gli stessi in tutte le aziende.

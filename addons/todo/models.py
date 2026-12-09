@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import F
 
 from core.mixins import AziendaMixin, ProprietaMixin
 
@@ -35,7 +36,8 @@ class Attivita(AziendaMixin, ProprietaMixin):
     class Meta(AziendaMixin.Meta):
         verbose_name = "attività"
         verbose_name_plural = "attività"
-        ordering = ["-scadenza", "-creato"]
+        # prima le scadenze più vicine (le scadute in cima), quelle senza scadenza in fondo anche su Postgres
+        ordering = [F("scadenza").asc(nulls_last=True), "-creato"]
         permissions = [("vedi_tutte_attivita", "Può vedere le attività di tutti")]
 
     def __str__(self):

@@ -139,6 +139,24 @@ def test_segna_fatta_solo_sulle_aperte_e_in_corso(client, membro, stato, offerto
         assert r.status_code == 403 and a.stato == stato
 
 
+def test_lista_per_scadenza_dalla_piu_vicina(client, membro):
+    """In alto le scadenze più vicine (prima le scadute), in fondo quelle senza scadenza: prima era il contrario."""
+    import datetime
+    oggi = datetime.date.today()
+    azienda = membro.profilo.azienda_predefinita
+    for titolo, giorni in [("Voce senza data", None), ("Voce tra un mese", 30), ("Voce scaduta", -3), ("Voce domani", 1)]:
+        Attivita.objects.create(azienda=azienda, titolo=titolo, creato_da=membro,
+                                scadenza=None if giorni is None else oggi + datetime.timedelta(days=giorni))
+    ordine = ["Voce scaduta", "Voce domani", "Voce tra un mese", "Voce senza data"]
+    html = client.get("/todo/attivita/").content.decode()
+    posizioni = [html.index(t) for t in ordine]
+    assert posizioni == sorted(posizioni)
+    assert [a.titolo for a in Attivita.objects.all()] == ordine          # anche l'ordine del modello (Ada, API)
+    raggruppata = client.get("/todo/attivita/", {"g": "stato"}).content.decode()   # nel gruppo, lo stesso ordine
+    assert [raggruppata.index(t) for t in ordine] == sorted(raggruppata.index(t) for t in ordine)
+    assert client.get("/todo/attivita/pivot/").status_code == 200
+
+
 def test_launcher_e_nav(client, membro):
     r = client.get("/app/")
     assert "To-Do" in r.content.decode() and "todo/icon.svg" in r.content.decode()

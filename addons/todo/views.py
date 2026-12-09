@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils.html import format_html
 
 from core import chatter
@@ -20,7 +20,7 @@ class AttivitaView(ModelView):
     list_display = ["titolo", "numero", "scadenza", "assegnatario", "stato"]
     list_filter = ["stato", "assegnatario", "tag"]
     search_fields = ["titolo", "descrizione", "numero"]
-    ordering = ["-scadenza", "-creato"]
+    ordering = [F("scadenza").asc(nulls_last=True), "-creato"]          # come il modello: dalla scadenza più vicina
     form_layout = [
         ("Generale", ["titolo", ("scadenza", "assegnatario"), "descrizione"]),
         ("Classificazione", ["tag", "stato", "@proprieta"]),
