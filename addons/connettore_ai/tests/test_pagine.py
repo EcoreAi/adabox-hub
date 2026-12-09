@@ -87,6 +87,16 @@ def test_elenchi_dell_amministratore_in_sola_lettura(client, collegata, superuse
     assert rpc(client, collegata["access_token"], "tools/list").status_code == 401
 
 
+def test_ultimo_uso_della_chat_conosciuta_a_ogni_lettura(client, collegata):
+    """«Ultimo uso» di «Chat conosciute» segue le letture delle chat collegate, non solo i collegamenti nuovi."""
+    due_giorni_fa = timezone.now() - timedelta(days=2)
+    ClientOAuth.objects.update(ultimo_uso=due_giorni_fa)
+    ChatCollegata.objects.update(ultimo_uso=due_giorni_fa)
+    assert rpc(client, collegata["access_token"], "tools/list").status_code == 200
+    assert ClientOAuth.objects.get().ultimo_uso > timezone.now() - timedelta(minutes=1)
+    assert ChatCollegata.objects.get().ultimo_uso > timezone.now() - timedelta(minutes=1)
+
+
 def test_le_viste_del_connettore_non_arrivano_alle_chat(client, collegata, mario):
     from django.contrib.auth.models import Permission
     mario.user_permissions.add(*Permission.objects.filter(content_type__app_label="connettore_ai"))

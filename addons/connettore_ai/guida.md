@@ -25,9 +25,9 @@ crea, non modifica e non elimina niente.
   di un rifiuto o di un errore. Non ci sono mai i valori chiesti né quelli restituiti.
 - [Chat conosciute](url:connettore_ai:client_lista): le chat che si sono presentate ad AdaBox, per tutte le aziende, con
   «Nome dichiarato», «Fornitore», «Tipo» («Documento pubblico», «Registrata da sé» o «Credenziali create a mano»),
-  «Vista la prima volta», «Ultimo uso» e «Revocata il» (le credenziali create a mano e poi revocate). Qui «Ultimo uso»
-  è l'ultima volta che qualcuno l'ha collegata, non l'ultima lettura. Nascono da sole quando una chat si presenta e non
-  si modificano.
+  «Vista la prima volta», «Ultimo uso» e «Revocata il» (le credenziali create a mano e poi revocate). «Ultimo uso» è
+  l'ultima volta che qualcuno l'ha collegata o che una chat collegata ha chiesto qualcosa ad AdaBox. Nascono da sole
+  quando una chat si presenta e non si modificano.
 - [Credenziali per Gemini Enterprise](url:connettore_ai:credenziali): ciò che serve a chi amministra Gemini Enterprise
   per aggiungere AdaBox, e in «Credenziali già create» quelle create finora, da revocare (vedi
   [Collegare Gemini Enterprise](guida:connettore_ai#collegare-gemini-enterprise)). La vede solo il Global Admin.

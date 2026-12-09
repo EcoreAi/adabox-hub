@@ -236,8 +236,13 @@ def _strutturato(testo):
 
 
 def segna_uso(collegamento):
-    """Ultimo uso del collegamento, al più una scrittura al minuto."""
+    """Ultimo uso del collegamento e della sua chat («Chat conosciute»), al più una scrittura al minuto ciascuno."""
     from django.utils import timezone
+
+    from .models import ClientOAuth
     adesso = timezone.now()
     if collegamento.ultimo_uso is None or (adesso - collegamento.ultimo_uso).total_seconds() > 60:
         ChatCollegata.objects.filter(pk=collegamento.pk).update(ultimo_uso=adesso)
+    client = collegamento.client
+    if client.ultimo_uso is None or (adesso - client.ultimo_uso).total_seconds() > 60:
+        ClientOAuth.objects.filter(pk=client.pk).update(ultimo_uso=adesso)
