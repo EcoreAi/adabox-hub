@@ -1,0 +1,136 @@
+"""Difetti minori delle Automazioni: «Prova» e «Riprova», campi dei testi, cache delle regole accese, giro delle regole
+a tempo, permessi della pagina delle regole, regole pronte, tipi nascosti, chiavi che ripartono, record che non si
+vedono nello Storico, pulsanti che chiedono un testo."""
+import datetime
+import importlib
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from django.apps import apps
+from django.conf import settings
+from django.contrib.auth.models import Group, Permission, User
+from django.contrib.messages import get_messages
+from django.core import mail
+from django.core.exceptions import ValidationError
+from django.core.management import call_command
+from django.utils import timezone
+
+import fiscale
+import helpdesk
+import prodotti
+from automazioni import catalogo, motore, permessi, regole as controlli
+from automazioni.models import Esecuzione, Regola
+from automazioni.pagine import _dati_costruttore
+from automazioni.tests.test_automazioni import _autore, _modello, _regola, _scaduta
+from contatti.models import Contatto
+from core.generici import ct_di
+from core.models import AttivitaPianificata, Azienda, Messaggio, ModelloEmail, TipoAttivita
+from core.registry import modules
+from core.registry.groups import crea_gruppi
+from helpdesk.models import FaseTicket, Ticket
+from vendite.models import OrdineVendita
+
+OGGI = timezone.localdate()
+
+
+@pytest.fixture
+def scena(db):
+    for app in (fiscale, prodotti, helpdesk):
+        percorso = Path(app.__file__).parent / "data" / "iniziali.json"
+        if percorso.exists():
+            call_command("loaddata", str(percorso), verbosity=0)
+    azienda = Azienda.objects.get(pk=1)
+    cliente = Contatto.objects.create(azienda=azienda, nome="Rossi Srl", cliente=True, partita_iva="01114601006", email="amm@rossi.it")
+    return azienda, cliente
+
+
+def _richiesta(utente, azienda):
+    return SimpleNamespace(user=utente, azienda=azienda)
+
+
+def _persona(username, azienda, *gruppi):
+    """Un utente dell'azienda con i gruppi dati (quelli dei moduli si creano dal manifest, come all'installazione)."""
+    for slug in {g.split(" / ")[0].lower() for g in gruppi if " / " in g}:
+        crea_gruppi(modules.manifests_attivi()[slug])
+    u = User.objects.create_user(username, f"{username}@x.it", "x", first_name=username.capitalize())
+    u.profilo.aziende.set([azienda])
+    u.profilo.azienda_predefinita = azienda
+    u.profilo.save()
+    u.groups.add(*Group.objects.filter(name__in=gruppi))
+    return User.objects.get(pk=u.pk)
+
+
+def _messaggi(risposta):
+    return [str(m) for m in get_messages(risposta.wsgi_request)]
+
+
+def _eventi(dati):
+    return {e["codice"] for g in dati["gruppi"] for e in g["eventi"]}
+
+
+# ---------- 2. «Riprova» rifà solo le azioni non riuscite, nella stessa riga
+
+def test_riprova_rifa_solo_le_azioni_non_riuscite(client, superuser, scena):
+    azienda, cliente = scena
+    _modello(azienda)
+    f = _scaduta(azienda, cliente)
+    sara = User.objects.create_user("sara", "sara@x.it", "x", is_active=False)
+    email = {"tipo": "email", "a": "cliente", "modello": "personale.a"}
+    attivita = {"tipo": "attivita", "a": "utente", "utente": sara.pk, "testo": "Chiamare {{ cliente }}",
+                "tipo_attivita": TipoAttivita.objects.first().pk}
+    regola = _regola(azienda, "fattura.scaduta", [email, attivita], giorni=7)
+    record, chiave, extra = motore.in_attesa(regola)[0]
+    esecuzione = motore.applica(regola, record, chiave, extra)
+    assert [p["esito"] for p in esecuzione.dettaglio] == ["fatta", "saltata"]
+    partite = len(mail.outbox)
+    sara.is_active = True
+    sara.save()
+    regola.azioni = [attivita, email]                   # anche con le azioni in un altro ordine l'email non riparte
+    regola.save()
+    r = client.post(f"/automazioni/storico/{esecuzione.pk}/riprova/")
+    assert len(mail.outbox) == partite
+    assert AttivitaPianificata.objects.filter(object_id=f.pk, assegnatario=sara).count() == 1
+    rifatta = Esecuzione.objects.get()
+    assert rifatta.pk == esecuzione.pk and rifatta.esito == Esecuzione.FATTA and rifatta.chiave == chiave
+    assert _messaggi(r) == ["Rifatte le azioni non riuscite: fatta."]
+
+
+def test_riprova_quando_le_condizioni_non_valgono_piu_lascia_la_riga(client, superuser, scena):
+    azienda, cliente = scena
+    cliente.email = ""
+    cliente.save()
+    _modello(azienda)
+    _scaduta(azienda, cliente)
+    regola = _regola(azienda, "fattura.scaduta", [{"tipo": "email", "a": "cliente", "modello": "personale.a"}], giorni=7)
+    record, chiave, extra = motore.in_attesa(regola)[0]
+    esecuzione = motore.applica(regola, record, chiave, extra)
+    assert esecuzione.esito == Esecuzione.SALTATA
+    regola.condizioni = [{"campo": "totale", "op": "maggiore", "valore": "100000"}]
+    regola.save()
+    r = client.post(f"/automazioni/storico/{esecuzione.pk}/riprova/")
+    resta = Esecuzione.objects.filter(pk=esecuzione.pk).first()
+    assert resta is not None and resta.esito == Esecuzione.SALTATA and resta.dettaglio == esecuzione.dettaglio
+    assert _messaggi(r) == ["Le condizioni della regola non valgono più per questo record: nessuna azione."]
+
+
+# ---------- 7. un record che dà errore non annulla il giro delle regole a tempo
+
+def test_un_record_che_da_errore_non_annulla_il_giro(scena, monkeypatch):
+    azienda, cliente = scena
+    _modello(azienda)
+    buona, rotta = _scaduta(azienda, cliente), _scaduta(azienda, cliente)
+    fattura = catalogo.domini()["fattura"]
+    valori = fattura.valori
+    monkeypatch.setattr(fattura, "valori", lambda f: 1 / 0 if f.pk == rotta.pk else valori(f))
+    regola = _regola(azienda, "fattura.scaduta", [{"tipo": "email", "a": "cliente", "modello": "personale.a"}], giorni=7)
+    giorno = timezone.localtime().replace(hour=9)
+    monkeypatch.setattr(motore.timezone, "localtime", lambda *a: giorno)
+    prima = len(mail.outbox)
+    motore.controlla_tempo()
+    motore.controlla_tempo()                            # il giro dopo non rimanda l'email a chi l'ha già avuta
+    assert len(mail.outbox) == prima + 1
+    assert regola.esecuzioni.get(object_id=buona.pk).esito == Esecuzione.FATTA
+    errore = regola.esecuzioni.get(object_id=rotta.pk)
+    assert errore.esito == Esecuzione.ERRORE and errore.dettaglio[0]["testo"].startswith("Errore: ")

@@ -232,11 +232,12 @@ def riprova(request, pk):
     if dominio := _fuori_vista(request, esecuzione.regola):
         messages.error(request, f"Questa regola è su «{dominio.nome}», record che non vedi: la riprova solo chi li vede.")
         return redirect("automazioni:storico")
-    nuova = motore.riprova(esecuzione)
-    if nuova is None:
-        messages.warning(request, "Le condizioni non valgono più oppure il record non c'è più: nessuna azione.")
+    try:
+        esecuzione = motore.riprova(esecuzione)
+    except motore.Saltata as e:
+        messages.warning(request, str(e))
     else:
-        messages.success(request, f"Fatto: {nuova.get_esito_display().lower()}.")
+        messages.success(request, f"Rifatte le azioni non riuscite: {esecuzione.get_esito_display().lower()}.")
     return redirect("automazioni:storico")
 
 
