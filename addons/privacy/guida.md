@@ -136,7 +136,10 @@ In tutti e due i casi:
   più con Google o Microsoft. Si può invitare di nuovo la stessa email, come una persona nuova. Nello «Storico delle
   modifiche» dei record che ha cambiato dal portale, per esempio le richieste di assistenza che ha aperto, in «Chi» c'è
   «anonimizzato-» seguito da un numero al posto della sua email. Si cancellano anche le chat interne di Ada in cui
-  l'assistente del portale ha scritto le risposte a quell'utente: resta solo quanto sono costate;
+  l'assistente del portale ha scritto le risposte a quell'utente: resta solo quanto sono costate. Vale anche se
+  l'accesso era già stato eliminato in «Accessi al portale»: l'utente rimasto con l'email del contatto come nome
+  utente, o, per un contatto senza persone collegate, quello che ha fatto le domande all'assistente del portale, si
+  tratta allo stesso modo;
 - si cancellano le domande che ha fatto all'assistente del portale, con le risposte, anche quelle fatte per l'azienda
   di cui fa parte, e le voci che l'assistente ne ha scritto in «Domande senza risposta» dello sportello quando non
   sapeva rispondere;
@@ -150,8 +153,9 @@ In tutti e due i casi:
   contatto copiati lì.
 
 Le persone collegate a un'azienda, quelle che l'hanno in «Società», non si toccano: restano con i loro dati, comprese
-le domande all'assistente del portale, e collegate all'azienda anonimizzata. Per anonimizzare anche loro apri le loro
-schede (vedi [Collegare le persone a un'azienda](guida:contatti#collegare-le-persone-a-unazienda)).
+le domande all'assistente del portale, e collegate all'azienda anonimizzata. Fanno eccezione le domande di chi aveva
+già perso l'accesso al portale: quelle fatte per l'azienda si cancellano con lei. Per anonimizzare anche le persone
+apri le loro schede (vedi [Collegare le persone a un'azienda](guida:contatti#collegare-le-persone-a-unazienda)).
 
 #### Che cosa resta
 

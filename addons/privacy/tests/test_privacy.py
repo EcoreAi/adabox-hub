@@ -647,3 +647,77 @@ def test_nel_registro_delle_modifiche_l_utente_del_portale_non_e_piu_la_sua_emai
         f"anonimizzato-{utente.pk}"}
     assert not RegistroModifica.objects.filter(utente_nome__icontains="mario@rossi.it").exists()
     assert RegistroModifica.objects.filter(utente=s["io"], utente_nome=s["io"].username).exists()
+
+
+def test_l_utente_del_portale_si_anonimizza_anche_con_l_accesso_gia_eliminato(client, s, acme):
+    """L'accesso eliminato prima («Elimina» in «Accessi al portale», da Ada o dalla API) lascia l'utente esterno
+    disattivato ma con la sua email come nome utente, quello che un nuovo invito riprenderebbe: l'anonimizzazione lo
+    trova lo stesso e lo tratta come l'utente di un accesso. Sono della persona anche le domande che ha fatto come
+    persona di un'azienda, nel file e nella cancellazione, e le righe del registro dell'accesso eliminato."""
+    _servono("ai", "discuss", "portale")
+    from django.contrib.auth.models import User
+
+    from ai.models import Conversazione
+    from core.generici import ct_di
+    from discuss.models import DomandaPortale
+    from discuss.portale_assistente import CHAT
+    from portale.inviti import invita
+    from portale.models import AccessoPortale, IdentitaEsterna
+    accesso = invita(acme["luca"], s["io"])
+    utente = accesso.utente
+    utente.set_password("la-sua-password")
+    utente.save()
+    IdentitaEsterna.objects.create(utente=utente, tipo="google", soggetto="g-2", email="luca@acme.it")
+    domanda = _domanda(accesso, "Avete la fattura di Acme?")                # il cliente della domanda è Acme
+    chat = Conversazione.objects.create(utente=utente, nascosta=True, titolo=f"{CHAT}Assistenza")
+    accesso.delete()
+    utente.refresh_from_db()
+    assert not utente.is_active and utente.username == "luca@acme.it"      # portale.segnali: solo disattivato
+    dati = json.loads(client.get(reverse("privacy:esporta", args=[acme["luca"].pk])).content)
+    assert [d["dati"]["domanda"] for d in dati["collegati"].get("domande dal portale", [])] == ["Avete la fattura di Acme?"]
+    esito = servizi.anonimizza(acme["luca"], s["io"])
+    utente.refresh_from_db()
+    assert utente.username == f"anonimizzato-{utente.pk}" and not utente.is_active
+    assert not (utente.email or utente.first_name or utente.last_name) and not utente.check_password("la-sua-password")
+    assert not IdentitaEsterna.objects.filter(utente=utente).exists()
+    assert not Conversazione.objects.filter(pk=chat.pk).exists()
+    assert not DomandaPortale.objects.filter(pk=domanda.pk).exists()
+    registro = list(RegistroModifica.objects.filter(content_type=ct_di(AccessoPortale)).values_list("oggetto", "modifiche"))
+    assert registro and "luca@acme.it" not in json.dumps(registro)
+    assert not User.objects.filter(username__icontains="luca@acme.it").exists()
+    assert "utente del portale rimasto senza accesso" in esito.dettagli
+
+
+def test_senza_accesso_e_con_un_altra_email_conta_chi_ha_fatto_le_domande(s):
+    """L'email del contatto è cambiata dopo che l'accesso è stato eliminato: per una persona senza azienda le domande
+    al portale con lei come cliente dicono che l'utente rimasto senza accesso è il suo."""
+    _servono("discuss", "portale")
+    from portale.inviti import invita
+    accesso = invita(s["mario"], s["io"])
+    utente = accesso.utente
+    _domanda(accesso, "Quando arriva il mio ordine?")
+    accesso.delete()
+    s["mario"].email = "mario.rossi@altro.it"
+    s["mario"].save()
+    servizi.anonimizza(s["mario"], s["io"])
+    utente.refresh_from_db()
+    assert utente.username == f"anonimizzato-{utente.pk}" and not utente.email
+
+
+def test_senza_accesso_non_si_toccano_gli_utenti_degli_altri(s, acme):
+    """Anonimizzando un'azienda non si toccano gli utenti rimasti senza accesso delle sue persone, anche se hanno fatto
+    domande con lei come cliente: sono altri interessati. Mai un utente interno, anche con l'email del contatto come
+    nome utente."""
+    _servono("discuss", "portale")
+    from django.contrib.auth.models import User
+    from portale.inviti import invita
+    accesso = invita(acme["luca"], s["io"])
+    di_luca = accesso.utente
+    _domanda(accesso, "Avete la fattura di Acme?")
+    accesso.delete()
+    collega = User.objects.create_user("info@acme.it", "info@acme.it", "x", first_name="Ufficio", is_staff=True)
+    servizi.anonimizza(acme["acme"], s["io"])
+    di_luca.refresh_from_db()
+    collega.refresh_from_db()
+    assert di_luca.username == "luca@acme.it" and di_luca.email == "luca@acme.it"
+    assert collega.username == "info@acme.it" and collega.email == "info@acme.it" and collega.is_active

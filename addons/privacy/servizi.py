@@ -13,8 +13,10 @@ Si guardano tutte le relazioni verso il contatto, anche quelle nascoste (related
 `_meta.related_objects`: ognuna di queste è decisa qui sotto, e un test fallisce se ne compare una nuova."""
 import datetime
 import json
+import operator
 from collections import Counter
 from decimal import Decimal
+from functools import reduce
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
@@ -143,17 +145,42 @@ def _persone_collegate(rel, contatto):
     return rel.related_model is contatto._meta.model
 
 
-def _domande_portale(contatto):
-    """Le domande della persona all'assistente del portale, con le risposte: quelle fatte con il suo accesso, anche
-    come persona di un'azienda (che allora è il «cliente» della domanda), e quelle con lei come cliente fatte da chi non
-    ha più un accesso. Non quelle fatte con l'accesso di un altro contatto, come le persone collegate a un'azienda: sono
-    dati di altri."""
+def _utenti_senza_accesso(contatto):
+    """Gli utenti esterni del portale del contatto rimasti senza accesso: «Elimina» in «Accessi al portale», Ada o la
+    API tolgono l'accesso e portale.segnali disattiva soltanto l'utente, che tiene nome utente, email e nome. Sono
+    quello con l'email del contatto come nome utente, cioè quello che un nuovo invito riprenderebbe (portale.inviti),
+    e, se il contatto non ha persone collegate, quelli che hanno fatto domande all'assistente del portale con lui come
+    cliente (con persone collegate possono essere di una di loro: altri interessati). Mai un utente interno o con un
+    accesso. Da chiamare prima di togliere l'email al contatto."""
+    if not apps.is_installed("portale"):
+        return []
+    from portale.inviti import solo_esterno
+    criteri = []
+    if contatto.email:
+        criteri.append(models.Q(username__iexact=contatto.email))
+    if apps.is_installed("discuss") and not contatto.persone.exists():
+        from discuss.models import DomandaPortale
+        criteri.append(models.Q(pk__in=DomandaPortale.objects.filter(cliente=contatto).values("utente")))
+    if not criteri:
+        return []
+    utenti = get_user_model().objects.filter(reduce(operator.or_, criteri), accesso_portale__isnull=True).distinct()
+    return [u for u in utenti if solo_esterno(u)]
+
+
+def _domande_portale(contatto, senza_accesso=None):
+    """Le domande della persona all'assistente del portale, con le risposte: quelle fatte con il suo accesso o dal
+    suo utente rimasto senza accesso (_utenti_senza_accesso), anche come persona di un'azienda (che allora è il
+    «cliente» della domanda), e quelle con lei come cliente fatte da chi non ha più un accesso. Non quelle fatte con
+    l'accesso di un altro contatto, come le persone collegate a un'azienda: sono dati di altri."""
     from discuss.models import DomandaPortale
     if not apps.is_installed("portale"):
         return DomandaPortale.objects.filter(cliente=contatto)
     from portale.models import AccessoPortale
+    if senza_accesso is None:
+        senza_accesso = _utenti_senza_accesso(contatto)
     return DomandaPortale.objects.filter(
         models.Q(utente__in=AccessoPortale.objects.filter(contatto=contatto).values("utente"))
+        | models.Q(utente__in=[u.pk for u in senza_accesso])
         | models.Q(cliente=contatto, utente__accesso_portale__isnull=True))
 
 
@@ -269,7 +296,7 @@ def _pulisci_consegne_dirette(rel, contatto, tolti, parziale, nome):
         tolti.append(f"indirizzo di consegna in {n} {rel.related_model._meta.verbose_name_plural}")
 
 
-def _pulisci_collegati(contatto, tolti, parziale, nome):
+def _pulisci_collegati(contatto, tolti, parziale, nome, senza_accesso=()):
     """Nei record non fiscali che citano il contatto si tolgono email, telefoni e nomi copiati (opportunità, ticket…);
     nell'anonimizzazione completa si cancellano i record legati uno a uno a lui. Le domande all'assistente del portale
     si cancellano sempre, con le domande senza risposta che ne sono nate. Le persone collegate a un'azienda (quelle che
@@ -279,7 +306,7 @@ def _pulisci_collegati(contatto, tolti, parziale, nome):
         if modello in (Consenso, Anonimizzazione) or chiave in NASCOSTE_ESCLUSE or _persone_collegate(rel, contatto):
             continue
         if chiave == DOMANDE_PORTALE:                      # prima di togliere l'accesso, che dice di chi sono
-            domande = _domande_portale(contatto)
+            domande = _domande_portale(contatto, list(senza_accesso))
             senza = _senza_risposta(domande)               # prima delle domande, con cui se ne andrebbero
             if _cancella(senza, contatto):
                 tolti.append(str(senza.model._meta.verbose_name_plural))
@@ -309,36 +336,51 @@ def _pulisci_collegati(contatto, tolti, parziale, nome):
                 tolti.append(f"{', '.join(campi)} in {n} {modello._meta.verbose_name_plural}")
 
 
-def _anonimizza_portale(contatto, tolti):
-    """L'utente del portale del contatto: disattivato, senza password né account Google o Microsoft collegati, con
-    email e nomi vuoti e un nome utente che non è più la sua email (anonimizzato-<numero>); il registro delle modifiche
-    dell'accesso non lo nomina più, e le righe che ha scritto lui (per esempio aprendo una richiesta di assistenza dal
-    portale) portano come autore il nome utente nuovo. Si cancellano le sue chat nascoste di Ada con le risposte
-    dell'assistente del portale: i turni restano come righe di costo, senza testo (ai.segnali). Mai le chat di altri
-    utenti: l'utente di un accesso al portale è sempre esterno (portale.inviti). L'email si può invitare di nuovo, come
-    un utente nuovo. Il registro si corregge con update(), come il resto della pulizia."""
+def _anonimizza_utente_portale(utente_portale, tolti):
+    """L'utente del portale: disattivato, senza password né account Google o Microsoft collegati, con email e nomi
+    vuoti e un nome utente che non è più la sua email (anonimizzato-<numero>); le righe del registro che ha scritto lui
+    (per esempio aprendo una richiesta di assistenza dal portale) portano come autore il nome utente nuovo. Si
+    cancellano le sue chat nascoste di Ada con le risposte dell'assistente del portale: i turni restano come righe di
+    costo, senza testo (ai.segnali). Mai le chat di altri utenti: l'utente del portale è sempre esterno
+    (portale.inviti). L'email si può invitare di nuovo, come un utente nuovo. Il registro si corregge con update(),
+    come il resto della pulizia."""
     from django.utils.crypto import get_random_string
 
+    from core.models import RegistroModifica
+    from portale.models import IdentitaEsterna
+    utente_portale.username = f"anonimizzato-{utente_portale.pk}"
+    utente_portale.is_active, utente_portale.email, utente_portale.first_name, utente_portale.last_name = False, "", "", ""
+    utente_portale.set_password(get_random_string(32))
+    utente_portale.save()
+    IdentitaEsterna.objects.filter(utente=utente_portale).delete()
+    RegistroModifica.objects.filter(utente=utente_portale).update(utente_nome=utente_portale.get_username())
+    if apps.is_installed("ai") and apps.is_installed("discuss"):
+        from discuss.portale_assistente import chat_di
+        chat = chat_di(utente_portale)
+        if chat.exists():
+            chat.delete()
+            tolti.append("risposte dell'assistente del portale nelle chat di Ada")
+
+
+def _anonimizza_portale(contatto, tolti, senza_accesso=()):
+    """Gli utenti del portale del contatto (_anonimizza_utente_portale): quelli dei suoi accessi, che poi si
+    eliminano, e quelli rimasti senza accesso (_utenti_senza_accesso, trovati prima di togliere l'email al contatto).
+    Il registro delle modifiche degli accessi non nomina più l'utente: le righe dicono «<nome utente> · <contatto>»,
+    e per un accesso già eliminato si riconoscono dal nome utente di prima."""
     from core.generici import ct_di
     from core.models import RegistroModifica
-    from portale.models import AccessoPortale, IdentitaEsterna
+    from portale.models import AccessoPortale
     for a in AccessoPortale.objects.filter(contatto=contatto).select_related("utente"):
-        utente_portale = a.utente
-        utente_portale.username = f"anonimizzato-{utente_portale.pk}"
-        utente_portale.is_active, utente_portale.email, utente_portale.first_name, utente_portale.last_name = False, "", "", ""
-        utente_portale.set_password(get_random_string(32))
-        utente_portale.save()
-        IdentitaEsterna.objects.filter(utente=utente_portale).delete()
+        _anonimizza_utente_portale(a.utente, tolti)
         RegistroModifica.objects.filter(content_type=ct_di(a), object_id=a.pk).update(modifiche=[], oggetto=str(a)[:200])
-        RegistroModifica.objects.filter(utente=utente_portale).update(utente_nome=utente_portale.get_username())
-        if apps.is_installed("ai") and apps.is_installed("discuss"):
-            from discuss.portale_assistente import chat_di
-            chat = chat_di(utente_portale)
-            if chat.exists():
-                chat.delete()
-                tolti.append("risposte dell'assistente del portale nelle chat di Ada")
         a.delete()
         tolti.append("accesso al portale")
+    for utente_portale in senza_accesso:
+        prima = utente_portale.get_username()
+        _anonimizza_utente_portale(utente_portale, tolti)
+        RegistroModifica.objects.filter(content_type=ct_di(AccessoPortale), oggetto__startswith=f"{prima} · ").update(
+            modifiche=[], oggetto=f"{utente_portale.get_username()} · {contatto}"[:200])
+        tolti.append("utente del portale rimasto senza accesso")
 
 
 @transaction.atomic
@@ -349,6 +391,7 @@ def anonimizza(contatto, utente=None):
     documenti = documenti_da_conservare(contatto)
     parziale = bool(documenti)
     tolti, nome = [], str(contatto)                       # il nome di prima, come lo scrivono le note degli ordini
+    senza_accesso = _utenti_senza_accesso(contatto)       # con l'email di prima
     for f in contatto._meta.concrete_fields:
         if f.primary_key or f.name in ("azienda",) or (parziale and f.name in DATI_FISCALI):
             continue
@@ -375,9 +418,9 @@ def anonimizza(contatto, utente=None):
     n = _cancella(indirizzi, contatto)
     if n:
         tolti.append(f"{n} indirizzi")
-    _pulisci_collegati(contatto, tolti, parziale, nome)
+    _pulisci_collegati(contatto, tolti, parziale, nome, senza_accesso)
     if apps.is_installed("portale"):
-        _anonimizza_portale(contatto, tolti)
+        _anonimizza_portale(contatto, tolti, senza_accesso)
     from core import allegati
     from core.models import Messaggio
     for allegato in allegati.di(contatto):
