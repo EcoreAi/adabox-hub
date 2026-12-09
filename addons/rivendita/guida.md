@@ -229,6 +229,9 @@ Dal menu con il tuo nome, «Impostazioni», scheda «Rivendita»:
   dollari, gli importi ai clienti in euro. Di partenza è 1.00: va tenuto aggiornato a mano. Vale per tutte le
   aziende e cambia «Da fatturare (€)» e «Voce oltre la quota, da fatturare (€)» del mese in corso dal successivo
   invio delle istanze: i mesi chiusi tengono il cambio fissato alla loro chiusura.
+- **Chi vende, nell'avviso della licenza scaduta**: il nome che le istanze dei clienti mostrano quando la licenza è
+  scaduta e sono in sola lettura, in «Contatta … per rinnovarla.». Arriva con la licenza, alla sincronizzazione
+  successiva. Vuoto, l'avviso dice «il tuo fornitore».
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 

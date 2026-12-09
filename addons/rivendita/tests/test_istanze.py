@@ -6,8 +6,11 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from core import licenza, parametri
+from core.registry import sincronia
 from rivendita import dashboard
 from rivendita.models import ConsumoAI, Istanza, Piano
+from rivendita.tests.test_portale import _post, portale, scena  # noqa: F401  (fixture)
 
 
 def _istanza(cliente="Rossi Srl", giorni=365, piano=None, **campi):
@@ -65,3 +68,16 @@ def test_un_piano_spento_non_si_sceglie_ma_chi_lo_ha_lo_tiene(client, superuser)
     r = client.post(reverse("rivendita:istanze_modifica", args=[bianchi.pk]), {**dati, "cliente": "Bianchi Spa"})
     bianchi.refresh_from_db()
     assert r.status_code == 200 and "piano" in r.context["form"].errors and bianchi.piano == base
+
+
+@pytest.mark.django_db
+def test_la_licenza_dice_chi_vende_se_l_impostazione_c_e(client, scena):  # noqa: F811
+    istanza, token = scena
+
+    def in_licenza():
+        dati = _post(client, token).json()
+        return dati["licenza"].get("fornitore"), licenza.leggi(sincronia._verifica(dati)[0]).fornitore
+
+    assert in_licenza() == (None, "")                         # vuota: la licenza resta com'era, l'istanza dice «il tuo fornitore»
+    parametri.scrivi("rivendita.fornitore", "  Rossi Informatica ")
+    assert in_licenza() == ("Rossi Informatica", "Rossi Informatica")

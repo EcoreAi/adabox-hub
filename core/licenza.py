@@ -3,10 +3,11 @@ Ed25519 con le chiavi fidate del kernel (le stesse dei pacchetti) e arriva dal p
 
 {"licenza": {"prodotto": "adabox-hub", "cliente": ..., "istanza": ..., "piano": ..., "moduli": ["crm", ...],
              "utenti": 25, "emessa": "<ISO>", "scadenza": "AAAA-MM-GG", "grazia_giorni": 30,
-             "funzioni": {"ai": ["ricerca_web", ...]}}, "firma": "<base64>"}
+             "funzioni": {"ai": ["ricerca_web", ...]}, "fornitore": "Rossi Informatica"}, "firma": "<base64>"}
 
 "funzioni" (facoltativo) restringe le funzioni attivabili di un modulo (core.funzioni): un modulo che non compare
-ha tutte le sue funzioni.
+ha tutte le sue funzioni. "fornitore" (facoltativo) è chi ha venduto la licenza: lo nomina l'avviso della licenza
+scaduta; senza, l'avviso dice «il tuo fornitore».
 
 Vale solo con LICENZA_OBBLIGATORIA: senza licenza valida i moduli restano spenti; dopo la scadenza, finita la grazia,
 l'istanza è in sola lettura. È un deterrente, non un muro: chi ha accesso root al server può togliere anche il
@@ -40,6 +41,7 @@ class Stato:
     suite: tuple = ()                                    # ({slug, nome, moduli: frozenset, utenti}, ...) comprate dall'istanza
     comuni: frozenset = field(default_factory=frozenset)  # le app del piano base: di tutti i dipartimenti
     funzioni: dict = field(default_factory=dict)          # {slug: frozenset} dei moduli con le funzioni ristrette
+    fornitore: str = ""                                   # chi ha venduto la licenza, se il portale lo dice
 
     @property
     def scaduta(self):
@@ -86,7 +88,8 @@ def _leggi(testo, chiavi):
                      utenti=int(contenuto.get("utenti") or 0), emessa=str(contenuto.get("emessa", "")), scadenza=scadenza,
                      grazia_giorni=int(contenuto.get("grazia_giorni", GRAZIA_PREDEFINITA)),
                      suite=_suite(contenuto.get("suite")), comuni=frozenset(contenuto.get("comuni") or []),
-                     funzioni=_funzioni(contenuto.get("funzioni")))
+                     funzioni=_funzioni(contenuto.get("funzioni")),
+                     fornitore=str(contenuto.get("fornitore") or "").strip()[:120])
     except (KeyError, ValueError, TypeError):
         return Stato(False, "La licenza non ha dati validi.")
 
@@ -174,6 +177,12 @@ def bloccata():
     return obbligatoria() and attuale().bloccata
 
 
+def fornitore():
+    """A chi chiedere il rinnovo: chi ha venduto la licenza, se la licenza lo dice, altrimenti «il tuo fornitore»."""
+    stato = attuale()
+    return (stato.fornitore if stato.valida else "") or "il tuo fornitore"
+
+
 def utenti_attivi():
     from django.contrib.auth import get_user_model
     return get_user_model().objects.filter(is_active=True).count()
@@ -197,7 +206,8 @@ def avviso():
     if stato.in_grazia:
         return f"La licenza è scaduta il {stato.scadenza:%d/%m/%Y}: dal {stato.fine_grazia:%d/%m/%Y} l'istanza passa in sola lettura."
     if stato.bloccata:
-        return f"La licenza è scaduta il {stato.scadenza:%d/%m/%Y}: l'istanza è in sola lettura. Contatta ICHNOBYTE per rinnovarla."
+        return (f"La licenza è scaduta il {stato.scadenza:%d/%m/%Y}: l'istanza è in sola lettura. Contatta "
+                f"{stato.fornitore or 'il tuo fornitore'} per rinnovarla.")
     if stato.scadenza and (stato.scadenza - timezone.localdate()).days <= 30:
         return f"La licenza scade il {stato.scadenza:%d/%m/%Y}."
     if stato.suite:

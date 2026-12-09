@@ -158,7 +158,15 @@ def licenza_di(istanza):
         dati["funzioni"] = funzioni
     if ai := ai_di(istanza):                               # come sopra: con la chiave del cliente la chiave non c'è
         dati["ai"] = ai
+    if chi := fornitore():                                  # come sopra; l'istanza lo nomina a licenza scaduta
+        dati["fornitore"] = chi
     return licenza.firma(dati, chiave_privata())
+
+
+def fornitore():
+    """Chi vende, come lo scrive l'impostazione del portale: l'istanza lo nomina a licenza scaduta. Vuoto: non si dice."""
+    from core import parametri
+    return str(parametri.leggi("rivendita.fornitore") or "").strip()[:120]
 
 
 def ai_di(istanza):

@@ -27,5 +27,8 @@
         {"chiave": "cambio_usd_eur", "label": "Cambio dollaro → euro per l'assistente a consumo", "tipo": "decimale", "default": "1.00",
          "help": "euro per un dollaro: i costi dei modelli sono in dollari, gli importi ai clienti in euro. 1.00 è solo il valore di "
                  "partenza: va tenuto aggiornato a mano"},
+        {"chiave": "fornitore", "label": "Chi vende, nell'avviso della licenza scaduta", "tipo": "testo", "default": "",
+         "help": "il nome che le istanze dei clienti mostrano quando la licenza è scaduta («Contatta … per rinnovarla.»); "
+                 "vuoto: «il tuo fornitore»"},
     ],
 }

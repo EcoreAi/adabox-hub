@@ -51,3 +51,15 @@ def test_la_demo_chiusa_dal_portale_si_chiede_di_nuovo(client, superuser, chiave
     assert "Richiedi una demo" in client.get(reverse("core:applicazioni")).content.decode()
     assert client.post(reverse("core:applicazioni_richiedi"), {"slug": "magia", "tipo": "demo"}).status_code == 302
     assert RichiestaModulo.objects.filter(tipo="demo", stato=RichiestaModulo.INVIATA).count() == 1 and _demo_chiesta()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("altro, chi", [({}, "il tuo fornitore"), ({"fornitore": "Rossi Informatica"}, "Rossi Informatica")])
+def test_la_licenza_scaduta_nomina_chi_l_ha_venduta_se_lo_sa(client, superuser, chiave, altro, chi):
+    licenza.salva(_file(chiave, giorni=-40, grazia=30, **altro))
+    assert licenza.bloccata() and licenza.attuale().fornitore == altro.get("fornitore", "")
+    avviso = licenza.avviso()
+    assert avviso.endswith(f"Contatta {chi} per rinnovarla.") and "ICHNOBYTE" not in avviso
+    r = client.post(reverse("core:dashboard"))
+    pagina = r.content.decode()
+    assert r.status_code == 403 and f"Contatta {chi} per rinnovarla." in pagina and "Contatta ICHNOBYTE" not in pagina
