@@ -67,6 +67,12 @@ class AttivitaView(ModelView):
             obj.creato_da = request.user
         super().save_model(request, obj, form, change)
 
+    def get_buttons(self, request, obj):
+        """«Segna fatta» solo sulle attività aperte o in corso: una fatta lo è già, una annullata non si chiude così.
+        Vale anche per la API e per Ada, che passano di qui."""
+        aperta = obj.stato in (Attivita.APERTA, Attivita.IN_CORSO)
+        return [(n, e) for n, e in super().get_buttons(request, obj) if n != "segna_fatta" or aperta]
+
     def col_stato(self, obj):
         return format_html('<span class="ui-pill {}">{}</span>', PILL_STATO[obj.stato], obj.get_stato_display())
     col_stato.short_description = "Stato"

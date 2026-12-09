@@ -124,6 +124,21 @@ def test_annulla_cambia_solo_le_aperte_e_in_corso(client, membro):
         "Attività annullate: 0. Resta com'è quella già fatta o annullata."]
 
 
+@pytest.mark.parametrize("stato, offerto", [(Attivita.APERTA, True), (Attivita.IN_CORSO, True),
+                                            (Attivita.FATTA, False), (Attivita.ANNULLATA, False)])
+def test_segna_fatta_solo_sulle_aperte_e_in_corso(client, membro, stato, offerto):
+    """«Segna fatta» compariva anche sulle attività già fatte o annullate, e un'annullata tornava «Fatta»."""
+    a = Attivita.objects.create(azienda=membro.profilo.azienda_predefinita, titolo="Prova", stato=stato, creato_da=membro)
+    url = f"/todo/attivita/{a.pk}/bottone/segna_fatta/"
+    assert (url in client.get(f"/todo/attivita/{a.pk}/").content.decode()) is offerto
+    r = client.post(url)
+    a.refresh_from_db()
+    if offerto:
+        assert r.status_code == 302 and a.stato == Attivita.FATTA
+    else:
+        assert r.status_code == 403 and a.stato == stato
+
+
 def test_launcher_e_nav(client, membro):
     r = client.get("/app/")
     assert "To-Do" in r.content.decode() and "todo/icon.svg" in r.content.decode()

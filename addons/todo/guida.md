@@ -27,9 +27,10 @@ Chi ha il livello «Responsabile» le vede tutte. Un'attività che crei senza as
 farla vedere a un collega, assegnagliela.
 
 La scheda di un'attività ha le sezioni «Generale», «Classificazione» e «Altre informazioni», dove ci sono
-«Numero» e «Creato il». I pulsanti sono «Segna fatta» e «Scheda attività», che scarica la scheda in PDF; in fondo ci
-sono i messaggi, dove restano i cambi di stato, assegnatario e scadenza. Queste attività non sono quelle pianificate
-sui documenti (una chiamata a un cliente, un'email da mandare), che trovi in [Le mie attività](url:core:attivita).
+«Numero» e «Creato il». I pulsanti sono «Segna fatta», sulle attività aperte o in corso, e «Scheda attività», che
+scarica la scheda in PDF; in fondo ci sono i messaggi, dove restano i cambi di stato, assegnatario e scadenza.
+Queste attività non sono quelle pianificate sui documenti (una chiamata a un cliente, un'email da mandare), che
+trovi in [Le mie attività](url:core:attivita).
 
 Ogni mattina alle 7:30 chi ha attività «Aperta» o «In corso» assegnate a sé, con la scadenza entro i prossimi due
 giorni o già passata, riceve l'email «Attività in scadenza: …» con l'elenco e il link a ognuna. L'email torna ogni
@@ -65,8 +66,8 @@ ricevono le persone che la seguono.
 3. Se non va più fatta, porta lo «Stato» ad «Annullata». Per più attività insieme vedi sotto.
 
 Puoi cambiare ogni attività che vedi, anche quella creata da un collega. Se passi a un altro un'attività che non hai
-creato tu, non la vedi più. «Segna fatta» compare anche sulle attività già fatte o annullate: su un'attività
-annullata la rimette «Fatta».
+creato tu, non la vedi più. «Segna fatta» c'è solo sulle attività «Aperta» o «In corso»: per riaprire un'attività
+fatta o annullata, cambia lo «Stato» con «Modifica».
 
 ### Annullare più attività insieme {permesso: todo.change_attivita}
 
