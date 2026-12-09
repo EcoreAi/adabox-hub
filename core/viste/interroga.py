@@ -820,8 +820,25 @@ def etichetta_periodo(data, periodo):
     return f"{data:%d/%m}"
 
 
-NOMI_PERIODO = {"giorno": ("oggi", "ieri"), "settimana": ("questa settimana", "la settimana scorsa"),
-                "mese": ("questo mese", "il mese scorso"), "anno": ("quest'anno", "l'anno scorso")}
+def tratto_precedente(oggi, periodo):
+    """Lo stesso tratto del periodo prima, con cui un KPI confronta il periodo in corso (che non è finito): dal suo
+    inizio al giorno che corrisponde a oggi. Il 9 del mese, dal 1° al 9 del mese scorso (un mese più corto si ferma al
+    suo ultimo giorno); di mercoledì, da lunedì a mercoledì della settimana scorsa; il 9 dicembre, dal 1° gennaio al 9
+    dicembre dell'anno scorso (il 29 febbraio, al 28); oggi, ieri. (dal, al), compresi."""
+    attuale = inizio_periodo(oggi, periodo)
+    dal = avanti_periodo(attuale, periodo, -1)
+    if periodo == "mese":
+        return dal, dal.replace(day=min(oggi.day, (attuale - datetime.timedelta(days=1)).day))
+    if periodo == "anno":
+        return dal, (oggi.replace(year=oggi.year - 1, day=28) if (oggi.month, oggi.day) == (2, 29)
+                     else oggi.replace(year=oggi.year - 1))
+    return dal, dal + (oggi - attuale)
+
+
+# come la card di un KPI nomina il periodo in corso e il tratto con cui si confronta (tratto_precedente)
+NOMI_PERIODO = {"giorno": ("oggi", "ieri"), "settimana": ("questa settimana", "stessi giorni della settimana scorsa"),
+                "mese": ("questo mese", "stessi giorni del mese scorso"),
+                "anno": ("quest'anno", "stesso periodo dell'anno scorso")}
 
 
 def _come_data(valore):
@@ -831,8 +848,9 @@ def _come_data(valore):
 
 
 def kpi(spec, request, storia=12):
-    """Il numero di un KPI: la misura nel periodo in corso, quella del periodo prima (per il delta %) e gli ultimi
-    `storia` periodi (per la sparkline), sul campo data della specifica; senza campo data, solo il totale.
+    """Il numero di un KPI: la misura nel periodo in corso, quella dello stesso tratto del periodo prima (per il
+    delta %: tratto_precedente) e gli ultimi `storia` periodi interi (per la sparkline), sul campo data della
+    specifica; senza campo data, solo il totale.
     {"valore", "precedente", "delta", "storico": [(etichetta, valore)], "periodo", "unita"}
     Con spec["aziende"] il consolidato di più aziende (somme e conteggi sommati, medie da somma e conteggio)."""
     aziende = aziende_di(request, spec.get("aziende"))
@@ -856,13 +874,16 @@ def kpi(spec, request, storia=12):
     lookup, f, _ = _percorso(vista, data, con_operatore=False, per_raggruppare=True)     # i periodi sono gruppi
     if not isinstance(f, (models.DateField, models.DateTimeField)):
         raise ErroreInterrogazione(f"«{data}» non è un campo data.")
-    attuale = inizio_periodo(timezone.localdate(), periodo)
+    oggi = timezone.localdate()
+    attuale = inizio_periodo(oggi, periodo)
     primo = avanti_periodo(attuale, periodo, -(storia - 1))
     campo = f"{lookup}__date" if isinstance(f, models.DateTimeField) else lookup
     righe = qs.filter(**{f"{campo}__gte": primo}).annotate(_p=PERIODI[periodo](lookup)).values("_p").annotate(_v=espressione).order_by("_p")
     valori = {_come_data(r["_p"]): _numero(r["_v"], f_misura) for r in righe if r["_p"] is not None}
     periodi = [avanti_periodo(primo, periodo, i) for i in range(storia)]
-    valore, precedente = valori.get(attuale, 0), valori.get(avanti_periodo(attuale, periodo, -1), 0)
+    dal, al = tratto_precedente(oggi, periodo)
+    tratto = qs.filter(**{f"{campo}__gte": dal, f"{campo}__lte": al}).aggregate(_v=espressione)["_v"]
+    valore, precedente = valori.get(attuale, 0), _numero(tratto, f_misura)
     delta = round((valore - precedente) * 100 / precedente, 1) if precedente else None
     return {"valore": valore, "precedente": precedente, "delta": delta, "periodo": periodo, "unita": unita,
             "storico": [(etichetta_periodo(p, periodo), valori.get(p, 0)) for p in periodi]}
