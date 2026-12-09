@@ -280,8 +280,9 @@ messaggio diretto da «Assistente», con il link al risultato completo (vedi
 4. Premi «Salva». Nella scheda, «Sul tuo sito» ha il codice da incollare nelle pagine del sito prima di </body>, e
    «Prova la chat».
 
-Senza operatori la chat non si apre, nemmeno con «Risponde solo l'AI»; senza «Siti ammessi» non si apre su nessun sito,
-e un sito in HTTPS la carica solo se anche AdaBox è in HTTPS. Il visitatore scrive «Il tuo nome», l'«Email» e il
+Gli operatori servono, tranne con «Risponde solo l'AI»: senza, il form chiede «Scegli almeno un operatore: senza, la
+chat non si apre.». Con «Risponde solo l'AI» la chat si apre anche senza operatori, purché Ada sia attiva. Senza «Siti
+ammessi» non si apre su nessun sito, e un sito in HTTPS la carica solo se anche AdaBox è in HTTPS. Il visitatore scrive «Il tuo nome», l'«Email» e il
 «Messaggio»; se non risponde l'AI e nessun operatore è online o assente, legge il testo «Se non c'è nessuno online». Da
 uno stesso indirizzo si aprono al massimo 5 chat all'ora. L'AI risponde solo se Ada è attiva, dice al visitatore che è
 un'intelligenza artificiale e, con «Risponde l'AI, e passa a una persona quando serve», gli offre «Parla con una

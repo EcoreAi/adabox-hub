@@ -39,8 +39,10 @@ VISITATORE_ASSENTE_SECONDI = 90
 
 
 def _sportello(chiave):
+    """Lo sportello attivo. Senza operatori la chat c'è solo se risponde solo l'AI, ed è attiva: altrimenti i messaggi
+    del visitatore non li leggerebbe nessuno."""
     s = Sportello.objects.filter(chiave=chiave, attivo=True).first()
-    if s is None or not s.operatori.exists():
+    if s is None or not (s.operatori.exists() or (s.modalita == Sportello.SOLO_AI and assistente_sito.usa_ai(s))):
         raise Http404
     return s
 

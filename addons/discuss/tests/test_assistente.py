@@ -211,3 +211,27 @@ def test_comando_demo_crea_e_toglie(db, monkeypatch):
     assert x.modalita == "ai" and FrammentoPubblico.objects.filter(voce__sportello=x).exists()
     call_command("livechat_demo", "azzera")
     assert not Sportello.objects.filter(nome__contains="prova").exists()
+
+
+def test_solo_ai_senza_operatori_la_chat_si_apre_e_l_ai_risponde(s, modello):
+    s.operatori.clear()
+    Sportello.objects.filter(pk=s.pk).update(modalita=Sportello.SOLO_AI)
+    User.objects.create_superuser("sara", "sara@example.com", "x")
+    assert Client().get(_url("finestra", s)).status_code == 200
+    c = _avvia(s)
+    assert c.canale.messaggi.filter(da_ai=True).get().corpo == "Costa 390 euro al mese."
+    assert modello["chiamate"][0]["utente"].is_superuser                # paga un superutente, al posto degli operatori
+    Sportello.objects.filter(pk=s.pk).update(modalita=Sportello.AI)     # se può passare alle persone, servono
+    assert Client().get(_url("finestra", s)).status_code == 404
+
+
+@pytest.mark.parametrize("modalita,valido", [(Sportello.SOLO_AI, True), (Sportello.AI, False), (Sportello.PERSONE, False)])
+def test_il_form_chiede_gli_operatori_tranne_con_solo_ai(db, modalita, valido):
+    from discuss.forms import SportelloForm
+    form = SportelloForm(data={"nome": "Sito", "benvenuto": "Ciao", "assenza": "Scrivici", "distribuzione": Sportello.TUTTI,
+                               "modalita": modalita, "nome_ai": "Ada", "risposte_per_chat": 20, "risposte_al_giorno": 300,
+                               "attivo": "on"})
+    assert form.is_valid() is valido, form.errors
+    if not valido:
+        assert "Scegli almeno un operatore" in form.errors["operatori"][0]
+    assert "tranne con «Risponde solo l'AI»" in form.fields["operatori"].help_text
