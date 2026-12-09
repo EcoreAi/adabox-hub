@@ -369,3 +369,27 @@ def test_una_prenotazione_confermata_non_si_elimina(client, tipo, gruppi):
     Prenotazione.objects.filter(pk=p.pk).update(evento=rimasto)
     assert client.post(url).status_code == 302
     assert not Prenotazione.objects.filter(pk=p.pk).exists() and not Evento.objects.filter(pk=rimasto.pk).exists()
+
+
+def test_pagina_pubblica_con_limite_di_frequenza(client, tipo, monkeypatch):
+    """La pagina pubblica creava prenotazioni, eventi e contatti senza limite: un robot che lascia vuoto il campo
+    trappola occupava tutti gli orari. Ora al massimo PRENOTAZIONI_ORA tentativi l'ora per indirizzo."""
+    from django.core.cache import cache
+
+    from calendario import pagine
+    cache.clear()
+    monkeypatch.setattr(pagine, "PRENOTAZIONI_ORA", 2)
+    lun = _lunedi_prossimo()
+    url = reverse("calendario:prenota", args=["consulenza"])
+
+    def prenota(minuti, ip="203.0.113.7"):
+        inizio = timezone.localtime(_alle(lun, 9, minuti)).isoformat()
+        return client.post(url, {"giorno": lun.isoformat(), "inizio": inizio, "nome": f"Robot {minuti}",
+                                 "email": f"r{minuti}@example.com"}, REMOTE_ADDR=ip)
+    assert "Prenotazione confermata" in prenota(0).content.decode()
+    assert "Prenotazione confermata" in prenota(30).content.decode()
+    risposta = prenota(30, ip="203.0.113.7")
+    assert risposta.status_code == 429 and pagine.TROPPE.replace("'", "&#x27;") in risposta.content.decode()
+    assert Prenotazione.objects.count() == 2
+    assert "Prenotazione confermata" in prenota(0, ip="198.51.100.4").content.decode()    # un altro indirizzo sì
+    cache.clear()
