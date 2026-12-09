@@ -77,7 +77,7 @@ def test_registro_e_file_della_privacy_tengono_l_ip_ma_non_i_segreti():
 # interno nuovo va deciso: vedi test_ogni_campo_interno_e_deciso.
 CAMPI_INTERNI_DECISI = {
     "core.aziende": {"chiuso_fino_al"},
-    "todo.attivita": {"creato_da"},
+    "todo.attivita": {"assegnata_da", "assegnata_il", "creato_da"},
     "contatti.segmenti": {"membri"},
     "calendario.eventi": {"promemoria_inviato", "sequenza", "uid"},
     "calendario.prenotazioni": {"annullata_il", "creata_il", "opportunita_id", "promemoria_inviato"},
