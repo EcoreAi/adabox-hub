@@ -115,7 +115,34 @@ class AttivitaView(ModelView):
 
 @register
 class TagView(ModelView):
+    """I tag dell'azienda in cui si lavora più quelli comuni a tutte. I nuovi nascono nell'azienda corrente; quelli
+    comuni li cambia o li elimina solo il Global Admin."""
     model = Tag
-    list_display = ["nome", "colore"]
+    list_display = ["nome", "colore", "solo_azienda"]
     search_fields = ["nome"]
+    company_field = "solo_azienda"
     api = True
+
+    def get_queryset(self, request):
+        azienda_id = getattr(getattr(request, "azienda", None), "pk", None)     # senza azienda: solo quelli comuni
+        return Tag.objects.filter(Q(solo_azienda=None) | Q(solo_azienda_id=azienda_id)).order_by("nome", "pk")
+
+    def _comune(self, request, obj):
+        return obj is not None and obj.solo_azienda_id is None and not request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return not self._comune(request, obj) and super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return not self._comune(request, obj) and super().has_delete_permission(request, obj)
+
+    def save_model(self, request, obj, form, change):
+        """Un tag resta dov'è: quello comune che il Global Admin modifica non passa all'azienda in cui lavora (il
+        controllo dei nomi doppi gliela mette sull'istanza)."""
+        if change:
+            obj.solo_azienda_id = Tag.objects.filter(pk=obj.pk).values_list("solo_azienda_id", flat=True).first()
+        super().save_model(request, obj, form, change)
+
+    def col_solo_azienda(self, obj):
+        return obj.solo_azienda or "Tutte (comune)"
+    col_solo_azienda.short_description = "Azienda"

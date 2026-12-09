@@ -420,3 +420,68 @@ def test_assegnare_a_un_collega_lo_rende_follower_e_lo_avvisa(client, membro, co
                                                  "assegnatario": membro.pk}).status_code == 302
     assert chatter.messaggi_di(a).filter(tipo="nota").count() == 1
     assert not chatter.messaggi_di(Attivita.objects.get(titolo="Per me")).filter(tipo="nota").exists()
+
+
+@pytest.fixture
+def responsabile(gruppi, aziende, client):
+    """Un Responsabile del To-Do che lavora nelle due aziende di Lucia."""
+    prima, seconda, _ = aziende
+    u = User.objects.create_user("capo", "capo@example.com", "pass12345!")
+    u.groups.add(Group.objects.get(name="To-Do / Responsabile"))
+    u.profilo.aziende.add(prima, seconda)
+    u.profilo.azienda_predefinita = prima
+    u.profilo.save()
+    u = User.objects.get(pk=u.pk)
+    client.force_login(u)
+    return u
+
+
+def _in_azienda(client, azienda):
+    sessione = client.session
+    sessione["azienda_id"] = azienda.pk
+    sessione.save()
+
+
+def test_tag_per_azienda(client, aziende, responsabile):
+    """I tag erano di tutta l'istanza, con il nome unico ovunque: il Responsabile di un'azienda rinominava o eliminava
+    quelli usati dalle altre. Ora i tag nuovi sono dell'azienda in cui si lavora; quelli comuni li vedono tutte."""
+    prima, seconda, _ = aziende
+    comune = Tag.objects.create(nome="Urgente")
+    r = client.post("/todo/tag/nuovo/", {"nome": "Fiera", "colore": "#123456"}, follow=True)   # legge la conferma
+    assert r.redirect_chain
+    fiera = Tag.objects.get(nome="Fiera")
+    assert fiera.solo_azienda == prima
+    _in_azienda(client, seconda)
+    lista = client.get("/todo/tag/").content.decode()
+    assert "Urgente" in lista and "Tutte (comune)" in lista and "Fiera" not in lista
+    assert client.get(f"/todo/tag/{fiera.pk}/").status_code == 404
+    scelte = client.get("/todo/attivita/nuovo/").context["form"].fields["tag"].queryset
+    assert list(scelte) == [comune]
+    # lo stesso nome in un'altra azienda va bene; due volte nella stessa, o come un tag comune, no
+    assert client.post("/todo/tag/nuovo/", {"nome": "Fiera", "colore": "#654321"}).status_code == 302
+    assert Tag.objects.filter(nome="Fiera").count() == 2
+    for nome in ("Fiera", "urgente"):
+        r = client.post("/todo/tag/nuovo/", {"nome": nome, "colore": "#000000"})
+        assert r.status_code == 200 and r.context["form"].errors["__all__" if nome == "Fiera" else "nome"]
+    assert Tag.objects.count() == 3
+    _in_azienda(client, prima)
+    scelte = client.get("/todo/attivita/nuovo/").context["form"].fields["tag"].queryset
+    assert set(scelte) == {comune, fiera}
+
+
+def test_tag_comuni_solo_dal_global_admin(client, aziende, responsabile):
+    """I tag comuni a tutte le aziende (quelli di partenza e quelli di prima) li cambia o li elimina solo il Global
+    Admin; modificandoli restano comuni."""
+    comune = Tag.objects.create(nome="Cliente")
+    assert client.get(f"/todo/tag/{comune.pk}/modifica/").status_code == 403
+    assert client.post(f"/todo/tag/{comune.pk}/modifica/", {"nome": "Cliente rinominato", "colore": "#000000"}).status_code == 403
+    assert client.post(f"/todo/tag/{comune.pk}/elimina/").status_code == 403
+    assert client.patch(f"/api/v1/todo/tag/{comune.pk}/", '{"nome": "Da API"}', content_type="application/json").status_code in (403, 404)
+    comune.refresh_from_db()
+    assert comune.nome == "Cliente"
+    admin = User.objects.create_superuser("admin", "admin@example.com", "pass12345!")
+    admin.profilo.aziende.add(aziende[0])
+    client.force_login(User.objects.get(pk=admin.pk))
+    assert client.post(f"/todo/tag/{comune.pk}/modifica/", {"nome": "Clienti", "colore": "#1e3a8a"}).status_code == 302
+    comune.refresh_from_db()
+    assert comune.nome == "Clienti" and comune.solo_azienda is None

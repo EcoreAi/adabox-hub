@@ -13,8 +13,9 @@ Con il To-Do tieni le cose da fare, tue e dei colleghi: ogni attività ha un num
   le scadute; quelle senza scadenza sono in fondo. Si filtrano per stato, assegnatario e tag e si cercano per titolo,
   descrizione e numero. «Raggruppa per» le divide per stato, assegnatario o mese di scadenza. Ci
   sono anche le viste «Kanban», «Calendario», «Grafico» e «Pivot».
-- [Tag](url:todo:tag_lista): le etichette delle attività, con «Nome» e «Colore». All'inizio ci sono «Urgente»,
-  «Cliente» e «Interno». I tag sono gli stessi in tutte le aziende.
+- [Tag](url:todo:tag_lista): le etichette delle attività, con «Nome», «Colore» e «Azienda». Vedi i tag dell'azienda in
+  cui lavori e quelli comuni a tutte, con «Tutte (comune)»: all'inizio «Urgente», «Cliente» e «Interno». I tag comuni
+  li cambia o li elimina solo il Global Admin.
 
 Nel «Kanban» c'è una colonna per stato; «Fatta» e «Annullata» partono ripiegate. Ogni scheda mostra numero, tag,
 assegnatario e scadenza: «Scade il …», in arancio se mancano 7 giorni o meno, «Scaduta il …» in rosso, oppure «Senza
@@ -86,9 +87,11 @@ filtra per «Stato» o raggruppa per stato. Eliminare un'attività con «Elimina
 ### Creare un tag {permesso: todo.add_tag}
 
 1. Apri [Tag](url:todo:tag_lista) e premi «Nuovo».
-2. Scrivi il «Nome», al massimo 40 caratteri e diverso dagli altri, e il «Colore» come codice esadecimale, per esempio
-   #d70015 per il rosso.
-3. Premi «Salva». Il tag compare tra le scelte di ogni attività e, con il suo colore, sulle schede del «Kanban».
+2. Scrivi il «Nome», al massimo 40 caratteri, diverso dagli altri tag dell'azienda e da quelli comuni, e il «Colore»
+   come codice esadecimale, per esempio #d70015 per il rosso.
+3. Premi «Salva». Il tag è dell'azienda in cui lavori: compare tra le scelte delle sue attività, insieme a quelli
+   comuni, e con il suo colore sulle schede del «Kanban». Le altre aziende non lo vedono, e possono avere un tag
+   con lo stesso nome.
 
 ## Chiedilo ad Ada {app: ai}
 
@@ -138,7 +141,7 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per il To-Do 
 - **Lavoro**: in più crea le attività, le assegna, le cambia, le segna fatte e le annulla. Non le elimina e non
   crea i tag.
 - **Responsabile**: in più vede le attività di tutti (il permesso «Può vedere le attività di tutti»), le elimina e
-  gestisce i tag.
+  gestisce i tag della sua azienda; quelli comuni a tutte li cambia solo il Global Admin.
 
 All'installazione tutte le persone attive ricevono il livello «Lavoro», tranne chi ha un ruolo: per loro vale il
 livello del ruolo.

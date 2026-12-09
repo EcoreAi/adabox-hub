@@ -1,22 +1,40 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 
 from core.mixins import AziendaMixin, ProprietaMixin
 
 
 class Tag(models.Model):
-    nome = models.CharField("nome", max_length=40, unique=True)
+    """Un'etichetta delle attività: di un'azienda, o comune a tutte se `solo_azienda` è vuota (i tre di partenza e
+    quelli nati prima della 1.4). Il campo non si chiama `azienda`: per il kernel quello vuol dire «solo di
+    un'azienda», e nelle scelte e nei filtri delle attività i tag comuni sparirebbero; li aggiunge
+    TagView.get_queryset."""
+    solo_azienda = models.ForeignKey("core.Azienda", on_delete=models.CASCADE, null=True, blank=True,
+                                     related_name="+", editable=False, verbose_name="azienda",
+                                     help_text="vuota: tag comune a tutte le aziende")
+    nome = models.CharField("nome", max_length=40)
     colore = models.CharField("colore", max_length=7, default="#1e3a8a")
 
     class Meta:
         verbose_name = "tag"
         verbose_name_plural = "tag"
         ordering = ["nome"]
+        constraints = [
+            models.UniqueConstraint(fields=["solo_azienda", "nome"], name="todo_tag_nome_unico_per_azienda"),
+            models.UniqueConstraint(fields=["nome"], condition=Q(solo_azienda__isnull=True),
+                                    name="todo_tag_nome_unico_comune"),
+        ]
 
     def __str__(self):
         return self.nome
+
+    def clean(self):
+        """Il nome non è quello di un tag comune: nella scelta dei tag di un'attività ce ne sarebbero due uguali."""
+        if self.nome and Tag.objects.filter(solo_azienda=None, nome__iexact=self.nome).exclude(pk=self.pk).exists():
+            raise ValidationError({"nome": "C'è già un tag comune a tutte le aziende con questo nome."})
 
 
 class Attivita(AziendaMixin, ProprietaMixin):
