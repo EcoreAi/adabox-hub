@@ -158,8 +158,10 @@ def _interni():
     trovati = {}
     for v in viste:
         mostrati = {f.name for f in campi_leggibili(v)} | _proposti(v)
-        campi = {f.name for f in v.opts.get_fields() if f.concrete and not f.primary_key and f.name != "proprieta"
-                 and not _sensibile(f) and f.name not in mostrati}
+        # i molti a molti in avanti (membri di un segmento) si filtrano come gli altri campi: con Django 6.1 non sono
+        # più «concrete» (column None), quindi vanno presi anche con many_to_many, come fa campi_leggibili
+        campi = {f.name for f in v.opts.get_fields() if (f.concrete or f.many_to_many) and not f.auto_created
+                 and not f.primary_key and f.name != "proprieta" and not _sensibile(f) and f.name not in mostrati}
         if campi:
             trovati[id_vista(v)] = campi
     return trovati, moduli
