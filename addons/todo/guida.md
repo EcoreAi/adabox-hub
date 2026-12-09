@@ -34,7 +34,8 @@ trovi in [Le mie attività](url:core:attivita).
 
 Ogni mattina alle 7:30 chi ha attività «Aperta» o «In corso» assegnate a sé, con la scadenza entro i prossimi due
 giorni o già passata, riceve l'email «Attività in scadenza: …» con l'elenco e il link a ognuna. L'email torna ogni
-mattina finché l'attività non è fatta o annullata. I giorni di preavviso li sceglie chi amministra.
+mattina finché l'attività non è fatta o annullata. I giorni di preavviso li sceglie chi amministra. Chi è disattivato
+non la riceve, e le attività di un'azienda in cui la persona non lavora più non entrano nell'elenco.
 
 In [Il mio riepilogo](url:riepilogo:pagina) trovi, in «Dall'ultimo accesso», le attività nuove che un collega ha
 creato per te; in «Oggi», le tue attività in scadenza oggi; in «Da fare», le tue attività scadute. Un'attività che
@@ -115,7 +116,7 @@ Dal menu con il tuo nome, «Impostazioni», scheda «To-Do»:
 
 In «Impostazioni», «Lavori pianificati», il lavoro «Promemoria scadenze» parte ogni giorno alle 7:30. «Fallo adesso»
 lo lancia subito; «Spegni» lo ferma finché non lo riaccendi. Un'email per persona raccoglie le attività di tutte le
-aziende.
+aziende in cui lavora.
 
 ### Il numero delle attività {permesso: core.change_sequenza}
 

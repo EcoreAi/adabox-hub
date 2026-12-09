@@ -218,6 +218,26 @@ def test_promemoria_scadenze_con_parametro(membro, aziende):
     assert "Tra tre giorni" in email.body and "Già fatta" not in email.body
 
 
+def test_promemoria_solo_agli_attivi_e_per_le_loro_aziende(membro, aziende):
+    """Il promemoria andava anche agli assegnatari disattivati e comprendeva le attività delle aziende a cui la persona
+    non ha più accesso."""
+    from django.core import mail
+    from django.utils import timezone
+
+    from todo import lavori
+    prima, seconda, _ = aziende
+    oggi = timezone.localdate()
+    tolta = Azienda.objects.create(nome="Tolta Srl")                 # membro non ci lavora (più)
+    Attivita.objects.create(azienda=prima, titolo="Della mia azienda", assegnatario=membro, scadenza=oggi)
+    Attivita.objects.create(azienda=tolta, titolo="Di un'azienda tolta", assegnatario=membro, scadenza=oggi)
+    spento = User.objects.create_user("spento", "spento@example.com", "x", is_active=False)
+    spento.profilo.aziende.add(prima)
+    Attivita.objects.create(azienda=prima, titolo="Di un disattivato", assegnatario=spento, scadenza=oggi)
+    assert lavori.promemoria_scadenze() == 1
+    (email,) = mail.outbox
+    assert email.to == [membro.email] and "Della mia azienda" in email.body and "azienda tolta" not in email.body
+
+
 def test_manifest():
     m = manifest.leggi(CARTELLA)
     from core.registry.manifest import versione_tupla
