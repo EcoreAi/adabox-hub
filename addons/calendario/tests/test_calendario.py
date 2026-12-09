@@ -117,3 +117,108 @@ def test_il_form_dice_che_i_contatti_non_ricevono_l_invito(client, persone):
     client.force_login(persone[0])
     pagina = client.get("/calendario/eventi/nuovo/").content.decode()
     assert "non ricevono l&#x27;invito" in pagina or "non ricevono l'invito" in pagina
+
+
+# ---------- gli inviti seguono l'evento ----------
+
+def _dati(evento, **altro):
+    dati = {"titolo": evento.titolo, "inizio": timezone.localtime(evento.inizio).strftime("%Y-%m-%d %H:%M"),
+            "fine": timezone.localtime(evento.fine).strftime("%Y-%m-%d %H:%M"), "promemoria": "15",
+            "partecipanti": [u.pk for u in evento.partecipanti.all()]}
+    return {**dati, **altro}
+
+
+def _a(chi):
+    return sorted(m.to[0].split("@")[0] for m in mail.outbox if m.to)
+
+
+def test_inviti_aggiornamenti_e_cancellazioni_seguono_l_evento(client, persone):
+    """Prima l'invito partiva solo alla creazione: ora chi viene aggiunto riceve l'invito, spostando l'evento tutti
+    ricevono quello aggiornato (stesso UID, SEQUENCE più alta), chi viene tolto e, eliminandolo, tutti ricevono la
+    cancellazione (METHOD:CANCEL)."""
+    anna, bruno, carlo = persone
+    client.force_login(anna)
+    client.post("/calendario/eventi/nuovo/", {"titolo": "Riunione budget", "inizio": _quando().strftime("%Y-%m-%d %H:%M"),
+                                              "fine": _quando(ora=11).strftime("%Y-%m-%d %H:%M"),
+                                              "partecipanti": [bruno.pk], "promemoria": "15"})
+    e = Evento.objects.get(titolo="Riunione budget")
+    uid = f"UID:{e.uid}@"
+    url = f"/calendario/eventi/{e.pk}/modifica/"
+    mail.outbox.clear()
+    assert client.post(url, _dati(e, partecipanti=[bruno.pk, carlo.pk])).status_code == 302
+    (invito,) = mail.outbox                                                 # solo a chi è stato aggiunto
+    assert invito.to == ["carlo@example.com"] and invito.subject.startswith("[") and "Invito: Riunione" in invito.subject
+    assert uid in invito.attachments[0][1] and "SEQUENCE:0" in invito.attachments[0][1]
+    mail.outbox.clear()
+    assert client.post(url, _dati(e, titolo="Riunione budget 2")).status_code == 302
+    assert mail.outbox == []                                                # cambiato altro: nessuno è avvisato
+    e.refresh_from_db()
+    assert client.post(url, _dati(e, inizio=_quando(ora=15).strftime("%Y-%m-%d %H:%M"),
+                                  fine=_quando(ora=16).strftime("%Y-%m-%d %H:%M"))).status_code == 302
+    assert _a(mail.outbox) == ["bruno", "carlo"]
+    assert all("Invito aggiornato" in m.subject and "nuovo orario" in m.body for m in mail.outbox)
+    allegato = mail.outbox[0].attachments[0][1]
+    assert "METHOD:REQUEST" in allegato and uid in allegato and "SEQUENCE:1" in allegato
+    mail.outbox.clear()
+    e.refresh_from_db()
+    assert client.post(url, _dati(e, partecipanti=[bruno.pk])).status_code == 302
+    (tolto,) = mail.outbox
+    assert tolto.to == ["carlo@example.com"] and "Non sei più invitato" in tolto.subject
+    allegato = tolto.attachments[0][1]
+    assert "METHOD:CANCEL" in allegato and uid in allegato and "SEQUENCE:2" in allegato
+    assert "mailto:carlo@example.com" in allegato and "mailto:bruno@example.com" not in allegato
+    mail.outbox.clear()
+    assert client.post(f"/calendario/eventi/{e.pk}/elimina/").status_code == 302
+    (annullato,) = mail.outbox
+    assert annullato.to == ["bruno@example.com"] and "Annullato: Riunione budget 2" in annullato.subject
+    allegato = annullato.attachments[0][1]
+    assert "METHOD:CANCEL" in allegato and "STATUS:CANCELLED" in allegato and uid in allegato and "SEQUENCE:3" in allegato
+
+
+def test_gli_eventi_gia_finiti_non_scrivono_a_nessuno(client, persone, prima):
+    anna, bruno, carlo = persone
+    ieri = Evento.objects.create(azienda=prima, titolo="Ieri", inizio=_quando(giorni=-1), fine=_quando(giorni=-1, ora=11),
+                                 organizzatore=anna)
+    ieri.partecipanti.add(bruno)
+    client.force_login(anna)
+    assert client.post(f"/calendario/eventi/{ieri.pk}/modifica/", _dati(ieri, partecipanti=[carlo.pk])).status_code == 302
+    assert client.post(f"/calendario/eventi/{ieri.pk}/elimina/").status_code == 302
+    assert mail.outbox == []
+
+
+def test_invia_di_nuovo_l_invito_dice_a_quanti(client, persone, prima):
+    """«Invia di nuovo l'invito» diceva «Inviti inviati ai partecipanti.» anche senza nessuno a cui mandarlo."""
+    anna, bruno, _ = persone
+    e = Evento.objects.create(azienda=prima, titolo="Da solo", inizio=_quando(), fine=_quando(ora=11), organizzatore=anna)
+    client.force_login(anna)
+    url = f"/calendario/eventi/{e.pk}/bottone/invia_invito/"
+    risposta = client.post(url, follow=True)
+    assert [(m.level_tag, str(m)) for m in risposta.context["messages"]] == [
+        ("error", "Nessun invito inviato: l'evento non ha partecipanti con un'email. Aggiungili in «Partecipanti» "
+                  "con «Modifica».")]
+    assert mail.outbox == []
+    e.partecipanti.add(bruno)
+    risposta = client.post(url, follow=True)
+    assert [str(m) for m in risposta.context["messages"]] == ["Invito inviato a 1 partecipante."]
+    (invito,) = mail.outbox
+    assert invito.to == ["bruno@example.com"] and "SEQUENCE:1" in invito.attachments[0][1]
+
+
+def test_inviti_e_promemoria_con_marchio_e_mittente_dell_azienda(persone, prima):
+    """Come le email ai clienti, quelle ai colleghi portano il marchio e il mittente dell'azienda dell'evento, non
+    quelli dell'istanza. Il promemoria non va all'organizzatore disattivato."""
+    from theme.models import Tema
+    anna, bruno, _ = persone
+    prima.tema = Tema.objects.create(nome="Zen", marchio="Zen Park")
+    prima.email_mittente_nome, prima.email_mittente = "Zen Park", "agenda@zenpark.it"
+    prima.save()
+    e = Evento.objects.create(azienda=prima, titolo="Tra poco", inizio=timezone.now() + datetime.timedelta(minutes=10),
+                              fine=timezone.now() + datetime.timedelta(minutes=70), organizzatore=anna, promemoria=15)
+    e.partecipanti.add(bruno)
+    lavori.invia_inviti(e.pk)
+    User.objects.filter(pk=anna.pk).update(is_active=False)
+    assert lavori.promemoria() == 1
+    invito, promemoria = mail.outbox
+    for m in (invito, promemoria):
+        assert m.subject.startswith("[Zen Park] ") and m.from_email == "Zen Park <agenda@zenpark.it>"
+    assert promemoria.to == ["bruno@example.com"] and len(mail.outbox) == 2       # anna è disattivata

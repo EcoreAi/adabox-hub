@@ -132,6 +132,11 @@ def test_annullata_da_noi_avvisa_il_cliente(tipo):
     assert "ivo@example.com" in destinatari
     cliente = next(m for m in mail.outbox if m.to == ["ivo@example.com"])
     assert "operatore malato" in cliente.body and cliente.attachments[0][0] == "annullato.ics"
+    # l'operatore riceve un'email sola, l'avviso con il file che toglie l'appuntamento dal suo calendario
+    assert sorted(destinatari) == sorted(["ivo@example.com", p.operatore.email])
+    operatore = next(m for m in mail.outbox if m.to == [p.operatore.email])
+    nome, allegato, _ = operatore.attachments[0]
+    assert nome == "annullato.ics" and "METHOD:CANCEL" in allegato and allegato.count("STATUS:CANCELLED") == 1
 
 
 # ---------- l'evento di una prenotazione segue la prenotazione ----------

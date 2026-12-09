@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from core import lavori
 
+from . import lavori as inviti
 from .ics import ics
 from .models import Evento, Prenotazione, TipoAppuntamento
 
@@ -233,16 +234,23 @@ def annulla(p, da_cliente=True, motivo=""):
     evento = p.evento
     p.stato, p.annullata_il, p.evento = Prenotazione.ANNULLATA, timezone.now(), None
     p.save(update_fields=["stato", "annullata_il", "evento"])
+    cancellazione = None
     if evento:
-        cancellazione = ics(evento, "CANCEL").replace("END:VEVENT", "STATUS:CANCELLED\r\nEND:VEVENT")
-        evento.delete()
-    else:
-        cancellazione = None
+        evento.sequenza += 1
+        cancellazione = ics(evento, "CANCEL")
+        # l'operatore trova la cancellazione nell'avviso qui sotto; gli altri partecipanti la ricevono a parte
+        altri = inviti.cancellazione(evento, inviti.invitati(evento).exclude(pk=p.operatore_id))
+        evento.delete(avvisa=False)
+        if altri:
+            inviti.accoda_cancellazione(altri)
     chi = "dal cliente" if da_cliente else "da noi"
     if p.operatore and p.operatore.email:
-        EmailMessage(f"[{_brand(p)}] Appuntamento annullato: {p.tipo.nome} ({_quando(p)})",
-                     f"{p.nome} <{p.email}>: l'appuntamento del {_quando(p)} è stato annullato {chi}."
-                     + (f"\nMotivo: {motivo}" if motivo else ""), to=[p.operatore.email]).send()
+        email = EmailMessage(f"[{_brand(p)}] Appuntamento annullato: {p.tipo.nome} ({_quando(p)})",
+                             f"{p.nome} <{p.email}>: l'appuntamento del {_quando(p)} è stato annullato {chi}."
+                             + (f"\nMotivo: {motivo}" if motivo else ""), _mittente(p), to=[p.operatore.email])
+        if cancellazione:
+            email.attach("annullato.ics", cancellazione, "text/calendar; method=CANCEL; charset=utf-8")
+        email.send()
     if not da_cliente:
         email = EmailMessage(f"[{_brand(p)}] Appuntamento annullato: {p.tipo.nome} ({_quando(p)})",
                              f"Gentile {p.nome},\n\nil suo appuntamento del {_quando(p)} è stato annullato."

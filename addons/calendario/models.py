@@ -41,6 +41,19 @@ class Evento(AziendaMixin):
         if self.inizio and self.fine and self.fine < self.inizio:
             raise ValidationError({"fine": "La fine non può precedere l'inizio."})
 
+    def delete(self, *args, avvisa=True, **kwargs):
+        """Eliminato (dalla pagina, dalla API, da Ada), l'evento manda la cancellazione a chi aveva l'invito
+        (lavori.cancellazione). `avvisa=False` per chi la manda da sé, come l'annullamento di una prenotazione."""
+        from . import lavori
+        cancellazione = None
+        if avvisa and self.pk:
+            self.sequenza += 1
+            cancellazione = lavori.cancellazione(self)
+        risultato = super().delete(*args, **kwargs)
+        if cancellazione:
+            lavori.accoda_cancellazione(cancellazione)
+        return risultato
+
 
 class TipoAppuntamento(AziendaMixin):
     """Un appuntamento che i clienti prenotano da soli dalla pagina pubblica: durata, operatori e orari."""

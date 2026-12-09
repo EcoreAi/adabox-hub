@@ -4,12 +4,12 @@ from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import redirect
 
-from core import lavori
 from django.urls import reverse
 
 from core.viste import Inline, ModelView, register
+from core.viste.azioni import NonRiuscito
 
-from . import prenotazioni
+from . import lavori, prenotazioni
 
 from .ics import ics
 from .models import Evento, OrarioAppuntamento, Prenotazione, TipoAppuntamento
@@ -91,15 +91,17 @@ class EventoView(ModelView):
         return qs.filter(pk__in=visibili)
 
     def save_model(self, request, obj, form, change):
+        """Nuovo, l'evento manda l'invito ai partecipanti; cambiato, avvisa chi serve (lavori.avvisa_cambi)."""
         if not change and obj.organizzatore_id is None:
             obj.organizzatore = request.user
-        if change and obj.pk:
-            precedente = Evento.objects.filter(pk=obj.pk).values_list("inizio", flat=True).first()
-            if precedente != obj.inizio:
-                obj.promemoria_inviato = False                  # spostato: il promemoria riparte
+        prima = lavori.prima_del_cambio(obj) if change else None
+        if prima and prima["orario"] and prima["orario"][0] != obj.inizio:
+            obj.promemoria_inviato = False                      # spostato: il promemoria riparte
         super().save_model(request, obj, form, change)
-        if not change:
-            lavori.accoda("calendario.lavori.invia_inviti", evento_id=obj.pk)
+        if change:
+            lavori.avvisa_cambi(obj, prima)
+        else:
+            lavori.accoda_inviti(obj)
 
     def scarica_ics(self, request, obj):
         risposta = HttpResponse(ics(obj), content_type="text/calendar; charset=utf-8")
@@ -110,8 +112,15 @@ class EventoView(ModelView):
     scarica_ics.permission = "view"
 
     def invia_invito(self, request, obj):
-        lavori.accoda("calendario.lavori.invia_inviti", evento_id=obj.pk)
-        return "Inviti inviati ai partecipanti."
+        """L'invito di nuovo a tutti i partecipanti, con la SEQUENCE più alta: i calendari prendono i dati di adesso."""
+        n = lavori.invitati(obj).count()
+        if not n:
+            raise NonRiuscito("Nessun invito inviato: l'evento non ha partecipanti con un'email. Aggiungili in "
+                              "«Partecipanti» con «Modifica».")
+        obj.sequenza += 1
+        Evento.objects.filter(pk=obj.pk).update(sequenza=obj.sequenza)
+        lavori.accoda_inviti(obj)
+        return f"Invito inviato a {n} partecipant{'e' if n == 1 else 'i'}."
     invia_invito.short_description = "Invia di nuovo l'invito"
     invia_invito.rischio = "irreversibile"
 
