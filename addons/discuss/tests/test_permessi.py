@@ -109,6 +109,13 @@ def test_sola_lettura_non_vede_i_pulsanti_che_non_puo_usare(client, scena):
     assert "Chiudi la chat" not in html and "Prendi in carico" not in html and "Da prendere in carico" in html
 
 
+def test_sola_lettura_legge_nel_campo_in_basso_che_non_scrive_per_il_livello(client, scena):
+    client.force_login(scena["lia"])
+    html = client.get(reverse("discuss:canale", args=[scena["privato"].pk])).content.decode()
+    assert "Con il tuo livello in Discuss leggi le conversazioni ma non scrivi." in html
+    assert "In questo canale scrivono amministratori" not in html                 # il canale non è gestito
+
+
 def test_chi_scrive_vede_ancora_i_pulsanti(client, scena):
     client.force_login(scena["anna"])
     html = client.get(reverse("discuss:canale", args=[scena["privato"].pk])).content.decode()

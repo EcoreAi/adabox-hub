@@ -72,6 +72,7 @@
       </div>
     </form>
     {% elif iscrizione and canale.archiviato %}<div class="ds-scrivi ds-scrivi-fermo"><span class="ui-help">Canale archiviato: si può solo leggere.</span></div>
+    {% elif iscrizione and not puo_agire %}<div class="ds-scrivi ds-scrivi-fermo"><span class="ui-help">Con il tuo livello in Discuss leggi le conversazioni ma non scrivi.</span></div>
     {% elif iscrizione %}<div class="ds-scrivi ds-scrivi-fermo"><span class="ui-help">In questo canale scrivono amministratori, moderatori e contributori.</span></div>
     {% elif puo_agire %}
     <form class="ds-scrivi ds-scrivi-fermo" method="post" action="{% url 'discuss:entra' canale.pk %}">{% csrf_token %}

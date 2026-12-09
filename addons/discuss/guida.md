@@ -378,7 +378,7 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Discuss d
   canali, non aggiunge persone, non apre messaggi diretti o gruppi nuovi, non reagisce, non fissa messaggi, non avvia
   chiamate, non crea attività o record dai messaggi, non prende in carico né chiude le chat dei clienti. Anche se in
   un canale è amministratore o moderatore, non lo gestisce e non elimina i messaggi degli altri. Nel campo in basso
-  legge «In questo canale scrivono amministratori, moderatori e contributori.» anche nei canali che non sono gestiti.
+  legge «Con il tuo livello in Discuss leggi le conversazioni ma non scrivi.».
 - **Lavoro**: in più scrive nei canali e nei messaggi diretti, entra nei canali pubblici e aggiunge persone, reagisce,
   fissa i messaggi, avvia chiamate, crea canali, crea attività o record dai messaggi, condivide i record, apre la
   «Conversazione» di un record e, se è operatore di uno sportello, risponde ai clienti e chiude le loro chat.
