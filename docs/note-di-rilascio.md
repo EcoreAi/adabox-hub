@@ -5,6 +5,27 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Privacy: l'anonimizzazione toglie anche l'utente del portale rimasto senza accesso; la ricerca di Ada nella
+  conoscenza segue le colonne scelte in Studio** — Privacy 1.0.7, Assistente AI 1.77.5, nessuna migrazione.
+  `modulo aggiorna --tutti`, poi ricaricare gunicorn (worker e stream ripartono da soli: cambiano i manifest). Dopo
+  l'aggiornamento non serve altro.
+  - **Anonimizzazione** (Privacy): se l'accesso al portale del contatto era già stato eliminato, in «Accessi al
+    portale», da Ada o dalla API, il suo utente restava disattivato ma con nome utente, email e nome. Ora
+    l'anonimizzazione lo tratta come l'utente di un accesso: nome utente «anonimizzato-» seguito da un numero, senza
+    email, nomi e password, senza Google o Microsoft collegati; si cancellano le sue domande all'assistente del
+    portale, anche quelle fatte per l'azienda di cui fa parte, con le voci in «Domande senza risposta», e le chat
+    interne di Ada con le risposte; nel registro delle modifiche dell'accesso eliminato non c'è più la sua email. Le
+    stesse domande ora sono anche nel file del contatto. L'utente si riconosce dall'email del contatto come nome
+    utente, cioè è quello che un nuovo invito riprenderebbe, o, per un contatto senza persone collegate, dalle domande
+    all'assistente del portale con il contatto come cliente. Non si toccano mai gli utenti interni, quelli con un
+    accesso e quelli delle persone collegate a un'azienda. Gli utenti rimasti così dalle anonimizzazioni già fatte
+    non cambiano.
+  - **Ricerca di Ada nella conoscenza** (Assistente AI): dei record indicizza i campi della vista con le colonne
+    scelte in Studio, come li legge Ada. Un campo che la vista non fa modificare e che Studio toglie dalla lista,
+    per esempio la categoria dei movimenti di banca, esce anche dall'indice al prossimo giro dell'«Indicizzazione
+    programmata di documenti, note e record» (con «Mai», dopo `python manage.py ai_indicizza`). Senza
+    personalizzazioni di questo tipo non cambia niente.
+
 - **Ada cerca solo nei campi che legge; Chiedi ad Ada solo con i modelli locali anche dalla «Posta in arrivo» e dalla
   Dashboard e dalle pagine di Analisi con grafici sui Documenti** — Assistente AI 1.77.4, Chiedi ad Ada 1.1.3,
   Documenti 1.3.5 (solo la guida), nessuna migrazione. `modulo aggiorna --tutti`, poi ricaricare gunicorn (worker e

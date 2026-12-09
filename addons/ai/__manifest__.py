@@ -1,7 +1,7 @@
 {
     "name": "Assistente AI",
     "summary": "Chat con l'assistente: cronologia delle conversazioni, artifact e documenti salvati",
-    "version": "1.77.4",
+    "version": "1.77.5",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Produttività",
     "depends": [],
