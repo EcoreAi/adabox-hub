@@ -1,6 +1,8 @@
 """I campi che Ada, Analisi e i grafici non toccano (core.viste.interroga): i segreti con le loro impronte e i dati
 personali tecnici, come l'indirizzo IP di chi ha accettato un preventivo, non si leggono, non si filtrano, non si
 sommano, non si raggruppano e non servono a ordinare."""
+import os
+
 import pytest
 from django.apps import apps
 from django.contrib.auth.models import User
@@ -8,7 +10,8 @@ from django.contrib.auth.models import User
 from core import registro
 from core.models import Azienda
 from core.viste import registry
-from core.viste.interroga import ErroreInterrogazione, _percorso, aggrega, campi_leggibili, richiesta_di
+from core.viste.interroga import (
+    ESCLUSE, ErroreInterrogazione, _percorso, _proposti, _sensibile, aggrega, campi_leggibili, id_vista, richiesta_di)
 
 pytestmark = pytest.mark.django_db
 
@@ -65,3 +68,110 @@ def test_registro_e_file_della_privacy_tengono_l_ip_ma_non_i_segreti():
     assert "pin_impronta" not in {f.name for f in registro._campi(Dipendente)}
     nomi = {f.name for f in registro._campi(OrdineVendita)}
     assert "risposta_ip" in nomi and "risposta_impronta" not in nomi
+
+
+# I campi interni (non modificabili e non mostrati dalla vista) che le interrogazioni accettano ancora nei filtri e
+# nelle misure, decisi uno per uno: totali che la scheda mostra tra i suoi totali, date tecniche, id di record
+# collegati, segni di avvisi già mandati. Il loro valore si legge già nella scheda o non dice niente di riservato, e
+# alcuni servono alle misure aziendali e alle previsioni pronte (imponibile, incassato, quantita_base). Un campo
+# interno nuovo va deciso: vedi test_ogni_campo_interno_e_deciso.
+CAMPI_INTERNI_DECISI = {
+    "core.aziende": {"chiuso_fino_al"},
+    "todo.attivita": {"creato_da"},
+    "contatti.segmenti": {"membri"},
+    "calendario.eventi": {"promemoria_inviato", "uid"},
+    "calendario.prenotazioni": {"annullata_il", "creata_il", "opportunita_id", "promemoria_inviato"},
+    "crm.opportunita": {"chiusa_il", "creata_il", "punteggio_fattori", "punteggio_il"},
+    "helpdesk.ticket": {"sla_avvisato", "sla_scaduto_avvisato"},
+    "helpdesk.articoli": {"autore"},
+    "progetti.progetti": {"budget_avvisato"},
+    "timesheet.ore": {"approvata_da", "approvata_il"},
+    "vendite.ordini": {"imponibile", "imposta", "opportunita_id", "risposta", "risposta_il", "risposta_motivo",
+                       "risposta_nome"},
+    "vendite.righe_vendute": {"quantita_base", "scelta"},
+    "vendite.provvigioni": {"incasso_id"},
+    "acquisti.ordini": {"gara", "imponibile", "imposta", "ordine_gruppo_id", "ordine_vendita_id", "spedito_il"},
+    "magazzino.lotti": {"creato"},
+    "magazzino.movimenti": {"content_type", "costo_fissato", "object_id", "utente", "valore"},
+    "magazzino.consegne": {"origine_id", "origine_tipo"},
+    "magazzino.ricevimenti": {"origine_id", "origine_tipo"},
+    "magazzino.resi": {"fattura_id", "nota_credito_id"},
+    "fatturazione.fatture": {"bollo", "dichiarazione_intento", "imponibile", "imposta", "progressivo_invio",
+                             "ritenute"},
+    "fatturazione.scadenze": {"incassato"},
+    "fatturazione.incassi": {"creato"},
+    "fatturazione.dati": {"progressivo_invio"},
+    "fatturazione.crediti": {"creato", "utente"},
+    "documenti.condivisioni": {"revocata"},
+    "documenti.spazi": {"creato"},
+    "discuss.canali": {"livechat", "origine"},
+    "discuss.sportelli": {"spazi_wiki"},
+    "discuss.conoscenza": {"pagina_wiki"},
+    "discuss.connessioni": {"creata", "sandbox_guasto", "ultimo_errore"},
+    "discuss.modelliwa": {"motivo"},
+    "sdi.trasmissioni": {"creata"},
+    "sdi.passive": {"aliquota_ritenuta", "base_ritenuta", "causale_ritenuta", "contributo_cassa", "ritenuta",
+                    "ritenuta_letta", "tipo_ritenuta"},
+    "spese.note": {"rimborso_registrato_il"},
+    "assistenza.contratti": {"monte_avvisato"},
+    "ricorrenti.canoni": {"avviso_per"},
+    "banca.movimenti": {"codice_studio", "regola"},
+    "banca.aggregatori": {"creato"},
+    "grafici.salvati": {"creato", "modificato"},
+    "rivendita.istanze": {"moduli_presenti"},
+    "rivendita.richieste": {"id_remoto"},
+    "rivendita.moduli": {"icona"},
+    "connettori.webhook": {"creato"},
+    "connettori.consegne": {"azienda", "uid"},
+    "connettori.riferimenti": {"per_utente"},
+    "connettori.collegamenti": {"accesso_scade", "cursore", "cursori", "in_errore"},
+    "pagamenti.fornitori": {"creato"},
+    "cassa.movimenti": {"creato", "id_documento", "tipo_documento"},
+    "wiki.domande": {"prima"},
+    "flotta.costi": {"km_veicolo_prima"},
+    "riparazioni.riparazioni": {"fattura_id"},
+    "finanziamenti.rate": {"estinzione"},
+    "posta.caselle_utenti": {"accesso_scade", "ambiti", "collegata_il", "cursore_calendario", "cursore_posta"},
+    "sharepoint.collegamenti": {"accesso_scade", "cartella_id_esterna", "creato", "drive_id", "in_corso_dal",
+                                "in_errore"},
+    "sharepoint.file": {"percorso_adabox"},
+}
+DA_FARE = ("Per ognuno decidi: se è un segreto o un dato personale tecnico, rendilo sensibile (un nome che "
+           "SENSIBILE o PERSONALE_TECNICO di core/viste/interroga.py prendono); se chi usa l'app deve vederlo, "
+           "mostralo nella vista (list_display o readonly_fields); se il suo valore si vede già altrove (un totale "
+           "della scheda, una data tecnica, un id), aggiungilo a CAMPI_INTERNI_DECISI in "
+           "core/tests/test_campi_interni.py.")
+
+
+def _interni():
+    """{vista: campi interni} delle viste che Ada, Analisi e i grafici interrogano (per_assistente), nei moduli dei
+    test (ADDONS_FORCE)."""
+    from django.conf import settings
+    forzati = {s.strip() for s in os.environ.get("ADDONS_FORCE", "").split(",") if s.strip()}
+    moduli = ["core", *[m for m in settings.ADDONS_ATTIVI if m in forzati and m not in ESCLUSE]]
+    registry.autodiscover(moduli)
+    trovati = {}
+    for modulo in moduli:
+        for v in registry.viste_di(modulo):
+            if not getattr(v, "per_assistente", True):
+                continue
+            mostrati = {f.name for f in campi_leggibili(v)} | _proposti(v)
+            campi = {f.name for f in v.opts.get_fields() if f.concrete and not f.primary_key and f.name != "proprieta"
+                     and not _sensibile(f) and f.name not in mostrati}
+            if campi:
+                trovati[id_vista(v)] = campi
+    return trovati, moduli
+
+
+def test_ogni_campo_interno_e_deciso():
+    """Un campo interno resta filtrabile e sommabile da Ada, Analisi e grafici anche se la vista non lo mostra: con un
+    filtro che lascia un solo record se ne legge il valore. Ogni campo interno è quindi deciso qui; uno nuovo, o uno
+    che non è più interno, fa fallire il test."""
+    trovati, moduli = _interni()
+    nuovi = {v: sorted(c - CAMPI_INTERNI_DECISI.get(v, set())) for v, c in trovati.items()
+             if c - CAMPI_INTERNI_DECISI.get(v, set())}
+    assert not nuovi, f"Campi interni nuovi, filtrabili e sommabili ma non mostrati dalla vista: {nuovi}. {DA_FARE}"
+    vecchi = {v: sorted(c - trovati.get(v, set())) for v, c in CAMPI_INTERNI_DECISI.items()
+              if v.split(".")[0] in moduli and c - trovati.get(v, set())}
+    assert not vecchi, (f"Campi in CAMPI_INTERNI_DECISI che non sono più interni (ora mostrati, sensibili o tolti): "
+                        f"{vecchi}. Toglili dall'elenco.")
