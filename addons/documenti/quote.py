@@ -65,10 +65,11 @@ def _mb(byte):
     return f"{byte / MB:,.0f}".replace(",", ".")
 
 
-def controlla(cartella, aggiunta):
-    """Solleva QuotaSuperata se `aggiunta` byte in `cartella` superano una delle quote che la riguardano."""
+def controlla(cartella, aggiunta, dell_azienda=True):
+    """Solleva QuotaSuperata se `aggiunta` byte in `cartella` superano una delle quote che la riguardano. Con
+    `dell_azienda=False` non conta la quota dell'azienda (byte che l'azienda ha già, come in uno spostamento)."""
     azienda = cartella.azienda
-    limite = quota_azienda(azienda)
+    limite = quota_azienda(azienda) if dell_azienda else 0
     if limite and uso_azienda(azienda) + aggiunta > limite:
         raise QuotaSuperata(f"spazio dell'azienda esaurito ({_mb(limite)} MB): chiedi all'amministratore")
     spazio = cartella.spazio
@@ -85,8 +86,9 @@ def controlla(cartella, aggiunta):
 
 def controlla_spostamento(documenti, cartella):
     """Come `controlla`, per dei documenti da spostare in `cartella`: pesano quelli che cambiano spazio, con le loro
-    versioni (non gli allegati dei record)."""
+    versioni (non gli allegati dei record), sulla quota dello spazio di arrivo. Non sulla quota dell'azienda: i
+    documenti sono già suoi e lo spazio usato dall'azienda non cambia."""
     aggiunta = sum(d.dimensione + sum(v.dimensione for v in d.versioni.all()) for d in documenti
                    if d.cartella.spazio_id != cartella.spazio_id and not d.allegato_id)
     if aggiunta:
-        controlla(cartella, aggiunta)
+        controlla(cartella, aggiunta, dell_azienda=False)

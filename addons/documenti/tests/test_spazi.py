@@ -172,3 +172,71 @@ def test_carica_dalla_pagina_e_pagine_di_gestione(client, scena):
     assert Spazio.objects.get(pk=progetto.pk).quota_mb == 0                        # la quota no: la decide il responsabile
     client.force_login(scena["carla"])
     assert client.get(f"/documenti/spazi/{progetto.pk}/").status_code == 404
+
+
+def _righe(*membri):
+    dati = {"righe0-TOTAL_FORMS": str(len(membri)), "righe0-INITIAL_FORMS": "0", "righe0-MIN_NUM_FORMS": "0",
+            "righe0-MAX_NUM_FORMS": "1000"}
+    for i, (utente, ruolo) in enumerate(membri):
+        dati.update({f"righe0-{i}-utente": utente.pk, f"righe0-{i}-ruolo": ruolo})
+    return dati
+
+
+def _disattivato(html, nome):
+    import re
+    campo = re.search(rf'<input[^>]*name="{nome}"[^>]*>', html).group(0)
+    return " disabled" in campo
+
+
+def test_rinominare_lo_spazio_rinomina_la_sua_cartella(client, scena):
+    progetto = crea_spazio(scena["azienda"], scena["resp"], "Gara Sassari", Spazio.CONDIVISO)
+    MembroSpazio.objects.create(spazio=progetto, utente=scena["anna"], ruolo=MembroSpazio.GESTIONE)
+    client.force_login(scena["anna"])
+    r = client.post(f"/documenti/spazi/{progetto.pk}/modifica/", {"nome": "Gara Sassari 2027", "descrizione": "",
+                                                                  "quota_mb": "0", **_righe()})
+    assert r.status_code == 302 and _radice(progetto).nome == "Gara Sassari 2027"
+    assert ">Gara Sassari 2027 <span>" in client.get("/documenti/").content.decode()       # nell'albero
+
+
+def test_spazio_personale_senza_membri_e_quota_solo_dei_responsabili(client, scena):
+    """Sugli spazi personali la sezione dei membri non c'è (non conterebbero); la «Quota (MB)» la cambia solo un
+    responsabile: gli altri la vedono in sola lettura."""
+    azienda, anna = scena["azienda"], scena["anna"]
+    personale = spazio_personale(anna, azienda)
+    client.force_login(anna)
+    html = client.get(f"/documenti/spazi/{personale.pk}/modifica/").content.decode()
+    assert "righe0-TOTAL_FORMS" not in html and "Membri (solo per gli spazi condivisi)" not in html
+    assert _disattivato(html, "quota_mb")
+    r = client.post(f"/documenti/spazi/{personale.pk}/modifica/", {"nome": "Il mio spazio", "descrizione": "",
+                                                                   "quota_mb": "0", **_righe((scena["bruno"], "lettura"))})
+    assert r.status_code == 302 and not MembroSpazio.objects.filter(spazio=personale).exists()
+    progetto = crea_spazio(azienda, scena["resp"], "Progetto", Spazio.CONDIVISO)
+    MembroSpazio.objects.create(spazio=progetto, utente=anna, ruolo=MembroSpazio.GESTIONE)
+    html = client.get(f"/documenti/spazi/{progetto.pk}/modifica/").content.decode()
+    assert "righe0-TOTAL_FORMS" in html and _disattivato(html, "quota_mb")
+    client.force_login(scena["resp"])
+    assert not _disattivato(client.get(f"/documenti/spazi/{progetto.pk}/modifica/").content.decode(), "quota_mb")
+
+
+def test_spostare_nell_archivio_aziendale_non_conta_due_volte(client, scena):
+    """I documenti già contati nello spazio dell'azienda, spostati in un'altra sua cartella, non pesano di nuovo."""
+    azienda, anna = scena["azienda"], scena["anna"]
+    doc = servizi.carica(_radice(spazio_personale(anna, azienda)), _file("offerta.bin", 700 * KB), anna)
+    parametri.scrivi("documenti.quota_azienda_mb", 1, azienda)                       # 700 KB su 1 MB, già contati
+    comune = Cartella.objects.create(azienda=azienda, nome="Comune")
+    client.force_login(anna)
+    r = client.post("/documenti/azione/", {"azione": "sposta", "pk": [doc.pk], "cartella": comune.pk}, follow=True)
+    doc.refresh_from_db()
+    assert doc.cartella == comune and "Spostamento non fatto" not in r.content.decode()
+
+
+def test_versione_nuova_di_un_documento_bloccato(scena):
+    """Su un documento bloccato la versione nuova la carica chi l'ha bloccato o un responsabile, non gli altri."""
+    comune = Cartella.objects.create(azienda=scena["azienda"], nome="Comune")
+    doc = servizi.carica(comune, ContentFile(b"uno", name="offerta.docx"), scena["anna"])
+    Documento.objects.filter(pk=doc.pk).update(bloccato_da=scena["anna"])
+    with pytest.raises(allegati.AllegatoNonValido, match="non si sovrascrive"):
+        servizi.carica(comune, ContentFile(b"due", name="offerta.docx"), scena["bruno"])
+    servizi.carica(comune, ContentFile(b"tre", name="offerta.docx"), scena["resp"])
+    doc.refresh_from_db()
+    assert doc.versione == 2 and doc.file.open("rb").read() == b"tre"

@@ -342,10 +342,35 @@ class SpazioView(ModelView):
     def has_delete_permission(self, request, obj=None):
         return accesso.gestore(request.user)
 
+    def get_form_class(self, request=None):
+        """La «Quota (MB)» la cambiano solo i responsabili: gli altri la vedono in sola lettura."""
+        base = super().get_form_class(request)
+        if request is None or accesso.gestore(request.user):
+            return base
+
+        class Form(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                if "quota_mb" in self.fields:
+                    self.fields["quota_mb"].disabled = True
+                    self.fields["quota_mb"].help_text = "la decide un responsabile dei Documenti"
+        return Form
+
+    def formsets(self, request, obj, data=None, files=None):
+        """Gli spazi personali non hanno membri (li vede solo il proprietario): il form non ne mostra la sezione."""
+        if obj is not None and obj.personale:
+            return []
+        return super().formsets(request, obj, data, files)
+
     def save_model(self, request, obj, form, change):
-        if change and not accesso.gestore(request.user):   # la quota la decidono i responsabili
-            obj.quota_mb = Spazio.objects.get(pk=obj.pk).quota_mb
+        prima = Spazio.objects.filter(pk=obj.pk).values("nome", "quota_mb").first() if change else None
+        if prima and not accesso.gestore(request.user):    # la quota la decidono i responsabili
+            obj.quota_mb = prima["quota_mb"]
         super().save_model(request, obj, form, change)
+        if prima and prima["nome"] != obj.nome:            # la cartella radice ha il nome dello spazio, nell'albero
+            for radice in obj.cartelle.filter(padre__isnull=True):
+                radice.nome = obj.nome[:120]
+                radice.save(update_fields=["nome"])
 
     def col_uso(self, obj):
         r = quote.riepilogo(obj)

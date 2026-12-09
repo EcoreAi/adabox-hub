@@ -82,11 +82,11 @@ ruolo; i responsabili dei Documenti vedono e modificano tutti gli spazi condivis
 3. In «Membri (solo per gli spazi condivisi)» aggiungi una riga per persona, con l'«Utente» e il «Ruolo»: «Legge»,
    «Legge e scrive» o «Gestisce (anche i membri)». Premi «Salva».
 
-Chi crea uno spazio condiviso ne è il primo membro, con «Gestisce (anche i membri)». I membri aggiunti a uno spazio
-personale non contano: lo vede solo il proprietario. La «Quota (MB)» di uno spazio la decide un responsabile: se la
-cambia chi non lo è, resta com'era. Il nome che cambi in [Spazi](url:documenti:spazi_lista) non cambia quello della
-cartella che vedi nell'albero. Gli spazi della Wiki sono un'altra cosa, con i loro membri (vedi
-[la guida della Wiki](guida:wiki#creare-uno-spazio-e-sceglierne-i-membri)).
+Chi crea uno spazio condiviso ne è il primo membro, con «Gestisce (anche i membri)». Uno spazio personale non ha membri:
+lo vede solo il proprietario, e quando lo modifichi la sezione dei membri non c'è. La «Quota (MB)» di uno spazio la
+decide un responsabile: gli altri la vedono senza poterla cambiare. Se cambi il nome di uno spazio in
+[Spazi](url:documenti:spazi_lista), cambia anche quello della sua cartella nell'albero. Gli spazi della Wiki sono
+un'altra cosa, con i loro membri (vedi [la guida della Wiki](guida:wiki#creare-uno-spazio-e-sceglierne-i-membri)).
 
 > **Esempio.** Lo spazio condiviso «Gara Comune di Sassari» ha Marta con «Gestisce (anche i membri)», Luca con
 > «Legge e scrive» e il commercialista interno con «Legge»: Luca carica le offerte, il commercialista le scarica
@@ -143,9 +143,9 @@ il link, anche con il livello «Lavoro», e i responsabili dei Documenti su tutt
   versione nuova, senza perdere nulla: ««…»: ripristinata la versione 2 (ora è la 4).». Si tengono le ultime 10
   versioni, o quante ne ha scelte l'azienda.
 - **Blocco**: nella scheda del documento premi «Blocca»: ««…» bloccato: solo tu puoi modificarlo.». Finché non premi
-  «Sblocca», gli altri non lo rinominano, non lo spostano e non lo cestinano (i responsabili dei Documenti sì), e
-  nessuno tranne te ne carica una versione nuova: AdaBox risponde «… è bloccato da …: non si sovrascrive». Nell'archivio
-  il documento ha il [[icona icon-lock|lucchetto]].
+  «Sblocca», gli altri non lo rinominano, non lo spostano, non lo cestinano e non ne caricano una versione nuova
+  (AdaBox risponde «… è bloccato da …: non si sovrascrive»); i responsabili dei Documenti sì. Nell'archivio il
+  documento ha il [[icona icon-lock|lucchetto]].
 - **Cestino**: «Cestina» nella barra o «Sposta nel cestino» nella scheda lo mettono nel «Cestino». Da lì, spuntato,
   «Ripristina» lo rimette nella sua cartella ed «Elimina definitivamente» lo cancella con le sue versioni, dopo la
   conferma. Si elimina solo dal cestino.
