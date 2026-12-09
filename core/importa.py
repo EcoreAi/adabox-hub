@@ -97,8 +97,14 @@ def campi(vista, request=None):
     if vista.inlines:
         inline = vista.inlines[0]
         meta = inline.model._meta
-        risultato += [(f"{RIGA}{c}", f"Riga · {str(meta.get_field(c).verbose_name)}") for c in inline.fields]
+        risultato += [(f"{RIGA}{c}", etichetta_riga(meta.get_field(c).verbose_name)) for c in inline.fields]
     return risultato
+
+
+def etichetta_riga(nome):
+    """Il nome di un campo delle righe nella mappatura e negli errori: «Riga · Quantità»."""
+    nome = str(nome)
+    return f"Riga · {nome[:1].upper()}{nome[1:]}"
 
 
 def _gruppi(righe, colonne_testata):
@@ -427,7 +433,8 @@ def _valida_con_righe(vista, request, righe, mappa, aggiorna):
                 righe_form.append(rf)
             else:
                 for campo, messaggi in rf.errors.items():
-                    errori.extend({"riga": nr, "campo": f"Riga · {campo}" if campo != "__all__" else "Riga", "messaggio": str(m)} for m in messaggi)
+                    nome = etichetta_riga(rf.fields[campo].label or campo) if campo in rf.fields else "Riga"
+                    errori.extend({"riga": nr, "campo": nome, "messaggio": str(m)} for m in messaggi)
         if ok:
             form._righe, form._riga = righe_form, n
             operazioni.append((form, istanza is None))
