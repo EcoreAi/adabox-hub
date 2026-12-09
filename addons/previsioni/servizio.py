@@ -31,7 +31,11 @@ class ErrorePrevisione(Exception):
 
 class StoriaInsufficiente(ErrorePrevisione):
     """La serie è vuota o troppo corta per prevedere: nella previsione per gruppo quel gruppo si esclude (gli altri
-    errori, per esempio un campo sbagliato, fermano tutto)."""
+    errori, per esempio un campo sbagliato, fermano tutto). `periodi`: quanti periodi di storia ci sono, se è corta."""
+
+    def __init__(self, messaggio, periodi=None):
+        super().__init__(messaggio)
+        self.periodi = periodi
 
 
 class ErroreServizio(ErrorePrevisione):

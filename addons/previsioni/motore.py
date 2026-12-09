@@ -107,7 +107,7 @@ def periodi_completi(valori, per):
     periodi = periodi[-MAX_PERIODI:]
     if len(periodi) < MIN_PERIODI:
         raise StoriaInsufficiente(f"Servono almeno {MIN_PERIODI} periodi di storia ({len(periodi)} disponibili): "
-                                  "prova con «per» più corto (settimana, giorno).")
+                                  "prova con «per» più corto (settimana, giorno).", periodi=len(periodi))
     return [(p, valori.get(p, 0.0)) for p in periodi], attuale
 
 
