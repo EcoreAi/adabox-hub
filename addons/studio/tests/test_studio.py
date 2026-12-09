@@ -140,3 +140,25 @@ def test_etichette_anche_nei_filtri_nei_raggruppamenti_e_per_ada(rf, superuser, 
     assert gruppi.raggruppabili(v) == [("attiva", "In uso")]
     etichette = {c["nome"]: c["etichetta"] for c in descrivi(v, request)["campi"]}
     assert etichette["attiva"] == "In uso" and etichette["nome"] == "nome"
+
+
+def test_esporta_importa_collegamenti_e_campi_di_una_sola_azienda(client, superuser, vista, utente):
+    tipo = ContentType.objects.get_for_model(Azienda)
+    azienda = Azienda.objects.get(pk=1)
+    Azienda.objects.filter(pk=1).update(partita_iva="01234567890")
+    CampoPersonalizzato.objects.create(modello=tipo, nome="capogruppo", label="Capogruppo", tipo="record", collega_a=tipo)
+    CampoPersonalizzato.objects.create(modello=tipo, nome="zona", label="Zona", azienda=azienda)
+    esportato = json.loads(client.get("/studio/esporta/").content)
+    per_nome = {c["nome"]: c for c in esportato["campi"]}
+    assert per_nome["capogruppo"]["collega_a"] == "core.azienda" and per_nome["capogruppo"]["azienda"] is None
+    assert per_nome["zona"]["azienda"] == {"nome": azienda.nome, "partita_iva": "01234567890"}
+    utente.profilo.aziende.set([Azienda.objects.create(nome="Altra")])           # non lavora nell'azienda 1
+    assert "zona" not in {c["nome"] for c in servizi.esporta(utente)["campi"]}
+    CampoPersonalizzato.objects.all().delete()
+    esportato["campi"] += [{"modello": "core.azienda", "nome": "x", "label": "X", "tipo": "record", "collega_a": "nessuna.cosa"},
+                           {"modello": "core.azienda", "nome": "y", "label": "Y", "azienda": {"nome": "Mai vista", "partita_iva": ""}}]
+    importate, saltate = servizi.importa(esportato, superuser)
+    assert CampoPersonalizzato.objects.get(nome="capogruppo").collega_a == tipo
+    assert CampoPersonalizzato.objects.get(nome="zona").azienda == azienda
+    assert any("nessuna.cosa" in s for s in saltate) and any("«Mai vista»" in s for s in saltate)
+    assert not CampoPersonalizzato.objects.filter(nome__in=["x", "y"]).exists()

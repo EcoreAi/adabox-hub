@@ -97,7 +97,7 @@ def ripristina(request, modulo, slug):
 @login_required
 @permission_required(LEGGE, raise_exception=True)
 def esporta(request):
-    risposta = JsonResponse(servizi.esporta(), json_dumps_params={"ensure_ascii": False, "indent": 2})
+    risposta = JsonResponse(servizi.esporta(request.user), json_dumps_params={"ensure_ascii": False, "indent": 2})
     risposta["Content-Disposition"] = 'attachment; filename="studio-personalizzazioni.json"'
     return risposta
 
