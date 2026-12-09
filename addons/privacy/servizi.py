@@ -100,11 +100,24 @@ def _collegato(obj, campo):
         return {"id": pk, "descrizione": ""}
 
 
-def _record(obj):
+def _molti(obj, campo, contatto):
+    """Un molti a molti in avanti (le categorie di un contatto, le etichette di un'opportunità…): la lista dei record
+    collegati, ognuno come una chiave esterna. Degli utenti di AdaBox solo i numeri; dei contatti solo quello del file:
+    gli altri (gli altri partecipanti a un evento, i membri di un segmento, i fornitori di una gara) sono dati di altri."""
+    righe = getattr(obj, campo.name).order_by("pk")
+    if campo.related_model is get_user_model():
+        return list(righe.values_list("pk", flat=True))
+    if campo.related_model is contatto._meta.model:
+        righe = righe.filter(pk=contatto.pk)
+    return [{"id": r.pk, "descrizione": str(r)} for r in righe]
+
+
+def _record(obj, contatto):
     """Un record con tutti i suoi campi, anche quelli che non si scrivono a mano (codice, numero, stato, totali, date
-    calcolate), ma mai segreti e valori cifrati."""
+    calcolate) e i molti a molti in avanti, ma mai segreti e valori cifrati."""
     dati = {f.name: _collegato(obj, f) if f.is_relation else _valore(f.value_from_object(obj))
             for f in obj._meta.concrete_fields if not SENSIBILE.search(f.name)}
+    dati.update({f.name: _molti(obj, f, contatto) for f in obj._meta.many_to_many if not SENSIBILE.search(f.name)})
     return {"tipo": str(obj._meta.verbose_name), "id": obj.pk, "descrizione": str(obj), "dati": dati}
 
 
@@ -163,9 +176,9 @@ def esporta(contatto):
             nome = str(modello._meta.verbose_name_plural)
             if rel.hidden and per_modello[modello] > 1:    # es. «segmenti (esclusi a mano)» accanto a «segmenti»
                 nome += f" ({rel.field.verbose_name})"
-            collegati[nome] = [_record(r) for r in righe]
+            collegati[nome] = [_record(r, contatto) for r in righe]
     dati = {
-        "esportato_il": timezone.now().isoformat(), "contatto": _record(contatto),
+        "esportato_il": timezone.now().isoformat(), "contatto": _record(contatto, contatto),
         "consensi": [{"finalita": c.finalita.nome, "dato": c.dato, "il": c.il.isoformat(), "come": c.get_fonte_display(),
                       "note": c.note} for c in Consenso.objects.filter(contatto=contatto).select_related("finalita")],
         "collegati": collegati,

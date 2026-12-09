@@ -481,3 +481,48 @@ def test_il_file_ha_i_segmenti_in_cui_il_contatto_e_aggiunto_o_escluso_a_mano(cl
     assert [r["descrizione"] for r in collegati["segmenti (esclusi a mano)"]] == ["Newsletter"]
 
 
+def test_il_file_ha_i_molti_a_molti_dei_record(client, s, acme):
+    """Le categorie del contatto e gli altri molti a molti dei record escono come liste di collegamenti, con il nome.
+    Degli utenti di AdaBox solo il numero; degli altri contatti (gli altri partecipanti a un evento, i fornitori di
+    una gara, i membri di un segmento) niente: sono dati di altri."""
+    _servono("calendario", "acquisti", "crm")
+    from django.contrib.auth.models import User
+
+    from acquisti.models import Gara
+    from calendario.models import Evento
+    from contatti.models import Categoria, Segmento
+    from crm.models import EtichettaCrm, FaseCrm, Opportunita
+    mario, luca = s["mario"], acme["luca"]
+    vip, fiere = Categoria.objects.create(nome="VIP"), Categoria.objects.create(nome="Visitatori fiere")
+    mario.categorie.set([vip, fiere])
+    collega = User.objects.create_user("collega.riservato", password="x")
+    inizio = timezone.now()
+    evento = Evento.objects.create(azienda=s["az"], titolo="Incontro", inizio=inizio, fine=inizio)
+    evento.partecipanti.set([s["io"], collega])
+    evento.contatti.set([mario, luca])
+    mario.fornitore = luca.fornitore = True
+    mario.save()
+    luca.save()
+    gara = Gara.objects.create(azienda=s["az"], titolo="Stampanti")
+    gara.fornitori.set([mario, luca])
+    segmento = Segmento.objects.create(azienda=s["az"], nome="Clienti di Roma")
+    segmento.aggiunti.add(mario, luca)
+    caldo = EtichettaCrm.objects.create(nome="Caldo")
+    o = Opportunita.objects.create(azienda=s["az"], titolo="Offerta", contatto=mario,
+                                   fase=FaseCrm.objects.first() or FaseCrm.objects.create(nome="Nuova"))
+    o.etichette.set([caldo])
+    r = client.get(reverse("privacy:esporta", args=[mario.pk]))
+    dati, testo = json.loads(r.content), r.content.decode()
+    assert dati["contatto"]["dati"]["categorie"] == [{"id": vip.pk, "descrizione": "VIP"},
+                                                     {"id": fiere.pk, "descrizione": "Visitatori fiere"}]
+    lui = [{"id": mario.pk, "descrizione": "Mario Rossi"}]
+    evento_nel_file, = dati["collegati"]["eventi"]
+    assert evento_nel_file["dati"]["partecipanti"] == sorted([s["io"].pk, collega.pk])
+    assert evento_nel_file["dati"]["contatti"] == lui
+    assert dati["collegati"]["gare"][0]["dati"]["fornitori"] == lui
+    assert dati["collegati"]["segmenti (aggiunti a mano)"][0]["dati"]["aggiunti"] == lui
+    assert dati["collegati"]["segmenti (aggiunti a mano)"][0]["dati"]["esclusi"] == []
+    assert dati["collegati"]["opportunità"][0]["dati"]["etichette"] == [{"id": caldo.pk, "descrizione": "Caldo"}]
+    for di_altri in ("Luca Bianchi", "collega.riservato", s["io"].username):
+        assert di_altri not in testo
+
