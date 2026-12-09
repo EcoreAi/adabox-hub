@@ -150,6 +150,24 @@ def test_un_modello_nuovo_e_da_inviare_e_l_invio_lo_mette_in_attesa(client, wa):
     assert m.stato == ModelloWhatsApp.IN_ATTESA and m.bloccato
 
 
+def test_un_modello_approvato_non_si_manda_di_nuovo_a_meta(client, wa, monkeypatch):
+    """Rimandato, tornerebbe «In attesa di Meta» e sparirebbe da «Manda un modello» finché Meta non risponde."""
+    r = _utente("rino", "view_modellowhatsapp", "change_modellowhatsapp", "view_connessione")
+    Connessione.objects.filter(pk=wa.pk).update(sandbox=False, id_account="WABA1", token_cifrato=cifratura.cifra("TOK"))
+    m = ModelloWhatsApp.objects.create(connessione=wa, nome="ripresa", corpo="Ciao {{1}}", stato=ModelloWhatsApp.APPROVATO)
+    def vietato(*a, **k):
+        raise AssertionError("è uscita in rete")
+    monkeypatch.setattr(modelli_wa.httpx, "post", vietato)
+    client.force_login(r)
+    html = client.get(reverse("discuss:modelliwa_dettaglio", args=[m.pk])).content.decode()
+    assert "Approvazione: Approvato" in html and "Invia a Meta per l'approvazione" not in html
+    client.post(reverse("discuss:wa_a_meta", args=[m.pk]))
+    m.refresh_from_db()
+    assert m.stato == ModelloWhatsApp.APPROVATO
+    ModelloWhatsApp.objects.filter(pk=m.pk).update(stato=ModelloWhatsApp.RIFIUTATO)
+    assert "Invia a Meta per l'approvazione" in client.get(reverse("discuss:modelliwa_dettaglio", args=[m.pk])).content.decode()
+
+
 def test_con_meta_vera_invio_e_stato(wa, monkeypatch):
     Connessione.objects.filter(pk=wa.pk).update(sandbox=False, id_account="WABA1", token_cifrato=cifratura.cifra("TOK"))
     wa.refresh_from_db()

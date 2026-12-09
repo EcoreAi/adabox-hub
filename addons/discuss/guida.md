@@ -356,7 +356,7 @@ Lo stato è in «Approvazione: …»: «Da inviare a Meta» finché non lo mandi
 «Rifiutato», con il motivo. AdaBox lo chiede a Meta ogni ora. Inviato a Meta, in attesa o approvato, il modello non
 cambia più: «Connessione», «Nome», «Lingua» e «Testo» restano fermi, e sotto il «Testo» leggi «Inviato a Meta: non si
 cambia più. Per un testo diverso crea un modello nuovo e mandalo in approvazione.». La «Categoria» si corregge sempre;
-un modello rifiutato si corregge e si manda di nuovo.
+un modello rifiutato si corregge e si manda di nuovo. Un modello approvato non ha più «Invia a Meta per l'approvazione».
 
 ### I canali
 
