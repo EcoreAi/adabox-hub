@@ -125,3 +125,18 @@ def test_dashboard(rf, superuser, vista):
     richiesta = rf.get("/")
     richiesta.user = superuser
     assert kpi(richiesta)["kpi"][0]["valore"] == 0
+
+
+def test_etichette_anche_nei_filtri_nei_raggruppamenti_e_per_ada(rf, superuser, vista):
+    """Il nome dato con Studio vale anche nei filtri, in «Raggruppa per» e nella descrizione della vista per Ada."""
+    from ai.strumenti.viste import descrivi
+    from core.viste import filtri, gruppi
+    Personalizzazione.objects.create(modulo="core", vista="aziende", dati={
+        "list_group_by": ["attiva"], "etichette": {"attiva": "In uso", "provincia": "Prov."}})
+    request = rf.get("/")
+    request.user, request.azienda = superuser, Azienda.objects.first()
+    v = vista.personalizzata(request)
+    assert {s["campo"]: s["label"] for s in filtri.specifiche(v, request)} == {"attiva": "In uso", "provincia": "Prov."}
+    assert gruppi.raggruppabili(v) == [("attiva", "In uso")]
+    etichette = {c["nome"]: c["etichetta"] for c in descrivi(v, request)["campi"]}
+    assert etichette["attiva"] == "In uso" and etichette["nome"] == "nome"

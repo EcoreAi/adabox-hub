@@ -172,8 +172,9 @@ def _tipo(f):
     return "testo"
 
 
-def _descrivi_campo(f, modificabili):
-    d = {"nome": f.name, "etichetta": str(f.verbose_name), "tipo": _tipo(f)}
+def _descrivi_campo(f, modificabili, etichette=None):
+    """`etichette`: i nomi dati ai campi con Studio, che la persona vede nelle pagine."""
+    d = {"nome": f.name, "etichetta": (etichette or {}).get(f.name) or str(f.verbose_name), "tipo": _tipo(f)}
     if f.is_relation:
         collegata = registry.per_modello(f.related_model)
         d["collegato_a"] = id_vista(collegata) if collegata else str(f.related_model._meta.verbose_name_plural)
@@ -191,7 +192,7 @@ def descrivi(vista, request):
     modificabili = set(form_class.base_fields)
     risultato = {
         "vista": id_vista(vista), "nome": str(vista.verbose_name_plural), "app": vista.modulo,
-        "campi": [_descrivi_campo(f, modificabili) for f in campi_leggibili(vista, request)],
+        "campi": [_descrivi_campo(f, modificabili, vista.etichette) for f in campi_leggibili(vista, request)],
         "ricerca_libera_su": list(vista.search_fields),
         "raggruppamenti_suggeriti": list(vista.list_group_by),
         "campi_sommabili": list(vista.list_sum),

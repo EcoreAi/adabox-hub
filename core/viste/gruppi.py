@@ -31,18 +31,20 @@ def raggruppabili(vista):
     """[(chiave, etichetta)] dei raggruppamenti ammessi: list_group_by, con 'campo:giorno', 'campo:mese' e
     'campo:anno' per le date (anche con l'ora). Una parte sconosciuta non si offre."""
     risultato = []
+    etichette = getattr(vista, "etichette", None) or {}              # i nomi dati con Studio, come nelle colonne
     for chiave in vista.list_group_by:
         nome, _, parte = chiave.partition(":")
         f = _campo(vista, nome)
         if f is None or (parte and (parte not in PARTI or not isinstance(f, (models.DateField, models.DateTimeField)))):
             continue
-        risultato.append((chiave, _etichetta_campo(f) + PARTI.get(parte, "")))
+        risultato.append((chiave, (etichette.get(nome) or _etichetta_campo(f)) + PARTI.get(parte, "")))
     return risultato
 
 
 def raggruppabili_grafico(vista):
     """Come raggruppabili, ma dagli assi dichiarati in graph["per"]."""
-    return raggruppabili(SimpleNamespace(list_group_by=vista.graph["per"], opts=vista.opts))
+    return raggruppabili(SimpleNamespace(list_group_by=vista.graph["per"], opts=vista.opts,
+                                         etichette=getattr(vista, "etichette", None) or {}))
 
 
 def espressione(vista, chiave):

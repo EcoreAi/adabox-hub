@@ -40,7 +40,8 @@ def specifiche(vista, request):
         f = _campo(vista, nome)
         if f is None:
             continue
-        spec = {"campo": nome, "label": _etichetta(f), "tipo": "scelta", "opzioni": [],
+        etichette = getattr(vista, "etichette", None) or {}          # i nomi dati con Studio, come nelle colonne
+        spec = {"campo": nome, "label": etichette.get(nome) or _etichetta(f), "tipo": "scelta", "opzioni": [],
                 "valore": request.GET.get(f"f_{nome}", "")}
         if isinstance(f, models.BooleanField):
             spec["opzioni"] = [("1", "Sì"), ("0", "No")]
