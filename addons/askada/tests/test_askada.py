@@ -265,3 +265,80 @@ def test_la_dashboard_di_chi_chiede_con_un_grafico_sui_documenti(scena, client):
     assert c.riservata and c.riservata_motivo == "Documenti con cartelle riservate"
     DashboardUtente.objects.filter(utente=scena).update(layout={})
     assert "Questa pagina è riservata" not in client.get("/askada/apri/", {"url": "/dashboard/"}).content.decode()
+
+
+# ---------- dati strutturati lunghi, testo della pagina, piede con il web, «Sola lettura» ----------
+
+def _pagina_piena(n_grafici=12, righe=60):
+    return {"pagina": "Analisi: Direzione", "kpi": [{"app": "Fatturato", "indicatori": [{"etichetta": "valore", "valore": "12.500 €"}]}],
+            "grafici": [{"titolo": f"Grafico {i}", "tipo": "barre", "query": "Somma di totale per cliente",
+                         "dati": [[f"Cliente numero {k}", 1000 + k] for k in range(righe)]} for i in range(n_grafici)]}
+
+
+def test_i_dati_strutturati_lunghi_si_accorciano_senza_rompere_il_json():
+    from askada.pagine import MAX_JSON, contesto_ridotto
+    testo = json.dumps(_pagina_piena())
+    assert len(testo) > 2 * MAX_JSON
+    ridotto = contesto_ridotto(testo)
+    dati = json.loads(ridotto)
+    assert len(ridotto) <= MAX_JSON and "tagliato" in dati
+    assert dati["kpi"][0]["indicatori"][0]["valore"] == "12.500 €" and dati["grafici"][0]["dati"][0] == ["Cliente numero 0", 1000]
+    assert all(len(r) == 2 for g in dati["grafici"] for r in g["dati"])           # righe intere, mai a metà
+    piccolo = json.dumps({"pagina": "Dashboard", "kpi": []})
+    assert json.loads(contesto_ridotto(piccolo)) == {"pagina": "Dashboard", "kpi": []}
+    assert contesto_ridotto("{non json") == "" and contesto_ridotto("") == ""
+    assert contesto_ridotto(json.dumps("x" * (MAX_JSON + 1))) == ""               # niente da togliere: niente
+
+
+def test_su_una_pagina_piena_ada_riceve_comunque_i_numeri(scena, client):
+    with finto.con_copione([["Ecco."]]) as chiamate:
+        client.post("/askada/chiedi/", {"testo": "Spiegami i grafici", "url": "/grafici/pagina/1/", "titolo": "Direzione",
+                                        "contesto": json.dumps(_pagina_piena()), "pagina": "Direzione"})
+    domanda = chiamate[0]["messaggi"][0]["testo"]
+    assert "Dati strutturati della pagina (JSON):" in domanda and "12.500 €" in domanda and "Cliente numero 0" in domanda
+
+
+def test_il_testo_della_pagina_si_taglia_come_dice_l_impostazione(scena, client):
+    from core import parametri
+    assert 'data-caratteri="6000"' in client.get("/askada/apri/", {"url": "/dashboard/"}).content.decode()
+    parametri.scrivi("askada.caratteri_max", 20000)
+    assert 'data-caratteri="20000"' in client.get("/askada/apri/", {"url": "/dashboard/"}).content.decode()
+    with open(Path(askada.__file__).parent / "static" / "askada" / "askada.js", encoding="utf-8") as f:
+        js = f.read()
+    assert "form.dataset.caratteri" in js and "12000" not in js and ".slice(0, 8000)" not in js
+    with finto.con_copione([["Ecco."]]) as chiamate:
+        client.post("/askada/chiedi/", {"testo": "Che cos'è?", "url": "/dashboard/", "pagina": "a" * 15000 + "FINE"})
+    assert "a" * 15000 + "FINE" in chiamate[0]["messaggi"][0]["testo"]
+
+
+def test_il_piede_della_finestra_dice_anche_del_web(scena, client, monkeypatch):
+    from ai.strumenti import web
+    from core import parametri
+    from core.models import Azienda
+    html = client.get("/askada/apri/", {"url": "/dashboard/"}).content.decode()
+    assert "Le risposte usano solo ciò che è sulla pagina e ciò che puoi vedere." in html and "ricerca sul web" not in html
+    parametri.scrivi("askada.ricerca_web", True, Azienda.objects.get(pk=1))
+    monkeypatch.setattr(web, "abilitata", lambda azienda: True)
+    html = client.get("/askada/apri/", {"url": "/dashboard/"}).content.decode()
+    assert "usano solo" not in html and "ciò che puoi vedere e, se serve, la ricerca sul web." in html
+    monkeypatch.setattr(web, "abilitata", lambda azienda: False)                # spenta nell'Assistente AI: niente web
+    assert "usano solo" in client.get("/askada/apri/", {"url": "/dashboard/"}).content.decode()
+
+
+def test_con_sola_lettura_si_fanno_domande(scena, client):
+    """Fare una domanda sulla pagina non cambia dati: il livello «Sola lettura» dà il pulsante, «Nessun accesso» no."""
+    from core import ruoli
+    m = manifest.leggi(Path(askada.__file__).parent)
+    assert ruoli.gruppi_per_livello(m, "lettura") == {"Chiedi ad Ada / Lettura"}
+    lia = User.objects.create_user("lia", "lia@example.com", "x")
+    lia.profilo.eccezioni = {"askada": "lettura", "ai": "lavoro"}
+    lia.profilo.save()
+    lia = User.objects.get(pk=lia.pk)
+    assert lia.has_perm("askada.add_domanda") and not lia.has_perm("askada.view_domanda")
+    client.force_login(lia)
+    assert 'id="ak-etichetta"' in client.get("/dashboard/").content.decode()
+    assert client.get("/askada/apri/", {"url": "/dashboard/"}).status_code == 200
+    lia.profilo.eccezioni = {"askada": "nessuno", "ai": "lavoro"}
+    lia.profilo.save()
+    client.force_login(User.objects.get(pk=lia.pk))
+    assert 'id="ak-etichetta"' not in client.get("/dashboard/").content.decode()
