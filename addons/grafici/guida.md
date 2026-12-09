@@ -21,7 +21,8 @@ dati di adesso, sempre con i permessi di chi lo guarda.
   solo nella Libreria), con «Titolo», «Tipo», «Origine» («Chiesto ad Ada», «Dalla vista Grafico» o «Costruttore») e
   «Dati aggiornati il». Si cerca per titolo, si filtra e si raggruppa per tipo e per origine. Qui non si crea un
   grafico: per vederlo disegnato, cambiarlo o condividerlo aprilo dalla «Libreria» di Statistiche. Dalla scheda di un
-  grafico, «Modifica» cambia solo il «Titolo» e «Aggiorna ogni (ore)».
+  grafico, «Modifica» cambia solo il «Titolo» e «Aggiorna ogni (ore)» (al massimo 720, cioè un mese); «Elimina» lo
+  toglie anche dalle tue pagine.
 
 In cima alla Dashboard e a ogni pagina di Analisi c'è la riga delle schede: «Dashboard», «Statistiche», «Le mie
 dashboard» (le tue pagine e, sotto «Condivise con te», quelle dei colleghi), le schede delle app che hai personalizzato
@@ -31,18 +32,20 @@ partenza: è solo tua, e la personalizzi come le tue pagine.
 
 Una pagina mostra i suoi widget in una griglia. In alto, nelle tue pagine, ci sono «Nuovo grafico», «Aggiungi widget»,
 «Personalizza», «Aggiorna» e il menu [[icona icon-more|Altre azioni sulla pagina]], con titolo, icona, ordine,
-condivisione ed «Elimina pagina» (i grafici restano nella Libreria); in quelle condivise con te c'è solo «Aggiorna».
-Ogni grafico ha il titolo, che cosa calcola, l'ora dei numeri («dati delle …»), [[icona icon-refresh|Aggiorna]] e il
+condivisione ed «Elimina pagina» (i grafici restano nella Libreria); in quelle condivise con te c'è solo «Aggiorna»,
+e così nelle tue se non puoi disporre le pagine (con «Sola lettura»). Ogni grafico ha il titolo, che cosa calcola,
+l'ora dei numeri («dati delle …»; se non si riescono a calcolare, c'è l'errore), [[icona icon-refresh|Aggiorna]] e il
 menu [[icona icon-more|Azioni]]: «Aggiorna ora», «Tipo», «Modifica la query», «Chiedi ad Ada», «Apri in grande»,
 «Aggiungi ad altre pagine», «Condividi», «Scarica CSV», «Scarica PNG» e «Vai alla chat» o «Vai alla vista», da dove è
 nato. «Tabella» mostra i numeri sotto il grafico. Un clic su una barra o su una fetta apre la lista filtrata su quei
 record, quando la lista ha quel filtro («clic su una categoria: lista filtrata»).
 
 «Apri in grande» apre la pagina del grafico: il grafico con la tabella dei numeri, «Aggiorna», «CSV» e «PNG»; a lato
-«In quali pagine», «Condividi con» e «Impostazioni», con «Titolo», «Ricalcolo automatico», «Modifica la query» ed
-«Elimina grafico». Un grafico di un collega lo vedi con i numeri che i tuoi permessi consentono: lo aggiorni e lo
-scarichi, ma non lo cambi; se l'ha condiviso con te, lo metti anche nelle tue pagine. Grafici e pagine si trovano
-anche con **Cerca ovunque**, nella barra in alto.
+«In quali pagine» e, sui tuoi grafici, «Condividi con» e «Impostazioni», con «Titolo», «Ricalcolo automatico»,
+«Modifica la query» ed «Elimina grafico». Un grafico di un collega lo vedi con i numeri che i tuoi permessi
+consentono: lo aggiorni e lo scarichi, ma non lo cambi; se l'ha condiviso con te, lo metti anche nelle tue pagine.
+Uno che vedi solo in una sua pagina condivisa invece no: nelle tue pagine non comparirebbe, e «In quali pagine» non
+c'è. Grafici e pagine si trovano anche con **Cerca ovunque**, nella barra in alto.
 
 ## Come si fa
 
@@ -95,10 +98,10 @@ dell'area: la vedono e la dispongono tutti i suoi membri, ognuno con i numeri ch
 2. Per metterli in ordine premi «Personalizza»: trascina i riquadri o usa le frecce, «⤢» cambia la larghezza e «×»
    toglie il grafico dalla pagina (resta nella Libreria e nelle altre pagine). Le modifiche si salvano da sole.
 
-Puoi anche partire dal grafico: nel menu [[icona icon-more|Azioni]] premi «Aggiungi ad altre pagine», spunta in «In
-quali pagine» le pagine che vuoi, anche «Dashboard», e premi «Salva le pagine». Lo stesso grafico può stare in più
-pagine. Nella [Dashboard](url:core:dashboard) i tuoi grafici sono anche tra quelli di «Aggiungi widget» (vedi
-[la guida di AdaBox](guida:adabox#la-dashboard)).
+Puoi anche partire da un grafico della tua Libreria: nel menu [[icona icon-more|Azioni]] premi «Aggiungi ad altre
+pagine», spunta in «In quali pagine» le pagine che vuoi, anche «Dashboard», e premi «Salva le pagine». Lo stesso
+grafico può stare in più pagine. Nella [Dashboard](url:core:dashboard) i tuoi grafici sono anche tra quelli di
+«Aggiungi widget» (vedi [la guida di AdaBox](guida:adabox#la-dashboard)).
 
 Nella scheda di un'app che hai personalizzato c'è anche «Ripristina»: rimette i KPI e i grafici di partenza dell'app,
 senza chiedere conferma. Le tue pagine non hanno una disposizione di partenza, e lì «Ripristina» non c'è.
@@ -119,8 +122,9 @@ Sui tuoi grafici, nella pagina o aperti in grande:
   da Ada, i filtri scelti con «Filtra», il periodo e «Confronta». Il costruttore li elenca sotto i «Filtri» («Restano
   anche, senza comparire qui») e l'«Anteprima» ne tiene già conto. Se cambi vista, i filtri e la ricerca della vista
   di prima non valgono più: AdaBox li toglie e te lo dice dopo il salvataggio; lo stesso fa con il periodo e il
-  confronto se il grafico non è più raggruppato per una data. Sulle previsioni, sui grafici che Ada fa sulle misure
-  dell'azienda (fatturato, ordinato…) e sulle tabelle salvate dalla chat «Modifica la query» non c'è.
+  confronto se il grafico non è più raggruppato per una data. Sui grafici che Ada fa sulle misure dell'azienda
+  (fatturato, ordinato…) e sulle tabelle salvate dalla chat «Modifica la query» non c'è; sulle previsioni c'è finché
+  l'azienda ha il servizio di previsione.
 
 Il grafico è uno solo: quello che cambi vale in tutte le pagine in cui sta, anche per i colleghi con cui l'hai
 condiviso. Il titolo e il «Ricalcolo automatico» si cambiano in «Impostazioni», nella pagina del grafico, con «Salva».
@@ -192,12 +196,12 @@ un'attività pianificata.
 
 - **Un grafico o un KPI**: dopo un grafico o una tabella della chat, oppure dicendo che cosa vuoi, chiedile di
   salvarlo in Analisi. Ada mostra il titolo, che cosa calcola, il tipo e dove andrà, e lo salva quando premi
-  «Conferma». Se la pagina che nomini non c'è, la crea; può usare anche la scheda di un'app o la dashboard dell'area di
-  lavoro.
-- **Una dashboard**: con «Fammi una dashboard delle vendite» Ada prepara una pagina nuova con 2–8 pezzi, prima gli
-  indicatori e poi i grafici, calcolati subito con i tuoi permessi; quelli senza dati li toglie e ti dice perché. Nella
-  scheda di conferma ogni pezzo ha la sua spunta: togli quelli che non vuoi e premi «Conferma». Il titolo deve essere
-  nuovo: se hai già una pagina con quel nome, Ada te lo dice.
+  «Conferma». Se la pagina che nomini non c'è, la crea, se puoi creare pagine; può usare anche la scheda di un'app o
+  la dashboard dell'area di lavoro.
+- **Una dashboard**: se puoi creare pagine, con «Fammi una dashboard delle vendite» Ada prepara una pagina nuova con
+  2–8 pezzi, prima gli indicatori e poi i grafici, calcolati subito con i tuoi permessi; quelli senza dati li toglie e
+  ti dice perché. Nella scheda di conferma ogni pezzo ha la sua spunta: togli quelli che non vuoi e premi «Conferma».
+  Il titolo deve essere nuovo: se hai già una pagina con quel nome, Ada te lo dice.
 - **Una pagina vuota**: Ada la crea dopo la tua conferma.
 
 ### Fartelo spiegare {permesso: askada.add_domanda}
@@ -219,9 +223,9 @@ Dal menu con il tuo nome, «Impostazioni», scheda «Analisi»:
 In «Impostazioni», «Lavori pianificati», il lavoro «Ricalcolo dei grafici di Analisi» passa ogni 15 minuti e
 ricalcola i grafici con un «Ricalcolo automatico» scaduto, al massimo 200 per volta, ognuno con i permessi di chi
 l'ha creato, nell'azienda dei suoi ultimi numeri (o nella sua predefinita, se lì non lavora più); quelli delle persone
-disattivate no. Un grafico che non si riesce a calcolare tiene i numeri di prima, ma la sua ora diventa quella del
-tentativo, e riprova alla scadenza dopo. «Fallo adesso» lo lancia subito; «Spegni» lo ferma, e finché non lo
-riaccendi i grafici si ricalcolano solo quando qualcuno li apre.
+disattivate no, e non occupano quei 200 posti. Un grafico che non si riesce a calcolare tiene i numeri di prima, con
+la loro ora, e riprova una scadenza dopo il tentativo. «Fallo adesso» lo lancia subito; «Spegni» lo ferma, e finché
+non lo riaccendi i grafici si ricalcolano solo quando qualcuno li apre.
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 
@@ -229,7 +233,8 @@ In «Utenti e ruoli» il livello del ruolo per Analisi decide che cosa si fa. Pa
 livello ognuno vede i suoi e quelli che i colleghi gli condividono.
 
 - **Sola lettura**: vede Statistiche, le schede delle app, le pagine e i grafici condivisi con lui; li aggiorna e li
-  scarica. Non crea pagine né grafici e non dispone le schede.
+  scarica. Non crea pagine né grafici, non dispone le schede e non mette grafici nelle pagine: «Aggiungi widget»,
+  «Personalizza», il menu della pagina e «In quali pagine» non ci sono.
 - **Lavoro**: crea pagine e grafici (con il costruttore, da una lista o con Ada), li dispone, li cambia e li elimina;
   condivide i suoi grafici con i colleghi. Non condivide le pagine.
 - **Responsabile**: in più condivide le sue pagine con tutta l'azienda o con ruoli e gruppi: è il permesso «Può

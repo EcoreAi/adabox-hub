@@ -5,6 +5,32 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Analisi e Chiedi ad Ada: le pagine le dispone solo chi può cambiarle, il ricalcolo automatico non sposta l'ora dei
+  numeri, «Chiedi ad Ada» dai grafici con la domanda già scritta e anche con «Sola lettura»** — Analisi 1.18.0, con
+  la migrazione `grafici.0006_ricalcolo_fallito` (un campo nuovo e il tetto di 720 su «Aggiorna ogni (ore)»), Chiedi
+  ad Ada 1.2.0, con il gruppo nuovo «Chiedi ad Ada / Lettura». `modulo aggiorna --tutti` (applica la migrazione, crea
+  il gruppo e lo dà a chi ha «Sola lettura» in Chiedi ad Ada nel suo ruolo), poi ricaricare gunicorn e
+  `collectstatic` (cambiano `grafici/analisi.js` e `askada/askada.js`). Dopo l'aggiornamento non serve altro.
+  - **Pagine** (Analisi): «Aggiungi widget», «Personalizza», «Ripristina» e il menu della pagina compaiono solo a chi
+    può disporre le pagine; con «Sola lettura» resta «Aggiorna». «In quali pagine» e «Aggiungi ad altre pagine» ci
+    sono solo per chi dispone le pagine e per i grafici della sua Libreria, non per quelli visti in una pagina
+    condivisa, che nelle sue pagine non comparirebbero. Un'azione sulle pagine o sui grafici senza il permesso
+    risponde 403 invece di aprire la pagina di accesso. Dopo «Nascondi questa scheda» il messaggio dice dove
+    rimetterla: in Statistiche, «Schede delle app», «Mostra».
+  - **Numeri dei grafici** (Analisi): se il «Ricalcolo automatico» non riesce, il grafico tiene i numeri di prima
+    con la loro ora e riprova una scadenza dopo il tentativo; i grafici delle persone disattivate non occupano più i
+    posti di ogni giro. Quando un grafico non si riesce a calcolare, la card mostra l'errore senza «dati delle …».
+    «Modifica la query» c'è anche sulle previsioni, finché l'azienda ha il servizio di previsione.
+  - **Grafici salvati** (Analisi): nella scheda di un grafico «Aggiorna ogni (ore)» arriva al massimo a 720, come
+    nelle altre pagine, ed «Elimina» toglie il grafico anche dalle pagine, che non lo contano più tra i loro grafici.
+  - **Con Ada** (Analisi): Ada crea una pagina nuova, anche salvando un grafico o preparando una dashboard, solo per
+    chi ha il permesso di creare pagine.
+  - **Chiedi ad Ada**: dal menu di un grafico di Analisi la finestra si apre con la domanda già scritta. Su una pagina
+    con moltissimi numeri e grafici Ada li riceve lo stesso, senza gli ultimi elementi delle liste più lunghe, e sa
+    che non sono tutti; prima non ne riceveva nessuno. Il testo della pagina si taglia ai caratteri dell'impostazione
+    «Testo della pagina passato all'assistente (caratteri)», anche oltre 12.000. Con la ricerca sul web accesa il
+    piede della finestra lo dice. Con il livello «Sola lettura» si fanno domande con il pulsante.
+
 - **Calendario: gli inviti seguono l'evento, le prenotazioni si annullano con conferma e motivo, gli eventi li
   cambiano solo organizzatore, partecipanti e Responsabile** — Calendario 1.3.0, con la migrazione
   `calendario.0003_testi_e_sequenza` (un campo nuovo e testi di aiuto), Posta e calendario 1.0.1, nessuna migrazione.
