@@ -90,7 +90,7 @@ def test_modificato_dopo_l_invio_il_vecchio_link_non_vale(client, ordine):
     riga.prezzo = D(2000)
     riga.save()
     ordine.ricalcola()
-    pagina = client.get(url).content.decode()
+    pagina = re.sub(r"\?[vt]=[\d.]+", "", client.get(url).content.decode())     # senza le versioni dei file statici
     assert "è stato aggiornato" in pagina and "2.440" not in pagina and "2440" not in pagina
     client.post(url, {"azione": "accetta", "nome": "Mario Rossi", "conferma": "1"})
     ordine.refresh_from_db()
