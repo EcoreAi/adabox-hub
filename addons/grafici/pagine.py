@@ -443,7 +443,7 @@ def grafico_modifica(request, pk):
         _metti(request, g, request.POST["destinazione"], request.POST.get("titolo_nuova"))
     ogni = request.POST.get("aggiorna_ogni", "")
     if ogni.isdigit():
-        g.aggiorna_ogni = min(int(ogni), 24 * 30)
+        g.aggiorna_ogni = min(int(ogni), Grafico.MAX_ORE)
     g.save()
     messages.success(request, "Grafico aggiornato.")
     return redirect("grafici:grafico", pk=pk)
@@ -453,13 +453,8 @@ def grafico_modifica(request, pk):
 @permission_required("grafici.delete_grafico", raise_exception=True)
 def grafico_elimina(request, pk):
     g = _mio_grafico(request, pk)
-    id_widget = g.id_widget
     titolo = g.titolo
-    g.delete()
-    for p in Pagina.objects.filter(utente=request.user):
-        if id_widget in p.id_widget:
-            p.layout = motore._senza(p.layout, id_widget)
-            p.save(update_fields=["layout", "aggiornata"])
+    g.delete()                                       # esce anche dalle pagine del proprietario (Grafico.delete)
     messages.success(request, f"Grafico «{titolo}» eliminato.")
     return redirect("grafici:pagine")
 

@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.validators import MaxValueValidator
 from django.db import models
 
 
@@ -56,6 +57,7 @@ class Grafico(models.Model):
     TIPI = [(BARRE, "Barre"), (BARRE_ORIZZONTALI, "Barre orizzontali"), (LINEE, "Linee"), (AREA, "Area"),
             (TORTA, "Torta"), (KPI, "KPI"), (PREVISIONE, "Previsione"), (TABELLA, "Tabella")]
     INTERCAMBIABILI = (BARRE, BARRE_ORIZZONTALI, LINEE, AREA, TORTA)       # stessa serie, disegno diverso
+    MAX_ORE = 24 * 30                                                    # «aggiorna ogni»: al più una volta al mese
     CHAT, VISTA, COSTRUTTORE = "chat", "vista", "costruttore"
     ORIGINI = [(CHAT, "Chiesto ad Ada"), (VISTA, "Dalla vista Grafico"), (COSTRUTTORE, "Costruttore")]
     utente = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="grafici_analisi",
@@ -73,7 +75,11 @@ class Grafico(models.Model):
     # grafico è di una persona, in qualunque azienda lavori; dell'azienda sono solo i numeri tenuti da parte
     azienda_dati = models.ForeignKey("core.Azienda", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
                                      verbose_name="azienda dei dati")
-    aggiorna_ogni = models.PositiveIntegerField("aggiorna ogni (ore)", default=0, help_text="0 = solo a mano")
+    aggiorna_ogni = models.PositiveIntegerField("aggiorna ogni (ore)", default=0, help_text="0 = solo a mano",
+                                                validators=[MaxValueValidator(MAX_ORE)])
+    # l'ultimo ricalcolo automatico non riuscito: il prossimo tentativo aspetta una scadenza da qui, mentre
+    # `aggiornato` resta l'ora dei numeri che il grafico tiene
+    ricalcolo_fallito = models.DateTimeField("ricalcolo automatico non riuscito il", null=True, blank=True)
     origine = models.CharField("origine", max_length=12, choices=ORIGINI, default=COSTRUTTORE)
     origine_url = models.CharField("indirizzo d'origine", max_length=300, blank=True)
     creato = models.DateTimeField("creato il", auto_now_add=True)
@@ -90,6 +96,18 @@ class Grafico(models.Model):
     @property
     def id_widget(self):
         return f"g:{self.pk}"
+
+    def delete(self, *args, **kwargs):
+        """Da qualunque parte lo si elimini (la sua pagina, la scheda di «Grafici salvati»), esce anche dalla
+        disposizione delle pagine del proprietario: non resta contato nei «N grafici» delle sue pagine."""
+        from .motore import _senza
+        id_widget, utente_id = self.id_widget, self.utente_id
+        risultato = super().delete(*args, **kwargs)
+        for p in Pagina.objects.filter(utente_id=utente_id):
+            if id_widget in p.id_widget:
+                p.layout = _senza(p.layout, id_widget)
+                p.save(update_fields=["layout", "aggiornata"])
+        return risultato
 
     @property
     def famiglia(self):

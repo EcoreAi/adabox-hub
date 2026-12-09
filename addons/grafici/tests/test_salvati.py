@@ -28,3 +28,27 @@ def test_la_modifica_cambia_titolo_e_ricalcolo_non_il_tipo(client, superuser):
     g.refresh_from_db()
     assert r.status_code == 302 and (g.titolo, g.aggiorna_ogni, g.tipo) == ("Attività aperte", 6, Grafico.BARRE)
     assert ">Pagina<" not in client.get(f"{LISTA}{g.pk}/").content.decode()
+
+
+def test_aggiorna_ogni_con_il_tetto_di_720_ore_anche_qui(client, superuser):
+    """Il costruttore e la pagina del grafico non vanno oltre un mese (720 ore): nemmeno la scheda «Modifica»."""
+    g = Grafico.objects.create(utente=superuser, titolo="Attività per stato", spec=SPEC)
+    r = client.post(f"{LISTA}{g.pk}/modifica/", {"titolo": "Attività per stato", "aggiorna_ogni": "1000"})
+    g.refresh_from_db()
+    assert r.status_code == 200 and "720" in r.content.decode() and g.aggiorna_ogni == 0
+    client.post(f"{LISTA}{g.pk}/modifica/", {"titolo": "Attività per stato", "aggiorna_ogni": "720"})
+    g.refresh_from_db()
+    assert g.aggiorna_ogni == 720
+
+
+def test_elimina_dalla_scheda_toglie_il_grafico_dalle_pagine(client, superuser):
+    """Come «Elimina grafico» nella pagina del grafico: il grafico esce dalla disposizione delle pagine e non resta
+    contato nei «N grafici» delle tessere di Statistiche."""
+    from grafici.models import Pagina
+    from grafici.tests.aiuti import in_pagina
+    p = Pagina.objects.create(utente=superuser, titolo="Direzione")
+    g = in_pagina(p, utente=superuser, titolo="Attività per stato", spec=SPEC)
+    resta = in_pagina(p, utente=superuser, titolo="Altro", spec=SPEC)
+    assert client.post(f"{LISTA}{g.pk}/elimina/").status_code == 302
+    p.refresh_from_db()
+    assert not Grafico.objects.filter(pk=g.pk).exists() and p.id_widget == [resta.id_widget] and p.n_widget == 1

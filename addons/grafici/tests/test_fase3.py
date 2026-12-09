@@ -138,7 +138,8 @@ def test_il_worker_ricalcola_solo_i_grafici_scaduti(client, superuser, storia):
         g.refresh_from_db()
     assert dict(scaduto.dati["serie"])["Aperta"] == 38 and scaduto.aggiornato > timezone.now() - datetime.timedelta(minutes=1)
     assert fresco.dati == {} and manuale.dati == {} and manuale.aggiornato is None
-    assert rotto.dati == {} and rotto.aggiornato is not None               # provato: riproverà alla prossima scadenza
+    assert rotto.dati == {} and rotto.aggiornato is None                    # nessun numero: nessuna ora dei numeri
+    assert rotto.ricalcolo_fallito is not None                              # provato: riproverà alla prossima scadenza
     assert lavori.aggiorna_scaduti() == 0
     # askAda sulle pagine di Analisi suggerisce il confronto col periodo prima
     html = client.get(reverse("askada:apri") + "?analisi=1&url=/grafici/pagina/1/&titolo=Analisi").content.decode()

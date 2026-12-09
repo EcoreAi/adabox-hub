@@ -19,10 +19,18 @@ log = logging.getLogger("grafici.lavori")
 MAX_PER_GIRO = 200
 
 
+def _ultimo(g):
+    """Da quando conta la scadenza: l'ora dei numeri o, se è più recente, quella dell'ultimo tentativo non riuscito."""
+    return max((t for t in (g.aggiornato, g.ricalcolo_fallito) if t is not None), default=None)
+
+
 def scaduti(adesso=None):
+    """I grafici da ricalcolare in questo giro, i più vecchi prima. Quelli delle persone disattivate non si
+    ricalcolano: restano fuori, così non occupano i posti del giro."""
     adesso = adesso or timezone.now()
-    return [g for g in Grafico.objects.filter(aggiorna_ogni__gt=0).select_related("utente").order_by("aggiornato", "pk")
-            if g.aggiornato is None or g.aggiornato + datetime.timedelta(hours=g.aggiorna_ogni) <= adesso][:MAX_PER_GIRO]
+    da_fare = [g for g in Grafico.objects.filter(aggiorna_ogni__gt=0, utente__is_active=True).select_related("utente")
+               if _ultimo(g) is None or _ultimo(g) + datetime.timedelta(hours=g.aggiorna_ogni) <= adesso]
+    return sorted(da_fare, key=lambda g: (_ultimo(g) is not None, _ultimo(g) or adesso, g.pk))[:MAX_PER_GIRO]
 
 
 def richiesta_per(g):
@@ -34,20 +42,23 @@ def richiesta_per(g):
 
 def aggiorna_scaduti():
     """Quanti grafici sono stati ricalcolati. Un grafico che non si può calcolare (permessi cambiati, servizio giù)
-    tiene i dati di prima, con la loro azienda, e riprova alla prossima scadenza."""
+    tiene i dati di prima, con la loro ora e la loro azienda, e riprova alla prossima scadenza contata dal tentativo."""
     adesso = timezone.now()
     fatti = 0
     for g in scaduti(adesso):
-        if not g.utente.is_active:
-            continue
         request = richiesta_per(g)
+        dati = None
         try:
-            g.dati, g.azienda_dati = motore.dati_di(g.tipo, g.spec, request), request.azienda
-            fatti += 1
+            dati = motore.dati_di(g.tipo, g.spec, request)
         except ErroreInterrogazione as e:
             log.info("grafico %s di %s non ricalcolato: %s", g.pk, g.utente, e)
         except Exception:                                   # un grafico rotto non ferma gli altri
             log.exception("grafico %s di %s", g.pk, g.utente)
-        g.aggiornato = adesso
-        g.save(update_fields=["dati", "aggiornato", "azienda_dati"])
+        if dati is None:                                    # numeri e ora restano quelli di prima
+            g.ricalcolo_fallito = adesso
+            g.save(update_fields=["ricalcolo_fallito"])
+            continue
+        g.dati, g.azienda_dati, g.aggiornato, g.ricalcolo_fallito = dati, request.azienda, adesso, None
+        g.save(update_fields=["dati", "aggiornato", "azienda_dati", "ricalcolo_fallito"])
+        fatti += 1
     return fatti
