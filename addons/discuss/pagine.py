@@ -230,6 +230,15 @@ def precedenti(request, pk):
                                                         **_diritti(request, canale)})
 
 
+FILE_AL_VISITATORE = ("Il visitatore della chat del sito non riceve i file: togli il file e scrivigli solo il testo, "
+                      "il file mandaglielo in altro modo.")
+
+
+def chat_del_sito(canale):
+    """Una chat con un visitatore del sito (non WhatsApp o Telegram): gli arriva solo il testo dei messaggi."""
+    return canale.livechat and ConversazioneEsterna.objects.filter(canale=canale, connessione__isnull=True).exists()
+
+
 @post_con_accesso
 @permission_required("discuss.add_messaggio", raise_exception=True)
 def invia(request, pk):
@@ -239,9 +248,11 @@ def invia(request, pk):
     risposta_a = None
     if request.POST.get("risposta_a", "").isdigit():
         risposta_a = canale.messaggi.filter(pk=request.POST["risposta_a"]).first()
+    file = request.FILES.getlist("file")
     try:
-        servizi.invia(canale, request.user, request.POST.get("corpo", ""), request.FILES.getlist("file"), risposta_a,
-                      host=request.get_host())
+        if file and chat_del_sito(canale):           # non partirebbe nulla: meglio dirlo adesso che farglielo credere
+            raise ValueError(FILE_AL_VISITATORE)
+        servizi.invia(canale, request.user, request.POST.get("corpo", ""), file, risposta_a, host=request.get_host())
     except (ValueError, allegati.AllegatoNonValido) as e:
         if request.headers.get("HX-Request"):
             return HttpResponse(str(e), status=422)

@@ -180,3 +180,19 @@ def test_modulo_spento_la_chat_sparisce_dai_siti(sportello):
     v = Client()
     assert v.get(_url("widget", sportello)).status_code == 404 and _avvia(sportello).status_code == 404
     assert v.get(_url("messaggi", sportello), headers={"X-Token": c.token}).status_code == 404
+
+
+def test_nella_chat_del_sito_l_operatore_non_manda_file_che_non_arriverebbero(client, sportello, settings, tmp_path):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    settings.PRIVATE_MEDIA_ROOT = tmp_path
+    c = ConversazioneEsterna.objects.get(token=_avvia(sportello).json()["token"])
+    client.force_login(_op(sportello))
+    html = client.get(f"/discuss/c/{c.canale.pk}/").content.decode()
+    assert "il visitatore legge tutto ciò che scrivi qui, ma non riceve i file" in html
+    assert 'aria-label="Allega file" hidden' in html and 'aria-label="Messaggio vocale" hidden' in html
+    file = SimpleUploadedFile("listino.txt", b"prezzi", "text/plain")
+    r = client.post(f"/discuss/c/{c.canale.pk}/invia/", {"corpo": "Ecco il listino", "file": file}, HTTP_HX_REQUEST="true")
+    assert r.status_code == 422 and "non riceve i file" in r.content.decode()
+    assert not c.canale.messaggi.filter(corpo="Ecco il listino").exists()
+    r = client.post(f"/discuss/c/{c.canale.pk}/invia/", {"corpo": "Ecco il listino"}, HTTP_HX_REQUEST="true")
+    assert r.status_code == 204 and c.canale.messaggi.filter(corpo="Ecco il listino").exists()     # il testo sì

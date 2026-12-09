@@ -206,8 +206,10 @@ distribuisce le chat da solo, una chat nuova va all'operatore online con meno ch
 risponde l'AI: se scrivi, subentri tu.»; se l'AI non sa rispondere o il cliente chiede una persona, la chat passa
 alle persone con «L'AI ha passato la chat: …» e agli operatori arriva «… ha bisogno di una persona».
 
-Il visitatore del sito vede il tuo nome di battesimo. I file che alleghi non gli arrivano: legge «(ha inviato un
-allegato: te lo manderemo in altro modo)». Se ha lasciato la pagina e ha scritto la sua email, la tua risposta gli
+Il visitatore del sito vede il tuo nome di battesimo e riceve solo il testo: la fascia dice «ma non riceve i file», e
+nella chat del sito non ci sono [[icona icon-paperclip|Allega file]] e [[icona icon-mic|Messaggio vocale]]. Un file
+incollato o trascinato non parte: «Il visitatore della chat del sito non riceve i file: togli il file e scrivigli solo
+il testo, il file mandaglielo in altro modo.». Se ha lasciato la pagina e ha scritto la sua email, la tua risposta gli
 arriva per email dopo un paio di minuti, una volta per ogni sua visita. Su WhatsApp e Telegram sotto i tuoi messaggi
 compare «Invio in corso», «Inviato», «Consegnato», «Letto» o «Non consegnato» con il motivo. Chiudendo, il cliente
 riceve «Questa conversazione è stata chiusa. Scrivici di nuovo quando vuoi.»; se riscrive, nasce una chat nuova. Se
