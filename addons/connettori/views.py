@@ -2,6 +2,7 @@ import random
 
 from django import forms
 from django.apps import apps
+from django.contrib import messages
 from django.core.exceptions import ValidationError
 
 from core import lavori
@@ -190,6 +191,11 @@ class CollegamentoView(ModelView):
         if azienda is not None and CollegamentoEsterno.objects.filter(azienda=azienda).count() >= len(CollegamentoEsterno.SISTEMI):
             return False                                   # uno per sistema
         return super().has_add_permission(request)
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if testo := getattr(form, "esito_prova", ""):         # passando al vero: che cosa della prova si è tolto
+            messages.info(request, testo)
 
     def get_buttons(self, request, obj):
         voci = super().get_buttons(request, obj)

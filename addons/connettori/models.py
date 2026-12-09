@@ -265,6 +265,9 @@ class RecordProva(models.Model):
     proprieta = models.JSONField(default=dict)
     associazioni = models.JSONField(default=dict)           # {"companies": ["12"], ...}
     modificato_ms = models.BigIntegerField(default=0, db_index=True)
+    # il giro in prova ne ha creato il record in adabox (non l'ha trovato tra quelli che c'erano): passando al
+    # collegamento vero quel record si toglie, se nel frattempo non è stato usato altrove
+    creato_in_adabox = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = "record di prova"

@@ -20,7 +20,7 @@ from django.utils.dateparse import parse_datetime
 from core import lavori, sequenze
 
 from . import eventi, riferimenti, sistemi
-from .models import AccountEsterno, CollegamentoEsterno, RiferimentoEsterno, VisibilitaEsterna
+from .models import AccountEsterno, CollegamentoEsterno, RecordProva, RiferimentoEsterno, VisibilitaEsterna
 from .sistemi.base import AZIENDE, EVENTI, OPPORTUNITA, ORDINI, PERSONE, ErroreConnettore, ErroreTemporaneo, dominio
 
 CONTATTI = PERSONE
@@ -33,6 +33,8 @@ LUNGHEZZE = {"nome": 200, "ruolo": 100, "indirizzo": 200, "citta": 100, "cap": 1
 NOMI = {CONTATTI: ("persone", "create", "aggiornate"), AZIENDE: ("aziende", "create", "aggiornate"),
         OPPORTUNITA: ("opportunità", "create", "aggiornate"), EVENTI: ("appuntamenti", "creati", "aggiornati"),
         ORDINI: ("ordini di vendita", "creati", "aggiornati")}
+# i record che il giro in prova crea in adabox e che, passando al collegamento vero, si tolgono (togli_la_prova)
+DA_TOGLIERE_DOPO_LA_PROVA = (CONTATTI, AZIENDE, OPPORTUNITA)
 # campi che cambiano da soli (calcoli periodici): un salvataggio che tocca solo questi non riparte verso l'esterno
 SOLO_CALCOLATI = {"classe_abc", "fatturato_12_mesi", "vies_valido", "vies_il", "punteggio", "punteggio_fattori", "punteggio_il"}
 
@@ -467,6 +469,8 @@ def _importa_tipo(collegamento, sistema, tipo, fasi=None, account=None):
                     esito = "rotto"
                     conti["rotti"].append(e.id_esterno)
                 conti[esito] += 1
+                if esito == "creato" and collegamento.modalita == CollegamentoEsterno.PROVA and tipo in DA_TOGLIERE_DOPO_LA_PROVA:
+                    RecordProva.objects.filter(collegamento=collegamento, tipo=tipo, id_esterno=str(r["id"])).update(creato_in_adabox=True)
                 istante = sistema.istante(tipo, r)
                 if istante is not None and (cursore is None or istante > cursore):
                     cursore = istante
@@ -631,6 +635,76 @@ def giro_di_tutti():
     for pk in AccountEsterno.objects.filter(collegamento__attivo=True, collegamento__per_utente=True, collegamento__comanda=CollegamentoEsterno.ESTERNO,
                                             utente__is_active=True).values_list("pk", flat=True):
         lavori.accoda("connettori.sincronia.giro_account", account_id=pk, max_tentativi=3)
+
+
+# --- dalla prova al collegamento vero ------------------------------------------------------------------------------
+
+def _usato_altrove(obj, della_prova):
+    """Se altri dati rimandano al record: altri record collegati (ordini, fatture, opportunità, persone, appuntamenti…),
+    allegati, documenti, note e messaggi scritti da qualcuno, attività da fare. I record della prova tra loro non
+    contano. `della_prova`: {(modello, pk)}."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from core.models import Allegato, AttivitaPianificata, Messaggio
+    for rel in obj._meta.get_fields(include_hidden=True):
+        if not (rel.auto_created and not rel.concrete and (rel.one_to_many or rel.one_to_one or rel.many_to_many)):
+            continue
+        modello = rel.related_model
+        if modello._meta.auto_created:                # la tabella di un molti a molti: c'è già la relazione vera
+            continue
+        esclusi = [pk for m, pk in della_prova if m is modello]
+        if modello._base_manager.filter(**{rel.field.name: obj}).exclude(pk__in=esclusi).exists():
+            return True
+    tipo = ContentType.objects.get_for_model(obj)
+    generici = [Allegato.objects, AttivitaPianificata.objects, Messaggio.objects.filter(tipo__in=[Messaggio.NOTA, Messaggio.MESSAGGIO])]
+    if apps.is_installed("documenti"):
+        from documenti.models import Documento
+        generici.append(Documento.objects)
+    return any(qs.filter(content_type=tipo, object_id=obj.pk).exists() for qs in generici)
+
+
+def togli_la_prova(collegamento, sistema):
+    """Passando al collegamento vero: via i contatti, le aziende e le opportunità che il giro in prova ha creato in
+    adabox dal sistema finto (`sistema`, quello della prova), tranne quelli che altri dati usano. Da chiamare prima di
+    togliere i collegamenti esterni della prova. Il testo per chi ha salvato, vuoto se non c'era niente."""
+    if not apps.is_installed("contatti"):
+        return ""
+    from django.db.models import ProtectedError, RestrictedError
+
+    from contatti.models import Contatto
+    modelli = {CONTATTI: Contatto, AZIENDE: Contatto}
+    if crm_attivo():
+        from crm.models import Opportunita
+        modelli[OPPORTUNITA] = Opportunita
+    trovati = {}
+    for r in RecordProva.objects.filter(collegamento=collegamento, creato_in_adabox=True, tipo__in=list(modelli)).order_by("pk"):
+        obj = riferimenti.trova(modelli[r.tipo], collegamento.azienda, sistema, chiave_azienda(r.id_esterno) if r.tipo == AZIENDE else r.id_esterno)
+        if obj is not None:
+            trovati[(type(obj), obj.pk)] = obj
+    lasciati = []
+    while usati := [k for k, obj in trovati.items() if _usato_altrove(obj, set(trovati))]:
+        lasciati += [trovati.pop(k) for k in usati]       # un record che resta tiene anche quelli a cui rimanda
+    tolti = []
+    in_ordine = sorted(trovati.values(), key=lambda o: (isinstance(o, Contatto), getattr(o, "tipo", "") == Contatto.AZIENDA))
+    with eventi.senza_eventi(), transaction.atomic():
+        for obj in in_ordine:                             # le opportunità, poi le persone, poi le aziende
+            nome = str(obj)
+            try:
+                with transaction.atomic():
+                    obj.delete()
+            except (ProtectedError, RestrictedError):
+                lasciati.append(obj)
+                continue
+            tolti.append(nome)
+    if not tolti and not lasciati:
+        return ""
+
+    def elenco(nomi):
+        return ", ".join(f"«{n}»" for n in nomi[:20]) + (f" e altri {len(nomi) - 20}" if len(nomi) > 20 else "")
+    testo = f"Tolti i record arrivati dal sistema finto durante la prova: {elenco(tolti)}." if tolti else ""
+    if lasciati:
+        testo += (f" Restano, perché altri dati li usano: {elenco([str(o) for o in lasciati])}: se non servono, eliminali a mano.")
+    return testo.strip()
 
 
 # --- da adabox all'esterno -----------------------------------------------------------------------------------------
