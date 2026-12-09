@@ -325,7 +325,7 @@ def test_attivita_riservate(client, membro, aziende):
     creata = Attivita.objects.create(azienda=azienda, titolo="Creata da me", creato_da=membro)
     altrui = Attivita.objects.create(azienda=azienda, titolo="Riservata del collega", assegnatario=collega, creato_da=collega)
     lista = client.get("/todo/attivita/").content.decode()
-    assert mia.titolo in lista and creata.titolo in lista and "Mia attività" in lista      # senza titolare: di squadra
+    assert mia.titolo in lista and creata.titolo in lista and "Mia attività" in lista      # senza titolare (vecchie)
     assert altrui.titolo not in lista
     assert client.get(f"/todo/attivita/{altrui.pk}/").status_code == 404
     assert altrui.pk not in [r["id"] for r in client.get("/api/v1/todo/attivita/", HTTP_X_AZIENDA=str(azienda.pk)).json().get("items", [])]

@@ -1,5 +1,6 @@
-Con il To-Do tieni le cose da fare, tue e dei colleghi: ogni attività ha un numero, una scadenza, chi la deve fare
-(l'assegnatario), uno stato e, se servono, dei tag. Ogni mattina AdaBox manda a ognuno le sue attività in scadenza.
+Con il To-Do tieni le cose da fare, tue e quelle che dai ai colleghi: ogni attività ha un numero, una scadenza, chi
+la deve fare (l'assegnatario), uno stato e, se servono, dei tag. Ogni mattina AdaBox manda a ognuno le sue attività in
+scadenza.
 
 > **Esempio.** Lucia crea l'attività «Richiamare Rossi per il preventivo» con scadenza venerdì, assegnatario Marco e
 > tag «Cliente». L'attività prende il numero ATT/2026/0042 ed è «Aperta». Da mercoledì, due giorni prima della

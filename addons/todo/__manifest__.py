@@ -1,6 +1,6 @@
 {
     "name": "To-Do",
-    "summary": "Attività personali e di squadra con scadenze",
+    "summary": "Attività con scadenza, per te o da assegnare ai colleghi",
     "version": "1.4.0",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Produttività",
