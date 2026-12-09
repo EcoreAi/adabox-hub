@@ -374,6 +374,16 @@ def test_prodotto_fuori_dai_primi_dieci(client, capo, azienda, servizi, prodotto
     assert "Vendite previste nei prossimi 3 mesi" in html and "non tra i 10 più venduti" in html
 
 
+def test_prodotto_escluso_per_poca_storia_non_e_fuori_dai_primi_dieci(client, capo, azienda, servizi, prodotto):
+    """Tra i 10 più venduti ma con meno di 6 mesi di storia: la scheda dice questo, non «non tra i 10 più venduti»."""
+    _salva(azienda, "vendite.prodotti", {"periodi": ["09/2026", "10/2026", "11/2026"], "modello": "timestral-1",
+                                         "gruppi": [_gruppo(prodotto.pk + 1000, "Altro")], "esclusi": 1,
+                                         "chiavi_escluse": [prodotto.pk]})
+    html = client.get(reverse("previsioni:prodotto_vendite", args=[prodotto.pk])).content.decode()
+    assert "Vendite previste nei prossimi 3 mesi" in html and "meno di 6 mesi di storia" in html
+    assert "non tra i 10 più venduti" not in html
+
+
 def test_scheda_prodotto_permessi_separati(client, azienda, servizi, prodotto):
     """Solo magazzino: niente riga di Vendite. Solo vendite: niente righe di magazzino, ma il riquadro c'è."""
     _riga(azienda, "Monitor", _giorni(10), prodotto_pk=prodotto.pk)

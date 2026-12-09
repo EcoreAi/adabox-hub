@@ -176,9 +176,10 @@ def calcola_previsione(spec, request, vista=None):
 def calcola_per_gruppo(spec, request, vista=None):
     """La previsione di una specifica (come `calcola_previsione`) per ognuno dei `primi` gruppi (default 10) di
     `raggruppa`, un campo della vista o un raggruppamento della misura aziendale. Tutte le storie vanno al servizio in
-    una sola chiamata; i gruppi con storia troppo corta (StoriaInsufficiente) si escludono e si contano in «esclusi»;
-    gli altri errori fermano il calcolo. In ordine di totale
-    storico decrescente. Affidabilità senza prova sul passato (il backtest moltiplicherebbe le chiamate)."""
+    una sola chiamata; i gruppi con storia troppo corta (StoriaInsufficiente) si escludono: quanti in «esclusi», le
+    chiavi in «chiavi_escluse» (la scheda del prodotto dice perché il suo non c'è); gli altri errori fermano il calcolo.
+    In ordine di totale storico decrescente. Affidabilità senza prova sul passato (il backtest moltiplicherebbe le
+    chiamate)."""
     per, orizzonte = spec.get("per", "mese"), spec.get("orizzonte", 3)
     raggruppa = spec.get("raggruppa")
     if not raggruppa:
@@ -206,7 +207,7 @@ def calcola_per_gruppo(spec, request, vista=None):
             candidati = [(g["chiave"], g["gruppo"]) for g in ordinati if g.get("chiave") is not None][:primi]
     except ErroreInterrogazione as e:
         raise ErrorePrevisione(str(e)) from e
-    storie, nomi, attuale, esclusi = {}, {}, None, 0
+    storie, nomi, attuale, escluse = {}, {}, None, []
     for chiave, nome in candidati:
         if chiave is None:
             continue
@@ -225,7 +226,7 @@ def calcola_per_gruppo(spec, request, vista=None):
         except ErroreInterrogazione as e:
             raise ErrorePrevisione(str(e)) from e
         except StoriaInsufficiente:
-            esclusi += 1                                   # storia troppo corta o vuota: non si prevede
+            escluse.append(chiave)                         # storia troppo corta o vuota: non si prevede
             continue                                       # (un campo sbagliato o nascosto, invece, ferma tutto)
         storie[chiave], nomi[chiave] = storia, nome
     if not storie:
@@ -240,7 +241,7 @@ def calcola_per_gruppo(spec, request, vista=None):
               for chiave, storia in storie.items()]
     gruppi.sort(key=lambda g: sum(v for _, v in g["storico"]), reverse=True)
     return {"periodi": [etichetta(avanti(attuale, per, i), per) for i in range(orizzonte)], "gruppi": gruppi,
-            "modello": modello, "esclusi": esclusi}
+            "modello": modello, "esclusi": len(escluse), "chiavi_escluse": escluse}
 
 
 def come_tabella(dati):

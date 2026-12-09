@@ -4,6 +4,7 @@
     {% if gruppo %}{{ totale.mediana|floatformat:"-2" }} <small>(10–90 %: {{ totale.basso_10|floatformat:"-2" }} – {{ totale.alto_90|floatformat:"-2" }})</small></p>
     <p class="sub">Affidabilità: {{ affidabilita.livello|default:"–" }}{% if motivo %} ({{ motivo }}){% endif %}
       · {% if calcolata_ora %}calcolata ora{% else %}calcolata il {{ calcolata_il|date:"d/m/Y" }}{% endif %} · {% include "previsioni/_attribuzione.html" with modello=modello %}
+    {% elif poca_storia %}è tra i 10 più venduti, ma con meno di {{ min_periodi }} mesi di storia: troppo pochi per una previsione
     {% else %}non tra i 10 più venduti{% endif %}
   {% endif %}
 </p>

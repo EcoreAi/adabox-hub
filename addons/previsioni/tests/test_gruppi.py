@@ -59,7 +59,7 @@ def test_primi_tre_prodotti_in_una_chiamata(scena, servizi):
     assert [g["chiave"] for g in r["gruppi"]] == ["prova.f0", "prova.f1", "prova.f2"]   # per totale storico
     assert len(servizi) == 1 and len(servizi[0][1]["series"]) == 3
     assert servizi[0][1]["series"][0]["values"] == [5.0] * 8
-    assert r["modello"] == "finto-timestral" and r["esclusi"] == 0
+    assert r["modello"] == "finto-timestral" and r["esclusi"] == 0 and r["chiavi_escluse"] == []
     g = r["gruppi"][0]
     assert len(r["periodi"]) == 3 and [f[0] for f in g["futuro"]] == r["periodi"]
     assert len(g["storico"]) == 8 and g["totale"]["mediana"] == 5 + 6 + 7
@@ -70,7 +70,7 @@ def test_primi_tre_prodotti_in_una_chiamata(scena, servizi):
 def test_gruppo_con_poca_storia_si_esclude(scena, servizi):
     _lavori("prova.nuovo", 9, range(1, 4))                            # solo 3 mesi: sotto MIN_PERIODI
     r = motore.calcola_per_gruppo(_spec(primi=6), scena["request"])
-    assert r["esclusi"] == 1
+    assert r["esclusi"] == 1 and r["chiavi_escluse"] == ["prova.nuovo"]     # la scheda del prodotto dice perché
     assert "prova.nuovo" not in [g["chiave"] for g in r["gruppi"]]
     assert len(r["gruppi"]) == 5 and len(servizi) == 1
 

@@ -158,14 +158,16 @@ def contesto_pronta(request, chiave):
 
 def vendite_prodotto(request, pk):
     """La riga «Vendite previste nei prossimi N mesi» del prodotto `pk`: il totale del suo gruppo in `vendite.prodotti`,
-    o None se il gruppo non c'è («non tra i 10 più venduti»). Il contesto è vuoto se la previsione non è disponibile."""
+    o None se il gruppo non c'è: tra i primi 10 ma con poca storia («poca_storia»), altrimenti «non tra i 10 più
+    venduti». Il contesto è vuoto se la previsione non è disponibile."""
     esito = pronte.dati_per(request, "vendite.prodotti")
     dati = esito["dati"]
     if not dati:
         return {"errore": esito["errore"]}
     gruppo = next((g for g in dati.get("gruppi", []) if str(g["chiave"]) == str(pk)), None)
     c = {"mesi": len(dati.get("periodi", [])) or 3, "modello": dati.get("modello", ""), "gruppo": gruppo,
-         "calcolata_il": esito["calcolata_il"], "calcolata_ora": not esito["salvata"]}
+         "calcolata_il": esito["calcolata_il"], "calcolata_ora": not esito["salvata"],
+         "poca_storia": str(pk) in {str(k) for k in dati.get("chiavi_escluse", [])}, "min_periodi": motore.MIN_PERIODI}
     if gruppo:
         c.update(totale=gruppo["totale"], affidabilita=gruppo["affidabilita"],
                  motivo=(gruppo["affidabilita"].get("motivi") or [""])[0])
