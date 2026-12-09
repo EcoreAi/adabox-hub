@@ -58,7 +58,7 @@ def editor(request, modulo, slug):
         for p in problemi:
             messages.error(request, p)
     attuali = {**originali, **campi.pulisci(vista, riga.dati if riga else {})}
-    disponibili = campi.disponibili(vista)
+    disponibili = campi.disponibili(vista, request.user)          # i campi personalizzati che la persona vede
     stato = {"attuali": attuali, "originali": originali, "disponibili": disponibili,
              "obbligatori": campi.obbligatori(vista), "kanban": bool(vista.kanban_group),
              "form_modificabile": not vista.form_class, "sola_lettura": not scrive,

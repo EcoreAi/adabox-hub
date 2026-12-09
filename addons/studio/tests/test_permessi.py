@@ -109,3 +109,42 @@ def test_la_dashboard_mostra_i_numeri_a_chi_legge(rf, azienda):
     assert [k["etichetta"] for k in kpi(richiesta)["kpi"]] == ["viste personalizzate", "campi personalizzati"]
     richiesta.user = _persona("ugo", azienda)
     assert kpi(richiesta)["kpi"] == []
+
+
+def test_editor_e_dashboard_con_i_campi_personalizzati_delle_proprie_aziende(client, rf, azienda):
+    """Come «Campi personalizzati»: chi non è Global Admin trova tra i campi da collocare e conta nella Dashboard solo i
+    campi per tutte le aziende e quelli delle aziende in cui lavora. Un campo di un'altra azienda già messo nella vista
+    (da un Global Admin) resta quando salva: le viste adattate valgono per tutte le aziende."""
+    altra = Azienda.objects.create(nome="Estranea Spa")
+    tipo = ContentType.objects.get_for_model(Azienda)
+    CampoPersonalizzato.objects.create(modello=tipo, nome="settore", label="Settore di tutti")
+    CampoPersonalizzato.objects.create(modello=tipo, nome="zona", label="Zona della mia", azienda=azienda)
+    CampoPersonalizzato.objects.create(modello=tipo, nome="riservato", label="Campo riservato altrui", azienda=altra)
+    vista = servizi.trova("core", "aziende")
+    root = User.objects.create_superuser("root", "root@x.it", "x")
+    servizi.salva(vista, {**campi.valori_originali(vista), "list_display": ["nome", "prop_riservato"]}, root)
+    bruno = _persona("bruno", azienda, "Studio / Utente", "Studio / Amministratore")
+
+    client.force_login(bruno)
+    editor = client.get(URL)
+    disponibili = editor.context["stato"]["disponibili"]
+    for attributo in ("list_display", "form"):
+        prop = {n: e for n, e in disponibili[attributo] if n.startswith("prop_")}
+        assert prop == {"prop_settore": "Settore di tutti", "prop_zona": "Zona della mia"}
+    assert "Campo riservato altrui" not in editor.content.decode()
+    r = client.post(URL, {"dati": json.dumps(editor.context["stato"]["attuali"])})
+    assert r.status_code == 302 and Personalizzazione.objects.get().dati == {"list_display": ["nome", "prop_riservato"]}
+
+    from studio.dashboard import kpi
+    richiesta = rf.get("/")
+    richiesta.user = bruno
+    assert kpi(richiesta)["kpi"][1] == {"valore": 2, "etichetta": "campi personalizzati"}
+    richiesta.user = root
+    assert kpi(richiesta)["kpi"][1]["valore"] == 3
+    client.force_login(root)
+    prop = {n for n, _ in client.get(URL).context["stato"]["disponibili"]["list_display"] if n.startswith("prop_")}
+    assert prop == {"prop_settore", "prop_zona", "prop_riservato"}
+    CampoPersonalizzato.objects.exclude(nome="riservato").delete()       # restano solo campi di un'altra azienda
+    client.force_login(bruno)
+    form = dict(client.get(URL).context["stato"]["disponibili"]["form"])
+    assert form["@proprieta"] == "Tutti i campi personalizzati" and not any(n.startswith("prop_") for n in form)

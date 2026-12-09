@@ -2,7 +2,9 @@
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import FieldDoesNotExist
 from django.db import models
+from django.db.models import Q
 
+from core import azienda as az
 from core.models import CampoPersonalizzato
 
 LISTE = ("list_display", "list_filter", "search_fields", "list_group_by", "list_sum", "ordering", "kanban_fields")
@@ -18,12 +20,23 @@ def _campi(vista):
     return [f for f in vista.opts.get_fields() if getattr(f, "concrete", False) and f.name != "proprieta"]
 
 
-def _prop(vista):
+def personalizzati(utente=None):
+    """I campi personalizzati che la persona vede, come in «Campi personalizzati» (core.views.CampoPersonalizzatoView):
+    quelli per tutte le aziende e quelli delle aziende in cui lavora; il superutente (Global Admin) li vede tutti.
+    Senza utente tutti: le viste adattate valgono per tutte le aziende, e applicarle o salvarle non perde i campi
+    personalizzati delle altre."""
+    qs = CampoPersonalizzato.objects.all()
+    if utente is None or utente.is_superuser:
+        return qs
+    return qs.filter(Q(azienda__isnull=True) | Q(azienda__in=[a.pk for a in az.consentite(utente)]))
+
+
+def _prop(vista, utente=None):
     if not any(f.name == "proprieta" for f in vista.opts.get_fields()):
         return []
     tipo = ContentType.objects.get_for_model(vista.model)
     visti, risultato = set(), []
-    for c in CampoPersonalizzato.objects.filter(modello=tipo).order_by("ordine", "pk"):
+    for c in personalizzati(utente).filter(modello=tipo).order_by("ordine", "pk"):
         if c.nome not in visti:
             visti.add(c.nome)
             risultato.append((f"prop_{c.nome}", c.label))
@@ -45,12 +58,13 @@ def valori_originali(vista):
     }
 
 
-def disponibili(vista):
-    """{attributo: [(nome, etichetta)]} delle scelte ammesse; comprende sempre i valori originali."""
+def disponibili(vista, utente=None):
+    """{attributo: [(nome, etichetta)]} delle scelte ammesse; comprende sempre i valori originali. Con `utente`
+    (l'editor) tra i campi personalizzati solo quelli che la persona vede (personalizzati)."""
     v = originale(vista)
     et = v.etichetta
     campi = _campi(v)
-    prop = _prop(v)
+    prop = _prop(v, utente)
     colonne = [("__str__", et("__str__"))] + [(f.name, et(f.name)) for f in campi if not f.many_to_many]
     colonne += [(n, et(n)) for n in _metodi_colonna(v) if n not in {c for c, _ in colonne}] + prop
     filtri = [(f.name, et(f.name)) for f in campi if isinstance(f, (models.BooleanField, *DATE))
@@ -64,7 +78,7 @@ def disponibili(vista):
     ricerca = [(f.name, et(f.name)) for f in campi if isinstance(f, (models.CharField, models.TextField))]
     form = [(f.name, et(f.name)) for f in campi if not f.auto_created and f.name != v.company_field
             and (f.editable or f.name in v.readonly_fields)] + prop
-    if prop:
+    if prop or (utente is not None and _prop(v)):          # vale anche per i campi delle altre aziende
         form.append(("@proprieta", "Tutti i campi personalizzati"))
     risultato = {
         "list_display": colonne, "list_filter": filtri, "search_fields": ricerca, "list_group_by": gruppi,
