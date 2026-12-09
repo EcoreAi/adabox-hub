@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import models
 from django.db.models import F
+from django.utils import timezone
 
 from core.mixins import AziendaMixin, ProprietaMixin
 
@@ -32,6 +33,9 @@ class Attivita(AziendaMixin, ProprietaMixin):
     creato = models.DateTimeField("creato il", auto_now_add=True)
     creato_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                   related_name="+", editable=False)
+    assegnata_il = models.DateTimeField("assegnata il", null=True, blank=True, editable=False)
+    assegnata_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name="+", editable=False, verbose_name="assegnata da")
 
     class Meta(AziendaMixin.Meta):
         verbose_name = "attività"
@@ -42,3 +46,18 @@ class Attivita(AziendaMixin, ProprietaMixin):
 
     def __str__(self):
         return self.titolo
+
+    def save(self, *args, **kwargs):
+        """Quando cambia l'assegnatario, anche alla creazione, si annotano quando e chi l'ha cambiato (nessuno per i
+        lavori di sistema): il riepilogo dà come nuove le attività che un altro ti ha passato, anche se c'erano già."""
+        campi = kwargs.get("update_fields")
+        if campi is None or "assegnatario" in campi:
+            prima = None if self._state.adding else (
+                type(self)._default_manager.filter(pk=self.pk).values_list("assegnatario_id", flat=True).first())
+            if self.assegnatario_id != prima:
+                from core import registro
+                self.assegnata_il = timezone.now() if self.assegnatario_id else None
+                self.assegnata_da = registro.utente_corrente() if self.assegnatario_id else None
+                if campi is not None:
+                    kwargs["update_fields"] = {*campi, "assegnata_il", "assegnata_da"}
+        super().save(*args, **kwargs)

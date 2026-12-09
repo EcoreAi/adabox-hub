@@ -334,3 +334,63 @@ def test_attivita_riservate(client, membro, aziende):
     responsabile.groups.add(Group.objects.get(name="To-Do / Responsabile"))
     client.force_login(User.objects.get(pk=responsabile.pk))
     assert client.get(f"/todo/attivita/{altrui.pk}/").status_code == 200
+
+
+# --- 1.4.0: assegnazioni, tag per azienda ---
+
+@pytest.fixture
+def collega(gruppi, membro):
+    """Marco, nel gruppo Utente e nella stessa azienda di Lucia."""
+    u = User.objects.create_user("marco", "marco@example.com", "pass12345!")
+    u.groups.add(Group.objects.get(name="To-Do / Utente"))
+    u.profilo.aziende.add(membro.profilo.azienda_predefinita)
+    u.profilo.azienda_predefinita = membro.profilo.azienda_predefinita
+    u.profilo.save()
+    return User.objects.get(pk=u.pk)
+
+
+def _modifica(client, a, **campi):
+    dati = {"titolo": a.titolo, "stato": a.stato, "assegnatario": a.assegnatario_id or "", **campi}
+    return client.post(f"/todo/attivita/{a.pk}/modifica/", dati)
+
+
+def _voci_riepilogo(utente, dal):
+    from django.test import RequestFactory
+    from django.utils import timezone
+
+    from todo import riepilogo
+    richiesta = RequestFactory().get("/")
+    richiesta.user, richiesta.azienda = utente, utente.profilo.azienda_predefinita
+    return {v["nome"]: v for v in riepilogo.voci(richiesta, dal, timezone.localdate())}
+
+
+def test_riepilogo_nuove_dalla_data_dell_assegnazione(client, membro, collega):
+    """«attività nuove assegnate a te» guardava la data di creazione: un'attività che esisteva già e che un collega ti
+    passava dopo il tuo ultimo accesso non compariva. Le attività che ti assegni da solo restano fuori."""
+    import datetime
+
+    from django.utils import timezone
+    azienda = membro.profilo.azienda_predefinita
+    tre_giorni_fa = timezone.now() - datetime.timedelta(days=3)
+    vecchia = Attivita.objects.create(azienda=azienda, titolo="Vecchia di Marco", assegnatario=collega, creato_da=collega)
+    Attivita.objects.filter(pk=vecchia.pk).update(creato=tre_giorni_fa, assegnata_il=tre_giorni_fa)
+    dal = timezone.now() - datetime.timedelta(hours=1)
+    assert client.post("/todo/attivita/nuovo/", {"titolo": "Mia per me", "stato": "aperta",
+                                                 "assegnatario": membro.pk}).status_code == 302
+    client.force_login(collega)
+    assert _modifica(client, Attivita.objects.get(pk=vecchia.pk), assegnatario=membro.pk).status_code == 302
+    vecchia.refresh_from_db()
+    assert vecchia.assegnata_da == collega and vecchia.assegnata_il >= dal
+    nuove = _voci_riepilogo(membro, dal)["attività nuove assegnate a te"]
+    assert nuove["numero"] == 1 and [t for t, _ in nuove["dettagli"]] == ["Vecchia di Marco"]
+    # la stessa attività, salvata di nuovo senza cambiare l'assegnatario, non cambia la data dell'assegnazione
+    quando = vecchia.assegnata_il
+    assert _modifica(client, vecchia, titolo="Vecchia di Marco, rivista").status_code == 302
+    vecchia.refresh_from_db()
+    assert vecchia.assegnata_il == quando
+    # assegnata da codice, come fa una regola delle Automazioni (solo l'assegnatario tra i campi da salvare)
+    vecchia.assegnatario = collega
+    vecchia.save(update_fields=["assegnatario"])
+    vecchia.refresh_from_db()
+    assert vecchia.assegnata_il > quando and vecchia.assegnata_da is None
+
