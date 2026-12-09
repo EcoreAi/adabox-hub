@@ -164,15 +164,16 @@ def _azione(a, dominio, evento, richiesta, errori):
     return pulita
 
 
-def pulisci(dati, richiesta):
+def pulisci(dati, richiesta, prima=""):
     """I valori puliti della regola scritta da chi fa la richiesta (utente e azienda), oppure ValidationError con tutti
-    i problemi in parole. Si accettano solo i tipi di record che lui vede e i campi e i pulsanti che lui può usare."""
+    i problemi in parole. Si accettano solo i tipi di record che lui vede e i campi e i pulsanti che lui può usare.
+    `prima`: l'evento della regola già salvata, che resta valido anche se ora è di un tipo nascosto."""
     errori = []
     nome = (dati.get("nome") or "").strip()[:120]
     if not nome:
         errori.append("Dai un nome alla regola.")
     evento = catalogo.evento(dati.get("evento"))
-    if evento is None:
+    if evento is None or (catalogo.domini()[evento.dominio].nascosto and evento.codice != prima):
         raise ValidationError(errori + ["Scegli quando deve scattare la regola."])
     dominio = catalogo.domini()[evento.dominio]
     if not permessi.vede_tipo(dominio, richiesta):

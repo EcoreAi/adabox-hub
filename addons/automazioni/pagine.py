@@ -52,14 +52,15 @@ def regole(request):
         "puo_cambiare": request.user.has_perm(CAMBIA)})
 
 
-def _dati_costruttore(request):
+def _dati_costruttore(request, tieni=""):
     """Il catalogo per il costruttore, solo con i tipi di record che chi scrive vede e con i campi da cambiare, le
-    assegnazioni e i pulsanti che lui stesso può usare: il resto non si offre (e pulisci non lo accetta)."""
+    assegnazioni e i pulsanti che lui stesso può usare: il resto non si offre (e pulisci non lo accetta). I tipi
+    nascosti (elenchi tecnici, doppioni) non ci sono, salvo l'evento `tieni` della regola che si sta cambiando."""
     azienda, visibili = request.azienda, permessi.domini_visibili(request)
     gruppi = {}
     for e in catalogo.eventi().values():
         d = visibili.get(e.dominio)
-        if d is None:
+        if d is None or (d.nascosto and e.codice != tieni):
             continue
         gruppi.setdefault(d.nome, []).append({"codice": e.codice, "nome": e.nome, "dominio": e.dominio, "giorni": e.giorni,
                                               "giorni_default": e.giorni_default})
@@ -95,7 +96,7 @@ def regola_form(request, pk=None):
                 "azioni": regola.azioni} if regola else {"nome": "", "evento": "", "giorni": "", "condizioni": [], "azioni": []}
     if request.method == "POST":
         try:
-            valori = controlli.pulisci(request.POST, request)
+            valori = controlli.pulisci(request.POST, request, prima=regola.evento if regola else "")
         except ValidationError as e:
             for testo in e.messages:
                 messages.error(request, testo)
@@ -114,8 +115,8 @@ def regola_form(request, pk=None):
             regola.save()
             messages.success(request, f"Regola «{regola}» salvata.")
             return redirect("automazioni:regola", pk=regola.pk)
-    return render(request, "automazioni/regola_form.html", {"regola": regola, "iniziale": iniziale,
-                                                            "dati": _dati_costruttore(request)})
+    return render(request, "automazioni/regola_form.html", {
+        "regola": regola, "iniziale": iniziale, "dati": _dati_costruttore(request, tieni=regola.evento if regola else "")})
 
 
 def _json_sicuro(testo):
@@ -292,7 +293,8 @@ def modelli(request):
                    for m in propri.values() if m.dominio in catalogo.domini()]
     return render(request, "automazioni/modelli.html", {
         "gruppi": sorted(gruppi.items()), "automazioni": sorted(automazioni, key=lambda v: v["nome"]),
-        "domini": catalogo.domini().values(), "puo_cambiare": request.user.has_perm(CAMBIA_MODELLI)})
+        "domini": [d for d in catalogo.domini().values() if not d.nascosto],
+        "puo_cambiare": request.user.has_perm(CAMBIA_MODELLI)})
 
 
 def _salva(request, voce, dominio=""):

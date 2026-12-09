@@ -191,6 +191,34 @@ def test_un_record_che_da_errore_non_annulla_il_giro(scena, monkeypatch):
     assert errore.esito == Esecuzione.ERRORE and errore.dettaglio[0]["testo"].startswith("Errore: ")
 
 
+# ---------- 12 e nuovi 3. tipi tecnici e doppioni fuori dal «Quando», le regole già salvate funzionano
+
+def test_i_tipi_tecnici_e_i_doppioni_non_sono_nel_quando(superuser, scena):
+    from assistenza.models import Contratto, PoliticaSLA
+    from documenti.models import QuotaUtente
+    azienda, cliente = scena
+    req = _richiesta(superuser, azienda)
+    dati = _dati_costruttore(req)
+    eventi = _eventi(dati)
+    assert not {"v_connettori_consegnawebhook.creato", "v_documenti_quotautente.creato", "v_assistenza_contratto.creato"} & eventi
+    assert {"contratto.in_scadenza", "v_contatti_contatto.creato"} <= eventi
+    assert "Contratti" not in [g["nome"] for g in dati["gruppi"]]
+    nota = json.dumps([{"tipo": "nota", "testo": "x"}])
+    with pytest.raises(ValidationError, match="Scegli quando"):
+        controlli.pulisci({"nome": "X", "evento": "v_documenti_quotautente.creato", "azioni": nota}, req)
+    # una regola salvata prima su un tipo nascosto si cambia ancora e continua a funzionare
+    assert controlli.pulisci({"nome": "X", "evento": "v_documenti_quotautente.creato", "azioni": nota}, req,
+                             prima="v_documenti_quotautente.creato")
+    assert "v_documenti_quotautente.creato" in _eventi(_dati_costruttore(req, tieni="v_documenti_quotautente.creato"))
+    quota = _regola(azienda, "v_documenti_quotautente.creato", [{"tipo": "nota", "testo": "Quota"}])
+    contratti = _regola(azienda, "v_assistenza_contratto.creato", [{"tipo": "nota", "testo": "Contratto"}])
+    QuotaUtente.objects.create(azienda=azienda, utente=superuser, quota_mb=100)
+    Contratto.objects.create(azienda=azienda, nome="Premium", cliente=cliente, politica=PoliticaSLA.objects.create(nome="Base"))
+    assert quota.esecuzioni.get().esito == Esecuzione.FATTA and contratti.esecuzioni.get().esito == Esecuzione.FATTA
+    for etichetta in catalogo.TECNICI:                  # l'elenco non ha nomi sbagliati
+        assert any(d.modello.lower() == etichetta and d.nascosto for d in catalogo.domini().values()), etichetta
+
+
 # ---------- nuovi 4. «Premi un bottone» senza i pulsanti che chiedono un testo
 
 def test_premi_un_bottone_non_offre_i_pulsanti_che_chiedono_un_testo(superuser, scena):

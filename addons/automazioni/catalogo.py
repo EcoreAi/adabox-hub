@@ -32,6 +32,8 @@ class Dominio:
     vista: str = ""                                 # app_label.Model della vista che decide chi vede i record, se
                                                     # manca `modello` (i tipi con i soli eventi a tempo)
     campi_evento: dict = field(default_factory=dict)  # {campo: (eventi)}: i campi che riempiono solo quegli eventi
+    nascosto: bool = False                          # fuori dal «Quando» (elenchi tecnici, doppioni di un tipo proprio):
+                                                    # le regole già salvate su questi tipi continuano a funzionare
 
 
 @dataclass
@@ -296,10 +298,35 @@ FONTI = {"fatturazione": _fatture, "helpdesk": _ticket, "vendite": _vendite, "cr
          "assistenza": _contratti, "progetti": _compiti}
 _cache = None
 
+# Elenchi tecnici o scritti dal sistema: nel «Quando» sarebbero solo rumore, perché nessuno li compila nel lavoro di
+# tutti i giorni, e alcuni sono configurazioni con chiavi e token. Non si offrono per le regole nuove; quelle già
+# salvate su questi tipi continuano a funzionare (Dominio.nascosto).
+TECNICI = {
+    "connettori.webhook": "configurazione delle integrazioni: indirizzo e chiave",
+    "connettori.consegnawebhook": "registro delle consegne, scritto a ogni avviso spedito",
+    "connettori.collegamentoesterno": "configurazione del legame con un sistema esterno, con il token",
+    "connettori.riferimentoesterno": "corrispondenze tra i record, scritte dalle sincronizzazioni",
+    "connettore_ai.chiamata": "registro delle chiamate delle chat esterne",
+    "connettore_ai.chatcollegata": "permessi dati alle chat esterne",
+    "documenti.quotautente": "impostazione tecnica dello spazio per utente",
+    "sharepoint.collegamentosharepoint": "configurazione dell'allineamento con SharePoint",
+    "sharepoint.filesharepoint": "stato dell'allineamento dei file, scritto a ogni giro",
+    "banca.aggregatore": "configurazione del servizio che legge i conti, con le chiavi",
+    "banca.importazione": "registro dei file dei movimenti importati",
+    "ai.indicedocumento": "indicizzazione dei documenti per Ada, scritta dal sistema",
+    "ai.obliodocumento": "registro di «Fai dimenticare ad Ada»",
+    "ai.memoriautente": "memoria personale di Ada di ogni persona",
+    "ai.servermcp": "configurazione dei sistemi esterni di Ada",
+    "posta.casella": "configurazione delle caselle di posta, con le credenziali",
+    "pagamenti.fornitorepagamento": "configurazione degli incassi online, con le chiavi",
+}
 
-def _generici(gia):
+
+def _generici(gia, coperti=()):
     """Un dominio per ogni ModelView con l'azienda che non ha già un dominio proprio: eventi «creato», «modificato» e,
-    se c'è un campo stato con scelte, «stato cambiato». Le condizioni sono i campi con scelte e i sì/no."""
+    se c'è un campo stato con scelte, «stato cambiato». Le condizioni sono i campi con scelte e i sì/no. Gli elenchi
+    TECNICI e quelli di un tipo proprio senza `modello` (`coperti`, come il contratto di assistenza, che ha solo un
+    evento a tempo) restano nascosti: non si offrono, ma le regole già salvate su di loro funzionano."""
     from core.viste import registry
     risultato = []
     for vv in registry._viste.values():
@@ -323,7 +350,8 @@ def _generici(gia):
             dominio = Dominio(codice, nome, v.modulo, {"record": ("Il record", "…"), "link_interno": ("Link interno", "https://…")},
                               lambda o: {"record": str(o), "link_interno": _link(o)},
                               interni={u: (str(v.opts.get_field(u).verbose_name).capitalize(), (lambda n: lambda o: getattr(o, n))(u)) for u in utenti},
-                              condizioni=condizioni, assegna=utenti[0] if utenti else "", modello=label)
+                              condizioni=condizioni, assegna=utenti[0] if utenti else "", modello=label,
+                              nascosto=label.lower() in TECNICI or label.lower() in coperti)
             voci = [Evento(f"{codice}.creato", codice, f"Nasce un record: {str(v.opts.verbose_name)}", label, (), lambda p, o, n: n),
                     Evento(f"{codice}.modificato", codice, f"Cambia un record: {str(v.opts.verbose_name)}", label, (), lambda p, o, n: not n)]
             stato = next((f for f in v.opts.concrete_fields if f.name == "stato" and f.choices), None)
@@ -347,7 +375,8 @@ def _carica():
                 eventi.update({e.codice: e for e in voci})
         try:
             gia = {d.modello.lower() for d in domini.values() if d.modello}
-            for dominio, voci in _generici(gia):
+            coperti = {d.vista.lower() for d in domini.values() if d.vista}
+            for dominio, voci in _generici(gia, coperti):
                 domini[dominio.codice] = dominio
                 eventi.update({e.codice: e for e in voci})
         except Exception:                           # noqa: BLE001 (le viste non ancora pronte: solo i domini propri)
