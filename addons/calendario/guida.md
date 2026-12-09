@@ -12,7 +12,8 @@ prenotano da soli, da una pagina pubblica, negli orari liberi delle persone che 
 - [Calendario](url:calendario:eventi_calendario): gli eventi del mese in una griglia da lunedì a domenica, con l'ora di
   inizio e il titolo. In un giorno se ne vedono quattro, gli altri sono contati sotto. «‹» e «›» cambiano mese, «Oggi»
   torna al mese corrente e «Settimana» mostra una settimana sola, con tutti gli eventi di ogni giorno. Premendo il
-  numero di un giorno crei un evento in quel giorno. Un evento di più giorni compare solo nel giorno in cui comincia.
+  numero di un giorno crei un evento in quel giorno. Un evento di più giorni compare in tutti i suoi giorni, con l'ora
+  solo nel primo.
 - [Eventi](url:calendario:eventi_lista): gli eventi in una tabella, con «Titolo», «Inizio», «Fine», «Luogo» e
   «Organizzatore», dal più lontano nel futuro. Si filtrano per organizzatore, «Privato» e data di inizio e si cercano
   per titolo, luogo e descrizione. «Raggruppa per» li divide per organizzatore o per mese; ci sono anche le viste
@@ -28,8 +29,8 @@ prenotano da soli, da una pagina pubblica, negli orari liberi delle persone che 
 Vedi gli eventi dell'azienda in cui lavori, di tutti i colleghi, tranne quelli con la spunta «Privato»: quelli li
 vedono solo l'organizzatore e i partecipanti, e per gli altri non ci sono nemmeno nel calendario. La scheda di un
 evento ha le sezioni «Evento» e «Persone», i pulsanti «Scarica .ics» e «Invia di nuovo l'invito» e, in fondo, i
-messaggi, dove restano i cambi di titolo, inizio, fine e luogo. L'organizzatore, di solito chi ha creato l'evento,
-lo vedi nella tabella degli [Eventi](url:calendario:eventi_lista), non nella scheda.
+messaggi, dove restano i cambi di titolo, inizio, fine e luogo. In «Persone» c'è anche l'«Organizzatore», di solito
+chi ha creato l'evento: non si cambia.
 
 In [Il mio riepilogo](url:riepilogo:pagina), nella sezione «Oggi», trovi gli appuntamenti di oggi in cui sei
 organizzatore o partecipante, con l'ora e il titolo dei primi cinque. Se oggi non ne hai, la voce conta gli eventi di
@@ -45,7 +46,9 @@ Le scadenze delle attività del To-Do non entrano nel Calendario: le vedi nella 
 Se hai collegato la tua casella nella pagina «Posta e calendario», gli appuntamenti del tuo calendario Google o
 Microsoft arrivano qui come eventi privati tuoi, senza promemoria (li manda già il tuo calendario), e gli eventi che
 organizzi qui partono verso il tuo calendario. Gli eventi ricorrenti non passano, e non si cancella nulla in nessuno dei
-due versi.
+due versi. Gli appuntamenti prenotati dai clienti non cambiano orario da lì: se ne sposti uno nel tuo calendario, qui
+resta all'orario della prenotazione, e l'esito dell'ultimo giro, nella pagina «Posta e calendario», lo conta tra gli
+appuntamenti prenotati dai clienti non spostati.
 
 ## Come si fa
 
@@ -56,35 +59,43 @@ due versi.
 2. In «Evento» scrivi il «Titolo», l'«Inizio» e la «Fine» con data e ora (per esempio 07/12/2026 09:30) e, se vuoi,
    «Luogo» e «Descrizione». Se la fine viene prima dell'inizio, AdaBox avvisa con «La fine non può precedere l'inizio.».
 3. In «Persone» scegli i «Partecipanti» tra i colleghi e, se vuoi, i «Contatti» (clienti, fornitori) che riguardano
-   l'evento. Scegli il «Promemoria»: «Nessuno», «15 minuti prima» (di partenza), «1 ora prima» o «1 giorno prima».
+   l'evento: l'aiuto del campo ricorda che non ricevono l'invito. Scegli il «Promemoria»: «Nessuno», «15 minuti
+   prima» (di partenza), «1 ora prima» o «1 giorno prima».
 4. Premi «Salva». L'organizzatore sei tu. Ogni partecipante con un'email riceve «Invito: …» con il file invito.ics:
    aprendolo, l'evento entra nel suo calendario (Outlook, Google, il telefono).
 
-L'invito parte da solo una volta, quando crei l'evento, e solo ai partecipanti: non a te, se non ti aggiungi tra i
-partecipanti, e mai ai contatti. A un cliente o a un fornitore manda tu il file: nella scheda premi «Scarica .ics» e
-allegalo a un'email.
+L'invito parte da solo ai partecipanti: non a te, se non ti aggiungi tra i partecipanti, e mai ai contatti. Le
+email ai colleghi portano nell'oggetto il nome del prodotto dell'azienda dell'evento. A un cliente o a un fornitore
+manda tu il file: nella scheda premi «Scarica .ics» e allegalo a un'email.
 
 Spunta «Tutto il giorno» per un impegno di una giornata intera o di più giorni: l'evento occupa i giorni da «Inizio» a
 «Fine», ultimo compreso, nell'invito e per le prenotazioni online, e basta scrivere le date. Spunta «Privato» perché
 lo vedano solo organizzatore e partecipanti.
 
-Il promemoria arriva per email all'organizzatore e ai partecipanti, una volta sola: AdaBox controlla ogni 5 minuti,
-quindi può arrivare qualche minuto dopo. Se sposti l'inizio, il promemoria riparte per il nuovo orario.
+Il promemoria arriva per email all'organizzatore e ai partecipanti, una volta sola, e non a chi è disattivato:
+AdaBox controlla ogni 5 minuti, quindi può arrivare qualche minuto dopo. Se sposti l'inizio, il promemoria riparte
+per il nuovo orario.
 
 > **Esempio.** Ferie di Bruno dal 22 al 24 dicembre: «Inizio» 22/12/2026, «Fine» 24/12/2026, spunta «Tutto il
-> giorno» e «Promemoria» «Nessuno». In calendario l'evento compare il 22, il giorno in cui comincia; per le
-> prenotazioni online Bruno è occupato tutti e tre i giorni (vedi sotto).
+> giorno» e «Promemoria» «Nessuno». In calendario l'evento compare il 22, il 23 e il 24, e per le prenotazioni
+> online Bruno è occupato tutti e tre i giorni (vedi sotto).
 
 ### Spostare o annullare un evento {permesso: calendario.change_evento}
 
 1. Apri l'evento e premi «Modifica». Cambia ciò che serve, per esempio «Inizio» e «Fine», e premi «Salva».
-2. Nessuno viene avvisato da solo: per mandare a tutti i partecipanti l'evento aggiornato premi «Invia di nuovo
-   l'invito». Il messaggio è «Inviti inviati ai partecipanti.» (compare anche se l'evento non ha partecipanti).
-3. Per annullarlo premi «Elimina». Ai partecipanti non arriva nessun avviso, e nei loro calendari l'evento resta:
-   diglielo tu.
+2. Se hai cambiato «Inizio», «Fine» o «Tutto il giorno», ogni partecipante con un'email riceve «Invito aggiornato: …»
+   con il file invito.ics, che sposta l'evento nel suo calendario. Chi aggiungi tra i «Partecipanti» riceve
+   l'invito; chi togli riceve «Non sei più invitato: …» con il file annullato.ics, che toglie l'evento dal suo
+   calendario.
+3. Se cambi solo altri campi, come titolo, luogo o descrizione, nessuno viene avvisato: premi «Invia di nuovo
+   l'invito» e tutti i partecipanti ricevono l'evento aggiornato. Il messaggio dice a quanti, per esempio «Invito
+   inviato a 2 partecipanti.»; se nessun partecipante ha un'email, «Nessun invito inviato: …».
+4. Per annullarlo premi «Elimina»: ogni partecipante con un'email riceve «Annullato: …» con il file annullato.ics.
 
-Un evento lo cambia o lo elimina chiunque abbia il livello «Lavoro» e lo veda, anche se l'ha organizzato un collega.
-I partecipanti aggiunti dopo ricevono l'invito solo quando premi «Invia di nuovo l'invito».
+Se l'evento è già finito, cioè la fine è prima di oggi, cambiarlo o eliminarlo non scrive a nessuno.
+
+Un evento lo cambiano e lo eliminano l'organizzatore, i partecipanti e chi ha il livello «Responsabile». Gli altri
+colleghi lo vedono, ma senza «Modifica», «Elimina» e «Invia di nuovo l'invito».
 
 Gli eventi nati da una prenotazione non si spostano e non si eliminano da qui: in «Modifica» «Inizio», «Fine» e
 «Tutto il giorno» sono bloccati, e «Elimina» spiega che va annullata la prenotazione. Vedi
@@ -94,7 +105,8 @@ Gli eventi nati da una prenotazione non si spostano e non si eliminano da qui: i
 
 1. Apri [Tipi di appuntamento](url:calendario:tipi-appuntamento_lista) e premi «Nuovo».
 2. In «Appuntamento» scrivi il «Nome» (per esempio «Consulenza di 30 minuti») e l'«Indirizzo», la parte finale del
-   link pubblico (per esempio consulenza: lettere, numeri e trattini, senza spazi, diverso per ogni tipo). Scegli la
+   link pubblico (per esempio consulenza: lettere, numeri e trattini, senza spazi). L'indirizzo è diverso per ogni
+   tipo, anche tra aziende diverse: se è già usato, AdaBox lo dice e ne chiede un altro. Scegli la
    «Durata (minuti)», almeno 5, e la «Pausa dopo (minuti)», il tempo libero tra un appuntamento e l'altro. Scrivi il
    «Luogo» (un indirizzo, un telefono o il link della videochiamata) e la «Descrizione», che il cliente legge sulla
    pagina.
@@ -141,6 +153,8 @@ come commerciale e l'origine «Prenotazione online: …». Vedi [la guida del CR
 
 Se nel frattempo un altro cliente ha preso lo stesso orario, la pagina dice «L'orario scelto non è più libero:
 scegline un altro.». Se non c'è nessun orario libero: «Al momento non ci sono orari liberi. Riprova più avanti.».
+Da uno stesso indirizzo internet si provano al massimo 10 prenotazioni l'ora: oltre, la pagina dice «Troppe
+prenotazioni da questo indirizzo: riprova tra un'ora.» e non prenota.
 
 Il cliente può annullare dal link dell'email fino all'inizio dell'appuntamento: scrive, se vuole, il «Motivo
 (facoltativo)» e preme «Annulla l'appuntamento». La prenotazione diventa «Annullata», l'evento sparisce dal
@@ -150,15 +164,21 @@ calendario e l'operatore riceve «Appuntamento annullato: …», con il motivo. 
 ### Annullare o correggere una prenotazione {permesso: calendario.change_prenotazione}
 
 1. Apri la prenotazione in [Prenotazioni](url:calendario:prenotazioni_lista).
-2. Premi «Annulla e avvisa il cliente». Parte subito, senza chiedere conferma.
-3. La prenotazione diventa «Annullata» e l'evento sparisce dal calendario. L'operatore riceve l'avviso; il cliente
-   riceve «Appuntamento annullato: …» con il file per toglierlo dal suo calendario e il link per prenotarne un altro.
+2. Premi «Annulla e avvisa il cliente». Si apre una finestra: scrivi, se vuoi, il motivo, che il cliente legge
+   nell'email, e premi di nuovo «Annulla e avvisa il cliente». «Annulla» chiude la finestra senza toccare nulla.
+3. La prenotazione diventa «Annullata» e l'evento sparisce dal calendario. L'operatore riceve l'avviso con il file
+   annullato.ics, gli altri partecipanti dell'evento «Annullato: …»; il cliente riceve «Appuntamento annullato: …» con
+   il motivo, se l'hai scritto, il file per toglierlo dal suo calendario e il link per prenotarne un altro.
 
-Con «Modifica» cambi solo «Operatore», «Telefono», «Azienda» e «Note»; «Operatore» non si lascia vuoto. Se cambi
+Con «Modifica» cambi solo «Operatore», «Telefono», «Azienda» e «Note»; «Operatore» non si lascia vuoto. Il nuovo
+operatore deve essere libero in quell'orario: se ha già un impegno in calendario, AdaBox lo dice e non salva. Se cambi
 l'operatore, nell'evento il nuovo prende il posto di quello di prima, come organizzatore e partecipante: il suo
-calendario risulta occupato in quell'orario e quello di prima torna libero. Gli altri partecipanti restano. Nessuno
-riceve un'email: avvisa tu il nuovo operatore e, se serve, il cliente. Per cambiare giorno o ora annulla la
-prenotazione: il cliente riceve il link per prenotarne un'altra.
+calendario risulta occupato in quell'orario e quello di prima torna libero. Gli altri partecipanti restano. Il nuovo
+operatore riceve «Invito: …», quello di prima «Non sei più invitato: …»; il cliente non riceve nulla: avvisalo tu, se
+serve. Per cambiare giorno o ora annulla la prenotazione: il cliente riceve il link per prenotarne un'altra.
+
+Una prenotazione «Confermata» non si elimina: «Elimina» dice di annullarla prima con «Annulla e avvisa il cliente».
+Eliminando una prenotazione «Annullata» se ne va anche il suo evento, se è rimasto in calendario.
 
 La prenotazione comanda il suo evento: dal Calendario, anche con Ada o dalla API, l'evento non si sposta e non si
 elimina. Nella sua «Modifica» «Inizio», «Fine» e «Tutto il giorno» sono bloccati (gli altri campi si cambiano), e
@@ -181,9 +201,10 @@ Gli appuntamenti non sono le attività da fare: per quelle Ada guarda il To-Do (
 ### Farle fissare un appuntamento {funzione: ai.scritture} {permesso: calendario.add_evento}
 
 Puoi chiederle, per esempio, «Fissa una riunione con Bruno giovedì alle 10 per un'ora»: Ada prepara l'evento e lo
-salva solo quando confermi, e come dalla pagina parte l'invito ai partecipanti. Può anche spostare un evento e premere
-«Invia di nuovo l'invito» o, sulle prenotazioni, «Annulla e avvisa il cliente», se puoi farlo tu. Come dalla pagina,
-non sposta e non elimina l'evento di una prenotazione e non crea prenotazioni.
+salva solo quando confermi, e come dalla pagina parte l'invito ai partecipanti. Può anche spostare un evento (i
+partecipanti ricevono l'invito aggiornato) e premere «Invia di nuovo l'invito» o, sulle prenotazioni, «Annulla e
+avvisa il cliente», con il motivo se glielo dici, se puoi farlo tu. Come dalla pagina, non sposta e non elimina
+l'evento di una prenotazione e non crea prenotazioni.
 
 ### Prima di ogni appuntamento {funzione: ai.pianificate} {permesso: ai.add_pianificata}
 
@@ -203,8 +224,8 @@ Il Calendario non ha impostazioni sue. I tipi di appuntamento li prepara chi ha 
 [Preparare un appuntamento](guida:calendario#preparare-un-appuntamento-prenotabile-dai-clienti).
 
 Le email ai clienti (conferma, promemoria, annullamento) partono dal mittente scritto nella scheda dell'azienda, nella
-sezione «Email ai clienti»; senza, dal mittente di AdaBox. Gli inviti e i promemoria ai colleghi partono sempre dal
-mittente di AdaBox.
+sezione «Email ai clienti»; senza, dal mittente di AdaBox. Lo stesso vale per gli inviti, le cancellazioni e i
+promemoria ai colleghi, con il mittente dell'azienda dell'evento.
 
 ### I promemoria
 
@@ -218,11 +239,11 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per il Calend
 
 - **Sola lettura**: vede il calendario, gli eventi (tranne quelli privati dei colleghi) e le prenotazioni, e scarica
   il file .ics. Non crea e non cambia nulla.
-- **Lavoro**: in più crea gli eventi, li cambia e li elimina, anche quelli organizzati dai colleghi che vede (degli
+- **Lavoro**: in più crea gli eventi e cambia ed elimina quelli che organizza o in cui è tra i partecipanti (degli
   eventi delle prenotazioni non cambia l'orario e non li elimina); corregge le prenotazioni e le annulla. Non ha la
   pagina dei tipi di appuntamento.
-- **Responsabile**: in più prepara i tipi di appuntamento ed elimina le prenotazioni. Le prenotazioni non le crea
-  nessuno dall'interno: nascono dalla pagina pubblica.
+- **Responsabile**: in più cambia ed elimina tutti gli eventi che vede, prepara i tipi di appuntamento ed elimina le
+  prenotazioni annullate. Le prenotazioni non le crea nessuno dall'interno: nascono dalla pagina pubblica.
 
 All'installazione tutte le persone attive ricevono il livello «Lavoro», tranne chi ha un ruolo: per loro vale il
 livello del ruolo.
