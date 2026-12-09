@@ -289,11 +289,15 @@ class RichiestaView(ModelView):
 
     def save_model(self, request, obj, form, change):
         nuova = not change
+        prima = None if nuova else Richiesta.objects.filter(pk=obj.pk).values("destinatario_id", "scadenza").first()
         if nuova:
             obj.richiesta_da = request.user
         super().save_model(request, obj, form, change)
         if nuova:
             richieste.apri(obj, request.user)
+        elif prima and obj.stato == Richiesta.APERTA and (prima["destinatario_id"], prima["scadenza"]) != (
+                obj.destinatario_id, obj.scadenza):
+            richieste.riassegna(obj, prima["destinatario_id"])
 
     def _puo_annullare(self, request, obj):
         return request.user.pk in (obj.richiesta_da_id, obj.destinatario_id) or accesso.gestore(request.user)

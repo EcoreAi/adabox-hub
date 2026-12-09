@@ -119,6 +119,30 @@ def test_richiesta_attivita_ed_evasione(client, superuser, scena):
                        {"file": SimpleUploadedFile("b.pdf", b"%PDF")}).status_code == 404
 
 
+def test_cambiando_persona_o_data_l_attivita_le_segue(client, superuser, scena):
+    """«Richiesto a» o «Entro il» cambiati con «Modifica»: l'attività «Carica il documento: …» passa alla persona e
+    alla data nuove, e la persona nuova segue la richiesta."""
+    from core import chatter
+    azienda, cartella, _, _, _ = scena
+    luca, marta = User.objects.create_user("luca", password="x"), User.objects.create_user("marta", password="x")
+    client.post("/documenti/richieste/nuovo/", {"titolo": "Visura camerale", "destinatario": luca.pk,
+                                                "scadenza": OGGI.isoformat(), "cartella": cartella.pk})
+    richiesta = Richiesta.objects.get()
+    entro = OGGI + datetime.timedelta(days=3)
+
+    def modifica(destinatario, scadenza):
+        r = client.post(f"/documenti/richieste/{richiesta.pk}/modifica/", {
+            "titolo": "Visura camerale", "destinatario": destinatario.pk, "scadenza": scadenza.isoformat(),
+            "cartella": cartella.pk, "descrizione": ""})
+        assert r.status_code == 302
+        return AttivitaPianificata.objects.get()
+    attivita = modifica(luca, entro)
+    assert attivita.assegnatario == luca and attivita.scadenza == entro
+    attivita = modifica(marta, entro)
+    assert attivita.assegnatario == marta and attivita.scadenza == entro and "Visura" in attivita.riepilogo
+    assert marta in chatter.follower_di(richiesta)
+
+
 def test_annulla_richiesta(client, superuser, scena):
     azienda, cartella, _, _, _ = scena
     luca = User.objects.create_user("luca", password="x")
