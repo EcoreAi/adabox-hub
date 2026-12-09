@@ -286,6 +286,7 @@ def widget_salvato(grafico, request, forza=False):
             "serie": serie_di(grafico, dati, vista), "errore": errore, "dom": f"wd-g-{grafico.pk}", "mio": mio,
             "sotto": descrizione(grafico.spec, vista=vista, tipo=grafico.tipo),
             "aggiornato": grafico.aggiornato if mio else timezone.now(),
+            "nelle_pagine": request.user.has_perm("grafici.change_pagina") and in_libreria(grafico, request.user),
             "larghezza": 1 if grafico.tipo == Grafico.KPI else 2,
             "tipi": TIPI_SCAMBIABILI if grafico.tipo in Grafico.INTERCAMBIABILI else [],
             "periodo": _periodo(grafico) if mio else None, "filtri": _filtri(grafico, request) if mio else None}
@@ -322,6 +323,11 @@ def widget_leggero(grafico, request):
 def libreria_di(utente):
     """I grafici che una persona può mettere nelle sue pagine: i suoi e quelli condivisi con lei."""
     return Grafico.objects.filter(Q(utente=utente) | Q(condiviso_con=utente)).select_related("utente").distinct().order_by("titolo", "pk")
+
+
+def in_libreria(grafico, utente):
+    """Il grafico è nella libreria della persona (suo o condiviso con lei): solo questi compaiono nelle sue pagine."""
+    return grafico.utente_id == utente.id or grafico.condiviso_con.filter(pk=utente.pk).exists()
 
 
 def grafici_delle_app(utente):

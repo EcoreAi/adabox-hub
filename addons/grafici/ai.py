@@ -19,6 +19,14 @@ def _url(p):
     return motore.url_pagina(p)
 
 
+def _puo_creare_pagine(contesto):
+    """Gli strumenti che creano una pagina (anche quelli che chiedono solo grafici.add_grafico) vogliono anche il
+    permesso di crearla, come analisi_crea_pagina."""
+    if not contesto.utente.has_perm("grafici.add_pagina"):
+        raise ErroreStrumento("L'utente non ha il permesso di creare pagine di Analisi: i grafici vanno in una pagina "
+                              "che ha già, nella scheda di un'app o in libreria.")
+
+
 def _mie_e_condivise(contesto):
     return ((Pagina.objects.filter(utente=contesto.utente) | motore.condivise(contesto.azienda, contesto.utente)).distinct()
             .select_related("utente").order_by("app", "ordine", "pk"))
@@ -139,6 +147,7 @@ def _dove(contesto, pagina):
         return f"dashboard dell'area «{area.nome}»"
     if Pagina.objects.filter(utente=contesto.utente).filter(Q(titolo__iexact=testo) | (Q(pk=int(testo)) if testo.isdigit() else Q())).exists():
         return f"pagina «{testo}»"
+    _puo_creare_pagine(contesto)
     return f"pagina nuova «{testo}»"
 
 
@@ -167,14 +176,17 @@ def salva_grafico(contesto, titolo="", vista="", tipo="barre", misura="count", p
                                     misura_aziendale)
     vista_obj, dati = _controlla(contesto, tipo, spec)
     testo_pagina = str(pagina or "").strip()
+    if testo_pagina == "nuova":                                      # motore.destinazione la crea
+        _puo_creare_pagine(contesto)
     try:
         p = motore.destinazione(contesto.utente, testo_pagina, azienda=contesto.azienda)
     except ValueError:
         if testo_pagina.startswith("area:"):
             raise ErroreStrumento("Area di lavoro inesistente o non tua.")
-        p = motore.nuova_pagina(contesto.utente, testo_pagina) if not testo_pagina.startswith("app:") else None
-        if p is None:
+        if testo_pagina.startswith("app:"):
             raise ErroreStrumento(f"Nessuna scheda dell'app «{testo_pagina[4:]}».")
+        _puo_creare_pagine(contesto)
+        p = motore.nuova_pagina(contesto.utente, testo_pagina)
     from django.utils import timezone
     g = Grafico.objects.create(
         utente=contesto.utente, titolo=(titolo or motore.descrizione(spec, vista=vista_obj, tipo=tipo))[:200],
@@ -289,6 +301,7 @@ def _abbastanza(validi, tolti):
 
 
 def anteprima_crea_dashboard(contesto, titolo, pezzi, icona="bar-chart"):
+    _puo_creare_pagine(contesto)
     titolo = _titolo_libero(contesto, titolo)
     validi, tolti = prepara_pezzi(contesto, pezzi)
     _abbastanza(validi, tolti)
@@ -304,6 +317,7 @@ def anteprima_crea_dashboard(contesto, titolo, pezzi, icona="bar-chart"):
 def crea_dashboard(contesto, titolo, pezzi, icona="bar-chart"):
     from django.db import transaction
     from django.utils import timezone
+    _puo_creare_pagine(contesto)
     titolo = _titolo_libero(contesto, titolo)
     validi, tolti = prepara_pezzi(contesto, pezzi)               # ricalcolati: i dati possono essere cambiati
     _abbastanza(validi, tolti)
