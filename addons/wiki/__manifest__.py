@@ -1,7 +1,7 @@
 {
     "name": "Wiki",
     "summary": "La wiki interna: spazi con i loro permessi, pagine ad albero in markdown, versioni, collegamenti tra pagine e ai record",
-    "version": "1.1.2",
+    "version": "1.2.0",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Collaborazione",
     "depends": [],

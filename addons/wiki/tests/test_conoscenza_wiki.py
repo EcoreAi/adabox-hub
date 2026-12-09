@@ -142,3 +142,19 @@ def test_le_domande_senza_risposta_sono_dei_responsabili(client, w):
     capo = _utente("capo", "view_domandawiki", "change_domandawiki")
     client.force_login(capo)
     assert "Orari della mensa" in client.get("/wiki/domande/").content.decode()
+
+
+def test_le_domande_senza_risposta_non_entrano_nell_indice(w):
+    """Ada non legge le domande senza risposta: quelle già indicizzate escono dall'indice al giro dopo."""
+    from django.contrib.contenttypes.models import ContentType
+    domanda = DomandaWiki.objects.create(azienda=w["azienda"], domanda="Orari della mensa zibaldone", chiave="x")
+    ct = ContentType.objects.get_for_model(DomandaWiki)
+    Frammento.objects.create(fonte=Frammento.RECORD, content_type=ct, object_id=domanda.pk, chiave="",
+                             azienda=w["azienda"], titolo="Domanda senza risposta «Orari della mensa zibaldone»",
+                             testo="Domanda senza risposta: Orari della mensa zibaldone", impronta="vecchia")
+    capo = _utente("capo", "view_domandawiki", "change_domandawiki", "add_conversazione")
+    trovati = _cerca(capo, w["azienda"], "orari mensa", ambito="wiki")["risultati"]
+    assert not any("Domanda senza risposta" in r["titolo"] for r in trovati)        # già prima del giro: non si cita
+    conoscenza.indicizza()
+    assert not Frammento.objects.filter(content_type=ct).exists()
+    assert Frammento.objects.filter(content_type__model="paginawiki").exists()

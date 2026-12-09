@@ -95,10 +95,11 @@ che non meritano una pagina si eliminano.
 ## Chiedilo ad Ada {app: ai}
 
 Ada legge le pagine degli spazi che puoi leggere, con titolo, spazio, pagina madre, testo, chi le ha aggiornate e
-quando, e legge gli spazi. Chi è responsabile della Wiki le chiede anche delle domande senza risposta.
+quando, e legge gli spazi. Le domande senza risposta non le legge e non le cita come fonti: chi è responsabile della
+Wiki le trova in [Domande senza risposta](url:wiki:domande_lista).
 
 > **Esempio.** «Che cosa dice la wiki sui resi?» · «Quali pagine della wiki sono state aggiornate questo mese?» ·
-> «Quali sono le domande senza risposta fatte più volte?»
+> «Chi ha aggiornato la pagina sui resi?»
 
 ### Cercare nelle pagine {funzione: ai.conoscenza}
 

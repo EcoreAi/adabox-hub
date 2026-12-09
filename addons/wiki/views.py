@@ -98,6 +98,9 @@ class DomandaWikiView(ModelView):
     form_layout = [("Domanda", ["domanda", ("volte", "ultima"), "risolta"])]
     readonly_fields = ["domanda", "volte", "ultima"]
     ai_descrizione = "Le domande fatte alla wiki a cui nessuna pagina rispondeva: le pagine da scrivere."
+    # Ada non le legge e non entrano nel suo indice: nelle chat «Chiedi alla wiki» una domanda troverebbe sé stessa
+    # come fonte e non si conterebbe più
+    per_assistente = False
 
     def has_add_permission(self, request):
         return False
