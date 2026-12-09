@@ -4,9 +4,9 @@ nel suo server. Qui arrivano anche le richieste dei clienti e i consumi dell'ass
 
 > **Esempio.** Rossi Srl ha il piano Base. Il suo amministratore, nella sua pagina «Applicazioni», preme «Richiedi
 > l'installazione» sul Magazzino. In [Richieste](url:rivendita:richieste_lista) compare la richiesta del Magazzino per
-> Rossi Srl, «Nuova». Premi «Approva e attiva»: il Magazzino entra nei «Moduli in più» dell'istanza e il canone sale del
-> suo prezzo al mese. Alla sincronizzazione successiva l'istanza di Rossi scarica il Magazzino e lo installa;
-> l'amministratore lo accende quando vuole, decidendo chi lo usa.
+> Rossi Srl, «Nuova». Premi «Approva e attiva» e, nella finestra, di nuovo «Approva e attiva»: il Magazzino entra nei
+> «Moduli in più» dell'istanza e il canone sale del suo prezzo al mese. Alla sincronizzazione successiva l'istanza di
+> Rossi scarica il Magazzino e lo installa; l'amministratore lo accende quando vuole, decidendo chi lo usa.
 
 Come si legano le cose: un **modulo in vendita** nasce quando ne carichi il primo **pacchetto** (il file firmato di
 una sua versione). Un **piano** è il prezzo base con le sue app; una **suite** è un gruppo di app per un reparto
