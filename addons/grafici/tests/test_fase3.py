@@ -80,6 +80,32 @@ def test_previsione_dal_costruttore_solo_con_il_servizio(client, superuser, stor
 
 
 @pytest.mark.django_db
+def test_modifica_la_query_anche_sulle_previsioni_finche_c_e_il_servizio(client, superuser, storia, servizio, monkeypatch):
+    """Il costruttore riapre una previsione e la salva: il link c'è, sulla card e nella pagina del grafico. Senza il
+    servizio no, e il costruttore non la riapre: tra le sue forme non c'è «Previsione» e diventerebbe un grafico a
+    barre."""
+    from previsioni import servizio as servizio_previsioni
+    p = Pagina.objects.create(utente=superuser, titolo="Previsioni")
+    g = in_pagina(p, utente=superuser, titolo="Attività previste", tipo="previsione",
+                  spec={"vista": "todo.attivita", "misura": "count", "data": "scadenza", "per": "mese", "orizzonte": 3})
+    link = f'href="{reverse("grafici:grafico_costruttore", args=[g.pk])}"'
+    assert link in client.get(reverse("grafici:pagina", args=[p.pk])).content.decode()
+    assert link in client.get(reverse("grafici:grafico", args=[g.pk])).content.decode()
+    r = client.post(reverse("grafici:grafico_costruttore", args=[g.pk]), {
+        "vista": "todo.attivita", "tipo": "previsione", "misura": "count", "data": "scadenza", "periodo": "mese",
+        "orizzonte": "6", "titolo": "Attività previste"})
+    g.refresh_from_db()
+    assert r.status_code == 302 and g.tipo == "previsione" and g.spec["orizzonte"] == 6
+    monkeypatch.setattr(servizio_previsioni, "url", lambda: "")
+    assert link not in client.get(reverse("grafici:pagina", args=[p.pk])).content.decode()
+    assert link not in client.get(reverse("grafici:grafico", args=[g.pk])).content.decode()
+    r = client.post(reverse("grafici:grafico_costruttore", args=[g.pk]), {"vista": "todo.attivita", "tipo": "barre",
+                                                                         "per": "stato", "titolo": "Attività previste"})
+    g.refresh_from_db()
+    assert r.status_code == 302 and r.url == reverse("grafici:grafico", args=[g.pk]) and g.tipo == "previsione"
+
+
+@pytest.mark.django_db
 def test_gli_strumenti_di_ada_leggono_le_pagine_e_salvano_grafici_con_conferma(superuser, storia):
     from ai import strumenti
     from ai.models import Artifact, Conversazione

@@ -121,3 +121,26 @@ def test_il_ricalcolo_automatico_calcola_nell_azienda_dell_istantanea(superuser,
     assert lavori.aggiorna_scaduti() == 1
     g.refresh_from_db()
     assert g.azienda_dati == prima and g.dati["valore"] == 3
+
+
+@pytest.mark.django_db
+def test_l_ora_dei_dati_solo_con_i_numeri_dell_istantanea(client, superuser, due_aziende, monkeypatch):
+    """Se in un'altra azienda il ricalcolo non riesce, la card non ha numeri e nemmeno l'ora dell'istantanea dell'altra
+    azienda («dati delle …»); nella stessa azienda, in un guasto, numeri e ora sono quelli dell'istantanea."""
+    prima, seconda = due_aziende
+    p = Pagina.objects.create(utente=superuser, titolo="Direzione")
+    g = in_pagina(p, utente=superuser, titolo="Per stato", spec={"vista": "todo.attivita", "per": "stato"})
+    _in_azienda(client, prima)
+    assert 'class="an-ora"' in client.get(reverse("grafici:pagina", args=[p.pk])).content.decode()
+    g.refresh_from_db()
+
+    def guasto(*args, **kwargs):
+        raise ErroreInterrogazione("guasto")
+    monkeypatch.setattr(motore, "dati_di", guasto)
+    _in_azienda(client, seconda)
+    html = client.get(reverse("grafici:pagina", args=[p.pk])).content.decode()
+    assert "guasto" in html and 'class="an-ora"' not in html
+    w = motore.widget_salvato(g, _richiesta(superuser, seconda))
+    assert w["errore"] == "guasto" and w["aggiornato"] is None
+    w = motore.widget_salvato(g, _richiesta(superuser, prima), forza=True)
+    assert w["errore"] == "guasto" and w["aggiornato"] == g.aggiornato and w["serie"]["valori"] == [1.0, 2.0]

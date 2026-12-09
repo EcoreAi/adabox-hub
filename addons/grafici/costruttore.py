@@ -290,6 +290,10 @@ def costruttore(request, pk=None):
                                "una tabella salvata dalla chat. Tipo, periodo e filtri, dove ci sono, si cambiano "
                                "dalla card.")
         return redirect("grafici:grafico", pk=grafico.pk)
+    if grafico is not None and not motore.query_modificabile(grafico, request):   # previsione senza il servizio
+        messages.info(request, "La query di questa previsione si riapre nel costruttore solo con il servizio di "
+                               "previsione.")
+        return redirect("grafici:grafico", pk=grafico.pk)
     if request.method == "POST":
         salvato = _salva(request, grafico)
         if salvato is not None:
