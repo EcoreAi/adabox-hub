@@ -5,6 +5,31 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Rivendita: pacchetti, richieste, demo, Dashboard e canone più coerenti; l'avviso della licenza scaduta non nomina
+  più ICHNOBYTE** — Rivendita 1.8.0, kernel 1.27.4, migrazione `rivendita.0009_link_alla_demo_senza_nomi_tecnici`
+  (solo il testo d'aiuto di «Link alla demo», nessun cambio al database). `modulo aggiorna --tutti`, poi
+  **ricaricare gunicorn a mano** (cambia anche il kernel) e riavviare il worker (`docker compose restart worker`), che
+  fa la sincronizzazione con il portale. Sul portale, perché i clienti leggano il nome di chi vende, compilare
+  «Impostazioni», scheda «Rivendita», «Chi vende, nell'avviso della licenza scaduta» (vuota di partenza). La scheda di
+  partenza del To-Do («Le attività con scadenza, per te o assegnate ai colleghi.») vale solo dove il modulo in vendita
+  non ne ha ancora una: altrimenti «Che cosa fa» si corregge a mano.
+  - **Carica un pacchetto**: una versione già sul portale è rifiutata («Pacchetto rifiutato: la versione … è già sul
+    portale: …»); per delle modifiche serve una versione più alta. `rivendita_pubblica` la salta e lo dice. Dopo il
+    primo pacchetto, nome, riassunto, categoria ed «È un'app» del modulo in vendita restano quelli scelti sul portale.
+  - **Pacchetti**: «Elimina» toglie anche il file dall'archivio.
+  - **Richieste**: «Approva e attiva», «Demo gestita» e «Rifiuta» aprono una finestra che dice che cosa succede, con
+    una nota facoltativa; non ci sono più «Modifica» ed «Elimina». «Approva e attiva» non riesce su un modulo senza
+    pacchetto pubblicato. La richiesta di una suite che non è nel catalogo dei clienti arriva già «Rifiutata».
+  - **Demo**: una demo gestita o rifiutata si chiude anche sull'istanza del cliente, che non vede più «Demo
+    richiesta» e può chiederne un'altra (con il portale e l'istanza tutti e due aggiornati).
+  - **Istanze**: nella scheda, «Moduli presenti» con le versioni installate; un piano con «Attivo» spento non si
+    sceglie più (chi lo ha lo tiene); «Canone al mese» non conta due volte un modulo in più che l'istanza ha già dal
+    piano o da una suite comprata. Il messaggio «Token di …» non cita più nomi tecnici della configurazione.
+  - **Dashboard**: «assistente a consumo, mese in corso» comprende la voce oltre la quota; «licenze in scadenza entro
+    60 giorni» non conta più quelle già scadute.
+  - **Istanze dei clienti**: a licenza scaduta l'avviso e la pagina della sola lettura dicono «Contatta … per
+    rinnovarla.» con il nome di chi vende, se il portale lo manda, altrimenti «il tuo fornitore».
+
 - **Previsioni: «Nuova previsione» e la sua nota, la scheda del prodotto, gli articoli finiti o senza soglia, l'ordine
   degli articoli in esaurimento e gli avvisi più chiari; nel Magazzino le richieste da inviare e gli ordini da
   approvare non sono più merce in arrivo** — Previsioni 1.3.0, Magazzino 1.16.4, con la migrazione
