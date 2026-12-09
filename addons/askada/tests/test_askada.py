@@ -246,3 +246,22 @@ def test_l_archivio_dei_documenti_con_cartelle_riservate_e_una_pagina_riservata(
     assert (domanda.testo, domanda.titolo, domanda.url) == ("Domanda da un'app riservata", "", "/documenti/")
     c = Conversazione.objects.get()
     assert c.riservata and c.riservata_motivo == "Documenti con cartelle riservate"
+
+
+def test_la_dashboard_di_chi_chiede_con_un_grafico_sui_documenti(scena, client):
+    """La Dashboard è di chi la guarda: con un suo grafico salvato su una vista dei Documenti e una cartella riservata
+    nell'azienda la chat nasce riservata; la Dashboard di un collega senza quel grafico resta libera."""
+    from core.models import Azienda, DashboardUtente
+    from documenti.models import Cartella
+    from grafici.models import Grafico
+    Cartella.objects.create(azienda=Azienda.objects.get(pk=1), nome="Personale", riservata=True)
+    grafico = Grafico.objects.create(utente=scena, titolo="Documenti per cartella", tipo="barre",
+                                     spec={"vista": "documenti.documenti", "per": "cartella", "misura": "count"})
+    DashboardUtente.objects.create(utente=scena, layout={"widget": [{"id": grafico.id_widget}]})
+    assert "Questa pagina è riservata" in client.get("/askada/apri/", {"url": "/dashboard/", "titolo": "Dashboard"}).content.decode()
+    with finto.con_copione([["Ecco."]]):
+        client.post("/askada/chiedi/", {"testo": "Spiegami i grafici", "url": "/dashboard/", "titolo": "Dashboard"})
+    c = Conversazione.objects.get()
+    assert c.riservata and c.riservata_motivo == "Documenti con cartelle riservate"
+    DashboardUtente.objects.filter(utente=scena).update(layout={})
+    assert "Questa pagina è riservata" not in client.get("/askada/apri/", {"url": "/dashboard/"}).content.decode()
