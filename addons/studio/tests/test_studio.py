@@ -58,7 +58,7 @@ def test_errori_non_salvano(client, superuser, vista):
     r = _salva(client, list_display=[], form_layout=[["X", [["email"]]]], list_filter=["inesistente"])
     html = r.content.decode()
     assert r.status_code == 200 and not Personalizzazione.objects.exists()
-    assert "almeno una colonna" in html and "obbligatori: nome" in html and "inesistente" in html
+    assert "almeno una colonna" in html and "obbligatori: Nome." in html and "«Filtri»" in html and "inesistente" in html
     r = client.post(URL, {"dati": "non json"})
     assert "non validi" in r.content.decode()
     assert originali == campi.valori_originali(vista)
@@ -140,6 +140,15 @@ def test_etichette_anche_nei_filtri_nei_raggruppamenti_e_per_ada(rf, superuser, 
     assert gruppi.raggruppabili(v) == [("attiva", "In uso")]
     etichette = {c["nome"]: c["etichetta"] for c in descrivi(v, request)["campi"]}
     assert etichette["attiva"] == "In uso" and etichette["nome"] == "nome"
+
+
+def test_messaggi_dell_editor_con_i_nomi_che_si_vedono(vista):
+    """Gli errori dell'editor nominano i riquadri e i campi come li vede la persona, con le etichette date lì."""
+    problemi = campi.errori(vista, {"form_layout": [["X", [["email"]]]], "list_display": ["nome", "campo_finto"],
+                                    "etichette": {"nome": "Ragione sociale"}})
+    assert "Il form deve contenere i campi obbligatori: Ragione sociale." in problemi
+    assert "«Colonne»: questi campi qui non si possono usare: campo_finto." in problemi
+    assert not any("list_display" in p for p in problemi)
 
 
 def test_esporta_importa_collegamenti_e_campi_di_una_sola_azienda(client, superuser, vista, utente):

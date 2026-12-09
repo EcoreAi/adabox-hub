@@ -155,14 +155,34 @@ def pulisci(vista, dati):
     return risultato
 
 
+# i riquadri dell'editor, come li vede la persona
+RIQUADRI = {"list_display": "Colonne", "list_filter": "Filtri", "search_fields": "Ricerca nei campi",
+            "list_group_by": "Raggruppamenti", "list_sum": "Totali", "ordering": "Ordinamento predefinito",
+            "kanban_fields": "Campi nella card"}
+
+
+def _nomi(dati, disp, nomi):
+    """I nomi dei campi come li vede la persona: l'etichetta data nell'editor, quella del campo, il nome tecnico solo
+    per ciò che non si riconosce."""
+    noti = {n: e for voci in disp.values() for n, e in voci}
+    etichette = dati.get("etichette") if isinstance(dati.get("etichette"), dict) else {}
+    risultato = []
+    for n in nomi:
+        base = str(n).lstrip("-")
+        risultato.append(str(etichette.get(base) or noti.get(base) or base))
+    return ", ".join(risultato)
+
+
 def errori(vista, dati):
-    """Messaggi per una personalizzazione inviata dall'editor (vuoto se va bene)."""
+    """Messaggi per una personalizzazione inviata dall'editor (vuoto se va bene), con i nomi dei campi e dei riquadri
+    che la persona vede."""
     problemi = []
     disp = disponibili(vista)
     for attributo in LISTE:
         sconosciuti = [n for n in dati.get(attributo, []) if n.lstrip("-") not in _ammessi(disp, attributo)]
         if sconosciuti:
-            problemi.append(f"{attributo}: campi sconosciuti {', '.join(map(str, sconosciuti))}.")
+            problemi.append(f"«{RIQUADRI[attributo]}»: questi campi qui non si possono usare: "
+                            f"{_nomi(dati, disp, sconosciuti)}.")
     if "list_display" in dati and not dati["list_display"]:
         problemi.append("La lista deve avere almeno una colonna.")
     if "per_page" in dati and not (isinstance(dati["per_page"], int) and 10 <= dati["per_page"] <= 500):
@@ -174,8 +194,9 @@ def errori(vista, dati):
             nel_form = {c for s in dati["form_layout"] for r in s[1] for c in r}
             sconosciuti = nel_form - _ammessi(disp, "form_layout")
             if sconosciuti:
-                problemi.append(f"Form: campi sconosciuti {', '.join(sorted(sconosciuti))}.")
+                problemi.append(f"«Form»: questi campi qui non si possono usare: "
+                                f"{_nomi(dati, disp, sorted(sconosciuti))}.")
             mancanti = [n for n in obbligatori(vista) if n not in nel_form]
             if mancanti:
-                problemi.append(f"Il form deve contenere i campi obbligatori: {', '.join(mancanti)}.")
+                problemi.append(f"Il form deve contenere i campi obbligatori: {_nomi(dati, disp, mancanti)}.")
     return problemi
