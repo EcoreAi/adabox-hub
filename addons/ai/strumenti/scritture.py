@@ -38,6 +38,14 @@ def _id(v):
     return v
 
 
+def _segreto(form, nome, chiave):
+    """Le password, i token, le chiavi e gli altri segreti (un campo con PasswordInput o che la regola SENSIBILE
+    prende, come nelle interrogazioni) non si scrivono dalla chat: finirebbero nella conversazione."""
+    from core.viste.interroga import SENSIBILE
+    if isinstance(form.fields[nome].widget, forms.PasswordInput) or SENSIBILE.search(nome):
+        raise ErroreStrumento(f"«{chiave}» è un segreto: non si imposta dalla chat, la persona lo scrive nella scheda.")
+
+
 def _campi_form(form, campi):
     """{campo: valore} del modello → dati del form; i campi personalizzati come prop_<nome>."""
     campi = dict(_decodifica(campi, "campi"))
@@ -50,6 +58,7 @@ def _campi_form(form, campi):
                                   "modificabili.")
         if isinstance(form.fields[nome], forms.FileField):
             raise ErroreStrumento(f"«{chiave}» è un file: i file non si caricano dalla chat.")
+        _segreto(form, nome, chiave)
         dati[nome] = _id(v)
     return dati
 
@@ -143,6 +152,8 @@ def _dati_righe(vista, request, righe):
             if sconosciuti:
                 raise ErroreStrumento(f"Campi delle righe non validi: {', '.join(sconosciuti)}. Ammessi: "
                                       f"{', '.join(vista.inlines[0].fields)}.")
+            for k in riga:
+                _segreto(vuoto, k, k)
             dati.update(_iniziali(vuoto, {k: _id(v) for k, v in riga.items()}, f"{prefisso}-{j}-"))
     return dati
 
