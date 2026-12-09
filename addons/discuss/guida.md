@@ -60,10 +60,13 @@ chiamata stanno al massimo 8 persone, o quante ne ha scelte chi amministra.
    un nome.
 3. Premi «Scrivi». Si apre la conversazione: scrivi nel campo in basso e premi Invio (Maiusc+Invio va a capo).
 
-Scegliendo di nuovo le stesse persone si riapre la stessa conversazione. Un clic sul nome di un collega, in
-[[icona icon-users|Membri e impostazioni]] o in una @menzione, apre il messaggio diretto con lui. Per allargare un
-messaggio diretto, in [[icona icon-users|Membri e impostazioni]] usa «Crea un gruppo con altre persone» e premi «Crea
-il gruppo»: si apre una conversazione nuova e quella di prima resta privata. Da un gruppo non si esce.
+Scegliendo di nuovo le stesse persone si riapre la stessa conversazione, con il suo nome: se ne hai scritto un altro,
+AdaBox avvisa «C'è già una conversazione con queste persone: si è aperta quella, senza cambiarle il nome.». Un clic
+sul nome di un collega, in [[icona icon-users|Membri e impostazioni]] o in una @menzione, apre il messaggio diretto con
+lui. Per allargare un messaggio diretto, in [[icona icon-users|Membri e impostazioni]] usa «Crea un gruppo con altre
+persone» e premi «Crea il gruppo»: si apre una conversazione nuova e quella di prima resta privata. Da un gruppo esci
+con «Esci dal gruppo», in [[icona icon-users|Membri e impostazioni]]: nel gruppo resta «… è uscito dal gruppo» e
+per tornarci dovrà aggiungerti qualcuno in un gruppo nuovo. Da un messaggio diretto a due non si esce.
 
 Un clic sul tuo nome, in fondo all'elenco, apre «Il tuo stato»: «Automatico», «Non disturbare» o «Assente», un
 «Messaggio di stato» e «Fuori ufficio fino al». I colleghi vedono «Online», «Assente» (anche dopo 10 minuti senza
@@ -282,14 +285,15 @@ messaggio diretto da «Assistente», con il link al risultato completo (vedi
 
 Gli operatori servono, tranne con «Risponde solo l'AI»: senza, il form chiede «Scegli almeno un operatore: senza, la
 chat non si apre.». Con «Risponde solo l'AI» la chat si apre anche senza operatori, purché Ada sia attiva. Senza «Siti
-ammessi» non si apre su nessun sito, e un sito in HTTPS la carica solo se anche AdaBox è in HTTPS. Il visitatore scrive «Il tuo nome», l'«Email» e il
-«Messaggio»; se non risponde l'AI e nessun operatore è online o assente, legge il testo «Se non c'è nessuno online». Da
-uno stesso indirizzo si aprono al massimo 5 chat all'ora. L'AI risponde solo se Ada è attiva, dice al visitatore che è
-un'intelligenza artificiale e, con «Risponde l'AI, e passa a una persona quando serve», gli offre «Parla con una
-persona». Quando non sa rispondere o raggiunge un tetto passa alle persone; con «Risponde solo l'AI» invece dice che non
-ha informazioni sicure e aggiunge il testo «Se non c'è nessuno online». Con «Risponde anche nel portale clienti» i
-clienti hanno la sezione «Assistente» nel portale (vedi [la guida del Portale](guida:portale)); le loro domande, con
-le risposte, sono in [Domande dal portale](url:discuss:domande_portale_lista).
+ammessi» non si apre su nessun sito, e un sito in HTTPS la carica solo se anche AdaBox è in HTTPS. Il visitatore
+scrive «Il tuo nome», l'«Email» e il «Messaggio»; se non risponde l'AI e nessun operatore è online o assente, legge il
+testo «Se non c'è nessuno online». Da uno stesso indirizzo si aprono al massimo 5 chat all'ora. L'AI risponde solo se
+Ada è attiva, dice al visitatore che è un'intelligenza artificiale e, con «Risponde l'AI, e passa a una persona quando
+serve», gli offre «Parla con una persona». Quando non sa rispondere o raggiunge un tetto passa alle persone; con
+«Risponde solo l'AI» invece dice che non ha informazioni sicure e aggiunge il testo «Se non c'è nessuno online». Con
+«Risponde anche nel portale clienti» i clienti hanno la sezione «Assistente» nel portale (vedi
+[la guida del Portale](guida:portale)); le loro domande, con le risposte, sono in
+[Domande dal portale](url:discuss:domande_portale_lista).
 
 ### La conoscenza del sito {permesso: discuss.change_voceconoscenza}
 

@@ -27,5 +27,6 @@
       {% if canale.diretto %}<input class="ui-input" name="nome" maxlength="80" placeholder="Nome del gruppo (facoltativo)" aria-label="Nome del gruppo"><p class="ui-help">Si apre una conversazione nuova: questa resta privata.</p>{% endif %}
       {% include "discuss/_scelta_persone.html" with persone=da_aggiungere campo="utenti" %}
       <button class="ui-btn ui-btn-secondary ui-btn-sm" type="submit">{% if canale.diretto %}Crea il gruppo{% else %}Aggiungi{% endif %}</button></form></details>{% endif %}
-  {% if mia and not canale.diretto %}<form method="post" action="{% url 'discuss:esci' canale.pk %}">{% csrf_token %}<button class="ui-btn ui-btn-ghost ui-btn-sm" type="submit">Esci dal canale</button></form>{% endif %}
+  {% if mia and not canale.diretto %}<form method="post" action="{% url 'discuss:esci' canale.pk %}">{% csrf_token %}<button class="ui-btn ui-btn-ghost ui-btn-sm" type="submit">Esci dal canale</button></form>
+  {% elif mia and canale.gruppo %}<form method="post" action="{% url 'discuss:esci' canale.pk %}">{% csrf_token %}<button class="ui-btn ui-btn-ghost ui-btn-sm" type="submit">Esci dal gruppo</button><p class="ui-help">Per tornare dovrà aggiungerti qualcuno in un gruppo nuovo.</p></form>{% endif %}
 </div>

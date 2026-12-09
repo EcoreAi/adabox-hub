@@ -143,6 +143,56 @@ def test_gruppo_da_un_messaggio_diretto(client, persone):
     assert client.post(f"/discuss/c/{servizi.crea_canale('x', Canale.PUBBLICO, anna).pk}/gruppo/", {"utenti": [carla.pk]}).status_code == 403
 
 
+def test_da_un_gruppo_si_esce_e_il_gruppo_resta_un_gruppo(client, persone):
+    anna, bruno, carla = persone
+    gruppo = servizi.diretto([anna, bruno, carla])
+    assert gruppo.gruppo
+    client.force_login(carla)
+    assert "Esci dal gruppo" in client.get(f"/discuss/c/{gruppo.pk}/info/").content.decode()
+    r = client.post(f"/discuss/c/{gruppo.pk}/esci/")
+    assert r.status_code == 302 and not gruppo.iscrizioni.filter(utente=carla).exists()
+    assert gruppo.messaggi.filter(tipo=Messaggio.SISTEMA, corpo="Carla è uscito dal gruppo").exists()
+    # rimasti in due, il gruppo non diventa il loro messaggio diretto a due
+    assert servizi.diretto([anna, bruno], crea=False) is None
+    dm = servizi.diretto([anna, bruno])
+    assert dm.pk != gruppo.pk and not dm.gruppo
+    client.force_login(anna)
+    assert "Esci dal gruppo" not in client.get(f"/discuss/c/{dm.pk}/info/").content.decode()
+    assert client.post(f"/discuss/c/{dm.pk}/esci/").status_code == 403          # da un messaggio diretto a due no
+
+
+def test_la_migrazione_segna_come_gruppi_i_messaggi_diretti_con_tre_o_piu_persone(persone):
+    import importlib
+
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+    anna, bruno, carla = persone
+    nome = "0020_canale_gruppo"
+    migrazione = importlib.import_module(f"discuss.migrations.{nome}")
+    apps = MigrationExecutor(connection).loader.project_state(("discuss", nome)).apps
+    a_due, a_tre = servizi.diretto([anna, bruno]), servizi.diretto([anna, bruno, carla])
+    canale = servizi.crea_canale("x", Canale.PRIVATO, anna, [bruno, carla])
+    Canale.objects.update(gruppo=False)                                    # come prima della migrazione
+    migrazione.segna_gruppi(apps, None)
+    assert set(Canale.objects.filter(gruppo=True).values_list("pk", flat=True)) == {a_tre.pk}
+    assert {a_due.pk, canale.pk} <= set(Canale.objects.filter(gruppo=False).values_list("pk", flat=True))
+
+
+def test_le_stesse_persone_di_un_gruppo_aprono_quello_senza_rinominarlo(client, persone):
+    anna, bruno, carla = persone
+    gruppo = servizi.diretto([anna, bruno, carla], "Fiera")
+    client.force_login(anna)
+    r = client.post("/discuss/diretto/", {"utenti": [bruno.pk, carla.pk], "nome": "Altro nome"}, follow=True)
+    gruppo.refresh_from_db()
+    assert r.redirect_chain[-1][0] == f"/discuss/c/{gruppo.pk}/" and gruppo.nome == "Fiera"
+    assert "C&#x27;è già una conversazione con queste persone" in r.content.decode()
+    dm = servizi.diretto([anna, bruno])
+    r = client.post(f"/discuss/c/{dm.pk}/gruppo/", {"utenti": [carla.pk], "nome": "Terzo nome"}, follow=True)
+    gruppo.refresh_from_db()
+    assert r.redirect_chain[-1][0] == f"/discuss/c/{gruppo.pk}/" and gruppo.nome == "Fiera"
+    assert not gruppo.messaggi.filter(corpo__endswith="ha creato il gruppo").exists()      # non l'ha creato adesso
+
+
 def test_presenza_e_fuori_ufficio(client, persone):
     anna, bruno, _ = persone
     assert presenza.scheda(None)["stato"] == presenza.OFFLINE

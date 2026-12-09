@@ -524,6 +524,18 @@ def nuovo_canale(request):
     return redirect("discuss:canale", pk=canale.pk)
 
 
+GIA_CON_LORO = "C'è già una conversazione con queste persone: si è aperta quella, senza cambiarle il nome."
+
+
+def _gia_con_loro(request, persone, nome):
+    """La conversazione con le stesse persone che c'è già, o None. Se è stato scritto un nome diverso dal suo, lo dice:
+    il nome di una conversazione che c'è già non cambia per tutti da qui."""
+    esistente = servizi.diretto(persone, crea=False)
+    if esistente is not None and nome and nome[:80] != esistente.nome:
+        messages.info(request, GIA_CON_LORO)
+    return esistente
+
+
 @post_con_accesso
 @permission_required(PERMESSI_AZIONI, raise_exception=True)
 def diretto(request):
@@ -531,7 +543,9 @@ def diretto(request):
     if not altri:
         messages.error(request, "Scegli almeno una persona.")
         return redirect("discuss:home")
-    return redirect("discuss:canale", pk=servizi.diretto([request.user, *altri], request.POST.get("nome", "").strip()).pk)
+    persone, nome = [request.user, *altri], request.POST.get("nome", "").strip()
+    canale = _gia_con_loro(request, persone, nome) or servizi.diretto(persone, nome)
+    return redirect("discuss:canale", pk=canale.pk)
 
 
 @post_con_accesso
@@ -545,7 +559,10 @@ def gruppo(request, pk):
     if not nuovi:
         messages.error(request, "Scegli almeno una persona.")
         return redirect("discuss:canale", pk=pk)
-    return redirect("discuss:canale", pk=servizi.gruppo_da(canale, request.user, nuovi, request.POST.get("nome", "").strip()).pk)
+    nome = request.POST.get("nome", "").strip()
+    gruppo = (_gia_con_loro(request, [*canale.membri.all(), *nuovi], nome)
+              or servizi.gruppo_da(canale, request.user, nuovi, nome))
+    return redirect("discuss:canale", pk=gruppo.pk)
 
 
 @post_con_accesso
@@ -559,7 +576,7 @@ def entra(request, pk):
 @permission_required(PERMESSO, raise_exception=True)
 def esci(request, pk):
     canale = _canale(request, pk)
-    if canale.diretto:
+    if canale.diretto and not canale.gruppo:          # da un messaggio diretto a due non si esce: si silenzia
         raise PermissionDenied
     servizi.esci(canale, request.user)
     messages.success(request, f"Sei uscito da {canale.titolo_per(request.user)}.")
