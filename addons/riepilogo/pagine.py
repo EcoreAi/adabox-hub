@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from . import accessi, motore
 from core.decoratori import post_con_accesso
@@ -98,4 +99,7 @@ def silenzia(request):
     p.save(update_fields=["silenziate"])
     if request.headers.get("HX-Request"):
         return render(request, "riepilogo/_pannello.html", {**_contesto(request), "in_pannello": True})
-    return redirect(request.POST.get("ritorno") or "riepilogo:pagina")
+    ritorno = request.POST.get("ritorno", "")
+    if not url_has_allowed_host_and_scheme(ritorno, {request.get_host()}, request.is_secure()):
+        ritorno = "riepilogo:pagina"                 # solo pagine di AdaBox, mai un indirizzo di fuori
+    return redirect(ritorno)

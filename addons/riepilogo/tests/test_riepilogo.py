@@ -226,3 +226,15 @@ def test_e_altri_con_il_numero(scena, client, monkeypatch):
     client.force_login(scena["root"])
     html = client.get("/riepilogo/").content.decode()
     assert "PV/5" in html and "e altri 3…" in html
+
+
+def test_ritorno_solo_sullo_stesso_sito(scena, client):
+    """Dopo la × fuori dalla finestra si torna a «ritorno», ma solo se è una pagina di AdaBox."""
+    client.force_login(scena["root"])
+    chiave = "helpdesk:attenzione:ticket-con-sla-scaduto"
+    r = client.post("/riepilogo/silenzia/", {"chiave": chiave, "ritorno": "https://altro.example/x"})
+    assert r.status_code == 302 and r["Location"] == "/riepilogo/"
+    r = client.post("/riepilogo/silenzia/", {"chiave": chiave, "ritorno": "//altro.example/x"})
+    assert r["Location"] == "/riepilogo/"
+    r = client.post("/riepilogo/silenzia/", {"chiave": chiave, "ritorno": "/riepilogo/?da=ieri"})
+    assert r["Location"] == "/riepilogo/?da=ieri"
