@@ -89,7 +89,8 @@ risponde: per sicurezza non è uscito nessun dato. Riprova tra poco.»
    «Collegare … ad adabox?». Consenti solo se il collegamento l'hai avviato tu, adesso: se la pagina si è aperta da un
    link ricevuto, premi «Annulla».
 4. Se lavori per più aziende scegli l'«Azienda». In «Che cosa può leggere» lascia «Tutte le app che vedo, anche
-   documenti e note», oppure scegli «Solo queste app» e spunta quelle che servono.
+   documenti e note», oppure scegli «Solo queste app» e spunta quelle che servono. Un'app che vedi solo in alcune
+   aziende ha accanto «(solo in …)» con i loro nomi: se la spunti per un'altra azienda, AdaBox te lo dice e non collega.
 5. Premi «Consenti la lettura»: torni alla chat, che da lì legge AdaBox. In AdaBox la trovi in «Chat collegate».
 
 Con «Annulla» non si collega niente. Se invece compare «Non puoi collegare questa chat», la pagina dice perché:

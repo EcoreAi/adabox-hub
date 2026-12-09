@@ -24,10 +24,10 @@
     {% else %}<input type="hidden" name="azienda" value="{{ aziende.0.pk }}"><p class="ui-help">Azienda: <strong>{{ aziende.0 }}</strong></p>{% endif %}
     <div class="ui-form-group">
       <span class="ui-label">Che cosa può leggere</span>
-      <label style="display:block;"><input type="radio" name="quali" value="tutte" checked> Tutte le app che vedo, anche documenti e note</label>
-      <label style="display:block;"><input type="radio" name="quali" value="alcune"> Solo queste app</label>
+      <label style="display:block;"><input type="radio" name="quali" value="tutte" {% if not alcune %}checked{% endif %}> Tutte le app che vedo, anche documenti e note</label>
+      <label style="display:block;"><input type="radio" name="quali" value="alcune" {% if alcune %}checked{% endif %}> Solo queste app</label>
       <div style="margin:6px 0 0 22px; columns:2;">
-        {% for a in app_visibili %}<label style="display:block;"><input type="checkbox" name="app" value="{{ a.slug }}"> {{ a.label }}</label>{% endfor %}
+        {% for a in app_visibili %}<label style="display:block;"><input type="checkbox" name="app" value="{{ a.slug }}" {% if a.slug in spuntate %}checked{% endif %}> {{ a.label }}{% if a.solo_in %} <span class="ui-help">(solo in {{ a.solo_in }})</span>{% endif %}</label>{% endfor %}
       </div>
     </div>
     <button class="ui-btn ui-btn-primary" type="submit" name="consenti" value="1" style="width:100%; justify-content:center;">Consenti la lettura</button>

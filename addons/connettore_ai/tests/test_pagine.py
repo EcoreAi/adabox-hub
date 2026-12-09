@@ -48,7 +48,7 @@ def test_chat_collegate_con_il_nome_delle_app(client, mario, documenti):
     client.force_login(mario)
     consenso = client.get("/connettore_ai/oauth/authorize", richiesta(DOCUMENTO_CLAUDE, CLAUDE)).content.decode()
     nome = next(a["label"] for a in modules.app_visibili(mario) if a["slug"] == "contatti")
-    assert nome == "Rubrica" and f'value="contatti"> {nome}' in consenso
+    assert nome == "Rubrica" and 'value="contatti"' in consenso and "> Rubrica</label>" in consenso
     codice = consenti(client, mario, DOCUMENTO_CLAUDE, CLAUDE, quali="alcune", app=["contatti"])
     scambia(client, DOCUMENTO_CLAUDE, CLAUDE, codice)
     client.force_login(mario)

@@ -3,6 +3,7 @@ import json
 from datetime import timedelta
 
 import pytest
+from django.apps import apps
 from django.contrib.auth.models import Permission
 from django.utils import timezone
 
@@ -264,6 +265,33 @@ def test_scelta_dell_azienda_e_delle_app(client, mario, documenti, azienda):
     assert "Scegli almeno un&#x27;app" in senza_app.content.decode() and not Codice.objects.exists()
     _, p = ritorno_di(client.post("/connettore_ai/oauth/authorize", {**base, "azienda": altra.pk, "quali": "alcune",
                                                                       "app": ["contatti", "ai", "inventata"]}))
+    assert scambia(client, DOCUMENTO_CLAUDE, CLAUDE, p["code"]).status_code == 200
+    collegamento = ChatCollegata.objects.get()
+    assert collegamento.azienda == altra and collegamento.app == ["contatti"]
+
+
+@serve_contatti
+@pytest.mark.skipif(not apps.is_installed("crm"), reason="serve crm")
+def test_le_app_da_spuntare_sono_quelle_dell_azienda_scelta(client, mario, documenti, azienda):
+    """Con un'app riservata ad alcune aziende, «Solo queste app» vale per l'azienda scelta nel consenso, non per quella
+    in cui la persona sta lavorando: la pagina dice dove vede ogni app e non salva quelle che lì non vede."""
+    from core.models import Azienda, Modulo
+    altra = Azienda.objects.create(nome="Beta Srl")
+    mario.profilo.aziende.add(altra)
+    parametri.scrivi("connettore_ai.attivo", True, altra)
+    mario.user_permissions.add(*Permission.objects.filter(codename__in=["view_opportunita"]))
+    Modulo.objects.update_or_create(slug="contatti", defaults={"nome": "Contatti"})[0].aziende.set([altra])
+    Modulo.objects.update_or_create(slug="crm", defaults={"nome": "CRM"})[0].aziende.set([azienda])
+    client.force_login(mario)                                           # lavora in «azienda», dove Contatti non c'è
+    html = client.get("/connettore_ai/oauth/authorize", richiesta(DOCUMENTO_CLAUDE, CLAUDE)).content.decode()
+    assert 'value="contatti"' in html and "(solo in Beta Srl)" in html and f"(solo in {azienda})" in html
+    base = {**richiesta(DOCUMENTO_CLAUDE, CLAUDE), "consenti": "1", "quali": "alcune"}
+    for scelta, fuori, app in ((azienda, altra, "contatti"), (altra, azienda, "crm")):
+        r = client.post("/connettore_ai/oauth/authorize", {**base, "azienda": scelta.pk, "app": [app]})
+        assert r.status_code == 200 and f"In {scelta} non vedi" in r.content.decode(), app
+        assert f'value="{app}" checked' in r.content.decode()          # la scelta resta, da correggere
+    assert not Codice.objects.exists()
+    _, p = ritorno_di(client.post("/connettore_ai/oauth/authorize", {**base, "azienda": altra.pk, "app": ["contatti"]}))
     assert scambia(client, DOCUMENTO_CLAUDE, CLAUDE, p["code"]).status_code == 200
     collegamento = ChatCollegata.objects.get()
     assert collegamento.azienda == altra and collegamento.app == ["contatti"]
