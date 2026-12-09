@@ -13,6 +13,8 @@ from core import allegati
 from . import accesso, quote, richieste, servizi
 from .models import Cartella, Condivisione, Documento, MembroSpazio, Richiesta, Spazio, Tag, Versione
 
+LIMITE_DOCUMENTI = 500                                 # documenti mostrati al massimo nell'archivio
+
 
 def _albero(cartelle, conteggi):
     """[{cartella, figlie, n}] dalle cartelle visibili; una cartella con la madre invisibile va in cima."""
@@ -86,7 +88,8 @@ def archivio(request):
     tag = request.GET.get("tag", "")
     if tag.isdigit():
         documenti = documenti.filter(tag=int(tag))
-    documenti = documenti.select_related("cartella", "proprietario").prefetch_related("tag")[:500]
+    n_documenti = documenti.count()
+    documenti = documenti.select_related("cartella", "proprietario").prefetch_related("tag")[:LIMITE_DOCUMENTI]
     sezioni, aziendale = _sezioni(request.user, azienda, visibili, conteggi)
     contesto = {
         "albero": aziendale, "sezioni": sezioni, "corrente": corrente, "cestino": cestino, "documenti": documenti,
@@ -95,6 +98,9 @@ def archivio(request):
         "puo_creare_condivisi": request.user.has_perm("documenti.crea_spazio_condiviso"),
         "tag": Tag.objects.all(), "tag_scelto": int(tag) if tag.isdigit() else None, "q": q,
         "puo_caricare": corrente is not None and corrente.pk in scrivibili,
+        "puo_creare_cartella": (corrente.pk in scrivibili if corrente is not None
+                                else request.user.has_perms(["documenti.add_documento", "documenti.add_cartella"])),
+        "n_documenti": n_documenti, "limite": LIMITE_DOCUMENTI,
         "cartelle_scrivibili": [c for c in visibili if c.pk in scrivibili],
         "totale": sum(conteggi.values()), "n_cestino": tutti.filter(cestinato_il__isnull=False).count(),
         "spazio": quote.uso_azienda(azienda), "quota_azienda": quote.quota_azienda(azienda),

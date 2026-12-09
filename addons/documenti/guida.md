@@ -12,9 +12,11 @@ dall'azienda, con un link che scade.
   «Spazi condivisi» e «Archivio aziendale» (le cartelle dell'azienda fuori dagli spazi), con «Tutti i documenti» in
   cima e il «Cestino» in fondo; accanto a ogni voce il numero dei documenti. Al centro i documenti della cartella
   scelta, con dimensione, data e tag: «Cerca nei documenti…» cerca nel nome e nella descrizione, non dentro i file, e
-  «Tutti i tag» li filtra per tag. Si vedono al massimo 500 documenti alla volta. Un clic su un documento apre a
-  destra l'anteprima (immagini e PDF) con «Scarica», «Scheda e messaggi», nome, descrizione e tag da cambiare e le
-  «Versioni precedenti». In alto c'è lo spazio occupato e la dimensione massima di un file.
+  «Tutti i tag» li filtra per tag. Si vedono al massimo 500 documenti alla volta, dal più recente: quando sono di
+  più, in alto c'è il numero vero e sopra i documenti «Mostrati i primi 500 di … documenti, dal più recente», e gli
+  altri li trovi cercando o scegliendo un tag o una cartella. Un clic su un documento apre a destra l'anteprima
+  (immagini e PDF) con «Scarica», «Scheda e messaggi», nome, descrizione e tag da cambiare e le «Versioni
+  precedenti». In alto c'è lo spazio occupato e la dimensione massima di un file.
 - [Richieste](url:documenti:richieste_lista): i documenti chiesti ai colleghi, con «Documento richiesto», «Richiesto
   a», «Entro il», «Stato» («Aperta», «Completata» o «Annullata»), «Dove va archiviato» e «Richiesto da». C'è anche la
   vista a colonne, una per stato. Ci sono le richieste che hai fatto, quelle fatte a te e quelle che vanno in una
@@ -39,8 +41,9 @@ collegati che puoi vedere: sono gli allegati di quell'elemento, raccolti da una 
 collegato a quel tipo di elemento.
 
 Tra i numeri della [Dashboard](url:core:dashboard) ci sono «documenti», «caricati negli ultimi 7 giorni», «spazio
-usato» e «documenti richiesti a te». [Il mio riepilogo](url:riepilogo:pagina) ti dice in «Dall'ultimo accesso» quali
-documenti nuovi ti hanno chiesto, in «Oggi» quelli da consegnare oggi e in «Da fare» quelli in ritardo.
+usato» (come nell'archivio: documenti, versioni e cestino) e «documenti richiesti a te».
+[Il mio riepilogo](url:riepilogo:pagina) ti dice in «Dall'ultimo accesso» quali documenti nuovi ti hanno chiesto, in
+«Oggi» quelli da consegnare oggi e in «Da fare» quelli in ritardo.
 
 ## Come si fa
 
@@ -61,12 +64,13 @@ e script, per esempio i file .exe o .js. Se carichi un file con lo stesso nome d
 nasce un doppione: diventa la versione nuova di quel documento (vedi
 [Versioni, blocco e cestino](guida:documenti#versioni-blocco-e-cestino)).
 
-Le cartelle in cima all'archivio aziendale le crea solo chi gestisce le cartelle: agli altri, «Nuova cartella» senza
-una cartella aperta dà un errore, come una sottocartella dove non puoi caricare. Spostando dei documenti in un altro
-spazio contano le quote di quello spazio: se non bastano, AdaBox lo dice con «Spostamento non fatto: …». Vale anche
-quando cambi la «Cartella» con «Modifica», nella scheda del documento: si sceglie tra quelle in cui puoi caricare. I
-documenti bloccati da un collega o in cartelle che puoi solo leggere restano dove sono, e AdaBox li conta in
-«Documenti esclusi perché bloccati o in cartelle di sola lettura: …».
+Le cartelle in cima all'archivio aziendale le crea solo chi gestisce le cartelle: agli altri, senza una cartella aperta,
+«Nuova cartella» non compare, come «Nuova sottocartella» nelle cartelle dove non puoi caricare. Spostando dei documenti
+in un altro spazio contano le quote di quello spazio (non lo spazio totale dell'azienda, che li conta già): se non
+bastano, AdaBox lo dice con «Spostamento non fatto: …». Vale anche quando cambi la «Cartella» con «Modifica», nella
+scheda del documento: si sceglie tra quelle in cui puoi caricare. I documenti bloccati da un collega o in cartelle che
+puoi solo leggere restano dove sono, e AdaBox li conta in «Documenti esclusi perché bloccati o in cartelle di sola
+lettura: …».
 
 ### Lavorare negli spazi di lavoro {permesso: documenti.add_documento}
 

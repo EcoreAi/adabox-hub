@@ -1,3 +1,4 @@
+{% if n_documenti > limite %}<p class="ui-help">Mostrati i primi {{ limite }} di {{ n_documenti }} documenti, dal più recente: per trovare gli altri cerca, scegli un tag o una cartella.</p>{% endif %}
 {% if documenti %}
 <div class="doc-griglia">{% for d in documenti %}
   <div class="doc-card">

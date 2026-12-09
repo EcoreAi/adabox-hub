@@ -151,6 +151,44 @@ def test_nuova_cartella(client, scena):
     assert client.post("/documenti/cartella/", {"nome": "No", "padre": scena["storico"].pk}).status_code == 403
 
 
+def test_nuova_cartella_solo_dove_si_crea(client, superuser, scena):
+    """Il campo «Nuova cartella» c'è solo per chi crea le cartelle in cima, «Nuova sottocartella» solo dove si carica."""
+    client.force_login(scena["mario"])
+    assert 'placeholder="Nuova cartella"' not in client.get("/documenti/").content.decode()
+    html = client.get(f"/documenti/?cartella={scena['storico'].pk}").content.decode()
+    assert "Archivio storico" in html and 'placeholder="Nuova sottocartella"' not in html
+    assert 'placeholder="Nuova sottocartella"' in client.get(f"/documenti/?cartella={scena['pubblica'].pk}").content.decode()
+    client.force_login(superuser)
+    assert 'placeholder="Nuova cartella"' in client.get("/documenti/").content.decode()
+
+
+def test_oltre_il_limite_l_archivio_lo_dice(client, scena, monkeypatch):
+    """L'archivio mostra al massimo LIMITE_DOCUMENTI documenti: il conteggio dice quanti sono e un avviso lo spiega."""
+    from documenti import pagine
+    monkeypatch.setattr(pagine, "LIMITE_DOCUMENTI", 2)
+    for n in range(3):
+        _doc(scena["pubblica"], f"nota{n}.txt")
+    client.force_login(scena["mario"])
+    html = client.get("/documenti/").content.decode()
+    assert "3 documenti" in html and "Mostrati i primi 2 di 3 documenti" in html and html.count('class="doc-card"') == 2
+    html = client.get("/documenti/?q=nota1").content.decode()
+    assert "1 documenti" in html and "Mostrati i primi" not in html
+
+
+def test_spazio_usato_della_dashboard_come_nell_archivio(rf, superuser, scena):
+    """«spazio usato» della Dashboard conta come l'archivio e le quote: anche le versioni precedenti."""
+    from django.template.defaultfilters import filesizeformat
+
+    from documenti import quote
+    from documenti.dashboard import kpi
+    _doc(scena["pubblica"], "offerta.txt", b"uno")
+    _doc(scena["pubblica"], "offerta.txt", b"quattro")            # la versione nuova: «uno» resta tra le versioni
+    richiesta = rf.get("/")
+    richiesta.user, richiesta.azienda = superuser, scena["azienda"]
+    usato = next(k["valore"] for k in kpi(richiesta)["kpi"] if k["etichetta"] == "spazio usato")
+    assert usato == filesizeformat(quote.uso_azienda(scena["azienda"])) == filesizeformat(10)
+
+
 def test_scheda_con_anteprima_e_chatter(client, superuser, scena):
     d = servizi.carica(scena["pubblica"], SimpleUploadedFile("foto.png", PNG, "image/png"))
     html = client.get(f"/documenti/documenti/{d.pk}/").content.decode()

@@ -146,9 +146,3 @@ def zip_di(documenti):
             with d.contenuto.open("rb") as f:
                 archivio.writestr(nome, f.read())
     return buffer.getvalue()
-
-
-def spazio_usato(azienda):
-    from django.db.models import Sum
-    return Documento.objects.filter(azienda=azienda, allegato__isnull=True).aggregate(t=Sum("dimensione"))["t"] or 0
-
