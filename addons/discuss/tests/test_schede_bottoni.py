@@ -75,6 +75,26 @@ def test_un_pulsante_senza_testo_parte_dalla_scheda_con_la_conferma(client, anna
     assert f'data-scheda-azione data-bottone="{url}" data-conferma="' in scheda and "hx-get=\"" + url not in scheda
 
 
+def test_i_pulsanti_della_scheda_sono_quelli_della_pagina_del_record(client, record, vista, monkeypatch):
+    """Chi non può modificare il record vede nella scheda i pulsanti che la pagina del record gli mostra (per esempio
+    «Approva» di chi decide una richiesta), non quelli che chiedono la modifica."""
+    vera = User.objects.create_user("vera", "vera@example.com", "x")
+    vera.user_permissions.set(Permission.objects.filter(codename__in=[
+        "view_canale", "add_canale", "add_messaggio", "view_attivita"]))
+    client.force_login(User.objects.get(pk=vera.pk))
+    url = reverse("todo:attivita_bottone", args=[record.pk, "segna_fatta"])
+    assert url not in _scheda(client, record)                       # chiede la modifica: né qui né nella pagina
+
+    def segna_fatta(request, obj):
+        return f"«{obj}» chiusa."
+    segna_fatta.short_description = "Segna come fatta"
+    segna_fatta.permission = "view"
+    monkeypatch.setattr(vista, "segna_fatta", segna_fatta)
+    assert url in client.get(reverse("todo:attivita_dettaglio", args=[record.pk])).content.decode()
+    scheda = _scheda(client, record)
+    assert f'data-bottone="{url}"' in scheda and reverse("todo:attivita_modifica", args=[record.pk]) not in scheda
+
+
 def test_l_esito_del_pulsante_compare_nella_scheda_anche_rosso(client, anna, record, vista, monkeypatch):
     def segna_fatta(request, obj):
         raise NonRiuscito("L'attività ha ancora sotto-attività aperte.")

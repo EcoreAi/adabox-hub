@@ -126,9 +126,11 @@ def scheda(request, ct_id, pk):
             "url": vista.url("dettaglio", pk=obj.pk), "url_modifica": vista.url("modifica", pk=obj.pk) if puo_modificare else "",
             "modificabile": puo_modificare,
             "segue": chatter.segue(obj, request.user), "ha_chatter": bool(vista.chatter),
-            # (etichetta, url, testo chiesto): con `chiede_testo` si apre la finestra del kernel, come nel dettaglio
+            # (etichetta, url, testo chiesto): con `chiede_testo` si apre la finestra del kernel, come nel dettaglio.
+            # Gli stessi pulsanti della pagina del record: get_buttons guarda già il permesso di ogni pulsante e lo stato
+            # del record («Approva» per chi decide senza poter modificare, i pulsanti ammessi su un record bloccato)
             "bottoni": [(e, vista.url("bottone", pk=obj.pk, nome=n), chiede_testo(getattr(vista, n)))
-                        for n, e in vista.get_buttons(request, obj)] if puo_modificare else []}
+                        for n, e in vista.get_buttons(request, obj)]}
 
 
 def arricchisci(request, elenco):

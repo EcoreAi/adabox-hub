@@ -147,13 +147,14 @@ prossima apertura.».
 2. La scheda mostra il tipo, il titolo e fino a quattro dati, con i permessi di chi la guarda, e si aggiorna ogni
    minuto. Ha «Apri», «Modifica» se puoi modificare il record e, sui record con messaggi e attività, «Segui» o
    «Smetti di seguire» e «Aggiungi una nota», che scrive una nota sul record («Nota aggiunta al record.»).
-3. Se puoi modificare il record ci sono anche i suoi pulsanti, per esempio «Approva»: AdaBox chiede «Approva:
+3. Ci sono anche i pulsanti che la pagina del record ti mostra, per esempio «Approva»: AdaBox chiede «Approva:
    confermi?» e la scheda mostra l'esito, in verde o in rosso. «Rifiuta» su una nota spese o su una richiesta di
    ferie apre invece la finestra «Motivo del rifiuto (facoltativo)»: scrivi il motivo e premi «Rifiuta».
 
-I pulsanti della scheda compaiono solo a chi può modificare il record: chi decide una richiesta senza poterla
-modificare (per esempio un responsabile che approva le ferie dei suoi collaboratori) la apre con «Apri» e decide
-dalla pagina del record. Se un pulsante non va a buon fine senza dire perché, la scheda mostra «L'operazione non è
+I pulsanti della scheda sono gli stessi della pagina del record, con le stesse regole: un responsabile che approva le
+ferie dei suoi collaboratori, anche senza poterle modificare, trova «Approva» e «Rifiuta» anche nella scheda, e un
+record che non si modifica più (per esempio una nota spese inviata) ha i pulsanti che la sua pagina ammette ancora.
+Se un pulsante non va a buon fine senza dire perché, la scheda mostra «L'operazione non è
 riuscita: apri il record per vedere com'è adesso.». Chi non può vedere il record legge «Hai ricevuto un record che
 non puoi vedere: chiedi a chi te l'ha mandato.», e dopo «Condividi» AdaBox avvisa con «Non hanno accesso a questo
 record e vedranno la scheda senza i dati: …». Sul record resta traccia: «Citato in #…» con un estratto se il canale è
