@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 from django.utils import timezone
 
-from core import parametri, rete
+from core import rete
 
 from .models import ClientOAuth
 
@@ -46,11 +46,25 @@ class ClientNonValido(Exception):
         self.codice, self.descrizione = codice, descrizione
 
 
-def _impostazione(chiave):
-    try:
-        return parametri.leggi(f"connettore_ai.{chiave}")
-    except KeyError:
-        return None
+# Le impostazioni di tutta l'istanza: valgono per ogni azienda, e le cambia solo il Global Admin dalla pagina «Programmi
+# e indirizzi ammessi». Stanno tra i parametri senza azienda, con le stesse chiavi di quando erano nelle impostazioni del
+# modulo (che cambia anche l'Admin di una sola azienda), così i valori salvati allora valgono ancora.
+DELL_ISTANZA = {"client_locali": False, "ritorni_extra": ""}
+
+
+def impostazione(chiave):
+    from core.models import Parametro
+    salvato = Parametro.objects.filter(chiave=f"connettore_ai.{chiave}", azienda__isnull=True).first()
+    return DELL_ISTANZA[chiave] if salvato is None or salvato.valore is None else salvato.valore
+
+
+def imposta(chiave, valore):
+    """Salva un'impostazione di tutta l'istanza; quella di partenza non resta salvata."""
+    from core.models import Parametro
+    if valore == DELL_ISTANZA[chiave]:
+        Parametro.objects.filter(chiave=f"connettore_ai.{chiave}", azienda__isnull=True).delete()
+    else:
+        Parametro.objects.update_or_create(chiave=f"connettore_ai.{chiave}", azienda=None, defaults={"valore": valore})
 
 
 def _locale(parti):
@@ -67,13 +81,13 @@ def fornitore_di(uri):
     if parti.fragment or parti.username or parti.password:
         return ""
     if _locale(parti):
-        return "locale" if _impostazione("client_locali") else ""
+        return "locale" if impostazione("client_locali") else ""
     if parti.scheme != "https":
         return ""
     for nome, f in FORNITORI.items():
         if uri in f["ritorni"] or any(uri.startswith(p) and len(uri) > len(p) for p in f["prefissi"]):
             return nome
-    for voce in str(_impostazione("ritorni_extra") or "").split():
+    for voce in str(impostazione("ritorni_extra") or "").split():
         if voce.startswith("https://") and (uri == voce or (voce.endswith("*") and uri.startswith(voce[:-1]))):
             return "altro"
     return ""
@@ -171,6 +185,8 @@ def trova(client_id, rileggi=True):
         return _da_documento(client_id)
     if client is None or client.tipo == ClientOAuth.CIMD:
         raise ClientNonValido("client sconosciuto: va registrato di nuovo")
+    if client.revocato is not None:
+        raise ClientNonValido("credenziali revocate da chi amministra adabox")
     return client
 
 
@@ -207,3 +223,13 @@ def crea_a_mano(fornitore):
     """(client, segreto) per un fornitore che vuole credenziali inserite da un amministratore nella sua console."""
     nome, ritorno = A_MANO[fornitore]
     return _crea(ClientOAuth.A_MANO, nome, fornitore, [ritorno], "client_secret_basic")
+
+
+def revoca_a_mano(client, da=None):
+    """Le credenziali create a mano non valgono più: nessuna chat le può presentare (né per collegarsi né per i token) e
+    i collegamenti nati con queste si revocano, con i loro token. Quanti collegamenti ha revocato."""
+    from . import stato
+    if client.revocato is None:
+        client.revocato = timezone.now()
+        client.save(update_fields=["revocato"])
+    return stato.revoca_tutti(client.collegamenti.all(), da=da)

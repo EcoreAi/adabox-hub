@@ -2,14 +2,14 @@
 {% block title %}Credenziali per Gemini Enterprise · {{ theme.brand }}{% endblock %}
 {% block app_content %}
 <div class="ui-pagehead"><div><h1>Credenziali per Gemini Enterprise</h1>
-  <div class="sub">Gemini Enterprise non si registra da solo: chi lo amministra inserisce a mano gli indirizzi e le credenziali di adabox.</div></div></div>
+  <div class="sub">Gemini Enterprise non si registra da solo: chi lo amministra inserisce a mano gli indirizzi e le credenziali di adabox. Valgono per tutte le aziende: le crea e le revoca solo il Global Admin.</div></div></div>
 {% if segreto %}
 <section class="ui-card is-revealed ui-section">
   <div class="ui-card-head"><div class="ui-card-title">Credenziali create</div><span class="ui-pill ui-pill-warn">Il segreto si vede solo adesso</span></div>
   <div class="ui-card-body">
     <label>Client ID <input class="ui-input" type="text" readonly value="{{ client.client_id }}" onfocus="this.select()"></label>
     <label>Client secret <input class="ui-input" type="text" readonly value="{{ segreto }}" onfocus="this.select()"></label>
-    <p class="ui-help">Copiali ora nella console di Gemini Enterprise. Qui resta solo l'impronta del segreto: se lo perdi, creane di nuove.</p>
+    <p class="ui-help">Copiali ora nella console di Gemini Enterprise. Qui resta solo l'impronta del segreto: se lo perdi, creane di nuove e revoca queste in «Credenziali già create».</p>
   </div>
 </section>
 {% endif %}
@@ -25,8 +25,22 @@
       <li>Indirizzo di ritorno usato da Google, già ammesso: {{ ritorno }}</li>
       <li>Ogni persona poi si collega con il suo utente di adabox e dà il suo consenso: le credenziali identificano Gemini, non una persona.</li>
     </ul>
-    <form method="post" onsubmit="return confirm('Creare nuove credenziali? Quelle già create restano valide.')">{% csrf_token %}
+    <form method="post" onsubmit="return confirm('Creare nuove credenziali? Quelle già create restano valide finché non le revochi.')">{% csrf_token %}
       <button class="ui-btn ui-btn-primary" type="submit">Crea le credenziali</button></form>
+  </div>
+</section>
+<section class="ui-card is-revealed ui-section">
+  <div class="ui-card-head"><div class="ui-card-title">Credenziali già create</div></div>
+  <div class="ui-card-body">
+    {% for c in create %}
+    <div class="ui-pagehead" style="margin:0 0 10px;">
+      <div><strong>{{ c.client_id }}</strong>
+        <div class="sub">create il {{ c.creato|date:"d/m/Y H:i" }} · {% if c.ultimo_uso %}ultimo uso {{ c.ultimo_uso|date:"d/m/Y H:i" }}{% else %}mai usate{% endif %}
+          · {% if c.revocato %}revocate il {{ c.revocato|date:"d/m/Y H:i" }}{% else %}chat collegate: {{ c.attivi }}{% endif %}</div></div>
+      {% if not c.revocato %}<form method="post" action="{% url 'connettore_ai:revoca_credenziali' c.pk %}" onsubmit="return confirm('Revocare queste credenziali? Gemini Enterprise non potrà più usarle e le chat collegate con queste si scollegano subito.')">{% csrf_token %}
+        <button class="ui-btn ui-btn-danger" type="submit">Revoca</button></form>{% endif %}
+    </div>
+    {% empty %}<p class="ui-help">Nessuna credenziale creata.</p>{% endfor %}
   </div>
 </section>
 {% endblock %}

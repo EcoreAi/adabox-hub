@@ -28,6 +28,8 @@ class ClientOAuth(models.Model):
     creato = models.DateTimeField("vista la prima volta", auto_now_add=True)
     letto = models.DateTimeField("documento letto il", null=True, blank=True)
     ultimo_uso = models.DateTimeField("ultimo uso", null=True, blank=True)
+    revocato = models.DateTimeField("revocata il", null=True, blank=True,
+                                    help_text="credenziali create a mano e poi revocate: nessuna chat le può più presentare")
 
     class Meta:
         verbose_name = "chat conosciuta"

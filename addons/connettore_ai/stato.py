@@ -40,6 +40,12 @@ def spento():
     return bool({"connettore_ai", "ai"} & disattivati()) or not licenza.attuale().valida
 
 
+def global_admin(utente, azienda=None):
+    """Ciò che vale per tutta l'istanza (programmi e indirizzi ammessi, credenziali per Gemini Enterprise) lo cambia solo
+    il Global Admin: non l'Admin né il Responsabile di una sola azienda. Condizione delle voci di menu e della guida."""
+    return bool(utente and utente.is_authenticated and utente.is_superuser)
+
+
 def attivo_per(azienda):
     from core import parametri
     return azienda is not None and azienda.attiva and bool(parametri.leggi("connettore_ai.attivo", azienda))

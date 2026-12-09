@@ -5,7 +5,7 @@
     "author": "ICHNOBYTE S.R.L.",
     "category": "Integrazioni",
     "depends": ["ai"],
-    "min_core": "1.3",
+    "min_core": "1.26",
     "application": True,
     "nav_label": "Chat AI esterne",
     "icon": "connettore_ai/icon.svg",
@@ -14,7 +14,11 @@
         {"label": "Collegamenti", "url_name": "connettore_ai:collegamenti_lista", "permission": "connettore_ai.view_chatcollegata"},
         {"label": "Chiamate", "url_name": "connettore_ai:chiamate_lista", "permission": "connettore_ai.view_chiamata"},
         {"label": "Chat conosciute", "url_name": "connettore_ai:client_lista", "permission": "connettore_ai.view_clientoauth"},
-        {"label": "Credenziali per Gemini Enterprise", "url_name": "connettore_ai:credenziali", "permission": "connettore_ai.add_clientoauth"},
+        # ciò che vale per tutta l'istanza lo cambia solo il Global Admin (anche il Responsabile ha connettore_ai.*)
+        {"label": "Credenziali per Gemini Enterprise", "url_name": "connettore_ai:credenziali", "permission": "connettore_ai.add_clientoauth",
+         "condizione": "connettore_ai.stato.global_admin"},
+        {"label": "Programmi e indirizzi ammessi", "url_name": "connettore_ai:ammessi", "permission": "connettore_ai.add_clientoauth",
+         "condizione": "connettore_ai.stato.global_admin"},
     ],
     "menu_profilo": [
         {"label": "Le mie chat AI", "url_name": "connettore_ai:mie", "permission": "connettore_ai.add_chatcollegata", "icon": "users"},
@@ -33,11 +37,8 @@
          "per_azienda": True,
          "help": "nomi, codici fiscali, IBAN ed email escono come segnaposto ([FULLNAME_1]) e nella chat si leggono così; serve il "
                  "servizio di protezione dei dati personali dell'assistente. Se il servizio non risponde non esce nulla"},
-        {"chiave": "client_locali", "label": "Ammetti i programmi sul computer dell'utente (Claude Code, Gemini CLI)", "tipo": "booleano",
-         "default": False, "help": "il ritorno dell'autorizzazione va a http://127.0.0.1 o http://localhost, su qualsiasi porta"},
-        {"chiave": "ritorni_extra", "label": "Altri indirizzi di ritorno ammessi", "tipo": "testo", "default": "",
-         "help": "oltre a quelli di Claude, ChatGPT, Gemini e Le Chat: indirizzi https completi separati da spazi; con * in fondo vale "
-                 "come inizio. Un indirizzo di ritorno riceve il codice che dà accesso ai dati: aggiungine solo di fornitori di cui ti fidi"},
+        # «Ammetti i programmi sul computer dell'utente» e «Altri indirizzi di ritorno ammessi» valgono per tutta l'istanza:
+        # stanno nella pagina «Programmi e indirizzi ammessi» del Global Admin (clienti.impostazione), non qui
     ],
     "cron": [
         {"nome": "Pulizia di codici e token scaduti delle chat AI esterne", "funzione": "connettore_ai.lavori.pulisci", "ogni": "1d"},

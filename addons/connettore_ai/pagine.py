@@ -1,12 +1,16 @@
 """«Le mie chat AI»: l'indirizzo da incollare nella chat, i collegamenti attivi della persona e il bottone per
-scollegarli. I collegamenti sono personali: qui ognuno vede e revoca solo i propri, di tutte le sue aziende."""
+scollegarli. I collegamenti sono personali: qui ognuno vede e revoca solo i propri, di tutte le sue aziende.
+Poi le pagine del Global Admin, per ciò che vale per tutta l'istanza: le credenziali per Gemini Enterprise e i
+programmi e gli indirizzi di ritorno ammessi."""
+from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
-from django.db.models import Count
+from django.core.exceptions import PermissionDenied
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 
 from . import stato
-from .models import ChatCollegata
+from .models import ChatCollegata, ClientOAuth
 from core.decoratori import post_con_accesso
 
 
@@ -42,18 +46,65 @@ def scollega(request, pk):
     return redirect("connettore_ai:mie")
 
 
+def _solo_global_admin(request):
+    """Le pagine di ciò che vale per tutta l'istanza: solo il Global Admin (stato.global_admin)."""
+    if not stato.global_admin(request.user):
+        raise PermissionDenied
+
+
 @login_required
-@permission_required("connettore_ai.add_clientoauth", raise_exception=True)
 def credenziali(request):
-    """Gemini Enterprise non si registra da sé: un amministratore crea qui identificativo e segreto e li copia nella
-    console di Google. Il segreto si vede solo in questa risposta: qui ne resta l'impronta."""
+    """Gemini Enterprise non si registra da sé: il Global Admin crea qui identificativo e segreto e li copia nella
+    console di Google. Il segreto si vede solo in questa risposta: qui ne resta l'impronta. Valgono per tutte le
+    aziende, finché non le revoca."""
     from django.urls import reverse
 
     from . import clienti
+    _solo_global_admin(request)
     contesto = {"indirizzo": stato.risorsa(), "ritorno": clienti.A_MANO["gemini"][1], "ambiti": f"{stato.AMBITO} offline_access",
                 "url_autorizza": stato.base() + reverse("connettore_ai:autorizza"),
                 "url_token": stato.base() + reverse("connettore_ai:token")}
     if request.method == "POST":
         client, segreto = clienti.crea_a_mano("gemini")
         contesto.update(client=client, segreto=segreto)
+    contesto["create"] = (ClientOAuth.objects.filter(tipo=ClientOAuth.A_MANO)
+                          .annotate(attivi=Count("collegamenti", filter=Q(collegamenti__revocato__isnull=True))))
     return render(request, "connettore_ai/credenziali.html", contesto)
+
+
+@post_con_accesso
+def revoca_credenziali(request, pk):
+    from . import clienti
+    _solo_global_admin(request)
+    client = get_object_or_404(ClientOAuth, pk=pk, tipo=ClientOAuth.A_MANO)
+    scollegate = clienti.revoca_a_mano(client, da=request.user)
+    messages.success(request, f"Credenziali {client.client_id} revocate: Gemini Enterprise non le può più usare"
+                              + (f", e {scollegate} chat collegate con queste sono scollegate." if scollegate else "."))
+    return redirect("connettore_ai:credenziali")
+
+
+class AmmessiForm(forms.Form):
+    client_locali = forms.BooleanField(
+        label="Ammetti i programmi sul computer dell'utente (Claude Code, Gemini CLI)", required=False,
+        help_text="il ritorno dell'autorizzazione va a http://127.0.0.1 o http://localhost, su qualsiasi porta")
+    ritorni_extra = forms.CharField(
+        label="Altri indirizzi di ritorno ammessi", required=False,
+        help_text="oltre a quelli di Claude, ChatGPT, Gemini e Le Chat: indirizzi https completi separati da spazi; con * in "
+                  "fondo vale come inizio. Un indirizzo di ritorno riceve il codice che dà accesso ai dati: aggiungine solo "
+                  "di fornitori di cui ti fidi")
+
+
+@login_required
+def ammessi(request):
+    """I programmi e gli indirizzi di ritorno ammessi oltre alle chat note: valgono per tutta l'istanza, e li cambia
+    solo il Global Admin (non stanno nelle impostazioni del modulo, che cambia anche l'Admin di una sola azienda)."""
+    from . import clienti
+    _solo_global_admin(request)
+    form = AmmessiForm(request.POST or None, initial={k: clienti.impostazione(k) for k in clienti.DELL_ISTANZA})
+    if request.method == "POST" and form.is_valid():
+        for chiave in clienti.DELL_ISTANZA:
+            valore = form.cleaned_data[chiave]
+            clienti.imposta(chiave, " ".join(valore.split()) if isinstance(valore, str) else valore)
+        messages.success(request, "Programmi e indirizzi ammessi salvati: valgono per tutte le aziende.")
+        return redirect("connettore_ai:ammessi")
+    return render(request, "connettore_ai/ammessi.html", {"form": form})

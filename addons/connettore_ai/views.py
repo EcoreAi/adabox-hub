@@ -67,9 +67,10 @@ class ClientView(_SolaLettura, ModelView):
     model = ClientOAuth
     slug = "client"
     tra_aziende = True
-    list_display = ["nome", "fornitore", "tipo", "creato", "ultimo_uso"]
+    list_display = ["nome", "fornitore", "tipo", "creato", "ultimo_uso", "revocato"]
     list_filter = ["fornitore", "tipo"]
     search_fields = ["nome", "client_id"]
     form_layout = [("Chat", [("nome", "fornitore"), ("tipo", "autenticazione"), "client_id", "redirect_uris",
-                             ("creato", "letto"), "ultimo_uso"])]
-    readonly_fields = ["nome", "fornitore", "tipo", "autenticazione", "client_id", "redirect_uris", "creato", "letto", "ultimo_uso"]
+                             ("creato", "letto"), ("ultimo_uso", "revocato")])]
+    readonly_fields = ["nome", "fornitore", "tipo", "autenticazione", "client_id", "redirect_uris", "creato", "letto", "ultimo_uso",
+                       "revocato"]

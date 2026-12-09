@@ -25,10 +25,15 @@ crea, non modifica e non elimina niente.
   di un rifiuto o di un errore. Non ci sono mai i valori chiesti né quelli restituiti.
 - [Chat conosciute](url:connettore_ai:client_lista): le chat che si sono presentate ad AdaBox, per tutte le aziende, con
   «Nome dichiarato», «Fornitore», «Tipo» («Documento pubblico», «Registrata da sé» o «Credenziali create a mano»),
-  «Vista la prima volta» e «Ultimo uso». Qui «Ultimo uso» è l'ultima volta che qualcuno l'ha collegata, non l'ultima
-  lettura. Nascono da sole quando una chat si presenta e non si modificano.
+  «Vista la prima volta», «Ultimo uso» e «Revocata il» (le credenziali create a mano e poi revocate). Qui «Ultimo uso»
+  è l'ultima volta che qualcuno l'ha collegata, non l'ultima lettura. Nascono da sole quando una chat si presenta e non
+  si modificano.
 - [Credenziali per Gemini Enterprise](url:connettore_ai:credenziali): ciò che serve a chi amministra Gemini Enterprise
-  per aggiungere AdaBox (vedi [Collegare Gemini Enterprise](guida:connettore_ai#collegare-gemini-enterprise)).
+  per aggiungere AdaBox, e in «Credenziali già create» quelle create finora, da revocare (vedi
+  [Collegare Gemini Enterprise](guida:connettore_ai#collegare-gemini-enterprise)). La vede solo il Global Admin.
+- [Programmi e indirizzi ammessi](url:connettore_ai:ammessi): quali altre chat e programmi possono collegarsi, oltre a
+  Claude, ChatGPT, Gemini e Le Chat, per tutte le aziende (vedi
+  [Programmi e indirizzi ammessi](guida:connettore_ai#programmi-e-indirizzi-ammessi)). La vede solo il Global Admin.
 
 ## Che cosa legge la chat
 
@@ -136,7 +141,7 @@ lettura che chiedono o, al più tardi, entro un'ora. Se il permesso torna, le de
 «Dati personali protetti» conta quanti dati sono usciti come segnaposto. Le chiamate restano un anno, poi si
 cancellano da sole.
 
-### Collegare Gemini Enterprise {permesso: connettore_ai.add_clientoauth}
+### Collegare Gemini Enterprise {se: connettore_ai.global_admin}
 
 Gemini Enterprise non si registra da solo: chi lo amministra inserisce a mano gli indirizzi e le credenziali di AdaBox.
 
@@ -145,12 +150,15 @@ Gemini Enterprise non si registra da solo: chi lo amministra inserisce a mano gl
 2. Premi «Crea le credenziali» e conferma.
 3. In «Credenziali create» copia «Client ID» e «Client secret» nella console di Gemini Enterprise, dove scegli
    l'autenticazione OAuth 2.0 con il supporto PKCE attivo. Il segreto si vede solo adesso: se lo perdi, crea
-   credenziali nuove.
+   credenziali nuove e revoca quelle di prima.
 4. Poi ogni persona collega la sua chat con il suo utente di AdaBox e dà il suo consenso, come in
    [Collegare la tua chat](guida:connettore_ai#collegare-la-tua-chat).
 
-Le credenziali valgono per tutte le aziende e compaiono in [Chat conosciute](url:connettore_ai:client_lista) come
-«Credenziali create a mano». Quelle create prima restano valide, e da qui non si tolgono.
+Le credenziali valgono per tutte le aziende, per questo le crea e le revoca solo il Global Admin, e compaiono in
+[Chat conosciute](url:connettore_ai:client_lista) come «Credenziali create a mano». Restano valide finché non le
+revochi: in «Credenziali già create» premi «Revoca» accanto al loro identificativo e conferma. Da quel momento Gemini
+Enterprise non le può più usare e le chat collegate con quelle credenziali si scollegano subito; la riga resta, con
+«revocate il» e la data.
 
 ## Chiedilo ad Ada {app: ai}
 
@@ -177,17 +185,22 @@ Dal menu con il tuo nome, «Impostazioni», scheda «Connettore AI»:
   escono come segnaposto (vedi [I dati personali](guida:connettore_ai#i-dati-personali)). Serve il servizio di
   protezione dei dati personali dell'assistente, quello di «URL del servizio di protezione dei dati personali» nella
   scheda «Assistente AI»: senza, ogni lettura finisce in errore e non esce niente. Vale per l'azienda in cui lavori.
-- **Ammetti i programmi sul computer dell'utente (Claude Code, Gemini CLI)**: spenta di partenza. Accesa, si collegano
-  anche i programmi che girano sul computer della persona, non solo le chat sul sito dei fornitori. Vale per tutte le
-  aziende.
-- **Altri indirizzi di ritorno ammessi**: vuoto di partenza. AdaBox ammette già le chat di Claude, ChatGPT, Gemini e
-  Le Chat; qui se ne aggiungono altre, con gli indirizzi che indica il loro fornitore. Un indirizzo di ritorno riceve
-  l'accesso ai dati: aggiungi solo fornitori di cui ti fidi. Vale per tutte le aziende.
 
 Le chat raggiungono AdaBox solo se è raggiungibile da internet in https: lo prepara chi installa AdaBox. Senza una
 licenza valida dell'assistente, o con l'Assistente AI o questa app spenti, il collegamento non risponde e «Le mie chat
 AI» dice «Il collegamento alle chat AI esterne non è attivo su questa istanza.» In questo caso le chat collegate non si
 scollegano: quando tutto torna attivo riprendono a leggere, se nel frattempo non sono scadute.
+
+### Programmi e indirizzi ammessi {se: connettore_ai.global_admin}
+
+Valgono per tutte le aziende, e per questo li cambia solo il Global Admin, in
+[Programmi e indirizzi ammessi](url:connettore_ai:ammessi):
+
+- **Ammetti i programmi sul computer dell'utente (Claude Code, Gemini CLI)**: spenta di partenza. Accesa, si collegano
+  anche i programmi che girano sul computer della persona, non solo le chat sul sito dei fornitori.
+- **Altri indirizzi di ritorno ammessi**: vuoto di partenza. AdaBox ammette già le chat di Claude, ChatGPT, Gemini e
+  Le Chat; qui se ne aggiungono altre, con gli indirizzi che indica il loro fornitore. Un indirizzo di ritorno riceve
+  l'accesso ai dati: aggiungi solo fornitori di cui ti fidi.
 
 ### Pulizia e limiti
 
@@ -204,8 +217,9 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per le Chat A
 
 - **Sola lettura**: niente, l'app non compare.
 - **Lavoro**: collega e scollega le proprie chat da «Le mie chat AI», se l'azienda ha acceso il collegamento.
-- **Responsabile**: in più vede i collegamenti di tutti e li scollega, vede le chiamate e le chat conosciute e crea le
-  credenziali per Gemini Enterprise.
+- **Responsabile**: in più vede i collegamenti di tutti e li scollega, vede le chiamate e le chat conosciute.
 
 Chi ha un ruolo riceve il livello del ruolo: con «Lavoro» può collegare la sua chat appena l'azienda accende il
-collegamento. Le persone esterne, come i clienti del portale, non collegano chat qualunque sia il loro livello.
+collegamento. Le persone esterne, come i clienti del portale, non collegano chat qualunque sia il loro livello. Le
+credenziali per Gemini Enterprise e i programmi e gli indirizzi ammessi valgono per tutte le aziende: li cambia solo il
+Global Admin, qualunque sia il livello degli altri.
