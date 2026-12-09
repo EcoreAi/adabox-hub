@@ -2,7 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 
 from core.mixins import AziendaMixin
 
@@ -141,3 +141,13 @@ class Prenotazione(AziendaMixin):
 
     def __str__(self):
         return f"{self.tipo} · {self.nome}"
+
+    def delete(self, *args, **kwargs):
+        """Con la prenotazione se ne va il suo evento, se c'è ancora (una confermata non si elimina: la vista lo
+        impedisce, motivo_non_eliminabile)."""
+        evento = self.evento
+        with transaction.atomic():
+            risultato = super().delete(*args, **kwargs)
+            if evento is not None:
+                evento.delete()
+        return risultato
