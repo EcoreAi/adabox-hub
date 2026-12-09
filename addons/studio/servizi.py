@@ -23,10 +23,26 @@ def trova(modulo, slug):
     return next((v for v in registry.viste_di(modulo) if v.slug == slug), None)
 
 
+KERNEL = "AdaBox"                    # il titolo delle viste di base (del kernel) nell'elenco
+
+
 def tutte():
     """[(modulo, [viste])] delle viste registrate, in ordine."""
     from core.viste.registry import _viste
     return [(m, sorted(viste, key=lambda v: str(v.verbose_name_plural))) for m, viste in sorted(_viste.items())]
+
+
+def per_app():
+    """[(nome dell'app, modulo, [viste])] come le vede la persona: il nome dell'app nel menu (anche quello scelto da chi
+    amministra), per primo il kernel («AdaBox»), poi le app in ordine di nome."""
+    from core.registry import modules
+    manifest, scelti = modules.manifests_attivi(), modules.etichette()
+
+    def nome(modulo):
+        if modulo == "core":
+            return KERNEL
+        return scelti.get(modulo) or (manifest[modulo].name if modulo in manifest else modulo)
+    return sorted(((nome(m), m, viste) for m, viste in tutte()), key=lambda g: (g[1] != "core", g[0].casefold()))
 
 
 def solo_differenze(vista, dati):
@@ -37,8 +53,15 @@ def solo_differenze(vista, dati):
 
 @transaction.atomic
 def salva(vista, dati, utente=None):
+    """Salva le differenze dal modulo, con la versione di prima nello storico. Con un form personalizzato anche i campi
+    del form del modulo di adesso (campi.CAMPI_DEL_MODULO), o quelli che `dati` porta già (una versione dello storico
+    ripristinata): così i campi che il modulo aggiungerà dopo si riconoscono come nuovi."""
     riga, _ = Personalizzazione.objects.select_for_update().get_or_create(modulo=vista.modulo, vista=vista.slug)
     nuovi = solo_differenze(vista, dati)
+    nuovi.pop(campi.CAMPI_DEL_MODULO, None)
+    if "form_layout" in nuovi:
+        gia = dati.get(campi.CAMPI_DEL_MODULO)
+        nuovi[campi.CAMPI_DEL_MODULO] = gia if isinstance(gia, list) else campi.campi_del_form(vista)
     if nuovi == riga.dati:
         return riga
     if riga.dati or riga.storico:

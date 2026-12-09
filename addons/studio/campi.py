@@ -121,6 +121,33 @@ def obbligatori(vista):
     return sorted(risultato)
 
 
+# Insieme al form personalizzato si salvano i campi che il form del modulo aveva in quel momento: un campo che il
+# modulo aggiunge dopo, con un aggiornamento, si riconosce come nuovo (servizi.salva, campi_nuovi).
+CAMPI_DEL_MODULO = "campi_form_modulo"
+SEZIONE_NUOVI = "Campi nuovi"
+
+
+def campi_del_form(vista):
+    """I campi del form come lo dichiara il modulo, in ordine."""
+    return [c for _, righe in valori_originali(vista)["form_layout"] for r in righe for c in r]
+
+
+def campi_nuovi(vista, dati):
+    """I campi del form del modulo che il form personalizzato in `dati` non ha e che vanno messi lo stesso, in fondo:
+    quelli obbligatori, sempre (senza, il salvataggio dei record non riuscirebbe), e quelli arrivati con un
+    aggiornamento del modulo dopo il salvataggio (non tra CAMPI_DEL_MODULO). Un campo tolto apposta resta tolto."""
+    layout = (dati or {}).get("form_layout")
+    if not isinstance(layout, list) or originale(vista).form_class:
+        return []
+    presenti = {c for sezione in layout if isinstance(sezione, list) and len(sezione) == 2 and isinstance(sezione[1], list)
+                for r in sezione[1] if isinstance(r, list) for c in r if isinstance(c, str)}
+    noti = dati.get(CAMPI_DEL_MODULO)
+    noti = set(noti) if isinstance(noti, list) else None          # personalizzazioni di prima: solo gli obbligatori
+    obbligatori_ = set(obbligatori(vista))
+    return [c for c in campi_del_form(vista)
+            if c not in presenti and (c in obbligatori_ or (noti is not None and c not in noti))]
+
+
 def _ammessi(disp, attributo):
     return {n for n, _ in disp["form" if attributo == "form_layout" else attributo]}
 
@@ -148,6 +175,8 @@ def pulisci(vista, dati):
             righe = [[c for c in r if isinstance(c, str) and c in ammessi] for r in sezione[1] if isinstance(r, list)]
             sezioni.append([str(sezione[0])[:80], [r for r in righe if r]])
         if sezioni:
+            if nuovi := campi_nuovi(vista, dati):            # arrivati con un aggiornamento, o obbligatori: in fondo
+                sezioni.append([SEZIONE_NUOVI, [[c] for c in nuovi]])
             risultato["form_layout"] = sezioni
     if isinstance(dati.get("etichette"), dict):
         nomi = _ammessi(disp, "list_display") | _ammessi(disp, "form_layout")

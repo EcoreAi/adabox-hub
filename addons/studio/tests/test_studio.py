@@ -151,6 +151,14 @@ def test_messaggi_dell_editor_con_i_nomi_che_si_vedono(vista):
     assert not any("list_display" in p for p in problemi)
 
 
+def test_elenco_per_nome_dell_app_ed_etichette_senza_nome_tecnico(client, superuser, vista):
+    html = client.get("/studio/").content.decode()
+    assert 'ui-card-title">AdaBox<' in html and 'ui-card-title">core<' not in html
+    assert 'ui-card-title">Analisi<' in html and 'ui-card-title">grafici<' not in html
+    editor = client.get(URL).content.decode()
+    assert "<th>Campo</th><th>Etichetta</th></tr>" in editor and "Etichetta originale" not in editor
+
+
 def test_esporta_importa_collegamenti_e_campi_di_una_sola_azienda(client, superuser, vista, utente):
     tipo = ContentType.objects.get_for_model(Azienda)
     azienda = Azienda.objects.get(pk=1)
@@ -171,3 +179,28 @@ def test_esporta_importa_collegamenti_e_campi_di_una_sola_azienda(client, superu
     assert CampoPersonalizzato.objects.get(nome="zona").azienda == azienda
     assert any("nessuna.cosa" in s for s in saltate) and any("«Mai vista»" in s for s in saltate)
     assert not CampoPersonalizzato.objects.filter(nome__in=["x", "y"]).exists()
+
+
+def test_campo_nuovo_del_modulo_compare_in_fondo_al_form_personalizzato(client, superuser, vista):
+    """Un form personalizzato salvato quando il modulo non aveva ancora «telefono» (lo dice l'elenco dei campi del
+    modulo salvato insieme): «telefono» compare in fondo, in «Campi nuovi»; «città», tolta apposta, resta tolta."""
+    originali = campi.valori_originali(vista)
+    tutti = campi.campi_del_form(vista)
+    Personalizzazione.objects.create(modulo="core", vista="aziende", dati={
+        "form_layout": [["Base", [["nome", "email"]]]], campi.CAMPI_DEL_MODULO: [c for c in tutti if c != "telefono"]})
+    applicati = servizi.per_vista(vista, None)
+    assert applicati["form_layout"] == [["Base", [["nome", "email"]]], ["Campi nuovi", [["telefono"]]]]
+    form = client.get("/core/aziende/1/modifica/").content.decode()
+    assert 'name="telefono"' in form and 'name="citta"' not in form
+    assert "«Campi nuovi»: Telefono." in client.get(URL).content.decode()
+    assert "campi nuovi" in client.get("/studio/").content.decode()
+    _salva(client, **{**originali, "form_layout": applicati["form_layout"]})       # collocato e salvato dall'editor
+    p = Personalizzazione.objects.get()
+    assert p.dati[campi.CAMPI_DEL_MODULO] == tutti and not campi.campi_nuovi(vista, p.dati)
+
+
+def test_un_campo_obbligatorio_che_manca_si_aggiunge_sempre(vista):
+    """Anche in una personalizzazione salvata prima dell'elenco dei campi del modulo: senza, il salvataggio dei record
+    non riuscirebbe."""
+    Personalizzazione.objects.create(modulo="core", vista="aziende", dati={"form_layout": [["Base", [["email"]]]]})
+    assert servizi.per_vista(vista, None)["form_layout"] == [["Base", [["email"]]], ["Campi nuovi", [["nome"]]]]

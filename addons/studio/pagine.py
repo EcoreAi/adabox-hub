@@ -27,8 +27,11 @@ def _vista(modulo, slug):
 @permission_required(LEGGE, raise_exception=True)
 def indice(request):
     personalizzate = {(p.modulo, p.vista): p for p in Personalizzazione.objects.exclude(dati={})}
-    gruppi = [(modulo, [(v, personalizzate.get((modulo, v.slug))) for v in viste]) for modulo, viste in servizi.tutte()]
-    return render(request, "studio/indice.html", {"gruppi": gruppi, "scrive": request.user.has_perm(PERMESSO)})
+    gruppi = [(nome, [(v, personalizzate.get((modulo, v.slug))) for v in viste]) for nome, modulo, viste in servizi.per_app()]
+    # le viste con un form personalizzato e dei campi arrivati con un aggiornamento dell'app, da collocare
+    da_collocare = {(v.modulo, v.slug) for _, viste in gruppi for v, p in viste if p and campi.campi_nuovi(v, p.dati)}
+    return render(request, "studio/indice.html", {"gruppi": gruppi, "scrive": request.user.has_perm(PERMESSO),
+                                                  "da_collocare": [f"{m}:{s}" for m, s in da_collocare]})
 
 
 @login_required
@@ -59,13 +62,15 @@ def editor(request, modulo, slug):
             messages.error(request, p)
     attuali = {**originali, **campi.pulisci(vista, riga.dati if riga else {})}
     disponibili = campi.disponibili(vista, request.user)          # i campi personalizzati che la persona vede
+    nomi = dict(disponibili["form"])
+    campi_nuovi = [nomi.get(c, c) for c in campi.campi_nuovi(vista, riga.dati if riga else {})]
     stato = {"attuali": attuali, "originali": originali, "disponibili": disponibili,
              "obbligatori": campi.obbligatori(vista), "kanban": bool(vista.kanban_group),
              "form_modificabile": not vista.form_class, "sola_lettura": not scrive,
              "etichette_base": {n: str(vista.etichetta(n)) for n, _ in disponibili["list_display"] + disponibili["form"]
                                 if not n.startswith(("@", "prop_"))}}
     return render(request, "studio/editor.html", {
-        "vista": vista, "riga": riga, "stato": stato, "versioni": _versioni(riga),
+        "vista": vista, "riga": riga, "stato": stato, "versioni": _versioni(riga), "campi_nuovi": campi_nuovi,
         "personalizzata": bool(riga and riga.dati), "url_vista": vista.url("lista"),
     })
 
