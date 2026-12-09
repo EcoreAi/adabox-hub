@@ -251,6 +251,35 @@ def test_gli_eventi_organizzati_qui_partono_e_non_tornano_indietro(azienda, anna
     assert len(google.eventi) == 1                                                                    # solo i propri
 
 
+def test_l_appuntamento_di_una_prenotazione_non_si_sposta_dal_calendario_esterno(azienda, anna, servizi, google,
+                                                                                 django_capture_on_commit_callbacks):
+    """Spostato dal calendario Google o Microsoft, l'evento di una prenotazione cambiava orario e la prenotazione
+    restava a quello di prima: ora si salta, e l'esito del giro lo dice."""
+    from calendario.models import Prenotazione, TipoAppuntamento
+    c = _casella(azienda, anna, posta=False)
+    inizio = timezone.make_aware(datetime.datetime(2026, 11, 25, 15, 0))
+    with django_capture_on_commit_callbacks(execute=True):
+        e = Evento.objects.create(azienda=azienda, titolo="Consulenza: Mario Rossi", inizio=inizio,
+                                  fine=inizio + datetime.timedelta(minutes=30), organizzatore=anna)
+    tipo = TipoAppuntamento.objects.create(azienda=azienda, nome="Consulenza", codice="consulenza")
+    p = Prenotazione.objects.create(azienda=azienda, tipo=tipo, inizio=e.inizio, fine=e.fine, operatore=anna, evento=e,
+                                    nome="Mario Rossi", email="mario@example.com")
+    google.evento("g1", summary="Consulenza: Mario Rossi", start={"dateTime": "2026-11-25T17:00:00+01:00"},
+                  end={"dateTime": "2026-11-25T17:30:00+01:00"})
+    esito = sincronia.giro(c.pk)
+    assert "0 aggiornati" in esito and "prenotati dai clienti non spostati: 1" in esito
+    assert Casella.objects.get(pk=c.pk).ultimo_esito == esito
+    e.refresh_from_db()
+    p.refresh_from_db()
+    assert e.inizio == inizio == p.inizio
+    Prenotazione.objects.filter(pk=p.pk).update(stato=Prenotazione.ANNULLATA)       # senza prenotazione si sposta
+    google.evento("g1", summary="Consulenza: Mario Rossi", start={"dateTime": "2026-11-25T17:00:00+01:00"},
+                  end={"dateTime": "2026-11-25T17:30:00+01:00"})
+    assert "1 aggiornati" in sincronia.giro(c.pk)
+    e.refresh_from_db()
+    assert timezone.localtime(e.inizio).hour == 17
+
+
 def test_calendario_microsoft_nei_due_versi(azienda, anna, servizi, microsoft, django_capture_on_commit_callbacks):
     c = _casella(azienda, anna, tipo="microsoft", posta=False)
     ieri = (timezone.now() - datetime.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")      # dentro il mese della prima sincronia
