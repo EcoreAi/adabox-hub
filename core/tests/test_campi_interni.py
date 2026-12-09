@@ -79,7 +79,7 @@ CAMPI_INTERNI_DECISI = {
     "core.aziende": {"chiuso_fino_al"},
     "todo.attivita": {"creato_da"},
     "contatti.segmenti": {"membri"},
-    "calendario.eventi": {"promemoria_inviato", "uid"},
+    "calendario.eventi": {"promemoria_inviato", "sequenza", "uid"},
     "calendario.prenotazioni": {"annullata_il", "creata_il", "opportunita_id", "promemoria_inviato"},
     "crm.opportunita": {"chiusa_il", "creata_il", "punteggio_fattori", "punteggio_il"},
     "helpdesk.ticket": {"sla_avvisato", "sla_scaduto_avvisato"},
