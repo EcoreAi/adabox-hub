@@ -10,15 +10,27 @@ from .models import ChatCollegata
 from core.decoratori import post_con_accesso
 
 
+def nomi_app():
+    """{slug: nome} delle app installate, come le chiama la pagina del consenso (anche con il nome scelto dall'Admin)."""
+    from core.registry import modules
+    etichette = modules.etichette()
+    return {slug: etichette.get(slug) or m.name for slug, m in modules.manifests_attivi().items()}
+
+
 @login_required
 @permission_required(stato.PERMESSO, raise_exception=True)
 def mie(request):
+    from core.registry import modules
     collegabili = stato.aziende_collegabili(request.user)
-    collegamenti = (ChatCollegata.objects.filter(utente=request.user, revocato__isnull=True, azienda__in=collegabili)
-                    .select_related("client", "azienda").annotate(n_chiamate=Count("chiamate")))
+    collegamenti = list(ChatCollegata.objects.filter(utente=request.user, revocato__isnull=True, azienda__in=collegabili)
+                        .select_related("client", "azienda").annotate(n_chiamate=Count("chiamate")))
+    nomi = nomi_app()
+    for c in collegamenti:
+        c.nomi_app = [nomi.get(slug, slug) for slug in c.app]
     return render(request, "connettore_ai/mie.html", {
         "indirizzo": stato.risorsa(), "collegabili": collegabili, "collegamenti": collegamenti,
-        "spento": stato.spento(), "in_chiaro": stato.base().startswith("http://")})
+        "spento": stato.spento(), "in_chiaro": stato.base().startswith("http://"),
+        "scheda_impostazioni": modules.manifests_attivi()["connettore_ai"].name})
 
 
 @post_con_accesso
