@@ -581,6 +581,9 @@ class DomandaSenzaRisposta(models.Model):
     """Dove l'AI non ha saputo rispondere: dice cosa aggiungere alla conoscenza."""
     sportello = models.ForeignKey(Sportello, on_delete=models.CASCADE, related_name="senza_risposta")
     conversazione = models.ForeignKey(ConversazioneEsterna, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    domanda_portale = models.ForeignKey(DomandaPortale, on_delete=models.CASCADE, null=True, blank=True, editable=False,
+                                        related_name="+", verbose_name="domanda dal portale",
+                                        help_text="quella da cui nasce, se viene dal portale: si cancella con lei")
     testo = models.TextField("domanda")
     risolta = models.BooleanField("risolta", default=False)
     creata = models.DateTimeField("creata il", auto_now_add=True)
@@ -589,3 +592,6 @@ class DomandaSenzaRisposta(models.Model):
         verbose_name = "domanda senza risposta"
         verbose_name_plural = "domande senza risposta"
         ordering = ["-pk"]
+
+    def __str__(self):
+        return self.testo[:80]
