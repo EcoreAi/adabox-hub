@@ -221,7 +221,8 @@ def test_suite_dal_catalogo_alla_licenza(client, superuser, scena):
     r = _post(client, token, {"richieste": [{"id": 9, "slug": "vendite", "tipo": "suite", "nota": "per 3", "utente": "mario"},
                                             {"id": 10, "slug": "nascosta", "tipo": "suite"}]})
     assert r.json()["ricevute"] == [9, 10]
-    richiesta = Richiesta.objects.get()
+    assert Richiesta.objects.get(slug="nascosta").stato == "rifiutata"      # non nel catalogo: l'istanza la chiude
+    richiesta = Richiesta.objects.get(slug="vendite")
     assert richiesta.tipo == "suite" and richiesta.nome == "Vendite" and richiesta.nota == "per 3"
     client.post(reverse("rivendita:richieste_bottone", args=[richiesta.pk, "approva"]))
     assert list(istanza.suite.all()) == [suite]
@@ -233,7 +234,7 @@ def test_suite_dal_catalogo_alla_licenza(client, superuser, scena):
     seconda = Richiesta.objects.create(istanza=istanza, slug="marketing", nome="Marketing", tipo=Richiesta.SUITE)
     client.post(reverse("rivendita:richieste_bottone", args=[seconda.pk, "rifiuta"]))
     risposta = _post(client, token).json()
-    assert risposta["suite_rifiutate"] == ["marketing"] and risposta["rifiutate"] == []
+    assert risposta["suite_rifiutate"] == ["marketing", "nascosta"] and risposta["rifiutate"] == []
     assert client.get(reverse("rivendita:suite_lista")).status_code == 200
 
 

@@ -26,7 +26,8 @@ moduli in più: la sua licenza comprende tutte queste app, più quelle di cui ha
   di piano, scadenza, utenti, «Attiva» e formula dell'assistente.
 - [Richieste](url:rivendita:richieste_lista): le richieste arrivate dalle istanze, dalla più recente, con «Chiesta
   il», «Istanza», «Nome», «Tipo» («Installazione», «Demo» o «Suite»), «Chiesta da» e «Stato» («Nuova», «Approvata» o
-  «Rifiutata»). Non si creano e non si cambiano da qui: arrivano dai clienti e si decidono con i pulsanti.
+  «Rifiutata»). Non si creano, non si cambiano e non si eliminano da qui: arrivano dai clienti e si decidono con i
+  pulsanti.
 - [Consumi AI](url:rivendita:consumi_ai_lista): l'assistente AI di ogni istanza, una riga per mese, come la riferisce
   l'istanza: «Formula», «Costo dei modelli ($)», «Di cui sul piano ($)», «Sulla quota», «Da fatturare (€)», «Di cui
   voce cloud ($)», «Voce oltre la quota, da fatturare (€)», «Persone in chat» e «Turni». In fondo c'è il «Totale».
@@ -140,12 +141,16 @@ Attenzione a tre cose:
 3. Per una «Demo» organizza la demo con il cliente, poi premi «Demo gestita»: la licenza non cambia.
 4. Se non la accogli premi «Rifiuta».
 
-I pulsanti ci sono solo sulle richieste «Nuova», partono senza conferma e non si annullano: per tornare indietro
-togli il modulo o la suite dalla scheda dell'istanza. Se intanto il modulo o la suite non sono più in vendita, AdaBox
-risponde per esempio «Il modulo … non è più in vendita.». Il cliente vede l'esito alla sincronizzazione successiva:
-un modulo rifiutato torna da richiedere, una suite rifiutata è segnata «Non accolta». Della demo invece non gli arriva
-niente: resta «Demo richiesta». Non eliminare una richiesta: il cliente la vedrebbe ancora in attesa, senza poterla
-rifare. Le richieste nuove si contano nella Dashboard, in «richieste nuove».
+I pulsanti ci sono solo sulle richieste «Nuova». Ognuno apre una finestra che dice che cosa succede, dove puoi
+scrivere una nota facoltativa che resta tra i messaggi della richiesta: la decisione parte solo quando premi di nuovo
+il pulsante nella finestra, e non si annulla. Per tornare indietro togli il modulo o la suite dalla scheda
+dell'istanza. Se intanto il modulo o la suite non sono più in vendita, AdaBox risponde per esempio «Il modulo … non è
+più in vendita.»; se il modulo non ha un pacchetto pubblicato risponde «… non ha un pacchetto pubblicato: …», perché
+l'istanza non avrebbe niente da installare. Il cliente vede l'esito alla sincronizzazione successiva: un modulo
+rifiutato torna da richiedere, una suite rifiutata è segnata «Non accolta». Della demo invece non gli arriva niente:
+resta «Demo richiesta». La richiesta di una suite che non è nel catalogo dei clienti arriva già «Rifiutata», con il
+messaggio «Rifiutata dal portale: la suite non è nel catalogo dei clienti.», e il cliente la vede «Non accolta». Le
+richieste nuove si contano nella Dashboard, in «richieste nuove».
 
 ### Mettere in vendita un modulo {permesso: rivendita.change_pacchetto}
 

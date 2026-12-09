@@ -16,7 +16,8 @@ from django.core.files import File
 from django.urls import reverse
 from django.utils import timezone
 
-from core import licenza
+from core import chatter, licenza
+from core.models import Messaggio
 from core.registry import pacchetti
 
 from .models import AI_CONSUMO, AI_INCLUSA, AI_PROPRIA, ConsumoAI, FunzioneVendibile, Istanza, ModuloVendibile, Pacchetto, Richiesta, Suite
@@ -288,10 +289,18 @@ def ricevi_richieste(istanza, voci):
             continue
         if v.get("tipo") == Richiesta.SUITE:
             suite = Suite.objects.filter(slug=slug).first()
-            if suite is not None and (suite.in_catalogo or istanza.suite.filter(pk=suite.pk).exists()) \
-                    and not Richiesta.objects.filter(istanza=istanza, slug=slug, tipo=Richiesta.SUITE, stato=Richiesta.NUOVA).exists():
-                Richiesta.objects.create(istanza=istanza, slug=slug, nome=suite.nome, nota=str(v.get("nota") or "")[:2000], tipo=Richiesta.SUITE,
-                                         utente=str(v.get("utente") or "")[:150], id_remoto=v.get("id") if isinstance(v.get("id"), int) else None)
+            in_vendita = suite is not None and (suite.in_catalogo or istanza.suite.filter(pk=suite.pk).exists())
+            if not Richiesta.objects.filter(istanza=istanza, slug=slug, tipo=Richiesta.SUITE, stato=Richiesta.NUOVA).exists():
+                # una suite non più nel catalogo si segna rifiutata: tra le suite_rifiutate della risposta, l'istanza
+                # chiude la sua richiesta invece di lasciarla in attesa
+                richiesta = Richiesta.objects.create(
+                    istanza=istanza, slug=slug, nome=suite.nome if suite else str(v.get("nome") or slug)[:120],
+                    nota=str(v.get("nota") or "")[:2000], tipo=Richiesta.SUITE, utente=str(v.get("utente") or "")[:150],
+                    id_remoto=v.get("id") if isinstance(v.get("id"), int) else None,
+                    **({} if in_vendita else {"stato": Richiesta.RIFIUTATA, "decisa_il": timezone.now()}))
+                if not in_vendita:
+                    chatter.scrivi(richiesta, None, "Rifiutata dal portale: la suite non è nel catalogo dei clienti.",
+                                   tipo=Messaggio.SISTEMA)
             if isinstance(v.get("id"), int):
                 ricevute.append(v["id"])
             continue
