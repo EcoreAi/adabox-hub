@@ -34,8 +34,10 @@ def chiama(chiave, percorso, dati, nome):
         with urllib.request.urlopen(richiesta, timeout=TIMEOUT) as risposta:
             return json.load(risposta)
     except urllib.error.HTTPError as e:
-        dettaglio = e.read().decode(errors="replace")[:300]
-        raise ErroreStrumento(f"Il servizio di {nome} ha rifiutato la richiesta: {dettaglio}")
+        # il corpo della risposta (può riportare i dati mandati) va nel registro del server, non ad Ada
+        log.warning("servizio di %s: risposta %s: %s", nome, e.code, e.read().decode(errors="replace")[:2000])
+        raise ErroreStrumento(f"Il servizio di {nome} ha rifiutato la richiesta (codice {e.code}): i dettagli sono "
+                              "nel registro del server.")
     except Exception as e:
         log.warning("servizio di %s non raggiungibile: %s", nome, e)
         raise ErroreStrumento(f"Il servizio di {nome} non risponde: riprova tra poco.")

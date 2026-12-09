@@ -78,3 +78,20 @@ def test_l_affidabilita_va_sotto_la_risposta():
     assert provenienza._affidabilita("non è json") is None
     html = render_to_string("ai/_provenienza.html", {"pv": {"esito": "verificato", "fonti": [], "previsioni": [p]}})
     assert "Affidabilità: bassa" in html and "is-avviso" in html and "Storia: 10 mesi" in html
+
+
+def test_un_rifiuto_del_servizio_porta_ad_ada_il_codice_e_lascia_il_corpo_nel_registro(monkeypatch, caplog):
+    """Il corpo della risposta di errore può riportare i dati mandati: va nel registro del server, non nel messaggio."""
+    import io
+    import logging
+    import urllib.error
+
+    def rifiuta(richiesta, timeout=None):
+        raise urllib.error.HTTPError(richiesta.full_url, 422, "Unprocessable", {}, io.BytesIO(b'{"detail": "testo riservato"}'))
+    monkeypatch.setattr(specialisti, "url", lambda chiave: "http://servizio")
+    monkeypatch.setattr(specialisti.urllib.request, "urlopen", rifiuta)
+    with caplog.at_level(logging.WARNING, logger="ai.specialisti"), pytest.raises(strumenti.ErroreStrumento) as errore:
+        specialisti.chiama("decisore_url", "/decidi", {"testo": "testo riservato"}, "classificazione")
+    assert str(errore.value) == ("Il servizio di classificazione ha rifiutato la richiesta (codice 422): i dettagli sono "
+                                 "nel registro del server.")
+    assert "testo riservato" in caplog.text
