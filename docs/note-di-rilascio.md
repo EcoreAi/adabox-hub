@@ -5,6 +5,48 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Impronte, token di verifica e IP fuori da Ada e da Analisi, previsioni solo su date che la vista mostra, Studio
+  con i campi personalizzati delle proprie aziende, «Grafici salvati» senza «Pagina»** — kernel 1.27.3, Previsioni
+  1.2.1, Studio 1.1.1, Analisi 1.17.1, nessuna migrazione. Dopo l'aggiornamento `modulo aggiorna --tutti`, poi
+  **ricaricare gunicorn a mano**: cambia anche il kernel, e l'osservatore ricarica da solo soltanto quando cambia il
+  `__manifest__.py` di un modulo. Riavviare anche il worker e lo stream (`docker compose restart worker stream`): i
+  turni di Ada, le previsioni della notte e gli aggiornamenti dei grafici usano il codice cambiato.
+  - Ada, Analisi, i grafici e le chat esterne non leggono, non filtrano, non sommano, non raggruppano e non ordinano
+    più per le impronte (del PIN del chiosco, del documento accettato dal cliente, dei movimenti di banca, dei client
+    delle chat esterne), per il token di verifica di WhatsApp e per l'indirizzo IP da cui il cliente ha accettato un
+    preventivo: la risposta è «La vista non ha il campo «…».». L'IP resta nella scheda del preventivo, nel registro
+    delle modifiche e nel file di «Esporta i dati» della Privacy; le impronte e il token di verifica non entrano più
+    nel registro delle modifiche né in quel file.
+  - Una previsione, da Ada o con «Nuova previsione», si fa solo su una data che la vista mostra, come i raggruppamenti
+    per data dal 2026-12-07: per una data interna la risposta è «Non si raggruppa per «…»: non è tra i campi che la
+    vista mostra.». Le previsioni pronte non cambiano.
+  - Studio: chi non è Global Admin trova tra le «Colonne» e i campi da collocare dell'editor, e conta nel widget
+    «campi personalizzati» della Dashboard, solo i campi personalizzati validi per tutte le aziende e quelli delle
+    aziende in cui lavora, come in «Campi personalizzati». Un campo di un'altra azienda già messo in una vista resta
+    quando salva.
+  - «Grafici salvati» non ha più la colonna «Pagina», sempre vuota: un grafico può stare in più pagine. La scheda
+    «Modifica» di un grafico salvato si apre (prima dava un errore) e cambia «Titolo» e «Aggiorna ogni (ore)»; il
+    tipo si cambia dalla card o da «Modifica la query».
+
+- **Chiedi ad Ada con le cartelle riservate: «Cerca ovunque», le schede con documenti riservati e le pagine con le
+  attività restano nei server dell'azienda** — Assistente AI 1.77.3, Chiedi ad Ada 1.1.2 e Documenti 1.3.4 (solo le
+  guide), nessuna migrazione. `modulo aggiorna --tutti`, poi ricaricare gunicorn.
+  - Quando nell'azienda c'è una cartella «Riservata per l'assistente», anche senza app riservate, «Chiedi ad Ada»
+    rende la chat riservata e risponde solo con i modelli locali da queste pagine, che prima restavano libere:
+    - «Cerca ovunque», sempre: tra i risultati ci sono anche i nomi dei documenti e delle cartelle;
+    - la scheda di un record di qualunque app (un cliente, un ordine…) quando la sua sezione «Documenti» ha un
+      documento di una cartella riservata o di una sua sottocartella, per esempio un allegato raccolto da una
+      cartella dentro quella riservata;
+    - «Le mie attività», «Il mio riepilogo» e la «Posta in arrivo» di Discuss quando nell'azienda c'è una richiesta
+      di documenti aperta verso una cartella riservata: mostrano «Carica il documento: …» con il titolo della
+      richiesta. Quando nessuna è più aperta tornano libere.
+  - La finestra dice «Questa pagina è riservata…» e in «Domande fatte» restano solo la pagina, senza la parte dopo
+    «?», e la data.
+  - Restano libere la Dashboard, Analisi, le liste delle altre app e la scheda di un record senza documenti riservati.
+    «Riassumi con Ada» e «Scrivi con Ada» su un record di un'altra app non cambiano: ad Ada vanno i campi e i messaggi
+    del record, non i suoi documenti.
+  - Senza cartelle riservate nell'azienda non cambia nulla.
+
 - **Privacy: la frase della consegna diretta esce dalle note per il fornitore, nel file anche categorie ed elenchi
   collegati; assistente del portale con le sole domande del cliente di adesso** — Privacy 1.0.5, Acquisti 1.6.5 e
   Discuss 1.16.0, con la migrazione di soli dati `discuss.0018_domande_portale_degli_anonimizzati`. `modulo aggiorna
