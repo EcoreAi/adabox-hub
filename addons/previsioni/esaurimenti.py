@@ -43,7 +43,7 @@ def visibili(request, qs):
         altrove = set(Magazzino.objects.filter(azienda=azienda).exclude(pk__in=magazzini).values_list("pk", flat=True))
         qs, visti = qs.exclude(magazzino_pk__in=altrove), visti.filter(magazzino__in=magazzini)
         if altrove:                         # la merce in arrivo o impegnata nei magazzini che non vede è nei totali
-            impegni, arrivi = impegni_e_arrivi(azienda)
+            impegni, arrivi = impegni_e_arrivi(azienda, con_richieste=False)      # come nella partenza
             qs = qs.exclude(magazzino_pk__isnull=True,
                             prodotto_pk__in={p for p, m in (*impegni, *arrivi) if m in altrove})
     nascosti = tutti.exclude(pk__in=visti.values("pk"))

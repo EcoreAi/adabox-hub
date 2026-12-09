@@ -135,7 +135,8 @@ Dopo l'approvazione la pagina mostra le «Differenze» e il loro valore. «Annul
 
 1. Apri [Giacenze](url:magazzino:giacenze) e spunta «Solo sotto scorta».
 2. Guarda il «Previsto»: giacenza più «In arrivo» meno «Impegnato». «Impegnato» sono le consegne «Da spedire» e
-   «Pronta»; «In arrivo» i ricevimenti «Da ricevere» e, con gli Acquisti, le richieste non ancora confermate.
+   «Pronta»; «In arrivo» i ricevimenti «Da ricevere» e, con gli Acquisti, gli ordini ai fornitori in «Richiesta
+   inviata». Una «Richiesta» non ancora inviata o un ordine «Da approvare» non contano: la merce non è ordinata.
 3. Un bene è sotto scorta se il previsto è sotto la «Scorta minima» della sua scheda o, in un magazzino, sotto il
    «Riordina sotto» di [Scorte per magazzino](url:magazzino:scorte_lista): allora l'etichetta dice quale magazzino.
 

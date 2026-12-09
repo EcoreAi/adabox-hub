@@ -135,14 +135,15 @@ def prodotti_movimentati(azienda) -> list[int]:
 
 
 def partenze(azienda) -> dict[Chiave, Decimal]:
-    """Giacenza + in arrivo − impegnato, per magazzino e sul totale."""
+    """Giacenza + in arrivo − impegnato, per magazzino e sul totale. In arrivo come nelle Giacenze: gli ordini ai
+    fornitori in bozza e da approvare non contano (un ordine mai inviato non sposta il riordino)."""
     from magazzino.models import Movimento, impegni_e_arrivi
 
     valori = defaultdict(Decimal)
     for prodotto, magazzino, t in (Movimento.objects.filter(azienda=azienda).values_list("prodotto", "magazzino")
                                    .annotate(t=Sum("quantita"))):
         valori[(prodotto, magazzino)] += t
-    impegni, arrivi = impegni_e_arrivi(azienda)
+    impegni, arrivi = impegni_e_arrivi(azienda, con_richieste=False)
     for chiave, q in arrivi.items():
         valori[chiave] += q
     for chiave, q in impegni.items():

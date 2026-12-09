@@ -239,6 +239,20 @@ def test_partenze(s):
 
 
 @serve_magazzino
+@pytest.mark.skipif(not apps.is_installed("acquisti"), reason="serve Acquisti")
+def test_partenze_senza_ordini_in_bozza_o_da_approvare(s):
+    """Un ordine al fornitore mai inviato (richiesta in bozza, o da approvare) non è merce in arrivo: non alza la
+    giacenza prevista e non sposta il riordino. Quello inviato sì, nel magazzino predefinito."""
+    from acquisti.models import OrdineAcquisto, RigaAcquisto
+    _mov(s, Movimento.CARICO, 20, date(2026, 10, 1))
+    for stato, quantita in (("bozza", 100), ("da_approvare", 50), ("inviato", 7)):
+        ordine = OrdineAcquisto.objects.create(azienda=s["azienda"], fornitore=s["fornitore"], stato=stato)
+        RigaAcquisto.objects.create(ordine=ordine, prodotto=s["monitor"], quantita=quantita)
+    p = pm.partenze(s["azienda"])
+    assert p[(s["monitor"].pk, s["magazzino"].pk)] == 27 and p[(s["monitor"].pk, None)] == 27
+
+
+@serve_magazzino
 @pytest.mark.parametrize("giorno", [None, date(2028, 2, 29)])          # oggi, e un 29 febbraio
 def test_settimane_con_meno_di_un_anno(s, monkeypatch, giorno):
     if giorno is not None:

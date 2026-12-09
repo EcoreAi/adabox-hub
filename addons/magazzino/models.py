@@ -436,9 +436,12 @@ class ScortaMagazzino(AziendaMixin):
             raise ValidationError({"scorta_obiettivo": "Deve essere almeno pari al punto di riordino."})
 
 
-def impegni_e_arrivi(azienda):
+def impegni_e_arrivi(azienda, con_richieste=True):
     """({(prodotto, magazzino): impegnato}, {(prodotto, magazzino): in arrivo}) da consegne aperte e ricevimenti da
-    ricevere; con gli Acquisti anche gli ordini ancora senza ricevimento, nel magazzino predefinito."""
+    ricevere; con gli Acquisti anche gli ordini ancora senza ricevimento, nel magazzino predefinito: quelli inviati al
+    fornitore e, con `con_richieste`, anche le richieste in bozza e da approvare. Le Giacenze e le Previsioni passano
+    False: un ordine mai inviato non fa sembrare coperto l'articolo. Il riordino di Acquisti le conta, perché ciò che
+    è già stato chiesto non si riordina due volte."""
     from django.apps import apps
     impegni, arrivi = {}, {}
     for r in (RigaConsegna.objects.filter(consegna__azienda=azienda, consegna__stato__in=Consegna.APERTI)
@@ -450,9 +453,12 @@ def impegni_e_arrivi(azienda):
     if apps.is_installed("acquisti"):
         from acquisti.models import OrdineAcquisto, RigaAcquisto
         predefinito = Magazzino.predefinito_per(azienda)
+        stati = [OrdineAcquisto.INVIATO]
+        if con_richieste:
+            stati += [OrdineAcquisto.BOZZA, OrdineAcquisto.DA_APPROVARE]
         if predefinito is not None:
             for r in (RigaAcquisto.objects.filter(ordine__azienda=azienda, prodotto__isnull=False, ordine__gara=None,
-                                                  ordine__stato__in=[OrdineAcquisto.BOZZA, OrdineAcquisto.INVIATO, OrdineAcquisto.DA_APPROVARE])
+                                                  ordine__stato__in=stati)
                       .values("prodotto").annotate(t=Sum("quantita_base"))):
                 chiave = (r["prodotto"], predefinito.pk)
                 arrivi[chiave] = arrivi.get(chiave, 0) + r["t"]
