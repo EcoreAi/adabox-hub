@@ -41,9 +41,9 @@ moduli in più: la sua licenza comprende tutte queste app, più quelle di cui ha
 - [Carica un pacchetto](url:rivendita:carica): la pagina per caricare il file .zip firmato di un modulo.
 
 Tra i widget della [Dashboard](url:core:dashboard) ci sono «istanze attive», «canoni al mese», «assistente a consumo,
-mese in corso» (la somma di «Da fatturare (€)», senza la voce oltre la quota), «richieste nuove», «licenze in scadenza
-entro 60 giorni» (che conta anche quelle già scadute) e il grafico «Istanze per piano». Tutti tranne «richieste
-nuove» contano solo le istanze attive.
+mese in corso» (la somma di «Da fatturare (€)» e di «Voce oltre la quota, da fatturare (€)»), «richieste nuove»,
+«licenze in scadenza entro 60 giorni» (da oggi, senza quelle già scadute) e il grafico «Istanze per piano». Tutti
+tranne «richieste nuove» contano solo le istanze attive.
 
 ## Come si fa
 
