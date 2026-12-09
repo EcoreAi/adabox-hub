@@ -193,13 +193,30 @@ class CollegamentoView(ModelView):
 
     def get_buttons(self, request, obj):
         voci = super().get_buttons(request, obj)
-        return voci if obj.modalita == CollegamentoEsterno.PROVA else [v for v in voci if not v[0].startswith("simula")]
+        # le simulazioni scrivono sul sistema finto, e da lì i record arrivano solo quando comanda lui
+        simula = obj.modalita == CollegamentoEsterno.PROVA and obj.comanda == CollegamentoEsterno.ESTERNO
+        return voci if simula else [v for v in voci if not v[0].startswith("simula")]
+
+    def _simula_si_puo(self, obj):
+        if obj.modalita != CollegamentoEsterno.PROVA:
+            raise NonRiuscito("Solo in prova.")
+        if obj.comanda != CollegamentoEsterno.ESTERNO:
+            raise NonRiuscito("Le simulazioni servono quando comanda il sistema esterno: quando comanda adabox, ciò che nasce sul "
+                              "sistema finto non arriva qui.")
 
     def sincronizza(self, request, obj):
         if not apps.is_installed("contatti"):
             raise NonRiuscito("Serve il modulo Contatti.")
         if not obj.attivo:
             raise NonRiuscito("Il collegamento è spento.")
+        if obj.comanda == CollegamentoEsterno.ESTERNO and obj.per_utente:
+            account = obj.account.filter(utente__is_active=True).count()
+            if not account:
+                raise NonRiuscito("Nessun account collegato: con «ogni utente con la sua chiave» si legge con l'account di ognuno, "
+                                  "che si collega in «I miei account esterni».")
+            lavori.accoda("connettori.sincronia.giro", collegamento_id=obj.pk, azienda=obj.azienda, max_tentativi=3)
+            return (f"Lettura accodata per {account} account collegat{'o' if account == 1 else 'i'}: ognuno vede l'esito in «I miei "
+                    "account esterni».")
         if obj.comanda == CollegamentoEsterno.ESTERNO:
             lavori.accoda("connettori.sincronia.giro", collegamento_id=obj.pk, azienda=obj.azienda, max_tentativi=3)
             return "Lettura accodata: l'esito compare qui sotto."
@@ -223,6 +240,10 @@ class CollegamentoView(ModelView):
 
     def verifica(self, request, obj):
         try:
+            if obj.per_utente:                         # nessuna chiave del collegamento: si verifica l'indirizzo
+                sistemi.verifica_indirizzo(obj)
+                return (f"{obj.get_sistema_display()} risponde all'indirizzo. La chiave la prova ognuno quando collega il suo "
+                        "account in «I miei account esterni».")
             sincronia.client(obj).verifica()
         except ErroreConnettore as e:
             raise NonRiuscito(str(e)) from e
@@ -232,8 +253,7 @@ class CollegamentoView(ModelView):
 
     def simula_nuovo(self, request, obj):
         """Sul sistema finto: una persona nuova e, se il collegamento le comprende, la sua azienda e un'opportunità."""
-        if obj.modalita != CollegamentoEsterno.PROVA:
-            raise NonRiuscito("Solo in prova.")
+        self._simula_si_puo(obj)
         nome = random.choice(NOMI_DI_PROVA)
         primo, _, secondo = nome.partition(" ")
         ditta = random.choice(DITTE_DI_PROVA)
@@ -248,7 +268,8 @@ class CollegamentoView(ModelView):
 
     def simula_modifica(self, request, obj):
         ruolo = random.choice(["Responsabile acquisti", "Titolare", "Amministrazione"])
-        if obj.modalita != CollegamentoEsterno.PROVA or not sistemi.prova_di(obj).simula_modifica(obj, ruolo):
+        self._simula_si_puo(obj)
+        if not sistemi.prova_di(obj).simula_modifica(obj, ruolo):
             raise NonRiuscito("Nessun record da modificare.")
         return "Record modificato sul sistema finto: premi «Sincronizza ora»."
     simula_modifica.short_description = "Simula una modifica"

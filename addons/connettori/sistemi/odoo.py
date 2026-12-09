@@ -89,6 +89,20 @@ class Odoo(Sistema):
     def verifica(self):
         return self.utente()
 
+    def risponde(self):
+        """Senza chiave: all'indirizzo c'è l'API JSON-2 di Odoo se chiede la chiave (401). Se no ErroreConnettore."""
+        try:
+            r = self.http.post("/json/2/res.users/context_get", json={})
+        except httpx.HTTPError as e:
+            raise ErroreTemporaneo(f"Odoo non raggiungibile: {type(e).__name__}") from e
+        if r.status_code in (200, 401):
+            return True
+        if r.status_code in (429, 502, 503, 504):
+            raise ErroreTemporaneo(f"Odoo risponde {r.status_code}: si riprova più tardi")
+        if r.status_code == 404:
+            raise ErroreConnettore("A questo indirizzo non risponde l'API di Odoo 19: controlla l'indirizzo e il database.")
+        raise ErroreConnettore(f"Odoo risponde {r.status_code}: controlla l'indirizzo e il database.")
+
     def utente(self):
         """L'id dell'utente della chiave in Odoo."""
         return str(self._chiama("res.users", "context_get").get("uid") or "")

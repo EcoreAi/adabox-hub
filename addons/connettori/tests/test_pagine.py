@@ -1,12 +1,12 @@
 """Le pagine dei connettori: la conferma di «Cambia la chiave», gli eventi del webhook, i campi dei collegamenti esterni
-aggiunti a mano."""
+aggiunti a mano, «Come funziona» del collegamento."""
 import pytest
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 
 from connettori import riferimenti, sincronia
-from connettori.models import RiferimentoEsterno, Webhook
+from connettori.models import CollegamentoEsterno, RiferimentoEsterno, Webhook
 from contatti.models import Contatto
 from core import rete
 from core.models import Azienda
@@ -87,3 +87,18 @@ def test_il_collegamento_esterno_a_mano_vuole_un_sistema_noto_e_il_prefisso_gius
     assert not RiferimentoEsterno.objects.exists()
     assert crea("hubspot", ditta, "companies:4711")[0] == 302 and crea("hubspot", persona, "12")[0] == 302
     assert riferimenti.trova(Contatto, azienda, "hubspot", sincronia.chiave_azienda("4711")) == ditta
+
+
+# --- «Come funziona» -----------------------------------------------------------------------------------------------------
+
+def test_come_funziona_dice_che_cosa_passa_davvero(client, root, azienda, monkeypatch):
+    hs = CollegamentoEsterno.objects.create(azienda=azienda, comanda=CollegamentoEsterno.ESTERNO, opportunita=True)
+    od = CollegamentoEsterno.objects.create(azienda=azienda, sistema=CollegamentoEsterno.ODOO, comanda=CollegamentoEsterno.ESTERNO,
+                                            calendario=True, ordini=True)
+    pagina = client.get(f"/connettori/collegamenti/{od.pk}/").content.decode()
+    assert "gli appuntamenti del calendario e gli ordini di vendita (in sola lettura)." in pagina
+    assert "appuntamenti del calendario" not in client.get(f"/connettori/collegamenti/{hs.pk}/").content.decode()
+    monkeypatch.setattr(sincronia, "crm_attivo", lambda: False)        # senza l'app CRM le opportunità si saltano
+    pagina = client.get(f"/connettori/collegamenti/{hs.pk}/").content.decode()
+    assert "Passano le persone e le aziende con le persone che ci lavorano. Le opportunità non passano: serve l'app CRM." in pagina
+    assert "con fase, valore" not in pagina and "Le fasi si abbinano per nome" not in pagina

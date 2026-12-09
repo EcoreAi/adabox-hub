@@ -15,7 +15,7 @@ from connettori.forms import CollegamentoForm
 from connettori.models import AccountEsterno, CollegamentoEsterno, RiferimentoEsterno, VisibilitaEsterna
 from connettori.sistemi import odoo
 from connettori.sistemi import prova_odoo as finto
-from connettori.sistemi.base import AZIENDE, OPPORTUNITA, PERSONE, ErroreConnettore
+from connettori.sistemi.base import AZIENDE, OPPORTUNITA, PERSONE, ErroreConnettore, ErroreTemporaneo
 from contatti.models import Contatto
 from core import cifratura, regole
 from core.models import Azienda, Sequenza
@@ -88,6 +88,26 @@ def test_errori_di_odoo(stato, corpo, messaggio):
     sistema = odoo.Odoo("https://acme.odoo.com", "", "k", transport=httpx.MockTransport(lambda r: httpx.Response(stato, json=corpo)))
     with pytest.raises(ErroreConnettore, match=messaggio):
         sistema.utente()
+
+
+@pytest.mark.parametrize("stato,esito", [(401, True), (200, True), (404, "non risponde l'API di Odoo 19"),
+                                         (500, "Odoo risponde 500: controlla"), (503, ErroreTemporaneo)])
+def test_risponde_guarda_l_indirizzo_senza_chiave(stato, esito):
+    viste = []
+
+    def gestore(r):
+        viste.append(r)
+        return httpx.Response(stato, json={})
+    sistema = odoo.Odoo("https://acme.odoo.com", "acme", "", transport=httpx.MockTransport(gestore))
+    if esito is True:
+        assert sistema.risponde() is True
+    elif esito is ErroreTemporaneo:
+        with pytest.raises(ErroreTemporaneo):
+            sistema.risponde()
+    else:
+        with pytest.raises(ErroreConnettore, match=esito):
+            sistema.risponde()
+    assert str(viste[0].url) == "https://acme.odoo.com/json/2/res.users/context_get"
 
 
 def test_i_campi_vuoti_di_odoo_non_diventano_false():
