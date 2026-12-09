@@ -208,6 +208,47 @@ def test_un_record_che_da_errore_non_annulla_il_giro(scena, monkeypatch):
     assert errore.esito == Esecuzione.ERRORE and errore.dettaglio[0]["testo"].startswith("Errore: ")
 
 
+# ---------- 9. «Nuova regola» e «Regole pronte» con i permessi che servono
+
+def test_nuova_regola_e_regole_pronte_con_i_permessi_che_servono(client, scena):
+    azienda, _ = scena
+    casi = [("cambia", ["view_regola", "change_regola"], False, False),
+            ("crea", ["view_regola", "add_regola"], False, True),
+            ("tutto", ["view_regola", "add_regola", "change_regola"], True, True)]
+    for nome, codici, nuova, pronte in casi:
+        gruppo = Group.objects.create(name=f"Regole: {nome}")
+        gruppo.permissions.set(Permission.objects.filter(content_type__app_label="automazioni", codename__in=codici))
+        client.force_login(_persona(nome, azienda, gruppo.name, "Helpdesk / Operatore"))
+        html = client.get("/automazioni/").content.decode()
+        assert ('href="/automazioni/nuova/"' in html) == nuova, nome
+        assert ("Usa questa" in html) == pronte, nome
+
+
+# ---------- 10. «Usa questa» riusa i modelli della regola pronta
+
+def test_usa_questa_riusa_i_modelli_della_regola_pronta(client, superuser, scena):
+    azienda, _ = scena
+    for _ in range(2):
+        assert client.post("/automazioni/pronte/sollecito/").status_code == 302
+    assert ModelloEmail.objects.filter(azienda=azienda, nome="Sollecito gentile").count() == 1
+    assert len({r.azioni[0]["modello"] for r in Regola.objects.all()}) == 1
+    # creato da una «Usa questa» di prima, con il codice a caso (e poi cambiato dall'azienda): si riusa quello
+    vecchio = ModelloEmail.objects.create(azienda=azienda, codice="personale.0123456789ab", nome="Sollecito deciso",
+                                          dominio="fattura", oggetto="Mio", corpo="Mio {{ documento }}")
+    assert client.post("/automazioni/pronte/sollecito_deciso/").status_code == 302
+    assert Regola.objects.get(nome="Secondo sollecito dopo 30 giorni").azioni[0]["modello"] == vecchio.codice
+    assert ModelloEmail.objects.filter(azienda=azienda, nome="Sollecito deciso").count() == 1
+
+
+# ---------- 11. plurale di «accese»
+
+def test_una_regola_accesa(client, superuser, scena):
+    azienda, _ = scena
+    _regola(azienda, "ticket.creato", [{"tipo": "nota", "testo": "x"}])
+    _regola(azienda, "ticket.chiuso", [{"tipo": "nota", "testo": "x"}], attiva=False)
+    assert "1 regola accesa su 2" in client.get("/automazioni/").content.decode()
+
+
 # ---------- 12 e nuovi 3. tipi tecnici e doppioni fuori dal «Quando», le regole già salvate funzionano
 
 def test_i_tipi_tecnici_e_i_doppioni_non_sono_nel_quando(superuser, scena):

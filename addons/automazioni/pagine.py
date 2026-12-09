@@ -17,7 +17,7 @@ from core.models import ModelloEmail, TipoAttivita
 from . import catalogo, motore, permessi, regole as controlli, ricette
 from .models import Esecuzione, Regola
 
-VEDI, CAMBIA = "automazioni.view_regola", "automazioni.change_regola"
+VEDI, CAMBIA, CREA = "automazioni.view_regola", "automazioni.change_regola", "automazioni.add_regola"
 VEDI_MODELLI, CAMBIA_MODELLI = "core.view_modelloemail", "core.change_modelloemail"
 NASCOSTO = "un record che non puoi vedere"
 PROVA_SU = 200                      # «Prova» cerca tra gli ultimi record del tipo uno su cui le condizioni valgono
@@ -65,7 +65,7 @@ def regole(request):
     schede = [{**_scheda(r), "volte": r.volte, "errori": r.errori, "ultima": r.ultima} for r in tutte]
     return render(request, "automazioni/regole.html", {
         "schede": schede, "attive": sum(1 for r in tutte if r.attiva), "ricette": ricette.disponibili(request),
-        "puo_cambiare": request.user.has_perm(CAMBIA)})
+        "puo_creare": request.user.has_perms([CREA, CAMBIA]), "puo_usare_pronte": request.user.has_perm(CREA)})
 
 
 def _dati_costruttore(request, tieni=""):
