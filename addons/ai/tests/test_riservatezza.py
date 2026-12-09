@@ -125,13 +125,13 @@ def test_motivo_record(azienda):
 
 def test_motivo_pagina(azienda):
     c = _cartelle(azienda)
-    assert riservatezza.motivo_pagina("/grafici/pagine/1/", azienda) == ""
+    assert riservatezza.motivo_pagina("/grafici/pagina/1/", azienda) == ""
     _riserva_app(azienda, "personale")
     assert riservatezza.motivo_pagina("/personale/dipendenti/3/", azienda) == "app «personale»"
     assert riservatezza.motivo_pagina(f"/documenti/documenti/{c['doc_buste'].pk}/", azienda) == "cartella «Personale»"
     assert riservatezza.motivo_pagina(f"/documenti/cartelle/{c['personale'].pk}/", azienda) == "cartella «Personale»"
     assert riservatezza.motivo_pagina(f"/documenti/documenti/{c['doc_altro'].pk}/", azienda) == ""
-    assert riservatezza.motivo_pagina("/grafici/pagine/1/", azienda) != ""      # Analisi: dati di ogni app
+    assert riservatezza.motivo_pagina("/grafici/pagina/1/", azienda) != ""      # Analisi: dati di ogni app
     assert riservatezza.motivo_pagina("/vendite/ordini/", azienda) == ""
 
 
@@ -357,13 +357,19 @@ def test_cerca_ovunque_con_cartelle_riservate(azienda):
     assert riservatezza.motivo_pagina("/cerca/?q=busta", azienda) == ""
 
 
-@pytest.mark.parametrize("pagina", ["/", "/dashboard/", "/grafici/", "/grafici/pagine/1/", "/vendite/ordini/"])
+@pytest.mark.parametrize("pagina", ["/", "/dashboard/", "/grafici/", "pagina di Analisi", "/vendite/ordini/"])
 def test_dashboard_e_analisi_restano_libere_con_le_sole_cartelle(azienda, pagina):
     """Dei Documenti la Dashboard mostra solo numeri: le sole cartelle riservate, anche con richieste aperte verso una
-    riservata, non rendono riservate Dashboard e Analisi."""
+    riservata, non rendono riservate Dashboard e Analisi. Anche una pagina di Analisi vera, con un KPI sui Documenti e
+    un grafico sulle vendite."""
     from documenti.models import Cartella
     _cartelle(azienda)
     _aperta(azienda, Cartella.objects.get(nome="Buste paga"))
+    if pagina == "pagina di Analisi":
+        if not apps.is_installed("grafici"):
+            pytest.skip("serve grafici")
+        u = User.objects.create_user("analista")
+        pagina = f"/grafici/pagina/{_pagina(u, _grafico(u, tipo='kpi'), _grafico(u, 'vendite.ordini', per='cliente')).pk}/"
     assert riservatezza.motivo_pagina(pagina, azienda) == ""
 
 
