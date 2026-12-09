@@ -68,7 +68,9 @@ il gruppo»: si apre una conversazione nuova e quella di prima resta privata. Da
 Un clic sul tuo nome, in fondo all'elenco, apre «Il tuo stato»: «Automatico», «Non disturbare» o «Assente», un
 «Messaggio di stato» e «Fuori ufficio fino al». I colleghi vedono «Online», «Assente» (anche dopo 10 minuti senza
 toccare AdaBox), «Non disturbare», «Fuori ufficio fino al …» o «Non collegato», e chi ti scrive vede fino a quando sei
-via. «Non disturbare» è solo un'indicazione per i colleghi: notifiche ed email ti arrivano lo stesso.
+via. Con «Non disturbare» le notifiche restano nella Posta in arrivo, ma non ti arrivano sul telefono o sul computer
+né per email; quando torni ad «Automatico» o ad «Assente», le menzioni e i messaggi diretti che non hai ancora letto
+ti arrivano per email.
 
 ### Menzionare, allegare file e rispondere {permesso: discuss.add_messaggio}
 
@@ -137,9 +139,9 @@ Nella posta arrivano:
 Le menzioni e i messaggi diretti che non hai letto dopo un quarto d'ora ti arrivano anche per email, tutti insieme in
 una sola email, se nel tuo utente c'è un indirizzo. Se l'email contiene un messaggio solo, puoi rispondere dalla tua
 casella e la risposta entra nella conversazione, se l'installazione ha la casella per le risposte. Con le notifiche
-sul telefono e sul computer attive nel [Profilo](url:core:profilo), ogni notifica arriva anche lì. «Segna da leggere»
-su un messaggio rimette da leggere la conversazione da quel punto: «Conversazione segnata da leggere fino alla
-prossima apertura.».
+sul telefono e sul computer attive nel [Profilo](url:core:profilo), ogni notifica arriva anche lì. In «Non disturbare»
+non arrivano né le email né le notifiche sul telefono e sul computer. «Segna da leggere» su un messaggio rimette da
+leggere la conversazione da quel punto: «Conversazione segnata da leggere fino alla prossima apertura.».
 
 ### I record nelle conversazioni
 

@@ -113,3 +113,19 @@ def test_email_dei_non_letti(persone, settings):
     email = mail.outbox[-1]
     assert email.to == ["bruno@example.com"] and "urgente" in email.body and "https://hub.example.com/discuss/" in email.body
     assert notifiche.invia_email() == "email inviate: 0"                   # una volta sola
+
+
+def test_non_disturbare_ferma_telefono_ed_email_ma_non_la_posta(persone, monkeypatch):
+    from discuss.models import Presenza
+    anna, bruno, carla = persone
+    spinte = []
+    monkeypatch.setattr("core.push.accoda", lambda utente, titolo, testo="", url="/": spinte.append(utente.username))
+    Presenza.objects.create(utente=bruno, stato=Presenza.OCCUPATO)
+    canale = servizi.crea_canale("x", Canale.PUBBLICO, anna, [bruno, carla])
+    servizi.invia(canale, anna, "@bruno @carla urgente")
+    assert Notifica.objects.filter(utente=bruno, letta=False).exists()          # resta nella Posta in arrivo
+    assert spinte == ["carla"]                                                  # niente notifica sul telefono
+    Notifica.objects.update(creata=timezone.now() - datetime.timedelta(minutes=20))
+    assert notifiche.invia_email() == "email inviate: 1" and mail.outbox[-1].to == ["carla@example.com"]
+    Presenza.objects.filter(utente=bruno).update(stato=Presenza.AUTO)          # tornato: se non l'ha letta, l'email arriva
+    assert notifiche.invia_email() == "email inviate: 1" and mail.outbox[-1].to == ["bruno@example.com"]

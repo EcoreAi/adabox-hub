@@ -17,7 +17,7 @@ from core.models import Messaggio as MessaggioChatter
 from core.registry import modules
 
 from . import eventi, testo
-from .models import ConversazioneEsterna, Iscrizione, Notifica
+from .models import ConversazioneEsterna, Iscrizione, Notifica, Presenza
 
 MINUTI_PRIMA_DELLA_EMAIL = 15
 
@@ -145,12 +145,14 @@ def segna_lette_del_canale(utente, canale):
 
 
 def invia_email():
-    """Lavoro pianificato: per ogni utente, un'email con le menzioni e i messaggi diretti non letti da un po'."""
+    """Lavoro pianificato: per ogni utente, un'email con le menzioni e i messaggi diretti non letti da un po'. Chi è in
+    «Non disturbare» la riceve quando torna, se intanto non li ha letti."""
     from . import posta_canali
     limite = timezone.now() - datetime.timedelta(minutes=MINUTI_PRIMA_DELLA_EMAIL)
     da_avvisare = (Notifica.objects.filter(letta=False, email_inviata=False, creata__lte=limite,
                                            tipo__in=[Notifica.MENZIONE, Notifica.DIRETTO])
-                   .exclude(utente__email="").select_related("utente", "messaggio__canale"))
+                   .exclude(utente__email="").exclude(utente__presenza_discuss__stato=Presenza.OCCUPATO)
+                   .select_related("utente", "messaggio__canale"))
     per_utente = {}
     for n in da_avvisare:
         per_utente.setdefault(n.utente, []).append(n)
