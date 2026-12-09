@@ -2,6 +2,7 @@
 regole di conservazione eseguite dal cron, richieste con scadenza a 30 giorni."""
 import datetime
 import json
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -381,6 +382,54 @@ def test_consegne_dirette_al_contatto(client, s, in_parte):
 
 
 @pytest.mark.parametrize("in_parte", [False, True])
+def test_la_frase_della_triangolazione_esce_dalle_note_per_il_fornitore(s, acme, in_parte):
+    """La triangolazione scrive nelle «Note per il fornitore» a chi e dove spedire: con l'indirizzo copiato si toglie
+    anche quella frase, con il nome che la persona aveva prima (qui con la sua società, che l'anonimizzazione toglie).
+    Il resto della nota, scritto a mano, resta; in parte restano la sede e la sua frase, come l'indirizzo."""
+    _servono("acquisti", "vendite", "magazzino")
+    import fiscale
+    import prodotti
+    from acquisti.models import OrdineAcquisto, VoceListino
+    from magazzino.models import Magazzino
+    from prodotti.models import Prodotto
+    from vendite import operazioni as vendite
+    from vendite.models import OrdineVendita, RigaVendita
+    for app in (fiscale, prodotti):
+        call_command("loaddata", str(Path(app.__file__).parent / "data" / "iniziali.json"), verbosity=0)
+    luca, az = acme["luca"], s["az"]
+    Contatto.objects.filter(pk=luca.pk).update(indirizzo="Via Acme 1", citta="Roma")
+    luca.refresh_from_db()
+    Magazzino.objects.get_or_create(azienda=az, nome="Sede", defaults={"predefinito": True})
+    fornitore = Contatto.objects.create(azienda=az, nome="Fornitore Spa", fornitore=True)
+    stampante = Prodotto.objects.create(azienda=az, nome="Stampante", prezzo_vendita=Decimal("500"))
+    VoceListino.objects.create(azienda=az, fornitore=fornitore, prodotto=stampante, prezzo=Decimal("300"))
+    cantiere = IndirizzoContatto.objects.create(azienda=az, contatto=luca, tipo="consegna", indirizzo="Via Lontana 9",
+                                                citta="Bari")
+    ordini = {}
+    for nome, indirizzo in (("cantiere", cantiere), ("sede", None)):
+        vendita = OrdineVendita.objects.create(azienda=az, cliente=luca, indirizzo_consegna=indirizzo)
+        RigaVendita.objects.create(ordine=vendita, prodotto=stampante, quantita=1, diretta=True)
+        vendita.ricalcola()
+        vendite.conferma(vendita)
+        ordine = OrdineAcquisto.objects.get(ordine_vendita_id=vendita.pk)
+        assert ordine.note.startswith("Spedire direttamente a Luca Bianchi (Acme Srl): ")
+        assert vendita.numero_ordine in ordine.note
+        OrdineAcquisto.objects.filter(pk=ordine.pk).update(note=f"Imballo rinforzato.\n{ordine.note}\nChiamare prima.")
+        ordini[nome] = ordine
+    if not in_parte:
+        OrdineVendita.objects.filter(cliente=luca).delete()
+    assert servizi.anonimizza(luca, s["io"]).parziale == in_parte
+    for nome, ordine in ordini.items():
+        ordine.refresh_from_db()
+        resta = in_parte and nome == "sede"
+        assert ("Luca Bianchi" in ordine.note) == resta and ("Via Acme 1" in ordine.note) == resta, nome
+        assert "Via Lontana" not in ordine.note and "Bari" not in ordine.note
+        assert ordine.note.startswith("Imballo rinforzato.") and ordine.note.endswith("Chiamare prima."), ordine.note
+        if not resta:
+            assert ordine.note == "Imballo rinforzato.\nChiamare prima."
+
+
+@pytest.mark.parametrize("in_parte", [False, True])
 def test_il_registro_degli_indirizzi_cancellati_non_li_tiene_piu(s, in_parte):
     """Come per i record legati uno a uno: chi si cancella perde anche i valori di prima nel registro; in parte gli
     indirizzi di fatturazione restano, con il loro registro."""
@@ -430,3 +479,5 @@ def test_il_file_ha_i_segmenti_in_cui_il_contatto_e_aggiunto_o_escluso_a_mano(cl
     collegati = json.loads(client.get(reverse("privacy:esporta", args=[s["mario"].pk])).content)["collegati"]
     assert [r["descrizione"] for r in collegati["segmenti (aggiunti a mano)"]] == ["Clienti di Roma"]
     assert [r["descrizione"] for r in collegati["segmenti (esclusi a mano)"]] == ["Newsletter"]
+
+

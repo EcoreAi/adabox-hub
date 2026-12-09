@@ -1,6 +1,7 @@
 """Triangolazione: le righe di vendita «spedisce il fornitore» diventano, alla conferma dell'ordine, richieste ai
 fornitori con il cliente come destinatario; il magazzino non si muove. Lo spedito si segna sull'ordine al fornitore."""
 import logging
+import re
 from collections import defaultdict
 
 from django.core.exceptions import ValidationError
@@ -14,6 +15,22 @@ from .models import OrdineAcquisto, RigaAcquisto
 from .operazioni import _nuovo_ordine
 
 log = logging.getLogger(__name__)
+NOTA_CONSEGNA_DIRETTA = "Spedire direttamente a {cliente}: {indirizzo}. Riferimento: {riferimento}."
+
+
+def nota_consegna_diretta(cliente, indirizzo, riferimento):
+    """La frase che la triangolazione scrive nelle «Note per il fornitore»: a chi e dove spedire."""
+    return NOTA_CONSEGNA_DIRETTA.format(cliente=cliente, indirizzo=indirizzo, riferimento=riferimento)
+
+
+def senza_nota_consegna_diretta(note, cliente, indirizzo):
+    """Le note senza la frase di nota_consegna_diretta per questo cliente e questo indirizzo, se c'è identica; il resto,
+    scritto a mano, resta. Il riferimento all'ordine di vendita può essere qualunque (senza spazi, come i numeri degli
+    ordini): se l'ordine è stato eliminato non si conosce più. Serve a Privacy, che con l'anonimizzazione la toglie."""
+    prima, dopo = NOTA_CONSEGNA_DIRETTA.split("{riferimento}")
+    frase = re.escape(prima.format(cliente=cliente, indirizzo=indirizzo)) + r"\S+?" + re.escape(dopo) + r"(?!\S)\s*"
+    restano, tolte = re.subn(frase, "", note)
+    return restano.strip() if tolte else note
 
 
 def _indirizzo(ordine):
@@ -43,7 +60,7 @@ def da_vendita(sender, ordine, utente=None, **kwargs):
             for fornitore, gruppo in per_fornitore.items():
                 oa = _nuovo_ordine(ordine.azienda, fornitore, utente, consegna_a=ordine.cliente, indirizzo_consegna=_indirizzo(ordine),
                                    ordine_vendita_id=ordine.pk,
-                                   note=f"Spedire direttamente a {ordine.cliente}: {_indirizzo(ordine)}. Riferimento: {ordine.numero_ordine or ordine.pk}.")
+                                   note=nota_consegna_diretta(ordine.cliente, _indirizzo(ordine), ordine.numero_ordine or ordine.pk))
                 for r, quantita in gruppo:
                     RigaAcquisto.objects.create(ordine=oa, prodotto=r.prodotto, quantita=quantita, unita=r.prodotto.unita)
                 oa.ricalcola()

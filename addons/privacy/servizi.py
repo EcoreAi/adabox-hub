@@ -36,7 +36,8 @@ SEGNAPOSTO = "Contatto anonimizzato"
 # e si puliscono tutte allo stesso modo (vedi esporta e _pulisci_collegati).
 DOMANDE_PORTALE = "discuss.DomandaPortale.cliente"       # dati della persona: nel file e cancellate (_domande_portale)
 CONSEGNE_DIRETTE = "acquisti.OrdineAcquisto.consegna_a"  # ordini del fornitore, con i prezzi d'acquisto: non nel file;
-                                                         # si svuota l'indirizzo copiato (_pulisci_consegne_dirette)
+                                                         # si svuotano l'indirizzo copiato e la frase delle note
+                                                         # con nome e indirizzo (_pulisci_consegne_dirette)
 NASCOSTE_ESCLUSE = {                                     # dati commerciali di un fornitore: né nel file né toccati
     "magazzino.CostoAccessorio.fornitore",               # costi accessori dei ricevimenti
     "flotta.ContrattoVeicolo.fornitore",                 # contratti dei veicoli aziendali
@@ -223,19 +224,26 @@ def _indirizzi_che_restano(contatto):
     return [sede, *(str(i) for i in c.indirizzi.filter(tipo="fatturazione"))]
 
 
-def _pulisci_consegne_dirette(rel, contatto, tolti, parziale):
-    """Negli ordini ai fornitori che spediscono direttamente al contatto si svuota l'indirizzo di consegna copiato lì.
-    In parte restano la sede e gli indirizzi di fatturazione, come negli ordini e nelle consegne del contatto, che dopo
-    l'anonimizzazione in parte puntano solo a quelli. L'ordine resta collegato al contatto."""
+def _pulisci_consegne_dirette(rel, contatto, tolti, parziale, nome):
+    """Negli ordini ai fornitori che spediscono direttamente al contatto si svuota l'indirizzo di consegna copiato lì, e
+    dalle «Note per il fornitore» si toglie la frase con il nome (`nome`, quello di prima dell'anonimizzazione) e lo
+    stesso indirizzo che la triangolazione vi ha scritto, se c'è identica; il resto della nota resta. In parte restano
+    la sede e gli indirizzi di fatturazione, con la loro frase, come negli ordini e nelle consegne del contatto, che
+    dopo l'anonimizzazione in parte puntano solo a quelli. L'ordine resta collegato al contatto. Con update(), come
+    gli altri record puliti qui: il registro delle modifiche non prende i valori di prima."""
+    from acquisti.triangolazione import senza_nota_consegna_diretta
     ordini = _righe(rel, contatto).exclude(indirizzo_consegna="")
     if parziale:
         ordini = ordini.exclude(indirizzo_consegna__in=_indirizzi_che_restano(contatto))
-    n = ordini.update(indirizzo_consegna="")
+    n = 0
+    for pk, indirizzo, note in ordini.values_list("pk", "indirizzo_consegna", "note"):
+        n += rel.related_model._default_manager.filter(pk=pk).update(
+            indirizzo_consegna="", note=senza_nota_consegna_diretta(note, nome, indirizzo))
     if n:
         tolti.append(f"indirizzo di consegna in {n} {rel.related_model._meta.verbose_name_plural}")
 
 
-def _pulisci_collegati(contatto, tolti, parziale):
+def _pulisci_collegati(contatto, tolti, parziale, nome):
     """Nei record non fiscali che citano il contatto si tolgono email, telefoni e nomi copiati (opportunità, ticket…);
     nell'anonimizzazione completa si cancellano i record legati uno a uno a lui. Le domande all'assistente del portale
     si cancellano sempre. Le persone collegate a un'azienda (quelle che l'hanno in «Società») non si toccano: sono altri
@@ -249,7 +257,7 @@ def _pulisci_collegati(contatto, tolti, parziale):
                 tolti.append(str(modello._meta.verbose_name_plural))
             continue
         if chiave == CONSEGNE_DIRETTE:
-            _pulisci_consegne_dirette(rel, contatto, tolti, parziale)
+            _pulisci_consegne_dirette(rel, contatto, tolti, parziale, nome)
             continue
         if rel.many_to_many:
             # Sulla tabella di collegamento e non con l'accessor: con related_name="+" l'accessor non esiste.
@@ -299,7 +307,7 @@ def anonimizza(contatto, utente=None):
         raise ValueError("Questo contatto è già stato anonimizzato.")
     documenti = documenti_da_conservare(contatto)
     parziale = bool(documenti)
-    tolti = []
+    tolti, nome = [], str(contatto)                       # il nome di prima, come lo scrivono le note degli ordini
     for f in contatto._meta.concrete_fields:
         if f.primary_key or f.name in ("azienda",) or (parziale and f.name in DATI_FISCALI):
             continue
@@ -326,7 +334,7 @@ def anonimizza(contatto, utente=None):
     n = _cancella(indirizzi, contatto)
     if n:
         tolti.append(f"{n} indirizzi")
-    _pulisci_collegati(contatto, tolti, parziale)
+    _pulisci_collegati(contatto, tolti, parziale, nome)
     if apps.is_installed("portale"):
         _anonimizza_portale(contatto, tolti)
     from core import allegati
