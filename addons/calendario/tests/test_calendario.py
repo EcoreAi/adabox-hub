@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from django.contrib.auth.models import Group, User
+from django.core.exceptions import PermissionDenied
 from django.core import mail
 from django.utils import timezone
 
@@ -222,3 +223,61 @@ def test_inviti_e_promemoria_con_marchio_e_mittente_dell_azienda(persone, prima)
     for m in (invito, promemoria):
         assert m.subject.startswith("[Zen Park] ") and m.from_email == "Zen Park <agenda@zenpark.it>"
     assert promemoria.to == ["bruno@example.com"] and len(mail.outbox) == 2       # anna è disattivata
+
+
+# ---------- la scheda dell'evento ----------
+
+def test_organizzatore_nella_scheda_in_sola_lettura(client, persone, prima):
+    anna, bruno, _ = persone
+    e = Evento.objects.create(azienda=prima, titolo="Con organizzatore", inizio=_quando(), fine=_quando(ora=11),
+                              organizzatore=anna)
+    client.force_login(anna)
+    sezioni = dict(client.get(f"/calendario/eventi/{e.pk}/").context["sezioni"])
+    campi = {d["campo"]: d for riga in sezioni["Persone"] for d in riga}
+    assert campi["organizzatore"]["label"] == "Organizzatore" and campi["organizzatore"]["valore"] == "anna"
+    pagina = client.get(f"/calendario/eventi/{e.pk}/modifica/").content.decode()
+    assert 'name="organizzatore"' not in pagina
+    assert client.post(f"/calendario/eventi/{e.pk}/modifica/", _dati(e, organizzatore=bruno.pk)).status_code == 302
+    e.refresh_from_db()
+    assert e.organizzatore == anna
+
+
+def test_un_evento_di_piu_giorni_compare_in_tutti_i_suoi_giorni(client, persone, prima):
+    lunedi = timezone.localdate() - datetime.timedelta(days=timezone.localdate().weekday())
+    inizio = timezone.make_aware(datetime.datetime.combine(lunedi, datetime.time(9)))
+    Evento.objects.create(azienda=prima, titolo="Fiera", inizio=inizio, fine=inizio + datetime.timedelta(days=2, hours=8))
+    client.force_login(persone[0])
+    settimana = client.get("/calendario/eventi/calendario/", {"settimana": lunedi.isoformat()}).context["settimane"][0]
+    giorni = [g["data"] for g in settimana if any(ev["obj"].titolo == "Fiera" for ev in g["eventi"])]
+    assert giorni == [lunedi + datetime.timedelta(days=n) for n in range(3)]
+
+
+def test_cambiano_ed_eliminano_l_evento_organizzatore_partecipanti_e_responsabile(client, persone, prima):
+    """Prima chiunque avesse il livello «Lavoro» spostava o eliminava le riunioni dei colleghi che vedeva."""
+    from ai import strumenti
+    from ai.strumenti import scritture
+    from core.models import TokenApi
+    anna, bruno, carlo = persone
+    rita = User.objects.create_user("rita", "rita@example.com", "x")
+    rita.groups.add(Group.objects.get(name="Calendario / Responsabile"))
+    e = Evento.objects.create(azienda=prima, titolo="Di Anna", inizio=_quando(), fine=_quando(ora=11), organizzatore=anna)
+    e.partecipanti.add(bruno)
+    client.force_login(carlo)                                               # la vede ma non è sua
+    dettaglio = client.get(f"/calendario/eventi/{e.pk}/").context
+    assert not dettaglio["puo_modificare"] and not dettaglio["puo_eliminare"]
+    assert [n for n, *_ in dettaglio["bottoni"]] == ["scarica_ics"]
+    assert client.get(f"/calendario/eventi/{e.pk}/modifica/").status_code == 403
+    assert client.post(f"/calendario/eventi/{e.pk}/elimina/").status_code == 403
+    assert client.post(f"/calendario/eventi/{e.pk}/bottone/invia_invito/").status_code == 403
+    _, token = TokenApi.genera(carlo, "t")
+    risposta = client.patch(f"/api/v1/calendario/eventi/{e.pk}/", {"titolo": "Spostata"},
+                            content_type="application/json", HTTP_AUTHORIZATION=f"Bearer {token}")
+    assert risposta.status_code in (403, 404)
+    with pytest.raises(PermissionDenied):
+        scritture.modifica_record(strumenti.Contesto(utente=carlo, azienda=prima), "calendario.eventi", e.pk,
+                                  {"titolo": "Spostata"})
+    client.force_login(bruno)                                               # partecipante
+    assert client.post(f"/calendario/eventi/{e.pk}/modifica/", _dati(e, titolo="Di Anna e Bruno")).status_code == 302
+    client.force_login(rita)                                                # Responsabile
+    assert client.post(f"/calendario/eventi/{e.pk}/elimina/").status_code == 302
+    assert not Evento.objects.filter(pk=e.pk).exists()

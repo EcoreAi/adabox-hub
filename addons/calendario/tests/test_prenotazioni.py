@@ -173,6 +173,7 @@ def test_l_evento_di_una_prenotazione_non_si_elimina_dal_calendario(client, tipo
     lun = _lunedi_prossimo()
     p = prenotazioni.prenota(tipo, _alle(lun, 9), "Mario Rossi", "mario@example.com")
     lavoro = _con_gruppo("carla", "Calendario / Utente")
+    p.evento.partecipanti.add(lavoro)                   # tra i partecipanti: l'evento lo potrebbe eliminare
     client.force_login(lavoro)
     url = f"/calendario/eventi/{p.evento_id}/elimina/"
     finestra = client.get(url, HTTP_HX_REQUEST="true").content.decode()
@@ -202,6 +203,7 @@ def test_l_orario_dell_evento_di_una_prenotazione_non_si_cambia_dal_calendario(c
     lun = _lunedi_prossimo()
     p = prenotazioni.prenota(tipo, _alle(lun, 9), "Mario Rossi", "mario@example.com")
     lavoro = _con_gruppo("carla", "Calendario / Utente")
+    p.evento.partecipanti.add(lavoro)                   # tra i partecipanti: l'evento lo potrebbe cambiare
     client.force_login(lavoro)
     url = f"/calendario/eventi/{p.evento_id}/modifica/"
     pagina = client.get(url).content.decode()
@@ -209,7 +211,8 @@ def test_l_orario_dell_evento_di_una_prenotazione_non_si_cambia_dal_calendario(c
     for nome in ("inizio", "fine", "tutto_il_giorno"):
         campo = re.search(rf'<input[^>]*name="{nome}"[^>]*>', pagina).group(0)
         assert "disabled" in campo, nome
-    dati = {"titolo": "Consulenza: Mario Rossi", "luogo": "Sala 2", "promemoria": "15", "partecipanti": [p.operatore_id]}
+    dati = {"titolo": "Consulenza: Mario Rossi", "luogo": "Sala 2", "promemoria": "15",
+            "partecipanti": [p.operatore_id, lavoro.pk]}
     altra_ora = {"inizio": _alle(lun, 10).strftime("%Y-%m-%d %H:%M"), "fine": _alle(lun, 10, 30).strftime("%Y-%m-%d %H:%M")}
     risposta = client.post(url, {**dati, **altra_ora})                      # anche se qualcuno manda l'orario
     assert risposta.status_code == 200 and "si gestisce dalla prenotazione" in risposta.content.decode()

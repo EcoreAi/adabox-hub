@@ -25,10 +25,12 @@ class EventoView(ModelView):
     ordering = ["-inizio"]
     form_layout = [
         ("Evento", ["titolo", ("inizio", "fine"), ("tutto_il_giorno", "privato"), "luogo", "descrizione"]),
-        ("Persone", ["partecipanti", "contatti", "promemoria"]),
+        ("Persone", ["organizzatore", "partecipanti", "contatti", "promemoria"]),
     ]
+    readonly_fields = ["organizzatore"]                     # chi crea l'evento (o l'operatore di una prenotazione)
     company_field = "azienda"
     calendar_date = "inizio"
+    calendar_end = "fine"                                   # un evento di più giorni compare in tutti i suoi giorni
     list_group_by = ["organizzatore", "inizio:mese"]
     graph = {"tipi": ["barre", "linee"], "misure": ["count"], "per": ["inizio:mese", "organizzatore"]}
     chatter = True
@@ -80,6 +82,24 @@ class EventoView(ModelView):
             return None
         return (f"Questo evento è l'appuntamento «{p.tipo.nome}» prenotato da {p.nome}: non si elimina dal Calendario. "
                 "Per toglierlo annulla la prenotazione, in Prenotazioni, con «Annulla e avvisa il cliente».")
+
+    def _suo(self, request, obj):
+        """Un evento lo cambiano e lo eliminano chi l'organizza, i partecipanti e il livello «Responsabile» (chi
+        prepara i tipi di appuntamento), non i colleghi che lo vedono soltanto."""
+        u = request.user
+        return (obj is None or u.is_superuser or u.has_perm("calendario.change_tipoappuntamento")
+                or obj.organizzatore_id == u.pk or obj.partecipanti.filter(pk=u.pk).exists())
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and self._suo(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj) and self._suo(request, obj)
+
+    def get_buttons(self, request, obj):
+        """«Invia di nuovo l'invito» solo per chi può cambiare l'evento."""
+        bottoni = super().get_buttons(request, obj)
+        return bottoni if self._suo(request, obj) else [(n, e) for n, e in bottoni if n != "invia_invito"]
 
     def get_queryset(self, request):
         """Gli eventi privati li vedono solo organizzatore e partecipanti."""
