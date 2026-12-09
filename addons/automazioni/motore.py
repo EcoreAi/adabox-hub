@@ -10,7 +10,9 @@ import logging
 from contextvars import ContextVar
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
+from time import monotonic
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.db import IntegrityError, transaction
@@ -36,21 +38,24 @@ class Saltata(Exception):
 
 # ---------- eventi al salvataggio
 
+DURATA_CACHE = 10                   # secondi: una regola salvata vale in tutti i processi al più tardi dopo questo tempo
+_attivi = {}                        # {azienda_id: (scade, codici)}, per processo
+
+
 def _codici_attivi(azienda_id):
     """Gli eventi con almeno una regola accesa nell'azienda, in cache: gli eventi generici osservano molti modelli e un
-    salvataggio qualsiasi non deve costare una query."""
-    from django.core.cache import cache
-    chiave = f"automazioni:attive:{azienda_id}"
-    codici = cache.get(chiave)
-    if codici is None:
+    salvataggio qualsiasi non deve costare una query. La cache è del processo: chi salva una regola svuota la sua
+    (dimentica_cache), gli altri processi (i worker del server) la rileggono dopo DURATA_CACHE secondi."""
+    adesso = monotonic()
+    voce = _attivi.get(azienda_id)
+    if voce is None or voce[0] <= adesso:
         codici = set(Regola.objects.filter(azienda_id=azienda_id, attiva=True).values_list("evento", flat=True))
-        cache.set(chiave, codici, 300)
-    return codici
+        _attivi[azienda_id] = voce = (adesso + DURATA_CACHE, codici)
+    return voce[1]
 
 
 def dimentica_cache(sender, instance, **kwargs):
-    from django.core.cache import cache
-    cache.delete(f"automazioni:attive:{instance.azienda_id}")
+    _attivi.pop(instance.azienda_id, None)
 
 
 def _regole_attive(azienda_id, codici):
@@ -157,6 +162,14 @@ def _chi_risponde(regola, record, modificare=False):
     return finta, vista
 
 
+def _riempi(testo, valori, regola):
+    """Il testo con i {{ campi }} del record e quelli di ogni testo ({{ azienda }}, {{ marchio }}, {{ sito }}), come
+    nelle email (modelli_email.componi)."""
+    import theme
+    sempre = {"azienda": str(regola.azienda), "marchio": theme.marchio(regola.azienda), "sito": settings.SITO_URL}
+    return modelli_email.riempi(testo, {**sempre, **valori})
+
+
 def _persona(azione, dominio, record):
     if azione.get("a") == "utente":
         return get_user_model().objects.filter(pk=azione.get("utente"), is_active=True).first()
@@ -198,7 +211,7 @@ def _attivita(azione, regola, dominio, record, valori, simula):
     tipo = TipoAttivita.objects.filter(pk=azione.get("tipo_attivita")).first() or TipoAttivita.objects.first()
     if tipo is None:
         raise Saltata("non esistono tipi di attività")
-    riepilogo = modelli_email.riempi(azione.get("testo", ""), valori)[:200]
+    riepilogo = _riempi(azione.get("testo", ""), valori, regola)[:200]
     testo = f"Attività per {catalogo._nome(persona)}: «{riepilogo}»"
     if not simula:
         scadenza = timezone.localdate() + timedelta(days=int(azione.get("giorni") or 0))
@@ -208,7 +221,7 @@ def _attivita(azione, regola, dominio, record, valori, simula):
 
 def _nota(azione, regola, dominio, record, valori, simula):
     _chi_risponde(regola, record)
-    testo = modelli_email.riempi(azione.get("testo", ""), valori)
+    testo = _riempi(azione.get("testo", ""), valori, regola)
     if not simula:
         chatter.scrivi(record, None, testo, tipo=Messaggio.SISTEMA)
     return f"Nota: «{testo[:120]}»"
@@ -241,7 +254,7 @@ def _campo(azione, regola, dominio, record, valori, simula):
     if nome in permessi.campi_fermi(vista, finta):
         raise Saltata(f"per {catalogo._nome(finta.user)} «{voce[1]}» è in sola lettura")
     f = record._meta.get_field(nome)
-    testo = modelli_email.riempi(str(azione.get("valore", "")), valori)
+    testo = _riempi(str(azione.get("valore", "")), valori, regola)
     try:
         valore = f.to_python(testo if voce[2] != "sino" else testo in ("1", "si", "sì", "true", "True"))
     except ValidationError as e:

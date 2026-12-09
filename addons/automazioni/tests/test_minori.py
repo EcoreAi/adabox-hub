@@ -115,6 +115,38 @@ def test_riprova_quando_le_condizioni_non_valgono_piu_lascia_la_riga(client, sup
     assert _messaggi(r) == ["Le condizioni della regola non valgono più per questo record: nessuna azione."]
 
 
+# ---------- 3. {{ azienda }}, {{ marchio }} e {{ sito }} in tutti i testi
+
+def test_azienda_marchio_e_sito_nei_testi_delle_azioni(scena):
+    import theme
+    azienda, _ = scena
+    _regola(azienda, "ticket.creato", [
+        {"tipo": "nota", "testo": "Per {{ azienda }} da {{ marchio }} su {{ sito }}"},
+        {"tipo": "attivita", "a": "utente", "utente": _autore().pk, "testo": "Guarda per {{ azienda }}",
+         "tipo_attivita": TipoAttivita.objects.first().pk},
+        {"tipo": "campo", "campo": "oggetto", "valore": "{{ oggetto_ticket }} ({{ azienda }})"}])
+    t = Ticket.objects.create(azienda=azienda, oggetto="Server giù")
+    assert Messaggio.objects.filter(object_id=t.pk, corpo=f"Per {azienda} da {theme.marchio(azienda)} su {settings.SITO_URL}").exists()
+    assert AttivitaPianificata.objects.get(object_id=t.pk).riepilogo == f"Guarda per {azienda}"
+    t.refresh_from_db()
+    assert t.oggetto == f"Server giù ({azienda})"
+
+
+# ---------- 6. una regola salvata in un altro processo vale entro pochi secondi
+
+def test_una_regola_salvata_in_un_altro_processo_vale_entro_pochi_secondi(scena, monkeypatch):
+    azienda, _ = scena
+    monkeypatch.setattr(motore, "_attivi", {})
+    assert motore._codici_attivi(azienda.pk) == set()
+    # come se la salvasse un altro worker: qui non arriva il segnale che svuota la cache
+    Regola.objects.bulk_create([Regola(azienda=azienda, nome="Altrove", evento="ticket.creato", attiva=True,
+                                       azioni=[{"tipo": "nota", "testo": "x"}], salvata_da=_autore())])
+    assert motore._codici_attivi(azienda.pk) == set()
+    adesso = motore.monotonic()
+    monkeypatch.setattr(motore, "monotonic", lambda: adesso + 10)
+    assert motore._codici_attivi(azienda.pk) == {"ticket.creato"}
+
+
 # ---------- 7. un record che dà errore non annulla il giro delle regole a tempo
 
 def test_un_record_che_da_errore_non_annulla_il_giro(scena, monkeypatch):
