@@ -40,11 +40,12 @@ def suggerimenti(request):
     return voci
 
 
-def _riservata(url, azienda):
+def _riservata(request, url):
     """Il motivo per cui la pagina rende riservata la chat (un'app riservata, una pagina con dati di tutte le app, una
-    cartella riservata: ai.riservatezza), "" se non lo è."""
+    cartella riservata: ai.riservatezza), "" se non lo è. Conta anche ciò che la pagina mostra a chi chiede: la sua
+    Dashboard, le sue attività e la sua posta di tutte le sue aziende."""
     from ai import riservatezza
-    return riservatezza.motivo_pagina(url, azienda)
+    return riservatezza.motivo_pagina(url, getattr(request, "azienda", None), utente=request.user)
 
 
 def _pagina_salvata(url, riservata):
@@ -72,7 +73,7 @@ def _materiale(titolo, contesto, pagina):
 @permission_required(PERMESSO, raise_exception=True)
 def apri(request):
     url, titolo = request.GET.get("url", "")[:300], request.GET.get("titolo", "")[:200]
-    riservata = bool(_riservata(url, getattr(request, "azienda", None)))
+    riservata = bool(_riservata(request, url))
     recenti = (Domanda.objects.filter(utente=request.user, url=_pagina_salvata(url, riservata), conversazione__isnull=False)
                .select_related("conversazione")[:3])
     return render(request, "askada/_modale.html", {"url": url, "titolo": titolo or "questa pagina", "suggerimenti": suggerimenti(request),
@@ -109,7 +110,7 @@ def chiedi(request):
                                                      titolo=nome[:117] + ("…" if len(nome) > 117 else ""),
                                                      progetto=aree.corrente(request.user, getattr(request, "azienda", None)))
     from ai import riservatezza
-    if (riservata := _riservata(url, getattr(request, "azienda", None))):    # la pagina va nel messaggio
+    if (riservata := _riservata(request, url)):                              # la pagina va nel messaggio
         riservatezza.segna(conversazione, riservata)
     primo = conversazione.messaggi.order_by("-pk").values_list("pk", flat=True).first() or 0
     try:                                             # il web solo dove l'azienda l'ha acceso per «Chiedi ad Ada»

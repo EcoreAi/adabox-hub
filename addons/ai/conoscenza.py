@@ -1,7 +1,8 @@
 """La conoscenza dell'assistente: indice dei testi (record, note del chatter, documenti) e ricerca ibrida.
 
 - Indice per azienda, permessi alla ricerca: un risultato si mostra solo se la ModelView del record d'origine lo
-  fa vedere all'utente (anche le cartelle dei Documenti, che filtrano nella loro vista).
+  fa vedere all'utente (anche le cartelle dei Documenti, che filtrano nella loro vista). Dei record si indicizzano
+  solo i campi di testo che Ada legge anche con le altre letture (`_viste_indicizzabili`).
 - Vettori di EmbeddingGemma 2 accorciati a 256 dimensioni (float32 nel database) dal servizio indicato in
   `ai.url_embeddings`; in memoria per azienda e confrontati con numpy (in Python se numpy manca). Senza servizio
   resta la ricerca per parole chiave.
@@ -50,7 +51,9 @@ ESCLUSI = {"ai"}
 # trovano già dentro gli ordini
 MODELLI_ESCLUSI = {"core.registromodifica", "core.lavoro", "core.emailricevuta", "core.profiloutente", "core.campopersonalizzato",
                    "vendite.rigavendita"}
-SENSIBILE = re.compile(r"password|chiave|token|segret|secret|cifrat|hash|iban", re.IGNORECASE)
+# i campi sensibili sono quelli del kernel (core.viste.interroga: segreti, impronte, IP); in più l'IBAN, che Ada
+# legge nella scheda di chi lo vede ma che non deve finire negli estratti della ricerca
+SENSIBILE = re.compile(r"iban", re.IGNORECASE)
 PAROLA = re.compile(r"\w{3,}", re.UNICODE)
 PAROLE_VUOTE = {"che", "per", "con", "del", "della", "delle", "dei", "degli", "dal", "dalla", "nel", "nella", "sul",
                 "sulla", "una", "uno", "gli", "le", "non", "come", "cosa", "dice", "sono", "questo", "questa", "quali",
@@ -137,12 +140,14 @@ def _impronta(testo):
 
 
 def _viste_indicizzabili():
-    """(vista, campi di testo da indicizzare). Fuori le viste che l'assistente non legge (`per_assistente = False`) e
-    i campi nascosti ad almeno un ruolo (core.regole): l'indice è uno solo per tutti, e la ricerca restituirebbe
-    l'estratto con quel campo anche a chi nella scheda non lo vede."""
+    """(vista, campi di testo da indicizzare). Solo i campi che Ada legge con le altre letture (cerca_record,
+    leggi_record: `campi_leggibili` del kernel), cioè né i segreti con le loro impronte né i campi interni (non
+    modificabili e non mostrati dalla vista); in più fuori l'IBAN (SENSIBILE). Fuori anche le viste che l'assistente
+    non legge (`per_assistente = False`) e i campi nascosti ad almeno un ruolo (core.regole): l'indice è uno solo per
+    tutti, e la ricerca restituirebbe l'estratto con quel campo anche a chi nella scheda non lo vede."""
     from core.models import PermessoCampo
     from core.viste import registry
-    from core.viste.interroga import id_vista
+    from core.viste.interroga import campi_leggibili, id_vista
     registry.autodiscover(["core", *settings.ADDONS_ATTIVI])
     nascosti = set(PermessoCampo.objects.filter(livello=PermessoCampo.NASCOSTO).values_list("vista", "campo"))
     for modulo in ["core", *settings.ADDONS_ATTIVI]:
@@ -151,7 +156,7 @@ def _viste_indicizzabili():
         for vista in registry.viste_di(modulo):
             if vista.opts.label_lower in MODELLI_ESCLUSI or not getattr(vista, "per_assistente", True):
                 continue
-            campi = [f for f in vista.opts.concrete_fields
+            campi = [f for f in campi_leggibili(vista)
                      if isinstance(f, (models.CharField, models.TextField)) and not f.choices
                      and not SENSIBILE.search(f.name) and (id_vista(vista), f.name) not in nascosti]
             if campi and not (modulo == "documenti" and vista.model.__name__ == "Documento"):
@@ -498,9 +503,10 @@ def _da_binario(dati):
 
 # ---------- indicizzazione ----------
 
-def _allinea(esistenti_qs, sorgente, conti):
+def _allinea(esistenti_qs, sorgente, conti, crea=True):
     """Allinea i frammenti di `esistenti_qs` a quelli prodotti da `sorgente`: nuovi, cambiati (vettore da rifare),
-    spariti. Se cambiano solo data, cliente o tipo di documento, il vettore resta."""
+    spariti. Se cambiano solo data, cliente o tipo di documento, il vettore resta. Con `crea=False` quelli che mancano
+    non si aggiungono: si allineano solo i frammenti che ci sono."""
     esistenti = {(f.content_type_id, f.object_id, f.chiave): f for f in
                  esistenti_qs.only("pk", "content_type_id", "object_id", "chiave", "impronta", "azienda_id", "titolo",
                                    "data", "contatto_id", "tipo_documento")}
@@ -513,8 +519,9 @@ def _allinea(esistenti_qs, sorgente, conti):
                      "tipo_documento": dati.get("tipo_documento", "")}
         f = esistenti.get(chiave)
         if f is None:
-            Frammento.objects.create(impronta=impronta, **{**dati, **struttura})        # le parole le fa save()
-            conti["nuovi"] += 1
+            if crea:
+                Frammento.objects.create(impronta=impronta, **{**dati, **struttura})    # le parole le fa save()
+                conti["nuovi"] += 1
         elif f.impronta != impronta or f.azienda_id != dati["azienda_id"]:
             Frammento.objects.filter(pk=f.pk).update(impronta=impronta, titolo=dati["titolo"], testo=dati["testo"],
                                                      azienda_id=dati["azienda_id"], pagina=dati.get("pagina"), vettore=None,
@@ -550,6 +557,17 @@ def indicizza(fonti=None, limite_secondi=240):
         _allinea(Frammento.objects.filter(fonte=fonte), SORGENTI[fonte](), conti)
     _vettori(Frammento.objects.all(), conti, limite_secondi, inizio)
     return conti
+
+
+def riallinea_record():
+    """Dopo l'aggiornamento (ai.hooks.post_upgrade), i frammenti dei record già nell'indice con i campi di adesso: un
+    frammento con un campo che non si indicizza più cambia testo (il vettore si rifà al prossimo giro), quello di un
+    record che non ha più campi da indicizzare si toglie, gli altri restano come sono, vettore compreso. Non aggiunge
+    frammenti e non chiede vettori: vale anche con l'indicizzazione programmata spenta o senza la ricerca nei
+    documenti nella licenza."""
+    conti = {"nuovi": 0, "aggiornati": 0, "tolti": 0, "vettori": 0}
+    _allinea(Frammento.objects.filter(fonte=Frammento.RECORD), frammenti_record(), conti, crea=False)
+    return json.dumps(conti)
 
 
 def indicizza_documento(documento_id):

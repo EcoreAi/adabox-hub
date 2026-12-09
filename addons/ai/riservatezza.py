@@ -3,7 +3,8 @@ dall'utente. Una chat che legge una fonte riservata diventa riservata per sempre
 il dato riservato non arriva mai a un modello cloud. Senza un modello locale attivo Ada si ferma e non invia nulla.
 Le cartelle valgono anche nelle viste di altre app che mostrano nomi, percorsi o contenuti dei file dei Documenti
 (i file allineati e i collegamenti di SharePoint): vedi `legami_documenti`. Per Chiedi ad Ada valgono anche nella scheda
-di un record con documenti collegati, in «Cerca ovunque» e nelle pagine con le attività: vedi `motivo_pagina`."""
+di un record con documenti collegati, in «Cerca ovunque», nella posta in arrivo, nelle pagine con le attività e nelle
+pagine di Analisi e nella Dashboard con un grafico salvato sui Documenti: vedi `motivo_pagina`."""
 import json
 import re
 
@@ -313,6 +314,8 @@ def fonte_riservata(nome, argomenti, contenuto, azienda, app_strumento="", utent
         return f"cartella «{percorso}»" if percorso else ""
     if nome == "cerca_conoscenza":
         return _motivo_coppie(_coppie(contenuto), azienda, app)
+    if nome == "analisi_leggi_pagina":                    # con un grafico o una tabella sui Documenti, come la pagina
+        return _motivo_pagine_lette(argomenti.get("pagina"), azienda, utente)
     return ""
 
 
@@ -358,9 +361,16 @@ def filtra(catena, conversazione, azienda=None):
 
 PAGINE_DI_TUTTE = {"", "grafici", "riepilogo"}           # home, Analisi, riepilogo: dati di ogni app (sono app)
 _SCHEDA_DOCUMENTI = re.compile(r"^/documenti/(documenti|cartelle)/(\d+)/?$")   # la scheda, non il form
-# «Le mie attività», «Il mio riepilogo» e la posta di Discuss: le attività «Carica il documento: <titolo>» delle
-# richieste di documenti aperte (documenti/richieste.py) e, nel riepilogo, i titoli delle richieste
-PAGINE_CON_LE_ATTIVITA = ("/attivita/", "/riepilogo/", "/discuss/posta/")
+# «Le mie attività» e «Il mio riepilogo»: le attività «Carica il documento: <titolo>» delle richieste di documenti
+# aperte (documenti/richieste.py) e, nel riepilogo, i titoli delle richieste
+PAGINE_CON_LE_ATTIVITA = ("/attivita/", "/riepilogo/")
+# la «Posta in arrivo» di Discuss: le notifiche delle richieste restano anche dopo la chiusura, e chi segue un
+# documento ne riceve le modifiche (il nome prima e dopo)
+POSTA = "/discuss/posta/"
+_DASHBOARD = re.compile(r"^/(dashboard/?)?$")
+# le pagine di Analisi che mostrano grafici salvati: una pagina, la dashboard di un'area, la scheda di un'app (è di
+# chi la guarda) e un grafico da solo
+_PAGINA_ANALISI = re.compile(r"^/grafici/(pagina|area|app|grafico)/([\w-]+)/?$")
 # strumenti che portano testo fuori dal server (catalogo_agenti: il testo del modello va al negozio esterno)
 USCITE = {"cerca_web", "leggi_pagina", "catalogo_agenti", "richiedi_squadra", "stato_richieste_agenti"}
 
@@ -402,21 +412,128 @@ def _motivo_documenti_collegati(modello, pk, azienda):
     return next((f"cartella «{cartelle[c]}»" for c in sorted(cartelle_del_record) if c in cartelle), "")
 
 
-def _motivo_richieste_riservate(azienda):
+def _motivo_richieste_riservate(azienda, utente=None):
     """Le pagine con le attività (PAGINE_CON_LE_ATTIVITA) mostrano i titoli delle richieste di documenti aperte: il
-    motivo, se nell'azienda ce n'è una aperta verso una cartella riservata o sotto una riservata; "" se no."""
-    cartelle = cartelle_riservate(azienda)
-    if not cartelle:
+    motivo, se ce n'è una aperta verso una cartella riservata o sotto una riservata; "" se no. Con `utente` contano
+    le richieste fatte a lui in tutte le sue aziende (le pagine elencano le sue attività di tutte), ognuna con le
+    cartelle riservate della sua azienda; senza, quelle di tutti nell'azienda."""
+    if utente is None:
+        cartelle = cartelle_riservate(azienda)
+        if not cartelle:
+            return ""
+        from documenti.models import Richiesta
+        cartella = (Richiesta.objects.filter(azienda=azienda, stato=Richiesta.APERTA, cartella_id__in=list(cartelle))
+                    .values_list("cartella_id", flat=True).first())
+        return f"cartella «{cartelle[cartella]}»" if cartella else ""
+    from . import archivio
+    if not archivio.attivo():
         return ""
     from documenti.models import Richiesta
-    cartella = (Richiesta.objects.filter(azienda=azienda, stato=Richiesta.APERTA, cartella_id__in=list(cartelle))
-                .values_list("cartella_id", flat=True).first())
-    return f"cartella «{cartelle[cartella]}»" if cartella else ""
+    aziende = _aziende_di(utente, azienda)
+    richieste = {}
+    for azienda_id, cartella in (Richiesta.objects.filter(destinatario=utente, stato=Richiesta.APERTA,
+                                                          azienda_id__in=list(aziende))
+                                 .order_by("azienda_id", "cartella_id").values_list("azienda_id", "cartella_id")):
+        richieste.setdefault(azienda_id, []).append(cartella)
+    for azienda_id, cartelle_richieste in richieste.items():             # le cartelle solo delle aziende con richieste
+        cartelle = cartelle_riservate(aziende[azienda_id])
+        if (cartella := next((c for c in cartelle_richieste if c in cartelle), None)) is not None:
+            return f"cartella «{cartelle[cartella]}»"
+    return ""
 
 
-def motivo_pagina(url, azienda):
-    """Il motivo per cui una pagina (Chiedi ad Ada) mostra dati riservati; "" se non li mostra."""
+def _aziende_di(utente, azienda):
+    """{id: azienda} delle aziende in cui lavora l'utente, più quella in cui sta lavorando."""
+    from core.azienda import consentite
+    aziende = {a.pk: a for a in consentite(utente)}
+    if azienda is not None:
+        aziende.setdefault(azienda.pk, azienda)
+    return aziende
+
+
+def _motivo_posta(azienda, utente=None):
+    """La posta in arrivo (POSTA): riservata se c'è una cartella riservata nell'azienda o, con `utente`, in una delle
+    sue aziende (le notifiche sono di tutte)."""
+    aziende = _aziende_di(utente, azienda).values() if utente is not None else [azienda]
+    return MOTIVO_DOCUMENTI if any(cartelle_riservate(a) for a in aziende) else ""
+
+
+def _motivo_grafici(id_widget, azienda):
+    """Il motivo per cui i grafici salvati tra i widget di una pagina («g:12») mostrano dati riservati dei Documenti:
+    un grafico o una tabella (non un KPI, che è un numero) su una vista che, letta da Ada, renderebbe riservata la
+    chat (una vista dei Documenti, o di un'altra app che ne mostra i file); "" se nessuno. I widget dei moduli (KPI e
+    grafici delle app) mostrano numeri."""
+    from django.apps import apps
+    pk = sorted({int(i[2:]) for i in id_widget if isinstance(i, str) and i.startswith("g:") and i[2:].isdigit()})
+    if not pk or not apps.is_installed("grafici") or not cartelle_riservate(azienda):
+        return ""
+    from grafici.models import Grafico
+    viste = {(spec or {}).get("vista") for spec in Grafico.objects.filter(pk__in=pk).exclude(tipo=Grafico.KPI)
+             .values_list("spec", flat=True) if isinstance(spec, dict)}
+    for vista in sorted(v for v in viste if isinstance(v, str) and v):
+        lettura = {"vista": vista}
+        if (motivo := _motivo_viste_documenti("aggrega_record", lettura, azienda)
+                or _motivo_vista_con_documenti("aggrega_record", lettura, azienda)):
+            return motivo
+    return ""
+
+
+def _motivo_analisi(percorso, azienda, utente=None):
+    """Una pagina di Analisi (_PAGINA_ANALISI) con un grafico salvato su una vista dei Documenti (_motivo_grafici). La
+    scheda di un'app è di chi la guarda: senza `utente` resta libera."""
+    from django.apps import apps
+    trovata = _PAGINA_ANALISI.match(percorso)
+    if trovata is None or not apps.is_installed("grafici"):
+        return ""
+    tipo, chiave = trovata.groups()
+    if tipo == "grafico":
+        return _motivo_grafici([f"g:{chiave}"], azienda)
+    from grafici.models import Pagina
+    if tipo == "app":
+        pagine = Pagina.objects.filter(utente=utente, app=chiave) if utente is not None else Pagina.objects.none()
+    elif not chiave.isdigit():
+        return ""
+    else:
+        pagine = Pagina.objects.filter(**{"pk" if tipo == "pagina" else "area": int(chiave)})
+    return _motivo_grafici([i for p in pagine for i in p.id_widget], azienda)
+
+
+def _motivo_pagine_lette(valore, azienda, utente=None):
+    """analisi_leggi_pagina: le pagine che può aver letto con «pagina» (un id, «area:id» o un titolo, tra le sue e
+    quelle condivise con lui; senza utente tutte quelle con quel titolo) e i loro grafici salvati (_motivo_grafici)."""
+    from django.apps import apps
+    testo = str(valore or "").strip()
+    if not testo or not apps.is_installed("grafici"):
+        return ""
+    from grafici.models import Pagina
+    if testo.startswith("area:"):
+        pagine = Pagina.objects.filter(area=int(testo[5:])) if testo[5:].isdigit() else Pagina.objects.none()
+    elif testo.isdigit():
+        pagine = Pagina.objects.filter(pk=int(testo))
+    else:
+        pagine = Pagina.objects.filter(titolo__iexact=testo)
+        if utente is not None:
+            from grafici import motore
+            pagine = pagine.filter(pk__in=(Pagina.objects.filter(utente=utente)
+                                           | motore.condivise(azienda, utente)).values("pk"))
+    return _motivo_grafici([i for p in pagine for i in p.id_widget], azienda)
+
+
+def _motivo_dashboard(azienda, utente):
+    """La Dashboard di chi la guarda (la sua disposizione o quella del suo ruolo) con un grafico salvato su una vista
+    dei Documenti (_motivo_grafici)."""
+    from core import dashboard
+    voci = (dashboard.layout_di(utente) or {}).get("widget", [])
+    return _motivo_grafici([v.get("id") for v in voci if isinstance(v, dict)], azienda)
+
+
+def motivo_pagina(url, azienda, utente=None):
+    """Il motivo per cui una pagina (Chiedi ad Ada) mostra dati riservati; "" se non li mostra. Con `utente`, chi
+    guarda la pagina, contano anche ciò che la pagina mostra a lui: i grafici della sua Dashboard e della sua scheda di
+    un'app in Analisi, le richieste di documenti fatte a lui nelle sue aziende, la posta di tutte le sue aziende."""
     from urllib.parse import urlsplit
+    if not getattr(utente, "is_authenticated", False):
+        utente = None
     percorso = "/" + urlsplit(url or "").path.lstrip("/")
     slug = percorso.lstrip("/").split("/", 1)[0].lower()
     app = app_riservate(azienda)
@@ -429,12 +546,19 @@ def motivo_pagina(url, azienda):
     if slug == "documenti":         # libera solo la scheda di un documento o di una cartella libera (motivo_documenti)
         m = _SCHEDA_DOCUMENTI.match(percorso)
         return motivo_documenti(m.group(1), int(m.group(2)), azienda) if m else motivo_documenti("", None, azienda)
-    # con le sole cartelle riservate: «Cerca ovunque» elenca anche nomi di documenti e percorsi di cartelle, le pagine
-    # con le attività i titoli delle richieste aperte. Dashboard e Analisi mostrano dei Documenti solo numeri
+    # con le sole cartelle riservate: «Cerca ovunque» e la posta elencano anche nomi di documenti e percorsi di
+    # cartelle, le pagine con le attività i titoli delle richieste aperte. Dashboard e Analisi mostrano dei Documenti
+    # solo numeri, salvo un grafico o una tabella salvati su una loro vista
     if slug == "cerca" and cartelle_riservate(azienda):
         return MOTIVO_DOCUMENTI
+    if (percorso.rstrip("/") + "/").startswith(POSTA):
+        return _motivo_posta(azienda, utente)
     if (percorso.rstrip("/") + "/").startswith(PAGINE_CON_LE_ATTIVITA):
-        return _motivo_richieste_riservate(azienda)
+        return _motivo_richieste_riservate(azienda, utente)
+    if slug == "grafici" and (motivo := _motivo_analisi(percorso, azienda, utente)):
+        return motivo
+    if _DASHBOARD.match(percorso):
+        return _motivo_dashboard(azienda, utente) if utente is not None else ""
     parti = percorso.strip("/").split("/")
     vista = _vista(f"{slug}.{parti[1]}") if len(parti) >= 2 else None
     if vista is None:

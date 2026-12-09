@@ -5,6 +5,36 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Ada cerca solo nei campi che legge; Chiedi ad Ada solo con i modelli locali anche dalla «Posta in arrivo» e dalla
+  Dashboard e dalle pagine di Analisi con grafici sui Documenti** — Assistente AI 1.77.4, Chiedi ad Ada 1.1.3,
+  Documenti 1.3.5 (solo la guida), nessuna migrazione. `modulo aggiorna --tutti`, poi ricaricare gunicorn (worker e
+  stream ripartono da soli: cambiano i manifest). **Dopo l'aggiornamento non serve altro**: l'aggiornamento
+  dell'Assistente AI mette in coda per il worker il lavoro `ai.conoscenza.riallinea_record`, che parte dopo cinque
+  minuti e ricalcola i pezzi dei record già nell'indice della conoscenza; in «Lavori» se ne vede l'esito (quanti
+  aggiornati e quanti tolti). Gira anche con l'«Indicizzazione programmata di documenti, note e record» su «Mai
+  (solo dopo i caricamenti e a mano)» e non aggiunge pezzi nuovi. Cambiano solo i pezzi dei record che hanno un
+  valore in un campo tolto, e solo di questi si rifà il vettore; tutti gli altri restano come sono. I pezzi cambiati
+  si trovano subito per parole e di nuovo per significato quando il giro programmato ne rifà il vettore (con «Mai»,
+  dopo `python manage.py ai_indicizza`).
+  - **Ricerca di Ada nella conoscenza** (record, note e documenti): dei record indicizza solo i campi di testo che
+    Ada legge anche nelle liste e nelle schede. Escono le impronte (del PIN del chiosco, del documento accettato, dei
+    movimenti di banca), il token di verifica di WhatsApp e i campi interni, che la vista non mostra né fa
+    modificare: per esempio chi ha accettato un preventivo e il motivo del rifiuto, il progressivo di invio delle
+    fatture, il conto per lo studio dei movimenti di banca, l'ultimo errore di una connessione, i percorsi interni
+    dei file di SharePoint. L'IBAN resta fuori come prima.
+  - **Chiedi ad Ada**, con una cartella «Riservata per l'assistente» nell'azienda, risponde solo con i modelli locali
+    anche:
+    - dalla «Posta in arrivo» di Discuss, sempre, come da «Cerca ovunque»: le notifiche delle richieste di documenti
+      restano anche dopo la chiusura e chi segue un documento ne riceve le modifiche. Conta anche una cartella
+      riservata di un'altra delle aziende di chi chiede, perché la posta raccoglie le notifiche di tutte;
+    - dalla propria Dashboard e dalle pagine di Analisi (una pagina, la scheda di un'app, la dashboard di un'area di
+      lavoro, un grafico salvato da solo) con un grafico o una tabella salvati su una lista dei Documenti, per
+      esempio i documenti per cartella o le richieste, o su una lista che ne mostra i file, come i file di
+      SharePoint. I KPI restano liberi. Lo stesso vale quando Ada legge una pagina di Analisi in chat.
+  - «Le mie attività» e «Il mio riepilogo» guardano le richieste di documenti aperte fatte a chi chiede, in tutte le
+    sue aziende: una richiesta fatta a un collega non rende più riservate le pagine degli altri, una fatta a te in
+    un'altra azienda le rende riservate anche mentre lavori in questa.
+
 - **Privacy: l'anonimizzazione toglie anche le domande senza risposta e le chat interne di Ada dell'assistente del
   portale, e l'email dell'utente del portale dal registro delle modifiche** — Privacy 1.0.6 e Discuss 1.17.0, con la
   migrazione `discuss.0019_domanda_senza_risposta_dal_portale` (un campo nuovo, e il collegamento delle voci già
