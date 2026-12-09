@@ -1,7 +1,6 @@
 """Le pagine delle automazioni: regole, regole pronte, storico e modelli delle email."""
 import uuid
 
-from django.apps import apps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -20,6 +19,8 @@ from .models import Esecuzione, Regola
 
 VEDI, CAMBIA = "automazioni.view_regola", "automazioni.change_regola"
 VEDI_MODELLI, CAMBIA_MODELLI = "core.view_modelloemail", "core.change_modelloemail"
+NASCOSTO = "un record che non puoi vedere"
+PROVA_SU = 200                      # «Prova» cerca tra gli ultimi record del tipo uno su cui le condizioni valgono
 
 
 def _regola(request, pk):
@@ -36,6 +37,21 @@ def _fuori_vista(request, regola):
 def _scheda(regola):
     return {"regola": regola, "quando": controlli.descrivi_quando(regola), "se": controlli.descrivi_condizioni(regola),
             "allora": controlli.descrivi_azioni(regola), "disponibile": catalogo.evento(regola.evento) is not None}
+
+
+def _voci_esecuzioni(request, esecuzioni):
+    """Le righe dello Storico per chi chiede: nome, link e che cosa è successo solo sui record che vede; sugli altri un
+    testo neutro e il solo esito. Un record che non c'è più ha il nome salvato, se chi chiede ne vede il tipo."""
+    vede = permessi.chi_vede(request)
+    voci = []
+    for e in esecuzioni:
+        record = e.record
+        if vede(record, e.content_type.model_class()):
+            voci.append({"e": e, "nome": e.nome_record, "url": url_record(record) if record is not None else None,
+                         "passi": e.dettaglio})
+        else:
+            voci.append({"e": e, "nome": NASCOSTO, "url": None, "passi": [], "nascosto": True})
+    return voci
 
 
 # ---------- regole
@@ -126,15 +142,23 @@ def _json_sicuro(testo):
         return []
 
 
-def _esempio(regola):
-    """(record, extra) su cui provare: il primo in attesa, altrimenti l'ultimo record del tipo osservato."""
-    evento = catalogo.evento(regola.evento)
-    if evento is None:
-        return None, {}
+def _esempio(request, regola):
+    """(record, extra, valgono) su cui provare, tra i record che chi chiede vede. A tempo: il primo in attesa (le
+    condizioni valgono già). Le altre: l'ultimo dei PROVA_SU record più recenti del tipo su cui le condizioni valgono;
+    se non valgono su nessuno, l'ultimo record, con valgono False."""
+    evento, dominio = catalogo.evento(regola.evento), catalogo.dominio_di(regola.evento)
+    vista = catalogo.vista_di(dominio) if dominio else None
+    if evento is None or vista is None:
+        return None, {}, False
     if evento.a_tempo:
-        attese = motore.in_attesa(regola)
-        return (attese[0][0], attese[0][2]) if attese else (None, {})
-    return apps.get_model(evento.modello).objects.filter(azienda=regola.azienda).order_by("-pk").first(), {}
+        vede = permessi.chi_vede(request)
+        attesa = next((a for a in motore.in_attesa(regola) if vede(a[0])), None)
+        return (attesa[0], attesa[2], True) if attesa else (None, {}, False)
+    ultimi = [r for r in vista.get_queryset(request).order_by("-pk")[:PROVA_SU] if vista.has_view_permission(request, r)]
+    record = next((r for r in ultimi if motore.tutte_vere(regola, dominio, r)), None)
+    if record is not None:
+        return record, {}, True
+    return (ultimi[0] if ultimi else None), {}, False
 
 
 @login_required
@@ -142,11 +166,12 @@ def _esempio(regola):
 def regola(request, pk):
     r = _regola(request, pk)
     attese = motore.in_attesa(r) if not r.attiva else []
+    vede = permessi.chi_vede(request)
     return render(request, "automazioni/regola.html", {
-        **_scheda(r), "attese": [{"record": a[0], "url": url_record(a[0])} for a in attese[:20]], "numero_attese": len(attese),
+        **_scheda(r), "numero_attese": len(attese),
+        "attese": [{"nome": str(a[0]), "url": url_record(a[0])} if vede(a[0]) else {"nome": NASCOSTO} for a in attese[:20]],
         "a_tempo": bool(catalogo.evento(r.evento) and catalogo.evento(r.evento).a_tempo),
-        "esecuzioni": [{"e": e, "url": url_record(e.record) if e.record else None}
-                       for e in r.esecuzioni.select_related("content_type")[:30]],
+        "esecuzioni": _voci_esecuzioni(request, r.esecuzioni.select_related("content_type")[:30]),
         "agisce_come": catalogo._nome(r.salvata_da) if r.salvata_da and r.salvata_da.is_active else "",
         "puo_cambiare": request.user.has_perm(CAMBIA)})
 
@@ -158,8 +183,9 @@ def regola_prova(request, pk):
     r = _regola(request, pk)
     if _fuori_vista(request, r):                # la prova mostra i dati di un record vero
         return render(request, "automazioni/_prova.html", {"fuori_vista": True})
-    record, extra = _esempio(r)
-    return render(request, "automazioni/_prova.html", {"record": record, "passi": motore.simula(r, record, extra) if record else []})
+    record, extra, valgono = _esempio(request, r)
+    return render(request, "automazioni/_prova.html", {"record": record, "valgono": valgono, "quanti": PROVA_SU,
+                                                       "passi": motore.simula(r, record, extra) if record else []})
 
 
 @post_con_accesso
@@ -218,7 +244,7 @@ def storico(request):
     if esito in dict(Esecuzione.ESITI):
         qs = qs.filter(esito=esito)
     pagina = Paginator(qs, 50).get_page(request.GET.get("pagina"))
-    voci = [{"e": e, "url": url_record(e.record) if e.record else None} for e in pagina]
+    voci = _voci_esecuzioni(request, pagina)
     return render(request, "automazioni/storico.html", {"pagina": pagina, "voci": voci, "esito": esito, "esiti": Esecuzione.ESITI,
                                                         "puo_cambiare": request.user.has_perm(CAMBIA)})
 
@@ -232,6 +258,9 @@ def riprova(request, pk):
         return redirect("automazioni:storico")
     if dominio := _fuori_vista(request, esecuzione.regola):
         messages.error(request, f"Questa regola è su «{dominio.nome}», record che non vedi: la riprova solo chi li vede.")
+        return redirect("automazioni:storico")
+    if esecuzione.record is not None and not permessi.chi_vede(request)(esecuzione.record):
+        messages.error(request, "Questa riga è su un record che non puoi vedere: la riprova chi lo vede.")
         return redirect("automazioni:storico")
     try:
         esecuzione = motore.riprova(esecuzione)

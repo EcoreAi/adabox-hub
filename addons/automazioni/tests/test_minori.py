@@ -70,6 +70,23 @@ def _eventi(dati):
     return {e["codice"] for g in dati["gruppi"] for e in g["eventi"]}
 
 
+# ---------- 1. «Prova» su un record per cui le condizioni valgono
+
+def test_la_prova_cerca_un_record_su_cui_le_condizioni_valgono(client, superuser, scena):
+    azienda, _ = scena
+    urgente = Ticket.objects.create(azienda=azienda, oggetto="Server giù", priorita="urgente")
+    Ticket.objects.create(azienda=azienda, oggetto="Stampante ferma", priorita="media")         # l'ultimo
+    regola = _regola(azienda, "ticket.creato", [{"tipo": "nota", "testo": "Urgente: {{ numero }}"}], attiva=False,
+                     condizioni=[{"campo": "priorita", "op": "uguale", "valore": "urgente"}])
+    html = client.get(f"/automazioni/{regola.pk}/prova/").content.decode()
+    assert "Server giù" in html and f"Urgente: {urgente.numero}" in html and "Stampante ferma" not in html
+    regola.condizioni = [{"campo": "priorita", "op": "uguale", "valore": "bassa"}]
+    regola.save()
+    html = client.get(f"/automazioni/{regola.pk}/prova/").content.decode()
+    assert "Le condizioni non valgono per nessuno degli ultimi 200 record" in html
+    assert "Stampante ferma" in html and "le condizioni non valgono. Se valessero, farebbe:" in html
+
+
 # ---------- 2. «Riprova» rifà solo le azioni non riuscite, nella stessa riga
 
 def test_riprova_rifa_solo_le_azioni_non_riuscite(client, superuser, scena):
@@ -275,6 +292,27 @@ def test_la_migrazione_da_alle_esecuzioni_di_prima_la_chiave_nuova(scena):
     chiavi = dict(aperti.esecuzioni.values_list("object_id", "chiave"))
     assert chiavi[mai.pk] == "aperto" and chiavi[prima.pk] == "aperto"
     assert chiavi[dopo.pk] == catalogo.chiave_aperto(Ticket.objects.get(pk=dopo.pk).riaperto_il)
+
+
+# ---------- nuovi 2. nello Storico nome e link solo dei record che si vedono
+
+def test_storico_ultime_esecuzioni_e_attese_nascondono_i_record_che_non_vedi(client, scena):
+    azienda, _ = scena
+    regola = _regola(azienda, "ticket.creato", [{"tipo": "nota", "testo": "Nota su {{ oggetto_ticket }}"}])
+    Ticket.objects.create(azienda=azienda, oggetto="Server giù")
+    vecchio = Ticket.objects.create(azienda=azienda, oggetto="Rete lenta")
+    Ticket.objects.filter(pk=vecchio.pk).update(creato=timezone.now() - datetime.timedelta(days=10))
+    aperti = _regola(azienda, "ticket.aperto_da", [{"tipo": "nota", "testo": "Ancora aperto"}], giorni=5, attiva=False)
+    client.force_login(_persona("senza", azienda, "Automazioni / Responsabile"))                  # niente Helpdesk
+    for url in ("/automazioni/storico/", f"/automazioni/{regola.pk}/", f"/automazioni/{aperti.pk}/"):
+        html = client.get(url).content.decode()
+        assert "Server giù" not in html and "Rete lenta" not in html and "un record che non puoi vedere" in html, url
+        assert "/helpdesk/" not in html, url
+    assert "Riprova" not in client.get("/automazioni/storico/").content.decode()
+    client.force_login(_persona("operatore", azienda, "Automazioni / Responsabile", "Helpdesk / Operatore"))
+    html = client.get("/automazioni/storico/").content.decode()
+    assert "Nota su Server giù" in html and "un record che non puoi vedere" not in html
+    assert "Rete lenta" in client.get(f"/automazioni/{aperti.pk}/").content.decode()
 
 
 # ---------- nuovi 4. «Premi un bottone» senza i pulsanti che chiedono un testo

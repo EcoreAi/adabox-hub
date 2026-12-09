@@ -38,6 +38,28 @@ def vede_record(vista, richiesta, record):
             and vista.has_view_permission(richiesta, record))
 
 
+def chi_vede(richiesta):
+    """Per gli elenchi (Storico, «Ultime esecuzioni», record in attesa): una funzione che dice se chi chiede vede un
+    record, come vede_record, oppure, per un record che non c'è più, il suo tipo (modello). Ogni vista si apre una
+    volta sola."""
+    from core.viste import registry
+    aperte = {}
+
+    def apre(modello):
+        vista = registry.per_modello(modello) if modello is not None else None
+        if vista is not None and modello not in aperte:
+            aperte[modello] = apre_vista(vista, richiesta)
+        return vista if vista is not None and aperte[modello] else None
+
+    def vede(record, modello=None):
+        if record is None:
+            return apre(modello) is not None
+        vista = apre(type(record))
+        return (vista is not None and vista.get_queryset(richiesta).filter(pk=record.pk).exists()
+                and vista.has_view_permission(richiesta, record))
+    return vede
+
+
 def campi_fermi(vista, richiesta):
     """I campi che il ruolo di chi chiede ha nascosti o in sola lettura in quella vista (core.regole)."""
     return regole_campi.nascosti(vista, richiesta) | regole_campi.bloccati(vista, richiesta)
