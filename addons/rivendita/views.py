@@ -60,8 +60,8 @@ class IstanzeView(ModelView):
             token = obj.nuovo_token()
             chatter.scrivi(obj, request.user, "Generato un token nuovo: quello di prima non vale più."
                            + (f" Perché: {perche}" if perche else ""), tipo=Messaggio.NOTA)
-        return (f"Token di {obj.cliente}: {token} (si vede solo adesso: va in LICENZA_TOKEN sull'istanza; "
-                f"quello di prima non vale più).")
+        return (f"Token di {obj.cliente}: {token} (si vede solo adesso: consegnalo a chi configura l'istanza del "
+                "cliente; quello di prima non vale più).")
     genera_token.short_description = "Genera il token"
     genera_token.chiede_testo = ("Se l'istanza ha già un token, quello smette subito di funzionare e l'istanza del "
                                  "cliente va riconfigurata con il token nuovo: fino ad allora resta scollegata dal "

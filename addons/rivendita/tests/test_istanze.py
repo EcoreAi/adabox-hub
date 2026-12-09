@@ -98,3 +98,17 @@ def test_il_canone_non_conta_due_volte_un_modulo_che_l_istanza_ha_gia():
     assert Istanza.objects.get(pk=rossi.pk).canone_mese() == 99 + 40 + 15
     rossi.suite.remove(suite)                                    # senza la suite il magazzino è davvero in più
     assert Istanza.objects.get(pk=rossi.pk).canone_mese() == 99 + 15 + 20
+
+
+@pytest.mark.django_db
+def test_niente_nomi_tecnici_della_configurazione(client, superuser):
+    from django.contrib.messages import get_messages
+
+    from rivendita.models import ModuloVendibile
+    rossi = _istanza()
+    r = client.post(reverse("rivendita:istanze_bottone", args=[rossi.pk, "genera_token"]))
+    [messaggio] = [str(m) for m in get_messages(r.wsgi_request)]
+    assert "consegnalo a chi configura l'istanza del cliente" in messaggio and "LICENZA_TOKEN" not in messaggio
+    modulo = ModuloVendibile.objects.create(slug="magia", nome="Magia")
+    html = client.get(reverse("rivendita:moduli_modifica", args=[modulo.pk])).content.decode()
+    assert "il link generale alla demo del portale" in html and "RIVENDITA_URL_DEMO" not in html

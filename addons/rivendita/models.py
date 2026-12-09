@@ -26,7 +26,7 @@ class ModuloVendibile(models.Model):
     su_misura = models.BooleanField("su misura", default=False, help_text="di un cliente: mai nel catalogo degli altri né in un piano; lo ricevono solo le istanze che lo hanno tra i moduli in più")
     descrizione = models.TextField("che cosa fa", blank=True, help_text="il testo della finestra «Informazioni» nel catalogo del cliente")
     funzioni = models.TextField("funzioni", blank=True, help_text="una per riga")
-    url_demo = models.URLField("link alla demo", blank=True, help_text="vuoto = quello generale, RIVENDITA_URL_DEMO")
+    url_demo = models.URLField("link alla demo", blank=True, help_text="vuoto = il link generale alla demo del portale, se c'è")
 
     class Meta:
         verbose_name = "modulo in vendita"
