@@ -555,8 +555,8 @@ def motivo_pagina(url, azienda, utente=None):
         return _motivo_posta(azienda, utente)
     if (percorso.rstrip("/") + "/").startswith(PAGINE_CON_LE_ATTIVITA):
         return _motivo_richieste_riservate(azienda, utente)
-    if slug == "grafici":
-        return _motivo_analisi(percorso, azienda, utente)
+    if slug == "grafici" and (motivo := _motivo_analisi(percorso, azienda, utente)):
+        return motivo
     if _DASHBOARD.match(percorso):
         return _motivo_dashboard(azienda, utente) if utente is not None else ""
     parti = percorso.strip("/").split("/")

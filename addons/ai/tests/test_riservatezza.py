@@ -497,6 +497,11 @@ def test_pagine_di_analisi_con_un_grafico_o_una_tabella_sui_documenti(azienda, c
     _pagina(u, documenti, app="vendite")                            # la scheda di un'app: è di chi la guarda
     assert riservatezza.motivo_pagina("/grafici/app/vendite/", azienda, utente=u) == MOTIVO_DOCUMENTI
     assert riservatezza.motivo_pagina("/grafici/app/vendite/", azienda, utente=User.objects.create_user("altro")) == ""
+    from core.generici import ct_di
+    from documenti.models import Documento                          # le altre pagine di Analisi: le regole di sempre
+    Documento.objects.create(azienda=azienda, cartella=c["personale"], nome="nota.pdf", content_type=ct_di(type(kpi)),
+                             object_id=kpi.pk)
+    assert riservatezza.motivo_pagina(f"/grafici/salvati/{kpi.pk}/", azienda) == "cartella «Personale»"
     c["personale"].riservata = False                                # senza cartelle riservate: libera
     c["personale"].save()
     assert riservatezza.motivo_pagina("/grafici/area/7/", azienda) == ""
