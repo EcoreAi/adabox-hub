@@ -16,20 +16,28 @@ strumento: che cosa chiede la legge nel tuo caso lo decide chi in azienda si occ
   finalità, consenso, modo e data, si cerca per nome o email del contatto e nelle note, si raggruppa per finalità,
   consenso o mese.
 - [Richieste](url:privacy:richieste_lista): le richieste delle persone sui propri dati, con «Ricevuta il», «Chi la fa»,
-  «Tipo», «Contatto», «Da evadere entro» ed «Evasa il». La scadenza è sempre 30 giorni dopo «Ricevuta il». In fondo a
-  ogni richiesta ci sono i messaggi e le attività, come nelle altre schede.
+  «Tipo», «Contatto», «Da evadere entro» ed «Evasa il». La scadenza è sempre 30 giorni dopo «Ricevuta il». Quelle
+  ancora aperte stanno in cima, in ordine di scadenza, e il filtro «Aperta» le separa dalle altre. In fondo a ogni
+  richiesta ci sono i messaggi e le attività, come nelle altre schede.
 - [Finalità](url:privacy:finalita_lista): per che cosa si usano i dati; ogni consenso è per una finalità. All'inizio ci
   sono «Comunicazioni commerciali e newsletter», «Profilazione» e «Comunicazione a partner».
 - [Conservazione](url:privacy:conservazione_lista): per quanti giorni si tengono certi dati prima che AdaBox li
   cancelli, con «Dati», «Giorni», «Attiva», «Ultima esecuzione» e «Cancellati l'ultima volta».
 
+Finalità e regole di conservazione valgono per tutte le aziende: le crea, le cambia e le elimina solo chi ha l'accesso
+tecnico completo (Global Admin); gli altri le leggono.
+
 Nella scheda di un contatto, in [Contatti](url:contatti:contatti_lista), la sezione «Privacy» ha una riga per ogni
 finalità attiva: «dato» in verde, «revocato» in rosso oppure «non chiesto», con la data, il modo e chi l'ha
-registrato. In alto ci sono «Esporta i dati» e «Anonimizza…», per chi può usarli. Un contatto anonimizzato lo dice in
-cima alla sezione, con «Anonimizzato il …», e lì non si registra più nulla.
+registrato. Le finalità con la base giuridica «Esecuzione di un contratto» o «Obbligo di legge» non chiedono il
+consenso: la riga non ha «Registra» né «Revoca» e, se non ci sono registrazioni, dice «non serve il consenso». In alto
+ci sono «Esporta i dati» e «Anonimizza…», per chi può usarli. Un contatto anonimizzato lo dice in cima alla sezione,
+con «Anonimizzato il …», e lì non si registra più nulla.
 
 I consensi sono un registro: AdaBox non li guarda prima di mandare email, messaggi o automazioni, e non ferma nulla
-per chi ha revocato. Anche le richieste non fanno nulla da sole: AdaBox non manda avvisi quando la scadenza si avvicina.
+per chi ha revocato. Anche le richieste non fanno nulla da sole e AdaBox non manda email quando la scadenza si
+avvicina; con l'app Riepilogo, in [Il mio riepilogo](url:riepilogo:pagina), nella sezione «Da fare», trovi le richieste
+da evadere entro 7 giorni, comprese quelle già scadute.
 
 ## Come si fa
 
@@ -47,8 +55,9 @@ l'ora di adesso e il tuo nome.
 Per una data passata, per una nota (per esempio il testo dell'informativa accettata o il riferimento dell'email) o per
 un rifiuto di chi non aveva mai risposto, usa invece «Nuovo» in [Consensi](url:privacy:consensi_lista): scegli
 «Contatto» e «Finalità», lascia spuntato «Consenso dato» oppure toglilo per una revoca o un rifiuto, poi «Come», «Il» e
-«Note», e premi «Salva». Così la registrazione non compare tra i messaggi del contatto. Conta la data in «Il», non
-l'ordine in cui le inserisci: una revoca registrata oggi con la data di ieri non vale su un consenso dato stamattina.
+«Note», e premi «Salva». Come dalla scheda, si scelgono solo le finalità attive e i contatti non anonimizzati, e la
+registrazione compare tra i messaggi del contatto. Conta la data in «Il», non l'ordine in cui le inserisci: una revoca
+registrata oggi con la data di ieri non vale su un consenso dato stamattina.
 
 ### Gestire la richiesta di una persona sui suoi dati {permesso: privacy.add_richiestainteressato}
 
@@ -62,8 +71,9 @@ l'ordine in cui le inserisci: una revoca registrata oggi con la data di ieri non
 
 Il «Tipo» è solo un'etichetta: «Accesso ai dati», «Portabilità (esportazione)», «Rettifica», «Cancellazione»,
 «Limitazione» oppure «Opposizione». Per «Limitazione» e «Opposizione» AdaBox non ha un comando apposito. Le richieste
-ancora aperte sono quelle con «Evasa il» vuoto: premi l'intestazione «Da evadere entro» per metterle in ordine di
-scadenza. Se poi anonimizzi il contatto, nella richiesta resta ciò che hai scritto in «Chi la fa».
+ancora aperte sono quelle con «Evasa il» vuoto: stanno in cima alla lista, la prima è quella che scade prima, e con
+il filtro «Aperta» su «Sì» vedi solo loro. Se poi anonimizzi il contatto, «Chi la fa» prende il nome che resta al
+contatto, per esempio «Contatto anonimizzato» seguito da un numero.
 
 ### Esportare i dati di un contatto {permesso: privacy.esporta_dati}
 
@@ -71,6 +81,9 @@ scadenza. Se poi anonimizzi il contatto, nella richiesta resta ciò che hai scri
 2. Si scarica un file JSON, che si apre con un editor di testo, con il nome del contatto: per esempio
    «dati-mario-rossi.json».
 3. Tra i messaggi del contatto resta «Dati del contatto esportati (richiesta di accesso o portabilità).».
+
+L'esportazione parte solo dal pulsante: un link copiato o aperto da un'anteprima non scarica nulla e non scrive nulla
+tra i messaggi.
 
 Nel file ci sono i campi dell'anagrafica, tutte le registrazioni dei consensi, i record delle altre app che citano il
 contatto (indirizzi, opportunità, ticket, preventivi e ordini, fatture, accessi al portale, richieste, segmenti, anche
@@ -83,7 +96,8 @@ record a cui è collegato, come le categorie del contatto o le etichette di un'o
 altro, accanto al numero c'è il nome: per esempio la società di una persona o la fase di un'opportunità. Degli utenti di
 AdaBox, come il responsabile del contatto, il commerciale di un ordine o i partecipanti a un evento, c'è solo il numero.
 Negli elenchi di contatti, come i contatti di un evento del calendario, i fornitori di una gara o i contatti aggiunti a
-mano a un segmento, c'è solo il contatto del file: gli altri sono dati di altri.
+mano a un segmento, c'è solo il contatto del file: gli altri sono dati di altri. Se un elenco ha più di 500 righe, in
+cima al file «elenchi_troncati» dice quale e quante righe ha in tutto, per esempio «solo i primi 500 di 812».
 
 Non ci sono i file allegati e i messaggi scritti nelle schede degli altri record (per esempio nei ticket). Non ci sono
 nemmeno gli ordini ai fornitori che spediscono direttamente al contatto, che sono documenti del fornitore con i prezzi
@@ -101,8 +115,9 @@ l'azienda. Rileggilo prima di consegnarlo.
 ### Anonimizzare un contatto {permesso: privacy.anonimizza_contatto}
 
 1. Apri il contatto e, nella sezione «Privacy», premi «Anonimizza…».
-2. La pagina «Anonimizza …» elenca che cosa si toglie e, se ci sono, i documenti da conservare che citano il contatto,
-   con il loro numero. Per un'azienda con delle persone collegate ricorda che loro restano come sono.
+2. La pagina «Anonimizza …» elenca, sotto «Si tolgono» e «Restano», che cosa si toglie e che cosa resta e, se ci
+   sono, i documenti da conservare che citano il contatto, con il loro numero. Per un'azienda con delle persone
+   collegate ricorda che loro restano come sono.
 3. Scrivi ANONIMIZZA nel campo «Per procedere scrivi ANONIMIZZA» e premi «Anonimizza». «Annulla» torna alla scheda.
 4. AdaBox conferma con «Contatto anonimizzato.» oppure, se ci sono documenti da conservare, «Contatto anonimizzato in
    parte: restano i dati dei documenti da conservare.». Nella sezione «Privacy» compare «Anonimizzato il …».
@@ -115,10 +130,10 @@ record lo citano.
 
 Sul contatto, se non ci sono documenti da conservare, si toglie tutto: il nome diventa «Contatto anonimizzato» seguito
 da un numero e si svuotano email, PEC, telefono, cellulare, sito, ruolo, indirizzo, CAP, città, provincia, partita
-IVA, codice fiscale, codice SDI e note, ma anche il «Codice» e il «Tipo» (Azienda o Persona); si tolgono «Società»,
-«Responsabile» e «Fido». Restano la nazione e le spunte «Cliente», «Fornitore» e «Pubblica Amministrazione». Si
-cancellano anche le coordinate bancarie (IBAN, BIC e banca), le condizioni di vendita o d'acquisto e la posizione
-fiscale del cliente, e dal registro delle modifiche spariscono i loro valori di prima.
+IVA, codice fiscale, codice SDI e note; si tolgono «Società», «Responsabile» e «Fido». Restano il «Codice», il «Tipo»
+(Azienda o Persona), la nazione e le spunte «Cliente», «Fornitore» e «Pubblica Amministrazione». Si cancellano anche
+le coordinate bancarie (IBAN, BIC e banca), le condizioni di vendita o d'acquisto e la posizione fiscale del cliente,
+e dal registro delle modifiche spariscono i loro valori di prima.
 
 Se ci sono documenti da conservare l'anonimizzazione è in parte: restano nome, tipo, codice, partita IVA, codice
 fiscale, indirizzo con CAP, città, provincia e nazione, codice SDI, PEC e le spunte «Cliente», «Fornitore» e «Pubblica
@@ -148,9 +163,12 @@ In tutti e due i casi:
   una vendita, se ha ancora il nome del contatto e l'indirizzo dell'ordine; il resto della nota resta. Se
   l'anonimizzazione è in parte, indirizzo e frase restano quando è la sede o un indirizzo di fatturazione, che restano
   anche nella scheda. Gli ordini restano collegati al contatto;
-- il contatto esce dai segmenti, dagli eventi del calendario e dalle gare dei fornitori;
-- nelle opportunità, nei ticket e nelle prenotazioni che lo citano si svuotano email, telefono, cellulare e nome del
-  contatto copiati lì.
+- il contatto esce dai segmenti, dagli eventi del calendario e dalle gare dei fornitori, che cambiano anche per chi
+  ci lavora;
+- nelle opportunità e nei ticket che lo citano si svuotano email, telefono, cellulare e nome del contatto copiati lì;
+- nelle prenotazioni che lo citano si svuotano email, telefono e azienda, e il nome diventa quello che resta al
+  contatto; nelle richieste degli interessati lo diventa «Chi la fa»;
+- nei suoi consensi si svuotano le note.
 
 Le persone collegate a un'azienda, quelle che l'hanno in «Società», non si toccano: restano con i loro dati, comprese
 le domande all'assistente del portale, e collegate all'azienda anonimizzata. Fanno eccezione le domande di chi aveva
@@ -159,15 +177,18 @@ apri le loro schede (vedi [Collegare le persone a un'azienda](guida:contatti#col
 
 #### Che cosa resta
 
-- I documenti da conservare, con tutto ciò che c'è dentro: preventivi e ordini, fatture, crediti e dichiarazioni
-  d'intento, consegne e resi, ricevimenti, ordini e contratti dei fornitori, fatture ricevute, contratti di assistenza
-  e ricorrenti, riparazioni, finanziamenti, mandati SDD. Basta un preventivo, anche mai inviato, perché
-  l'anonimizzazione sia in parte.
+- I documenti da conservare per legge, con tutto ciò che c'è dentro: fatture e note di credito o di debito emesse,
+  fatture ricevute, consegne spedite (i DDT), ricevimenti della merce già ricevuta, dichiarazioni d'intento e crediti
+  dei clienti. Sono loro a rendere l'anonimizzazione in parte.
+- Gli altri record che citano il contatto, con tutto ciò che c'è dentro, che però non rendono l'anonimizzazione in
+  parte: preventivi e ordini, fatture in bozza, consegne non ancora spedite, resi, ordini e contratti dei fornitori,
+  contratti di assistenza e ricorrenti, riparazioni, finanziamenti, mandati SDD.
 - Le persone collegate a un'azienda, con i loro dati.
-- Nelle prenotazioni restano nome, azienda e note; nei ticket oggetto e descrizione, nelle opportunità titolo e note,
-  e in tutti e due i messaggi; nelle richieste «Chi la fa»; nei consensi le note; negli ordini ai fornitori che
-  spediscono direttamente al contatto ciò che è scritto a mano nelle «Note per il fornitore», e anche la frase
-  «Spedire direttamente a …» se da allora sono cambiati il nome del contatto o l'indirizzo dell'ordine.
+- Nelle prenotazioni restano le note; nei ticket oggetto e descrizione, nelle opportunità titolo e note, e in tutti e
+  due i messaggi; negli eventi del calendario nati da una prenotazione il titolo e la descrizione, con il nome e i
+  recapiti scritti lì; negli ordini ai fornitori che spediscono direttamente al contatto ciò che è scritto a mano
+  nelle «Note per il fornitore», e anche la frase «Spedire direttamente a …» se da allora sono cambiati il nome del
+  contatto o l'indirizzo dell'ordine.
 - Se l'anonimizzazione è in parte, le coordinate bancarie, le condizioni di vendita o d'acquisto e la posizione
   fiscale.
 - I messaggi e il registro delle modifiche degli altri record, per esempio negli ordini ai fornitori il messaggio
@@ -177,6 +198,9 @@ apri le loro schede (vedi [Collegare le persone a un'azienda](guida:contatti#col
   fornitore: sono dati commerciali.
 
 ### Decidere per quanto si tengono i dati {permesso: privacy.add_regolaconservazione}
+
+Le regole valgono per tutte le aziende: le crea, le cambia e le elimina solo chi ha l'accesso tecnico completo (Global
+Admin). Con il livello Responsabile le leggi in [Conservazione](url:privacy:conservazione_lista).
 
 1. In [Conservazione](url:privacy:conservazione_lista) premi «Nuovo».
 2. In «Dati» scegli che cosa: accanto c'è il tempo consigliato, per esempio «Email ricevute nella casella delle
@@ -190,7 +214,7 @@ volta» dicono quando e quanti. Si può scegliere:
   messaggi di AdaBox, abbinate o no, contate da quando sono arrivate. I messaggi che hanno portato nelle schede restano;
 - «Lavori in background conclusi» (90): i lavori già finiti;
 - «Registro delle modifiche» (3650): le righe del registro di tutte le schede;
-- «Richieste degli interessati evase» (1825): le richieste con «Evasa il», contate da «Ricevuta il»;
+- «Richieste degli interessati evase» (1825): le richieste con «Evasa il», contate da «Evasa il»;
 - «Chat con l'assistente» (730), con l'Assistente AI: le chat con Ada di tutte le persone, non aggiornate da quei
   giorni, con i loro messaggi.
 
@@ -209,21 +233,26 @@ conservazione. Non esporta i dati e non anonimizza: si fa solo dalla scheda del 
 
 Puoi chiederle di registrare un consenso o una revoca, o di aprire o chiudere una richiesta, per esempio «Registra
 che Mario Rossi ha revocato per email il consenso alla newsletter»: Ada prepara la registrazione e la salva solo quando
-confermi. Come con «Nuovo» in [Consensi](url:privacy:consensi_lista), non compare tra i messaggi del contatto.
+confermi. Come con «Nuovo» in [Consensi](url:privacy:consensi_lista), la registrazione compare tra i messaggi del
+contatto, e solo per una finalità attiva e un contatto non anonimizzato.
 
 ## Per chi amministra {permesso: privacy.change_finalita}
 
 ### Le finalità
+
+Le finalità valgono per tutte le aziende: le crea, le cambia e le elimina solo chi ha l'accesso tecnico completo
+(Global Admin). Con il livello Responsabile le leggi in [Finalità](url:privacy:finalita_lista).
 
 1. In [Finalità](url:privacy:finalita_lista) premi «Nuovo».
 2. Scrivi il «Nome», scegli la «Base giuridica» («Consenso», «Esecuzione di un contratto», «Obbligo di legge» o
    «Legittimo interesse») e scrivi la «Descrizione», come la legge chi dà il consenso.
 3. Premi «Salva».
 
-Le finalità sono le stesse per tutte le aziende. Ogni finalità con «Attiva» compare nella sezione «Privacy» di ogni
-contatto, qualunque sia la base giuridica: AdaBox non la usa per decidere nulla, e una finalità che non chiede il
-consenso risulta lo stesso «non chiesto». Togliendo «Attiva» la finalità sparisce dalle schede dei contatti, ma le sue
-registrazioni restano in [Consensi](url:privacy:consensi_lista). Una finalità con dei consensi non si elimina.
+Ogni finalità con «Attiva» compare nella sezione «Privacy» di ogni contatto. Con «Esecuzione di un contratto» o
+«Obbligo di legge» la riga non ha «Registra» né «Revoca» e, senza registrazioni, dice «non serve il consenso»; per il
+resto AdaBox non usa la base giuridica per decidere nulla. Togliendo «Attiva» la finalità sparisce dalle schede dei
+contatti e da «Nuovo» in [Consensi](url:privacy:consensi_lista), ma le sue registrazioni restano. Una finalità con dei
+consensi non si elimina.
 
 ### Il lavoro di ogni notte {permesso: core.change_pianificazione}
 
@@ -235,11 +264,12 @@ applica le regole attive di [Conservazione](url:privacy:conservazione_lista). «
 
 Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Privacy decide che cosa si fa.
 
-- **Sola lettura**: vede la sezione «Privacy» dei contatti, i consensi e le richieste. Non registra nulla.
+- **Sola lettura**: vede la sezione «Privacy» dei contatti, i consensi, le richieste e le finalità. Non registra
+  nulla.
 - **Lavoro**: in più registra consensi e revoche, apre e aggiorna le richieste. Non esporta, non anonimizza, non
-  elimina le richieste e non vede Finalità e Conservazione.
-- **Responsabile**: può fare tutto: esporta i dati, anonimizza, elimina le richieste, gestisce finalità e regole di
-  conservazione. Esportare e anonimizzare sono i permessi «Esporta i dati di un contatto» e «Anonimizza un
-  contatto».
+  elimina le richieste e non vede Conservazione.
+- **Responsabile**: esporta i dati, anonimizza, elimina le richieste e legge finalità e regole di conservazione, che
+  crea, cambia ed elimina solo il Global Admin. Esportare e anonimizzare sono i permessi «Esporta i dati di un
+  contatto» e «Anonimizza un contatto».
 
 Per esportare serve anche poter vedere il contatto in Contatti, per anonimizzare poterlo modificare.
