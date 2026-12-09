@@ -86,6 +86,7 @@ def calcola(request, dal, oggi=None, rigoroso=False, silenziate=(), tutte=False)
     for slug, modulo, v in raccolte:
         v["chiave"], v["modulo"] = chiave(slug, v), modulo
         v["silenziata"], v["vuota"] = v["chiave"] in silenziate, not v["numero"]
+        v["altri"] = max(v["numero"] - len(v["dettagli"]), 0) if v["dettagli"] else 0       # «e altri N…»
         if tutte or (v["numero"] and not v["silenziata"]):
             voci.append(v)
     mostrate = [v for v in voci if v["numero"] and not v["silenziata"]]

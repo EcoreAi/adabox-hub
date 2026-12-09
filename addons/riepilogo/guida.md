@@ -13,8 +13,9 @@ vedere. Non arriva per email e non ha un orario: si apre da solo quando entri, e
   novità e quante voci sono urgenti. Le voci sono divise in «Dall'ultimo accesso» (che cosa è successo mentre non
   c'eri), «Oggi» (impegni e scadenze di oggi) e «Da fare» (cose che aspettano te o che vanno tenute d'occhio). Ogni
   voce dice quanti sono e porta alla lista dell'app; sotto ci sono fino a 5 record, ognuno con il link alla sua
-  scheda, e «e altri…» se sono di più. In ogni sezione vengono prima le voci urgenti, in evidenza, poi le più
-  numerose. Le voci a zero non compaiono; se non c'è nulla: «Niente di nuovo e niente in sospeso: buona giornata.».
+  scheda, e, se sono di più, «e altri» con quanti restano, per esempio «e altri 3…». In ogni sezione vengono prima
+  le voci urgenti, in evidenza, poi le più numerose. Le voci a zero non compaiono; se non c'è nulla: «Niente di nuovo
+  e niente in sospeso: buona giornata.».
 - [Cosa mostrare](url:riepilogo:impostazioni): «Cosa mostrare nel riepilogo», tutte le voci che potresti vedere,
   divise per app, anche quelle che oggi sono a zero. Quelle che vedi hanno la spunta, quelle silenziate no. Accanto a
   ognuna c'è la sezione e, se non è a zero, «adesso …»: quante sono adesso, con le novità contate sugli ultimi 7

@@ -210,3 +210,19 @@ def test_salvare_non_perde_le_voci_silenziate_dei_moduli_che_non_compaiono(scena
     assert client.post("/riepilogo/impostazioni/", {"mostra": tutte}).status_code == 302      # riaccende l'helpdesk
     p.refresh_from_db()
     assert p.silenziate == [altrove]
+
+
+def test_e_altri_con_il_numero(scena, client, monkeypatch):
+    """Sotto una voce con più record di quelli elencati, il link diceva «e altri …» senza il numero."""
+    from core.riepilogo import ATTENZIONE, voce
+    vero = motore.risolvi
+
+    def finto(percorso):
+        if not percorso.startswith("vendite."):
+            return vero(percorso)
+        return lambda *a: [voce(ATTENZIONE, 8, "preventivo da guardare", "preventivi da guardare", "/vendite/",
+                                dettagli=[(f"PV/{i}", "") for i in range(1, 6)])]
+    monkeypatch.setattr(motore, "risolvi", finto)
+    client.force_login(scena["root"])
+    html = client.get("/riepilogo/").content.decode()
+    assert "PV/5" in html and "e altri 3…" in html
