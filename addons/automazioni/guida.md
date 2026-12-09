@@ -19,7 +19,8 @@ un'attività a un collega, scrive una nota o cambia il record. Ogni regola si le
   di record su cui si usa.
 - [Storico](url:automazioni:storico): «Tutto quello che le regole hanno fatto», dal più recente: per ogni volta il
   record, la regola, data e ora e l'esito di ogni azione. I filtri sono «Tutte», «Fatta», «Con errori» e «Saltata»;
-  50 righe per pagina, con «Più recenti» e «Meno recenti».
+  50 righe per pagina, con «Più recenti» e «Meno recenti». Sui record che non vedi c'è «un record che non puoi
+  vedere», senza link e senza il dettaglio delle azioni.
 
 Aprendo una regola vedi «Quando», «Se» («Sempre» se non ha condizioni) e «Allora», con i permessi di chi agisce («Le
 azioni sui record usano i permessi di …, che ha salvato la regola per ultimo.»), il riquadro «Prova senza
@@ -37,7 +38,8 @@ conseguenze», il pulsante per accenderla o spegnerla e le «Ultime esecuzioni»
    ticket urgente, l'attività di chiamare il cliente) c'è chi ha premuto «Usa questa».
 3. Leggi la regola, cambia con «Modifica» ciò che non ti va, poi provala e accendila (vedi sotto).
 
-Ogni «Usa questa» crea una regola nuova e una copia nuova dei suoi modelli di email.
+Ogni «Usa questa» crea una regola nuova. I modelli di email invece li crea solo la prima volta: dopo, la regola
+nuova usa quelli che ci sono già in [Modelli email](url:automazioni:modelli), anche se li hai cambiati.
 
 ### Creare una regola {permesso: automazioni.add_regola}
 
@@ -74,10 +76,18 @@ Gli eventi sono divisi per tipo di record e ci sono solo quelli delle app instal
 - **Gli altri elenchi delle app** (contatti, resi, note spese…): «Nasce un record: …», «Cambia un record: …» (a ogni
   salvataggio, anche se cambia un solo campo) e, se il record ha uno stato, «Cambia lo stato: …».
 
+Non ci sono gli elenchi tecnici o che scrive il sistema da solo, come i webhook e le consegne dei Connettori, le quote
+degli utenti dei Documenti, i file allineati con SharePoint o le importazioni della Banca, e nemmeno un secondo gruppo
+per i contratti di assistenza, che hanno già il loro. Le regole salvate prima su questi elenchi continuano ad agire, e
+aprendole con «Modifica» il loro «Quando» c'è ancora.
+
 Gli eventi che non sono a tempo fanno agire la regola pochi secondi dopo il salvataggio del record, chiunque l'abbia
 fatto, anche Ada. Gli eventi a tempo li controlla AdaBox ogni ora, dalle 8 di mattina in poi; solo «Un ticket supera il
 tempo di risposta» anche di notte. Su ogni record e scadenza una regola a tempo agisce una volta sola, al massimo 100
-volte a ogni controllo: le altre al controllo dopo. Le azioni di una regola non fanno scattare altre regole.
+volte a ogni controllo: le altre al controllo dopo. «Un ticket è ancora aperto» riparte se il ticket viene riaperto, e i
+giorni si contano dalla riapertura; «Un preventivo inviato resta senza risposta» riparte se il preventivo cambia data,
+per esempio quando lo rimandi con la data nuova. Le azioni di una regola non fanno scattare altre regole. Una regola
+appena salvata o accesa agisce sui salvataggi al più tardi dopo 10 secondi.
 
 #### Che cosa può fare
 
@@ -92,7 +102,8 @@ volte a ogni controllo: le altre al controllo dopo. Le azioni di una regola non 
   sono i collegamenti ad altri record, lo stato (si cambia con i pulsanti, come «Emetti») e i campi in sola lettura.
   Su un record che dalla scheda non si modifica più, come una fattura emessa, l'azione salta.
 - «Premi un bottone»: preme uno dei pulsanti della scheda del record, per esempio «Prendi in carico» o «Emetti».
-  Lo preme solo se in quel momento la scheda lo offre: «Emetti» su una fattura già emessa salta.
+  Lo preme solo se in quel momento la scheda lo offre: «Emetti» su una fattura già emessa salta. Non ci sono i
+  pulsanti che prima di partire chiedono di scrivere qualcosa, come «Rifiuta» con il motivo.
 - «Chiama un webhook»: manda i dati del record all'indirizzo scritto, per un altro programma. L'indirizzo comincia
   con https:// ed è raggiungibile da internet, senza porta, nome utente o password: gli indirizzi della rete interna
   non sono ammessi, e lo Storico lo dice. Con il «Segreto per la firma (facoltativo)» la chiamata arriva firmata, così
@@ -100,8 +111,8 @@ volte a ogni controllo: le altre al controllo dopo. Le azioni di una regola non 
 
 «Assegna», «Cambia un campo» e «Premi un bottone» ci sono solo dove li potresti usare tu dalla scheda: se non modifichi
 quel tipo di record, o il tuo ruolo ha il campo in sola lettura, AdaBox dice che non si assegna, che non ha campi da
-cambiare o che non ha pulsanti quando aggiungi l'azione. Nei testi di attività, note e campi valgono solo i dati del
-record: il nome dell'azienda, per esempio, resta vuoto.
+cambiare o che non ha pulsanti quando aggiungi l'azione. Nei testi di attività, note e campi valgono i dati del record
+e, come nelle email, `{{ azienda }}`, `{{ marchio }}` e `{{ sito }}`.
 
 #### Con i permessi di chi l'ha salvata
 
@@ -127,8 +138,10 @@ regole scritte prima che AdaBox tenesse conto di chi le salva agiscono con i per
 
 Quando la regola agisce, nei messaggi del record resta «Email «…» inviata a … dalla regola «…».». Se il destinatario
 non ha un indirizzo, l'azione salta con «Il destinatario non ha un indirizzo email». Nelle fatture, «Data della
-scadenza», «Importo della scadenza» e «Giorni di ritardo» si riempiono solo con gli eventi sulle scadenze; con «Una
-fattura viene emessa» restano vuoti.
+scadenza», «Importo della scadenza» e «Giorni di ritardo» si riempiono solo con «Una scadenza non è stata pagata» e
+«Una scadenza si avvicina»: con gli altri eventi non sono in «Nei testi puoi usare», e la regola non si salva se un
+testo o il modello dell'email li usa (per il modello: «Il modello «…» usa {{ … }}, che con «…» resta vuoto: scegli un
+altro modello.»). L'editor del modello lo ricorda sotto i campi.
 
 Allo stesso modo cambi i testi che le app mandano da sole: apri il modello, cambia oggetto e testo e premi «Salva».
 Alcuni campi sono necessari e AdaBox non salva senza: «Il testo deve contenere {{ … }}: senza, chi riceve l'email non
@@ -145,10 +158,11 @@ eliminare il modello.»).
    riguarda già … record.») e chiede: «Solo da ora in poi», e quei record restano fuori, oppure «Anche su questi», e
    partono al prossimo controllo, al massimo 100 per volta.
 
-Le regole a tempo provano sul primo record in attesa; se non ce n'è nessuno: «Al momento non c'è nessun record su cui
-provarla.». Le altre provano sull'ultimo record creato di quel tipo, anche se le condizioni per lui non valgono: in
-quel caso la regola vera non farebbe nulla. Una regola appena accesa può metterci qualche minuto ad agire sui
-salvataggi.
+«Prova» usa solo i record che vedi. Le regole a tempo provano sul primo record in attesa; se non ce n'è nessuno: «Al
+momento non c'è nessun record su cui provarla.». Le altre provano sul record più recente per cui le condizioni
+valgono, tra gli ultimi 200 di quel tipo. Se non valgono per nessuno, AdaBox lo dice («Le condizioni non valgono per
+nessuno degli ultimi 200 record: adesso la regola non farebbe nulla.») e mostra che cosa farebbe sull'ultimo record se
+valessero.
 
 ### Capire perché una regola non è partita {permesso: automazioni.view_regola}
 
@@ -165,9 +179,11 @@ salvataggi.
 4. Corretto il problema, nello [Storico](url:automazioni:storico) premi «Riprova» sulla riga (serve poter cambiare le
    regole).
 
-«Riprova» c'è solo sulle righe non riuscite e rifà tutte le azioni della regola, anche quelle che erano andate a buon
-fine: un'email già partita parte di nuovo. Se le condizioni non valgono più, AdaBox risponde «Le condizioni non valgono
-più oppure il record non c'è più: nessuna azione.» e la riga sparisce dallo Storico.
+«Riprova» c'è solo sulle righe non riuscite dei record che vedi e rifà solo le azioni che non erano riuscite: un'email
+già partita non riparte. Il risultato resta nella stessa riga dello Storico: «Rifatte le azioni non riuscite: …». Se
+le condizioni non valgono più, AdaBox risponde «Le condizioni della regola non valgono più per questo record: nessuna
+azione.» e la riga resta com'era. Se un record dà un errore durante il controllo delle regole a tempo, la riga c'è,
+«Con errori», e gli altri record del controllo non ne risentono.
 
 ### Spegnere o eliminare una regola {permesso: automazioni.change_regola}
 
