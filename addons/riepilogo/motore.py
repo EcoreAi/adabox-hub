@@ -16,7 +16,7 @@ from core.registry import modules
 from core.riepilogo import ATTENZIONE, NOVITA, OGGI, voce
 
 log = logging.getLogger(__name__)
-SCELTE = [("accesso", "dall'ultimo accesso"), ("ieri", "da ieri"), ("settimana", "dagli ultimi 7 giorni"), ("mese", "dagli ultimi 30 giorni")]
+SCELTE = [("accesso", "dall'ultima apertura"), ("ieri", "da ieri"), ("settimana", "dagli ultimi 7 giorni"), ("mese", "dagli ultimi 30 giorni")]
 
 
 def saluto(utente, adesso=None):
@@ -26,19 +26,22 @@ def saluto(utente, adesso=None):
 
 
 def da_quando(preferenza, scelta="accesso", adesso=None):
-    """(istante, descrizione). Mai oltre i giorni massimi: dopo le ferie il riepilogo non elenca mesi interi."""
+    """(istante, descrizione). «accesso» parte dall'ultima volta che l'utente ha aperto il riepilogo in un giorno
+    precedente (riepilogo.accessi.apri): durante il giorno resta lo stesso. Mai oltre i giorni massimi, contati dalla
+    mezzanotte come le scelte (con il valore di partenza «Dagli ultimi 30 giorni» non si taglia): dopo le ferie il
+    riepilogo non elenca mesi interi."""
     adesso = adesso or timezone.now()
     mezzanotte = timezone.localtime(adesso).replace(hour=0, minute=0, second=0, microsecond=0)
     giorni = {"ieri": 1, "settimana": 7, "mese": 30}
     if scelta in giorni:
         dal, testo = mezzanotte - datetime.timedelta(days=giorni[scelta]), dict(SCELTE)[scelta]
-    elif preferenza.accesso_precedente is None:
-        dal, testo = mezzanotte - datetime.timedelta(days=1), "da ieri: è il tuo primo accesso"
+    elif preferenza.apertura_precedente is None:
+        dal, testo = mezzanotte - datetime.timedelta(days=1), "da ieri: è la prima volta che apri il riepilogo"
     else:
-        locale = timezone.localtime(preferenza.accesso_precedente)
-        dal, testo = preferenza.accesso_precedente, f"dal tuo ultimo accesso, {date_format(locale, 'l j F')} alle {locale:%H:%M}"
+        locale = timezone.localtime(preferenza.apertura_precedente)
+        dal, testo = preferenza.apertura_precedente, f"dall'ultima apertura, {date_format(locale, 'l j F')} alle {locale:%H:%M}"
     massimo = int(parametri.leggi("riepilogo.giorni_massimi") or 30)
-    limite = adesso - datetime.timedelta(days=massimo)
+    limite = mezzanotte - datetime.timedelta(days=massimo)
     if dal < limite:
         dal, testo = limite, f"{testo} (al massimo {massimo} giorni)"
     return dal, testo

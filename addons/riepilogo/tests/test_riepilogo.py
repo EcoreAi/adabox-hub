@@ -55,19 +55,62 @@ def _dati(s, utente):
     Evento.objects.create(titolo="Riunione di avvio", inizio=inizio, fine=inizio + datetime.timedelta(hours=1), organizzatore=utente, **_con_azienda(Evento, s["az"]))
 
 
-def test_accesso_registra_e_apre_una_volta(scena, client):
+APERTURA = "apertura=giorno"                # la finestra che si apre da sola nella pagina
+
+
+def _giorno_della_sessione(client, giorno):
+    sessione = client.session
+    sessione[accessi.CHIAVE_SESSIONE] = giorno.isoformat()
+    sessione.save()
+
+
+def test_si_apre_da_solo_alla_prima_pagina_del_giorno(scena, client):
+    """Si apriva da solo solo al login: con «Ricordami» non si riapriva per giorni, e dopo un nuovo login nello stesso
+    giorno si riapriva. Ora alla prima pagina di ogni giorno in cui non è ancora stato aperto, anche senza login."""
     client.force_login(scena["root"])
-    p = Preferenza.objects.get(utente=scena["root"])
-    assert p.ultimo_accesso and p.accesso_precedente is None and client.session[accessi.CHIAVE_SESSIONE]
+    assert not Preferenza.objects.filter(utente=scena["root"]).exists()          # il login non scrive più nulla
     html = client.get("/dashboard/").content.decode()
-    assert 'hx-trigger="load"' in html and "apertura=login" in html and 'id="rp-icona"' in html
-    r = client.get("/riepilogo/pannello/?apertura=login")
-    assert r.status_code == 200 and "Buon" in r.content.decode() and "primo accesso" in r.content.decode()
-    assert accessi.CHIAVE_SESSIONE not in client.session
-    assert "apertura=login" not in client.get("/dashboard/").content.decode()
+    assert 'hx-trigger="load"' in html and APERTURA in html and 'id="rp-icona"' in html
+    r = client.get(f"/riepilogo/pannello/?{APERTURA}")
+    assert r.status_code == 200 and "prima volta che apri il riepilogo" in r.content.decode()
+    p = Preferenza.objects.get(utente=scena["root"])
+    assert timezone.localdate(p.aperto_il) == scena["oggi"] and p.apertura_precedente is None
+    assert APERTURA not in client.get("/dashboard/").content.decode()
+    client.logout()
+    client.force_login(scena["root"])                    # esce e rientra nello stesso giorno: non si riapre
+    assert APERTURA not in client.get("/dashboard/").content.decode()
+    # il giorno dopo, ancora collegato: si riapre alla prima pagina
+    Preferenza.objects.filter(pk=p.pk).update(aperto_il=timezone.now() - datetime.timedelta(days=1))
+    _giorno_della_sessione(client, scena["oggi"] - datetime.timedelta(days=1))
+    assert APERTURA in client.get("/dashboard/").content.decode()
+    # chi non lo vuole aprire da solo non lo vede aprirsi
+    Preferenza.objects.filter(pk=p.pk).update(mostra_al_login=False)
+    _giorno_della_sessione(client, scena["oggi"] - datetime.timedelta(days=1))
+    assert APERTURA not in client.get("/dashboard/").content.decode()
+
+
+def test_dall_ultima_apertura_e_aggiorna_senza_scritture(scena, client):
+    """«Dall'ultimo accesso» partiva dal login precedente e aperto_il si scriveva a ogni apertura e a ogni «Aggiorna»
+    senza che nessuno lo leggesse. Ora le novità partono dall'ultima apertura dei giorni prima, uguali per tutto il
+    giorno, e «Aggiorna» o la scelta di «Da quando» non scrivono nulla."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
     client.force_login(scena["root"])
+    p = accessi.di(scena["root"])
+    ieri_sera = (timezone.localtime() - datetime.timedelta(days=1)).replace(hour=17, minute=30, second=0, microsecond=0)
+    Preferenza.objects.filter(pk=p.pk).update(aperto_il=ieri_sera, apertura_precedente=ieri_sera - datetime.timedelta(days=3))
+    html = client.get("/riepilogo/").content.decode()                  # la prima apertura di oggi
     p.refresh_from_db()
-    assert p.accesso_precedente is not None and p.accesso_precedente < p.ultimo_accesso
+    assert p.apertura_precedente == ieri_sera and timezone.localdate(p.aperto_il) == scena["oggi"]
+    assert "ultima apertura, " in html and "alle 17:30" in html
+    aperto = p.aperto_il
+    with CaptureQueriesContext(connection) as query:
+        for url in ("/riepilogo/pannello/?da=accesso", "/riepilogo/?da=accesso", "/riepilogo/pannello/?da=ieri"):
+            assert client.get(url).status_code == 200
+    assert not [q for q in query.captured_queries if "riepilogo_preferenza" in q["sql"] and q["sql"].startswith("UPDATE")]
+    client.get("/riepilogo/pannello/")                                  # un'altra apertura, nello stesso giorno
+    p.refresh_from_db()
+    assert p.apertura_precedente == ieri_sera and p.aperto_il > aperto
 
 
 def test_le_voci_dei_moduli_nelle_tre_sezioni(scena, client):
@@ -119,16 +162,17 @@ def test_un_modulo_con_errore_non_ferma_gli_altri(scena, monkeypatch):
 
 def test_da_quando(scena):
     adesso = timezone.now()
-    p = Preferenza(utente=scena["root"], accesso_precedente=adesso - datetime.timedelta(days=3))
+    p = Preferenza(utente=scena["root"], apertura_precedente=adesso - datetime.timedelta(days=3))
     dal, testo = motore.da_quando(p, "accesso", adesso)
-    assert dal == p.accesso_precedente and testo.startswith("dal tuo ultimo accesso")
-    p.accesso_precedente = adesso - datetime.timedelta(days=90)
+    assert dal == p.apertura_precedente and testo.startswith("dall'ultima apertura, ")
+    p.apertura_precedente = adesso - datetime.timedelta(days=90)
     dal, testo = motore.da_quando(p, "accesso", adesso)
-    assert dal == adesso - datetime.timedelta(days=30) and "al massimo 30 giorni" in testo
+    mezzanotte = timezone.localtime(adesso).replace(hour=0, minute=0, second=0, microsecond=0)
+    assert dal == mezzanotte - datetime.timedelta(days=30) and "al massimo 30 giorni" in testo
     dal, testo = motore.da_quando(p, "settimana", adesso)
     assert testo == "dagli ultimi 7 giorni" and timezone.localtime(dal).hour == 0 and (timezone.localtime(adesso).date() - timezone.localtime(dal).date()).days == 7
     dal, testo = motore.da_quando(Preferenza(utente=scena["root"]), "accesso", adesso)
-    assert "primo accesso" in testo and (timezone.localtime(adesso).date() - timezone.localtime(dal).date()).days == 1
+    assert "prima volta" in testo and (timezone.localtime(adesso).date() - timezone.localtime(dal).date()).days == 1
 
 
 def test_preferenza_ed_esterni(scena, client):
@@ -136,7 +180,7 @@ def test_preferenza_ed_esterni(scena, client):
     assert client.post("/riepilogo/preferenza/", {"mostra": "0"}).status_code == 204
     assert not Preferenza.objects.get(utente=scena["root"]).mostra_al_login
     client.force_login(scena["root"])
-    assert accessi.CHIAVE_SESSIONE not in client.session
+    assert APERTURA not in client.get("/dashboard/").content.decode()
     esterno = User.objects.create_user("cliente", "c@example.com", "x")
     profilo, _ = ProfiloUtente.objects.get_or_create(utente=esterno)
     profilo.esterno = True
@@ -179,7 +223,7 @@ def test_silenziare_le_voci(scena, client):
     html = client.get("/riepilogo/impostazioni/").content.decode()
     assert _spuntate(html) == {c: c not in vendite for c in chiavi}
     assert html.count("rp-imp-voce is-silenziata") == len(vendite)
-    # «Salva» per cambiare solo «Apri il riepilogo da solo quando accedo»: il browser manda le caselle come sono
+    # «Salva» per cambiare solo «Apri il riepilogo da solo ogni giorno»: il browser manda le caselle come sono
     spuntate = [c for c, si in _spuntate(html).items() if si]
     assert client.post("/riepilogo/impostazioni/", {"mostra": spuntate}).status_code == 302
     p.refresh_from_db()
@@ -226,6 +270,20 @@ def test_e_altri_con_il_numero(scena, client, monkeypatch):
     client.force_login(scena["root"])
     html = client.get("/riepilogo/").content.decode()
     assert "PV/5" in html and "e altri 3…" in html
+
+
+def test_dagli_ultimi_30_giorni_dalla_mezzanotte(scena):
+    """«Dagli ultimi 30 giorni» veniva sempre tagliato dal limite di 30 giorni, contato da adesso: partiva all'ora
+    attuale e diceva «(al massimo 30 giorni)». Il limite ora si conta dalla mezzanotte, come le scelte."""
+    from core import parametri
+    adesso = timezone.now()
+    mezzanotte = timezone.localtime(adesso).replace(hour=0, minute=0, second=0, microsecond=0)
+    p = Preferenza(utente=scena["root"])
+    dal, testo = motore.da_quando(p, "mese", adesso)
+    assert dal == mezzanotte - datetime.timedelta(days=30) and testo == "dagli ultimi 30 giorni"
+    parametri.scrivi("riepilogo.giorni_massimi", 10)
+    dal, testo = motore.da_quando(p, "mese", adesso)
+    assert dal == mezzanotte - datetime.timedelta(days=10) and testo == "dagli ultimi 30 giorni (al massimo 10 giorni)"
 
 
 def test_ritorno_solo_sullo_stesso_sito(scena, client):
