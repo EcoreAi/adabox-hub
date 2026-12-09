@@ -27,7 +27,13 @@ from . import registry
 from .gruppi import MESI
 
 ESCLUSE = {"ai"}                                         # le viste dell'assistente (provider, chiavi...) mai
-SENSIBILE = re.compile(r"password|chiave|token|segret|secret|cifrat|hash", re.IGNORECASE)
+# I segreti non entrano mai: né nelle interrogazioni, né nel registro delle modifiche, né nel file della privacy. Con
+# loro le impronte (un hash: del PIN, di un token, di un documento) e «verifica», il token di verifica di un webhook.
+SENSIBILE = re.compile(r"password|chiave|token|segret|secret|cifrat|hash|impronta|^verifica$", re.IGNORECASE)
+# I dati personali tecnici, come l'indirizzo IP da cui il cliente ha accettato un preventivo: non sono segreti (il
+# registro delle modifiche e il file della privacy li tengono), ma nelle interrogazioni non si leggono, non si filtrano,
+# non si sommano, non si raggruppano e non servono a ordinare.
+PERSONALE_TECNICO = re.compile(r"(^|_)ip$", re.IGNORECASE)
 OPERATORI = {"exact", "iexact", "icontains", "istartswith", "in", "gt", "gte", "lt", "lte", "isnull", "year",
              "month"}
 GRUPPI_MASSIMI = 100
@@ -119,7 +125,7 @@ def richiesta_di(utente, azienda=None):
 # ---------- campi ----------
 
 def _sensibile(campo):
-    return bool(SENSIBILE.search(campo.name))
+    return bool(SENSIBILE.search(campo.name) or PERSONALE_TECNICO.search(campo.name))
 
 
 def campi_leggibili(vista, request=None):

@@ -20,7 +20,8 @@ dati di adesso, sempre con i permessi di chi lo guarda.
 - [Grafici salvati](url:grafici:salvati_lista): l'elenco dei grafici che hai salvato tu (quelli condivisi con te sono
   solo nella Libreria), con «Titolo», «Tipo», «Origine» («Chiesto ad Ada», «Dalla vista Grafico» o «Costruttore») e
   «Dati aggiornati il». Si cerca per titolo, si filtra e si raggruppa per tipo e per origine. Qui non si crea un
-  grafico: per vederlo disegnato, cambiarlo o condividerlo aprilo dalla «Libreria» di Statistiche.
+  grafico: per vederlo disegnato, cambiarlo o condividerlo aprilo dalla «Libreria» di Statistiche. Dalla scheda di un
+  grafico, «Modifica» cambia solo il «Titolo» e «Aggiorna ogni (ore)».
 
 In cima alla Dashboard e a ogni pagina di Analisi c'è la riga delle schede: «Dashboard», «Statistiche», «Le mie
 dashboard» (le tue pagine e, sotto «Condivise con te», quelle dei colleghi), le schede delle app che hai personalizzato

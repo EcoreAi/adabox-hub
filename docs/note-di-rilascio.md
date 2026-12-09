@@ -5,6 +5,29 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Impronte, token di verifica e IP fuori da Ada e da Analisi, previsioni solo su date che la vista mostra, Studio
+  con i campi personalizzati delle proprie aziende, «Grafici salvati» senza «Pagina»** — kernel 1.27.3, Previsioni
+  1.2.1, Studio 1.1.1, Analisi 1.17.1, nessuna migrazione. Dopo l'aggiornamento `modulo aggiorna --tutti`, poi
+  **ricaricare gunicorn a mano**: cambia anche il kernel, e l'osservatore ricarica da solo soltanto quando cambia il
+  `__manifest__.py` di un modulo. Riavviare anche il worker e lo stream (`docker compose restart worker stream`): i
+  turni di Ada, le previsioni della notte e gli aggiornamenti dei grafici usano il codice cambiato.
+  - Ada, Analisi, i grafici e le chat esterne non leggono, non filtrano, non sommano, non raggruppano e non ordinano
+    più per le impronte (del PIN del chiosco, del documento accettato dal cliente, dei movimenti di banca, dei client
+    delle chat esterne), per il token di verifica di WhatsApp e per l'indirizzo IP da cui il cliente ha accettato un
+    preventivo: la risposta è «La vista non ha il campo «…».». L'IP resta nella scheda del preventivo, nel registro
+    delle modifiche e nel file di «Esporta i dati» della Privacy; le impronte e il token di verifica non entrano più
+    nel registro delle modifiche né in quel file.
+  - Una previsione, da Ada o con «Nuova previsione», si fa solo su una data che la vista mostra, come i raggruppamenti
+    per data dal 2026-12-07: per una data interna la risposta è «Non si raggruppa per «…»: non è tra i campi che la
+    vista mostra.». Le previsioni pronte non cambiano.
+  - Studio: chi non è Global Admin trova tra le «Colonne» e i campi da collocare dell'editor, e conta nel widget
+    «campi personalizzati» della Dashboard, solo i campi personalizzati validi per tutte le aziende e quelli delle
+    aziende in cui lavora, come in «Campi personalizzati». Un campo di un'altra azienda già messo in una vista resta
+    quando salva.
+  - «Grafici salvati» non ha più la colonna «Pagina», sempre vuota: un grafico può stare in più pagine. La scheda
+    «Modifica» di un grafico salvato si apre (prima dava un errore) e cambia «Titolo» e «Aggiorna ogni (ore)»; il
+    tipo si cambia dalla card o da «Modifica la query».
+
 - **Privacy: la frase della consegna diretta esce dalle note per il fornitore, nel file anche categorie ed elenchi
   collegati; assistente del portale con le sole domande del cliente di adesso** — Privacy 1.0.5, Acquisti 1.6.5 e
   Discuss 1.16.0, con la migrazione di soli dati `discuss.0018_domande_portale_degli_anonimizzati`. `modulo aggiorna

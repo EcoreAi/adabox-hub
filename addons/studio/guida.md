@@ -14,7 +14,9 @@ ai contatti, ai prodotti e agli altri elementi che li accettano. Una vista adatt
   alto c'è «Esporta» e, per chi può cambiare le viste, «Importa…» (vedi
   [Per chi amministra](guida:studio#per-chi-amministra)).
 - [Campi personalizzati](url:core:campi_lista): i campi aggiunti, con «Etichetta», «Nome tecnico», «Modello», «Tipo»,
-  «Azienda», «Mostra nella lista» e «Filtrabile». Si filtrano per modello, tipo e azienda.
+  «Azienda», «Mostra nella lista» e «Filtrabile». Si filtrano per modello, tipo e azienda. Chi non ha l'accesso
+  tecnico completo (Global Admin) vede solo i campi validi per tutte le aziende e quelli delle aziende in cui lavora,
+  e il filtro «Azienda» propone solo le aziende dei campi che vede; il Global Admin li vede tutti.
 
 L'editor di una vista ha in alto «Apri la vista», che apre la lista in un'altra scheda del browser, «Ripristina
 l'originale» se la vista è personalizzata, e «Salva». Sotto ci sono le schede:
@@ -33,7 +35,8 @@ vista, ma non la cambi.»: le schede mostrano la vista com'è adattata, senza «
 
 Le modifiche non toccano i dati: cambiano solo come si vedono. Come si usano filtri, «Raggruppa per» ed esportazione lo
 spiega [la guida di base](guida:adabox#le-liste). Chi apre le Viste trova tra i widget della
-[Dashboard](url:core:dashboard) anche «viste personalizzate» e «campi personalizzati».
+[Dashboard](url:core:dashboard) anche «viste personalizzate» e «campi personalizzati», che conta i campi che vede in
+[Campi personalizzati](url:core:campi_lista).
 
 ## Come si fa
 
@@ -67,6 +70,10 @@ l'elemento, non si importa da file e non lo compila neanche Ada. I valori già s
 quando lo rimetti. Tra i campi da collocare c'è anche «Tutti i campi personalizzati»: lì vanno i campi personalizzati
 che non hai messo uno per uno; senza, finiscono in una sezione «Altre informazioni» in fondo. Un campo personalizzato
 quindi con Studio non si nasconde: resta nel form finché non lo elimini.
+
+Nell'editor, tra le «Colonne» e i campi da collocare, i campi personalizzati sono quelli che vedi in
+[Campi personalizzati](url:core:campi_lista): chi non è Global Admin trova solo quelli validi per tutte le aziende e
+quelli delle aziende in cui lavora. Un campo di un'altra azienda già messo nella vista resta dov'è quando salvi.
 
 Alcune viste hanno un form scritto dall'app: nella scheda «Form» c'è «Il form di questa vista è scritto dal modulo e
 non si personalizza.».
@@ -109,7 +116,8 @@ aggiornamento compare solo quando lo collochi; un campo che l'app toglie sparisc
    edile|Edilizia); per un collegamento scegli in «Collega a» il tipo di record. «Ordine» decide la posizione tra i
    campi personalizzati, «Testo di aiuto» compare sotto il campo.
 5. In «Comportamento» spunta, se servono, «Obbligatorio», «Mostra nella lista» e «Filtrabile» (solo per scelte, Sì/No
-   e utenti). Lascia vuota l'«Azienda» perché valga per tutte, oppure scegline una. Premi «Salva».
+   e utenti). Lascia vuota l'«Azienda» perché valga per tutte, oppure scegline una: chi non è Global Admin sceglie
+   solo tra le aziende in cui lavora. Premi «Salva».
 
 Il campo compare subito, per chi lavora nell'azienda giusta:
 
