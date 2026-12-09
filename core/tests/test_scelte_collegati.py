@@ -150,3 +150,25 @@ def test_le_righe_di_un_documento_scelgono_come_il_form(client, scena, monkeypat
     _, formset = vista.formsets(richiesta, None)[0]
     scelti = set(formset.forms[0].fields["cliente"].queryset)
     assert visibile in scelti and nascosto not in scelti
+
+
+def test_record_comuni_senza_azienda_e_valore_attuale_tra_le_scelte():
+    """Verso un modello con l'azienda facoltativa (lo sportello di Discuss) si scelgono anche i record comuni, senza
+    azienda; quelli di un'altra azienda no, tranne quello che il record ha già, che così si salva ancora."""
+    from discuss.models import Connessione, Sportello, VoceConoscenza
+
+    from core.viste.interroga import richiesta_di
+    azienda, altra = Azienda.objects.get(pk=1), Azienda.objects.create(nome="Altra")
+    capo = User.objects.create_superuser("capo", "capo@example.com", "x")
+    comune = Sportello.objects.create(nome="Comune")
+    mio = Sportello.objects.create(nome="Mio", azienda=azienda)
+    altrui = Sportello.objects.create(nome="Altrui", azienda=altra)
+    request = richiesta_di(capo, azienda)
+    for modello in (VoceConoscenza, Connessione):
+        Form = registry.per_modello(modello).get_form_class(request)
+        assert set(Form().fields["sportello"].queryset) == {comune, mio}
+    Form = registry.per_modello(VoceConoscenza).get_form_class(request)
+    voce = VoceConoscenza.objects.create(sportello=altrui, titolo="Orari", testo="Dalle 9 alle 18.")
+    form = Form(data={"sportello": altrui.pk, "tipo": "faq", "titolo": "Orari", "testo": "Dalle 9 alle 17.", "attiva": "on"},
+                instance=voce)
+    assert set(form.fields["sportello"].queryset) == {comune, mio, altrui} and form.is_valid(), form.errors
