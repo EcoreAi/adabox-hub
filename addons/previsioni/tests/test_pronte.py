@@ -473,6 +473,15 @@ def test_gruppo_utente_vede_le_pronte():
     assert "previsioni.view_previsionepronta" in gruppi["Previsioni / Utente"]
 
 
+def test_i_gruppi_danno_solo_permessi_che_una_pagina_usa():
+    """Lo stato del calcolo non ha una pagina: il suo permesso non è in nessun gruppo (l'avviso lo vede chi vede le
+    previsioni)."""
+    import previsioni
+    from core.registry import manifest
+    gruppi = manifest.leggi(Path(previsioni.__file__).parent).groups
+    assert not [g for g, permessi in gruppi.items() if any("statocalcolo" in p for p in permessi)]
+
+
 @serve_vendite
 def test_misura_o_data_nascoste_al_ruolo_non_si_prevedono(s, servizi):
     """Un campo nascosto al ruolo non si somma e non si raggruppa nel tempo, nemmeno con una previsione (come in
