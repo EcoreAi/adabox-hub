@@ -66,19 +66,24 @@ def test_anonimizzazione_completa_senza_documenti(client, s):
     assert all("333 111" not in (m.corpo or "") for m in chatter.messaggi_di(mario))
 
 
+def _fattura_emessa(s, contatto):
+    """Un documento da conservare per legge: con lui l'anonimizzazione è in parte."""
+    _servono("fatturazione")
+    from fatturazione.models import Fattura
+    return Fattura.objects.create(azienda=s["az"], cliente=contatto, numero=f"FT/{contatto.pk}", stato=Fattura.EMESSA)
+
+
 def test_anonimizzazione_parziale_con_documenti_fiscali(s):
-    from django.apps import apps
-    if not apps.is_installed("vendite"):
-        pytest.skip("vendite non installato")
-    from vendite.models import OrdineVendita
+    _servono("fatturazione")
+    from fatturazione.models import Fattura
     rossi = Contatto.objects.create(azienda=s["az"], nome="Rossi Srl", partita_iva="12345678903", email="info@rossi.it",
                                     telefono="06 1234", indirizzo="Via Fiscale 3", citta="Roma", cliente=True)
-    OrdineVendita.objects.create(azienda=s["az"], cliente=rossi)
-    assert servizi.documenti_da_conservare(rossi)
+    _fattura_emessa(s, rossi)
+    assert servizi.documenti_da_conservare(rossi) == {"fatture": 1}
     esito = servizi.anonimizza(rossi, s["io"])
     rossi.refresh_from_db()
     assert esito.parziale and rossi.nome == "Rossi Srl" and rossi.partita_iva == "12345678903" and rossi.indirizzo == "Via Fiscale 3"
-    assert not rossi.email and not rossi.telefono and OrdineVendita.objects.filter(cliente=rossi).exists()
+    assert not rossi.email and not rossi.telefono and Fattura.objects.filter(cliente=rossi).exists()
     with pytest.raises(ValueError):
         servizi.anonimizza(rossi, s["io"])
 
@@ -211,10 +216,9 @@ def test_anonimizzazione_completa_toglie_i_dati_legati_uno_a_uno(client, s):
 
 def test_anonimizzazione_in_parte_tiene_le_coordinate_bancarie(s):
     """Con documenti da conservare restano, come i dati fiscali: servono per esempio a pagare le fatture aperte."""
-    _servono("distinte", "vendite")
+    _servono("distinte")
     from distinte.models import CoordinateBancarie
-    from vendite.models import OrdineVendita
-    OrdineVendita.objects.create(azienda=s["az"], cliente=s["mario"])
+    _fattura_emessa(s, s["mario"])
     CoordinateBancarie.objects.create(contatto=s["mario"], iban=IBAN)
     assert servizi.anonimizza(s["mario"], s["io"]).parziale
     assert CoordinateBancarie.objects.get().iban == IBAN
@@ -320,11 +324,10 @@ def _domanda(accesso, testo):
 def test_le_domande_al_portale_sono_della_persona_che_le_ha_fatte(client, s, acme, in_parte):
     """Nel file della persona, anche quelle fatte come persona di un'azienda (il «cliente» della domanda è l'azienda);
     non nel file dell'azienda. L'anonimizzazione le cancella, anche in parte: non sono documenti da conservare."""
-    _servono("discuss", "portale", "vendite")
+    _servono("discuss", "portale")
     from discuss.models import DomandaPortale
     from portale.inviti import invita
     from portale.models import AccessoPortale
-    from vendite.models import OrdineVendita
     di_mario = _domanda(invita(s["mario"], s["io"]), "Quando arriva il mio ordine?")
     di_luca = _domanda(invita(acme["luca"], s["io"]), "Avete la fattura di Acme?")
     assert di_luca.cliente == acme["acme"]
@@ -338,8 +341,8 @@ def test_le_domande_al_portale_sono_della_persona_che_le_ha_fatte(client, s, acm
     AccessoPortale.objects.filter(contatto=s["mario"]).delete()
     assert domande(s["mario"]) == ["Quando arriva il mio ordine?"]      # resta sua anche senza più l'accesso
     if in_parte:
-        OrdineVendita.objects.create(azienda=s["az"], cliente=s["mario"])
-        OrdineVendita.objects.create(azienda=s["az"], cliente=acme["luca"])
+        _fattura_emessa(s, s["mario"])
+        _fattura_emessa(s, acme["luca"])
     servizi.anonimizza(acme["acme"], s["io"])
     assert DomandaPortale.objects.filter(pk=di_luca.pk).exists()
     assert servizi.anonimizza(s["mario"], s["io"]).parziale == in_parte
@@ -371,8 +374,8 @@ def test_consegne_dirette_al_contatto(client, s, in_parte):
     assert "Via Roma 1" in ordini["sede"].indirizzo_consegna and "Via Lontana 9" in ordini["cantiere"].indirizzo_consegna
     dati = json.loads(client.get(reverse("privacy:esporta", args=[mario.pk])).content)
     assert "ordini ai fornitori" not in dati["collegati"]
-    if not in_parte:
-        vendita.delete()
+    if in_parte:
+        _fattura_emessa(s, mario)
     assert servizi.anonimizza(mario, s["io"]).parziale == in_parte
     for nome, ordine in ordini.items():
         ordine.refresh_from_db()
@@ -416,8 +419,8 @@ def test_la_frase_della_triangolazione_esce_dalle_note_per_il_fornitore(s, acme,
         assert vendita.numero_ordine in ordine.note
         OrdineAcquisto.objects.filter(pk=ordine.pk).update(note=f"Imballo rinforzato.\n{ordine.note}\nChiamare prima.")
         ordini[nome] = ordine
-    if not in_parte:
-        OrdineVendita.objects.filter(cliente=luca).delete()
+    if in_parte:
+        _fattura_emessa(s, luca)
     assert servizi.anonimizza(luca, s["io"]).parziale == in_parte
     for nome, ordine in ordini.items():
         ordine.refresh_from_db()
@@ -440,9 +443,7 @@ def test_il_registro_degli_indirizzi_cancellati_non_li_tiene_piu(s, in_parte):
     fatture = IndirizzoContatto.objects.create(azienda=s["az"], contatto=s["mario"], tipo="fatturazione",
                                                indirizzo="Via Conti 4", citta="Roma")
     if in_parte:
-        _servono("vendite")
-        from vendite.models import OrdineVendita
-        OrdineVendita.objects.create(azienda=s["az"], cliente=s["mario"])
+        _fattura_emessa(s, s["mario"])
 
     def registro(indirizzo):
         righe = RegistroModifica.objects.filter(content_type=ct_di(IndirizzoContatto), object_id=indirizzo.pk)
@@ -721,3 +722,96 @@ def test_senza_accesso_non_si_toccano_gli_utenti_degli_altri(s, acme):
     collega.refresh_from_db()
     assert di_luca.username == "luca@acme.it" and di_luca.email == "luca@acme.it"
     assert collega.username == "info@acme.it" and collega.email == "info@acme.it" and collega.is_active
+
+
+# ---------- copie dell'identità, «Codice» e «Tipo», documenti da conservare, pagina dell'anonimizzazione
+
+def test_l_anonimizzazione_toglie_le_copie_dell_identita_nei_record_collegati(s):
+    """Nelle prenotazioni nome, email, telefono e azienda; nelle richieste «Chi la fa»; nei consensi le note. Le copie
+    obbligatorie prendono il nome che resta al contatto. I testi liberi (note della prenotazione, oggetto e descrizione
+    dei ticket) restano."""
+    _servono("calendario", "helpdesk")
+    from calendario.models import Prenotazione, TipoAppuntamento
+    from helpdesk.models import FaseTicket, Ticket
+    mario, az = s["mario"], s["az"]
+    tipo = TipoAppuntamento.objects.create(azienda=az, nome="Consulenza", codice="consulenza-privacy")
+    inizio = timezone.now()
+    prenotazione = Prenotazione.objects.create(azienda=az, tipo=tipo, inizio=inizio, fine=inizio, nome="Mario Rossi",
+                                               email="mario@rossi.it", telefono="333 111", societa="Rossi Srl",
+                                               note="porta i documenti", contatto=mario)
+    richiesta = RichiestaInteressato.objects.create(azienda=az, richiedente="Mario Rossi, mario@rossi.it",
+                                                    tipo="cancellazione", contatto=mario)
+    servizi.registra(mario, s["news"], True, "email", s["io"], note="email di Mario Rossi del 3 novembre")
+    ticket = Ticket.objects.create(azienda=az, oggetto="Problema di Mario Rossi", descrizione="Chiamare Mario",
+                                   contatto=mario, email_cliente="mario@rossi.it",
+                                   fase=FaseTicket.objects.first() or FaseTicket.objects.create(nome="Nuovo"))
+    esito = servizi.anonimizza(mario, s["io"])
+    mario.refresh_from_db()
+    prenotazione.refresh_from_db()
+    richiesta.refresh_from_db()
+    ticket.refresh_from_db()
+    assert (prenotazione.nome, prenotazione.email, prenotazione.telefono, prenotazione.societa) == (mario.nome, "", "", "")
+    assert prenotazione.note == "porta i documenti"
+    assert richiesta.richiedente == mario.nome and mario.nome.startswith("Contatto anonimizzato")
+    assert not Consenso.objects.filter(contatto=mario, note__icontains="Mario").exists()
+    assert "note dei consensi" in esito.dettagli
+    assert Consenso.objects.filter(contatto=mario, note="revocato con l'anonimizzazione").exists()
+    assert ticket.email_cliente == "" and ticket.oggetto == "Problema di Mario Rossi" and ticket.descrizione == "Chiamare Mario"
+
+
+def test_l_anonimizzazione_completa_tiene_codice_e_tipo(s):
+    """«Codice» e «Tipo» non sono dati della persona: senza il tipo il contatto non sarebbe più né azienda né persona."""
+    Contatto.objects.filter(pk=s["mario"].pk).update(codice="CLI-0042")
+    s["mario"].refresh_from_db()
+    assert not servizi.anonimizza(s["mario"], s["io"]).parziale
+    s["mario"].refresh_from_db()
+    assert (s["mario"].codice, s["mario"].tipo) == ("CLI-0042", "persona")
+
+
+@pytest.mark.parametrize("documento, in_parte", [
+    ("preventivo", False), ("fattura in bozza", False), ("fattura emessa", True), ("consegna da spedire", False),
+    ("consegna spedita", True), ("fattura ricevuta", True)])
+def test_da_conservare_per_legge_solo_i_documenti_emessi(s, documento, in_parte):
+    """Un preventivo, una bozza o una consegna non ancora spedita non tengono i dati fiscali del contatto: restano, ma
+    l'anonimizzazione è completa."""
+    _servono("vendite", "fatturazione", "magazzino", "sdi")
+    from fatturazione.models import Fattura
+    from magazzino.models import Consegna, Magazzino
+    from sdi.models import FatturaPassiva
+    from vendite.models import OrdineVendita
+    mario, az = s["mario"], s["az"]
+    if documento == "preventivo":
+        OrdineVendita.objects.create(azienda=az, cliente=mario)
+    elif documento.startswith("fattura "):
+        if documento == "fattura ricevuta":
+            FatturaPassiva.objects.create(azienda=az, fornitore=mario, numero="7", data=datetime.date(2026, 11, 2))
+        else:
+            Fattura.objects.create(azienda=az, cliente=mario, stato=Fattura.EMESSA if in_parte else Fattura.BOZZA)
+    else:
+        magazzino, _ = Magazzino.objects.get_or_create(azienda=az, nome="Sede", defaults={"predefinito": True})
+        Consegna.objects.create(azienda=az, magazzino=magazzino, cliente=mario,
+                                stato=Consegna.FATTO if in_parte else Consegna.BOZZA)
+    assert bool(servizi.documenti_da_conservare(mario)) == in_parte
+    assert servizi.anonimizza(mario, s["io"]).parziale == in_parte
+    mario.refresh_from_db()
+    assert (mario.codice_fiscale == "RSSMRA80A01H501U") == in_parte
+
+
+def test_ogni_relazione_protect_verso_il_contatto_e_decisa():
+    """Una relazione PROTECT nuova verso il contatto va decisa: documento da conservare per legge o no."""
+    from django.apps import apps
+    protect = {servizi._chiave(rel) for rel in servizi._relazioni(Contatto)
+               if getattr(rel, "on_delete", None) is servizi.models.PROTECT}
+    assert protect - set(servizi.DA_CONSERVARE) - servizi.NON_DA_CONSERVARE == set()
+    assert not set(servizi.DA_CONSERVARE) & servizi.NON_DA_CONSERVARE
+    for chiave in {*servizi.DA_CONSERVARE, *servizi.NON_DA_CONSERVARE}:
+        if apps.is_installed(chiave.split(".")[0]):
+            assert chiave in protect, chiave
+
+
+def test_la_pagina_dell_anonimizzazione_dice_che_cosa_resta_e_che_cosa_si_tocca(client, s):
+    html = client.get(reverse("privacy:anonimizza", args=[s["mario"].pk])).content.decode()
+    for frase in ("Restano</strong> «Codice», «Tipo»", "dalle gare dei fornitori, che cambiano anche per gli altri",
+                  "«Chi la fa» nelle richieste degli interessati", "le note dei consensi",
+                  "preventivi, ordini, contratti, riparazioni, finanziamenti"):
+        assert frase in html, frase

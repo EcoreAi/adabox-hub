@@ -1,10 +1,11 @@
 """Consensi, esportazione dei dati di un contatto, anonimizzazione e conservazione.
 
-Anonimizzare non cancella i documenti: i record legati al contatto con PROTECT (fatture, ordini, consegne, contratti,
-mandati) vanno conservati per legge, quindi se ce ne sono restano i dati che servono a loro (ragione sociale, partita
-IVA, codice fiscale, indirizzo di fatturazione, codice SDI e PEC) e i record legati uno a uno al contatto (coordinate
-bancarie, condizioni, posizione fiscale), e si toglie tutto il resto. Senza documenti da conservare l'anonimizzazione è
-completa e anche quei record si cancellano.
+Anonimizzare non cancella i record legati al contatto con PROTECT (preventivi, ordini, fatture, consegne, contratti…):
+restano, con ciò che c'è dentro. Tra questi, i documenti che la legge chiede di conservare (DA_CONSERVARE: fatture e
+note emesse e ricevute, DDT, dichiarazioni d'intento, crediti dei clienti) tengono sul contatto i dati che servono a
+loro (ragione sociale, partita IVA, codice fiscale, indirizzo di fatturazione, codice SDI e PEC) e i record legati uno a
+uno al contatto (coordinate bancarie, condizioni, posizione fiscale), e si toglie tutto il resto. Senza documenti da
+conservare l'anonimizzazione è completa e anche quei record si cancellano; «Codice» e «Tipo» restano sempre.
 
 Le persone che hanno il contatto in «Società» sono altri interessati: anonimizzare un'azienda non le tocca, ed
 esportarne i dati dà solo i loro nomi.
@@ -31,8 +32,40 @@ from .models import Anonimizzazione, Consenso, Finalita, RegolaConservazione
 
 DATI_FISCALI = {"nome", "partita_iva", "codice_fiscale", "indirizzo", "cap", "citta", "provincia", "nazione", "codice_sdi",
                 "pec", "pubblica_amministrazione", "tipo", "codice", "azienda", "cliente", "fornitore"}
+RESTANO_SEMPRE = {"azienda", "codice", "tipo", "nazione"}       # anche nell'anonimizzazione completa
 PERSONALI_COLLEGATI = ("email", "telefono", "cellulare", "nome_contatto", "email_cliente", "nome_cliente")
+# Le copie del nome e dell'azienda della persona in record di altri moduli, decise modello per modello (non ogni campo
+# «nome» è il nome di una persona): si svuotano come i campi di PERSONALI_COLLEGATI, e quelle obbligatorie prendono il
+# nome che il contatto ha dopo l'anonimizzazione. I testi liberi restano: oggetto e descrizione dei ticket, titolo e
+# note delle opportunità, note delle prenotazioni, messaggi.
+COPIE_DEL_CONTATTO = {
+    "calendario.Prenotazione": ("nome", "societa"),
+    "privacy.RichiestaInteressato": ("richiedente",),     # «Chi la fa»
+}
 SEGNAPOSTO = "Contatto anonimizzato"
+
+# I documenti che la legge chiede di conservare, tra i record legati al contatto con PROTECT, con il filtro di quelli
+# che contano (emessi, non le bozze): se il contatto ne ha, l'anonimizzazione è in parte. Ogni relazione PROTECT verso
+# il contatto è decisa qui o in NON_DA_CONSERVARE, e un test fallisce se ne compare una nuova.
+DA_CONSERVARE = {
+    "fatturazione.Fattura.cliente": models.Q(stato="emessa"),          # fatture e note di credito e di debito emesse
+    "sdi.FatturaPassiva.fornitore": models.Q(),                         # fatture ricevute
+    "magazzino.Consegna.cliente": models.Q(stato="fatto"),             # DDT delle consegne spedite
+    "magazzino.Ricevimento.fornitore": models.Q(stato="fatto"),        # merce ricevuta, con il DDT del fornitore
+    "fatturazione.DichiarazioneIntento.cliente": models.Q(),            # dichiarazioni d'intento
+    "fatturazione.CreditoCliente.cliente": models.Q(),                  # acconti ed eccedenze di pagamento
+}
+NON_DA_CONSERVARE = {                                    # restano, con ciò che c'è dentro, ma non tengono i dati fiscali
+    "vendite.OrdineVendita.cliente",                     # preventivi e ordini
+    "acquisti.OrdineAcquisto.fornitore",                 # ordini ai fornitori
+    "acquisti.ContrattoQuadro.fornitore",
+    "magazzino.Reso.cliente",                            # richieste di reso
+    "assistenza.Contratto.cliente",
+    "ricorrenti.Canone.cliente",
+    "riparazioni.Riparazione.cliente",
+    "finanziamenti.Finanziamento.ente",
+    "distinte.Mandato.contatto",
+}
 
 # Le relazioni nascoste verso il contatto, decise una per una. Quelle non elencate qui, nascoste o no, escono nel file
 # e si puliscono tutte allo stesso modo (vedi esporta e _pulisci_collegati).
@@ -237,11 +270,13 @@ def esporta_json(contatto):
 # ---------- anonimizzazione
 
 def documenti_da_conservare(contatto):
-    """{nome dei record: quanti} legati al contatto con PROTECT: documenti che la legge chiede di conservare."""
+    """{nome dei record: quanti} dei documenti che la legge chiede di conservare e che citano il contatto (DA_CONSERVARE):
+    emessi o ricevuti, non bozze, preventivi, ordini, contratti, riparazioni o finanziamenti."""
     trovati = {}
     for rel in _relazioni(contatto):
-        if (rel.one_to_many or rel.one_to_one) and getattr(rel, "on_delete", None) is models.PROTECT:
-            n = rel.related_model._default_manager.filter(**{rel.field.name: contatto}).count()
+        filtro = DA_CONSERVARE.get(_chiave(rel))
+        if filtro is not None:
+            n = _righe(rel, contatto).filter(filtro).count()
             if n:
                 trovati[str(rel.related_model._meta.verbose_name_plural)] = n
     return trovati
@@ -297,10 +332,12 @@ def _pulisci_consegne_dirette(rel, contatto, tolti, parziale, nome):
 
 
 def _pulisci_collegati(contatto, tolti, parziale, nome, senza_accesso=()):
-    """Nei record non fiscali che citano il contatto si tolgono email, telefoni e nomi copiati (opportunità, ticket…);
-    nell'anonimizzazione completa si cancellano i record legati uno a uno a lui. Le domande all'assistente del portale
-    si cancellano sempre, con le domande senza risposta che ne sono nate. Le persone collegate a un'azienda (quelle che
-    l'hanno in «Società») non si toccano: sono altri interessati, e restano collegate."""
+    """Nei record non fiscali che citano il contatto si tolgono email, telefoni e nomi copiati (opportunità, ticket,
+    prenotazioni, richieste degli interessati: PERSONALI_COLLEGATI e COPIE_DEL_CONTATTO; da chiamare dopo aver salvato
+    il contatto, che dà il nome alle copie obbligatorie); nell'anonimizzazione completa si cancellano i record legati
+    uno a uno a lui. Le domande all'assistente del portale si cancellano sempre, con le domande senza risposta che ne
+    sono nate. Le persone collegate a un'azienda (quelle che l'hanno in «Società») non si toccano: sono altri
+    interessati, e restano collegate."""
     for rel in _relazioni(contatto):
         modello, chiave = rel.related_model, _chiave(rel)
         if modello in (Consenso, Anonimizzazione) or chiave in NASCOSTE_ESCLUSE or _persone_collegate(rel, contatto):
@@ -329,9 +366,11 @@ def _pulisci_collegati(contatto, tolti, parziale, nome, senza_accesso=()):
             if not parziale:                              # con documenti da conservare servono a loro (es. pagamenti)
                 _cancella_legati(modello, righe, contatto, tolti)
             continue
-        campi = [f.name for f in modello._meta.concrete_fields if f.name in PERSONALI_COLLEGATI]
+        copie = COPIE_DEL_CONTATTO.get(modello._meta.label, ())
+        campi = {f.name: "" if f.blank or f.name in PERSONALI_COLLEGATI else str(contatto)[:f.max_length]
+                 for f in modello._meta.concrete_fields if f.name in PERSONALI_COLLEGATI or f.name in copie}
         if campi:
-            n = righe.update(**{c: "" for c in campi})
+            n = righe.update(**campi)
             if n:
                 tolti.append(f"{', '.join(campi)} in {n} {modello._meta.verbose_name_plural}")
 
@@ -393,13 +432,11 @@ def anonimizza(contatto, utente=None):
     tolti, nome = [], str(contatto)                       # il nome di prima, come lo scrivono le note degli ordini
     senza_accesso = _utenti_senza_accesso(contatto)       # con l'email di prima
     for f in contatto._meta.concrete_fields:
-        if f.primary_key or f.name in ("azienda",) or (parziale and f.name in DATI_FISCALI):
+        if f.primary_key or f.name in RESTANO_SEMPRE or (parziale and f.name in DATI_FISCALI):
             continue
         if isinstance(f, (models.CharField, models.TextField, models.EmailField, models.URLField)) and getattr(contatto, f.name):
             if f.name == "nome":
                 setattr(contatto, f.name, f"{SEGNAPOSTO} {contatto.pk}")
-            elif f.name == "nazione":
-                continue
             else:
                 setattr(contatto, f.name, "")
             tolti.append(str(f.verbose_name))
@@ -430,6 +467,8 @@ def anonimizza(contatto, utente=None):
     if messaggi.update(corpo="[anonimizzato]", autore_email=""):
         tolti.append("testo dei messaggi")
     Messaggio.objects.filter(pk__in=chatter.messaggi_di(contatto).filter(tipo=Messaggio.TRACCIAMENTO).values("pk")).update(modifiche=[])
+    if Consenso.objects.filter(contatto=contatto).exclude(note="").update(note=""):    # prima delle revoche, con la loro nota
+        tolti.append("note dei consensi")
     for finalita, ultimo in stato_consensi(contatto):
         if ultimo is not None and ultimo.dato:
             Consenso.objects.create(azienda=contatto.azienda, contatto=contatto, finalita=finalita, dato=False,
