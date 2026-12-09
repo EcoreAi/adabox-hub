@@ -14,6 +14,7 @@ from core import cifratura, rete
 from core.mixins import AziendaMixin
 
 SCHEMA_EVENTO = re.compile(r"^[a-z0-9_*]+(\.[a-z0-9_*]+){0,2}$")
+PREFISSO_AZIENDE = "companies:"          # davanti agli identificativi esterni delle aziende (sincronia.chiave_azienda)
 
 
 class Webhook(AziendaMixin):
@@ -131,8 +132,18 @@ class RiferimentoEsterno(AziendaMixin):
         modello = self.content_type.model_class()
         if modello is None or not any(f.name == "azienda" for f in modello._meta.fields):
             raise ValidationError({"content_type": "Questo tipo di record non si può collegare."})
-        if not modello._default_manager.filter(pk=self.object_id, azienda_id=self.azienda_id).exists():
+        record = modello._default_manager.filter(pk=self.object_id, azienda_id=self.azienda_id).first()
+        if record is None:
             raise ValidationError({"object_id": "Il record non esiste in questa azienda."})
+        if self.content_type.app_label == "contatti" and self.content_type.model == "contatto" and self.id_esterno:
+            # persone e aziende sono entrambe Contatti: gli identificativi delle aziende hanno il prefisso (sincronia)
+            da_azienda = self.id_esterno.startswith(PREFISSO_AZIENDE)
+            if record.tipo == "azienda" and not da_azienda:
+                raise ValidationError({"id_esterno": f"Il contatto {self.object_id} è un'azienda: scrivi {PREFISSO_AZIENDE} davanti "
+                                                     f"all'identificativo, per esempio {PREFISSO_AZIENDE}{self.id_esterno.strip()}."})
+            if record.tipo != "azienda" and da_azienda:
+                raise ValidationError({"id_esterno": f"Il contatto {self.object_id} è una persona: {PREFISSO_AZIENDE} va solo davanti "
+                                                     "agli identificativi delle aziende."})
 
     def save(self, *args, **kwargs):
         if not self.per_utente and CollegamentoEsterno.objects.filter(azienda_id=self.azienda_id, sistema=self.sistema, per_utente=True).exists():

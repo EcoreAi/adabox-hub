@@ -227,7 +227,7 @@ def test_il_nuovo_collegamento_esterno_vuole_un_record_dell_azienda(client, azie
     if dove == "ada" and not apps.is_installed("ai"):
         pytest.skip("serve l'Assistente AI")
     altra = Azienda.objects.create(nome="Altra")
-    mio = Contatto.objects.create(azienda=azienda, nome="Mio")
+    mio = Contatto.objects.create(azienda=azienda, nome="Mio", tipo=Contatto.PERSONA)
     altrui = Contatto.objects.create(azienda=altra, nome="Altrui")
     root = User.objects.create_superuser("root", "r@example.com", "x")
     root.profilo.aziende.set([azienda])
@@ -259,7 +259,7 @@ def test_il_nuovo_collegamento_esterno_vuole_un_record_dell_azienda(client, azie
     assert not RiferimentoEsterno.objects.exists()
     assert crea(mio.pk, "1")[0]
     assert not crea(mio.pk, "2")[0]                                 # lo stesso record una seconda volta
-    assert not crea(Contatto.objects.create(azienda=azienda, nome="Altro").pk, "1")[0]      # lo stesso identificativo
+    assert not crea(Contatto.objects.create(azienda=azienda, nome="Altro", tipo=Contatto.PERSONA).pk, "1")[0]  # lo stesso id
     assert RiferimentoEsterno.objects.count() == 1
 
 

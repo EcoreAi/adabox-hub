@@ -1,5 +1,6 @@
 import random
 
+from django import forms
 from django.apps import apps
 from django.core.exceptions import ValidationError
 
@@ -12,6 +13,9 @@ from .forms import CollegamentoForm
 from .models import CollegamentoEsterno, ConsegnaWebhook, RiferimentoEsterno, Webhook
 from .sistemi.base import ErroreConnettore
 
+AIUTO_ID_ESTERNO = ("L'identificativo del record nel sistema esterno, di solito nell'indirizzo della sua pagina. Per un "
+                    "contatto di tipo azienda scrivi companies: davanti, per esempio companies:4711.")
+AIUTO_RECORD = "Il numero del record in adabox: è il numero in fondo all'indirizzo della sua scheda (in /contatti/contatti/42/ è 42)."
 NOMI_DI_PROVA = ["Giulia Ferrari", "Marco Galli", "Sara Conti", "Luca Moretti", "Elena Rizzo", "Paolo Greco"]
 DITTE_DI_PROVA = ["Verdi Arredamenti Srl", "Officine Lombarde Spa", "Bianco Logistica Srl", "Studio Neri Associati"]
 
@@ -142,6 +146,14 @@ class RiferimentoView(ModelView):
                 super().__init__(*args, **kwargs)
                 if self.instance.azienda_id is None:
                     self.instance.azienda = azienda
+                if "sistema" in self.fields:          # solo i sistemi che adabox conosce, scritti come li scrive lui
+                    vecchio = self.fields["sistema"]
+                    self.fields["sistema"] = forms.ChoiceField(label=vecchio.label, choices=[("", "---------"), *CollegamentoEsterno.SISTEMI],
+                                                               help_text="Il sistema esterno del record.")
+                if "object_id" in self.fields:
+                    self.fields["object_id"].help_text = AIUTO_RECORD
+                if "id_esterno" in self.fields:
+                    self.fields["id_esterno"].help_text = AIUTO_ID_ESTERNO
 
             def validate_unique(self):
                 super().validate_unique()

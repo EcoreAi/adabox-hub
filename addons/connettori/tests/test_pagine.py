@@ -1,9 +1,13 @@
-"""Le pagine dei connettori: la conferma di «Cambia la chiave» e gli eventi del webhook."""
+"""Le pagine dei connettori: la conferma di «Cambia la chiave», gli eventi del webhook, i campi dei collegamenti esterni
+aggiunti a mano."""
 import pytest
 from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 
-from connettori.models import Webhook
+from connettori import riferimenti, sincronia
+from connettori.models import RiferimentoEsterno, Webhook
+from contatti.models import Contatto
 from core import rete
 from core.models import Azienda
 
@@ -59,3 +63,27 @@ def test_eventi_elenca_i_tipi_e_rifiuta_quelli_che_non_esistono(client, root, az
     for voci in ("contatti.contatto.cancellato", "magazino.*"):
         with pytest.raises(ValidationError, match="Eventi che non esistono"):
             Webhook(azienda=azienda, nome="CRM", url="https://crm.example.com/hook", eventi=voci).full_clean()
+
+
+# --- collegamenti esterni aggiunti a mano ------------------------------------------------------------------------------
+
+def test_il_collegamento_esterno_a_mano_vuole_un_sistema_noto_e_il_prefisso_giusto(client, root, azienda):
+    ditta = Contatto.objects.create(azienda=azienda, nome="Rossi Srl", tipo=Contatto.AZIENDA)
+    persona = Contatto.objects.create(azienda=azienda, nome="Anna Rossi", tipo=Contatto.PERSONA)
+    pagina = client.get("/connettori/riferimenti/nuovo/").content.decode()
+    assert '<option value="hubspot">HubSpot</option>' in pagina and "companies:4711" in pagina
+
+    def crea(sistema, contatto, id_esterno):
+        dati = {"sistema": sistema, "content_type": ContentType.objects.get_for_model(Contatto).pk, "object_id": contatto.pk,
+                "id_esterno": id_esterno}
+        r = client.post("/connettori/riferimenti/nuovo/", dati)
+        return r.status_code, r.content.decode()
+    stato, testo = crea("HubSpot", persona, "1")                         # scritto a modo suo: non lo troverebbe nessuno
+    assert stato == 200 and "HubSpot non è tra quelle disponibili" in testo
+    stato, testo = crea("hubspot", ditta, "4711")
+    assert stato == 200 and f"Il contatto {ditta.pk} è un&#x27;azienda: scrivi companies: davanti" in testo and "companies:4711" in testo
+    stato, testo = crea("hubspot", persona, "companies:12")
+    assert stato == 200 and "companies: va solo davanti agli identificativi delle aziende" in testo
+    assert not RiferimentoEsterno.objects.exists()
+    assert crea("hubspot", ditta, "companies:4711")[0] == 302 and crea("hubspot", persona, "12")[0] == 302
+    assert riferimenti.trova(Contatto, azienda, "hubspot", sincronia.chiave_azienda("4711")) == ditta
