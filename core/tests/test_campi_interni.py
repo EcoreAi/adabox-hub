@@ -143,23 +143,25 @@ DA_FARE = ("Per ognuno decidi: se è un segreto o un dato personale tecnico, ren
            "core/tests/test_campi_interni.py.")
 
 
-def _interni():
-    """{vista: campi interni} delle viste che Ada, Analisi e i grafici interrogano (per_assistente), nei moduli dei
-    test (ADDONS_FORCE)."""
+def _viste_interrogate():
+    """(moduli, viste) che Ada, Analisi e i grafici interrogano (per_assistente), nei moduli dei test (ADDONS_FORCE)."""
     from django.conf import settings
     forzati = {s.strip() for s in os.environ.get("ADDONS_FORCE", "").split(",") if s.strip()}
     moduli = ["core", *[m for m in settings.ADDONS_ATTIVI if m in forzati and m not in ESCLUSE]]
     registry.autodiscover(moduli)
+    return moduli, [v for m in moduli for v in registry.viste_di(m) if getattr(v, "per_assistente", True)]
+
+
+def _interni():
+    """{vista: campi interni}, con i moduli guardati."""
+    moduli, viste = _viste_interrogate()
     trovati = {}
-    for modulo in moduli:
-        for v in registry.viste_di(modulo):
-            if not getattr(v, "per_assistente", True):
-                continue
-            mostrati = {f.name for f in campi_leggibili(v)} | _proposti(v)
-            campi = {f.name for f in v.opts.get_fields() if f.concrete and not f.primary_key and f.name != "proprieta"
-                     and not _sensibile(f) and f.name not in mostrati}
-            if campi:
-                trovati[id_vista(v)] = campi
+    for v in viste:
+        mostrati = {f.name for f in campi_leggibili(v)} | _proposti(v)
+        campi = {f.name for f in v.opts.get_fields() if f.concrete and not f.primary_key and f.name != "proprieta"
+                 and not _sensibile(f) and f.name not in mostrati}
+        if campi:
+            trovati[id_vista(v)] = campi
     return trovati, moduli
 
 
@@ -175,3 +177,31 @@ def test_ogni_campo_interno_e_deciso():
               if v.split(".")[0] in moduli and c - trovati.get(v, set())}
     assert not vecchi, (f"Campi in CAMPI_INTERNI_DECISI che non sono più interni (ora mostrati, sensibili o tolti): "
                         f"{vecchi}. Toglili dall'elenco.")
+
+
+# I campi che la regola dei campi sensibili prende anche se la vista li mostra o li fa scrivere, decisi: la chiave
+# del widget di assistenza e il Secret ID dell'aggregatore bancario sono credenziali; la chiave di una regola di
+# conservazione è il nome dei dati («fatture»), che Ada non usa per filtrare né raggruppare.
+SENSIBILI_MOSTRATI_DECISI = {
+    "assistenza.supporto": {"chiave"},
+    "banca.aggregatori": {"secret_id"},
+    "privacy.conservazione": {"chiave"},
+}
+
+
+def test_un_campo_mostrato_non_e_sensibile_per_sbaglio():
+    """La regola dei campi sensibili va per nome («impronta», «ip», «chiave»…): un campo che la vista mostra o fa
+    scrivere e che la regola prende sparisce da Ada, Analisi e grafici. Ogni caso è deciso qui."""
+    trovati = {}
+    for v in _viste_interrogate()[1]:
+        mostrati = set(v.readonly_fields) | set(v.list_display) | set(v.search_fields or ()) | _proposti(v)
+        campi = {f.name for f in v.opts.get_fields() if (f.concrete or f.many_to_many) and _sensibile(f)
+                 and (getattr(f, "editable", True) or f.name in mostrati)}
+        nuovi = campi - SENSIBILI_MOSTRATI_DECISI.get(id_vista(v), set())
+        if nuovi:
+            trovati[id_vista(v)] = sorted(nuovi)
+    assert not trovati, (
+        f"La regola dei campi sensibili prende campi che la vista mostra o fa scrivere: {trovati}. Se non sono segreti "
+        "né dati personali tecnici, cambia il nome del campo o restringi SENSIBILE / PERSONALE_TECNICO di "
+        "core/viste/interroga.py; se lo sono, toglili dalla vista; se va bene così, aggiungili a "
+        "SENSIBILI_MOSTRATI_DECISI in core/tests/test_campi_interni.py.")
