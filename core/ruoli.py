@@ -154,12 +154,13 @@ def livello_effettivo(profilo, slug, consentite=dipartimenti.NESSUN_LIMITE):
 
 
 def livello_dai_gruppi(nomi, manifest):
-    """Per chi non ha un ruolo: il livello che i suoi gruppi fanno pensare (serve alla matrice)."""
+    """Per chi non ha un ruolo: il livello che i suoi gruppi fanno pensare (serve alla matrice). Il gruppo «… / Lettura»
+    che un modulo dichiara accanto ai suoi gruppi di base (Commesse) vale «Sola lettura», non «Lavoro»."""
     tutti, chiosco = set(manifest.groups), gruppi_chiosco(manifest)
     alti = {n for n in tutti if n.endswith(ALTI)}
     if nomi & alti or (tutti and tutti <= nomi):
         return RESPONSABILE
-    persone = tutti - chiosco
+    persone = tutti - chiosco - {nome_lettura(manifest)}
     if nomi & ((persone - alti) or persone):
         return LAVORO
     if nome_lettura(manifest) in nomi:
