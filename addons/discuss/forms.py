@@ -67,6 +67,10 @@ class SportelloForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if "operatori" in self.fields:                 # con «Risponde solo l'AI» non servono: lo controlla clean
+            self.fields["operatori"].required = False
+            self.fields["operatori"].help_text = ("Chi riceve le chat: ognuno vede tutte quelle di questo sportello. "
+                                                  "Ne serve almeno uno, tranne con «Risponde solo l'AI».")
         from django.apps import apps
         if not apps.is_installed("wiki"):
             del self.fields["spazi"]
@@ -75,6 +79,14 @@ class SportelloForm(forms.ModelForm):
         spazi = SpazioWiki.objects.select_related("azienda").order_by("azienda__nome", "nome")
         self.fields["spazi"].choices = [(str(s.pk), f"{s.nome} ({s.azienda})") for s in spazi]
         self.initial.setdefault("spazi", [str(i) for i in (self.instance.spazi_wiki or [])])
+
+    def clean(self):
+        """Senza operatori i messaggi dei visitatori non li legge nessuno, salvo quando risponde solo l'AI."""
+        dati = super().clean()
+        if "operatori" in self.fields and not dati.get("operatori") and dati.get("modalita") != Sportello.SOLO_AI:
+            self.add_error("operatori", "Scegli almeno un operatore: senza, la chat non si apre. Non servono solo con "
+                                        "«Risponde solo l'AI».")
+        return dati
 
     def save(self, commit=True):
         if "spazi" in self.fields:

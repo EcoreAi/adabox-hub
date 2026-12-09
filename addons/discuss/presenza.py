@@ -57,5 +57,11 @@ def scheda(p):
             "fuori_fino": p.fuori_fino if stato == FUORI else None}
 
 
+def non_disturbare(utente):
+    """Ha scelto «Non disturbare»: le notifiche restano nella Posta in arrivo, ma non arrivano sul telefono né per email
+    (vale lo stato scelto, anche quando la persona non è collegata)."""
+    return Presenza.objects.filter(utente=utente, stato=Presenza.OCCUPATO).exists()
+
+
 def mia(utente):
     return Presenza.objects.get_or_create(utente=utente)[0]

@@ -25,8 +25,9 @@ PERMESSO = "discuss.view_canale"
 # le azioni che cambiano qualcosa (entrare, invitare, reagire, fissare…) chiedono anche di poter scrivere messaggi
 PERMESSI_AZIONI = [PERMESSO, "discuss.add_messaggio"]
 EMOJI_MASSIMA = 16
-FILTRI_POSTA = {"menzioni": [Notifica.MENZIONE, Notifica.RISPOSTA], "diretti": [Notifica.DIRETTO, Notifica.CANALE],
-                "record": [Notifica.RECORD], "attivita": [Notifica.ATTIVITA]}
+# ogni tipo di notifica sta in un filtro, oltre a «Tutte» e «Non lette»
+FILTRI_POSTA = {"menzioni": [Notifica.MENZIONE, Notifica.RISPOSTA], "diretti": [Notifica.DIRETTO], "canali": [Notifica.CANALE],
+                "record": [Notifica.RECORD], "condivisi": [Notifica.CONDIVISO], "attivita": [Notifica.ATTIVITA]}
 
 
 def _canale(request, pk):
@@ -57,7 +58,7 @@ def _diritti(request, canale):
     return {"puo_moderare": servizi.puo_moderare(request.user, canale), "puo_fissare": servizi.puo_fissare(request.user, canale),
             "puo_scrivere": servizi.puo_scrivere(request.user, canale), "puo_agire": puo_agire,
             "puo_reagire": puo_agire and servizi.iscrizione(request.user, canale) is not None and not canale.archiviato,
-            "puo_trascrivere": ia.trascrizione_attiva()}
+            "puo_trascrivere": puo_agire and ia.trascrizione_attiva()}
 
 
 def _clienti(request, iscrizioni):
@@ -143,9 +144,14 @@ def _cliente_chat(request, canale):
     azienda = request.azienda
     if conv.sportello.azienda_id not in (None, getattr(azienda, "pk", None)):
         return None
+    puo_collegare = servizi.puo_agire(request.user)           # collegare e scollegare cambiano la chat
     if conv.contatto_pk is not None and (contatto := clienti.contatto_di(conv)) is not None:
-        return {"scheda": schede.scheda(request, ct_di(contatto).pk, contatto.pk), "automatico": conv.contatto_automatico}
-    return {"candidati": clienti.candidati(conv, azienda), "puo_creare": request.user.has_perm("contatti.add_contatto") and azienda is not None}
+        return {"scheda": schede.scheda(request, ct_di(contatto).pk, contatto.pk), "automatico": conv.contatto_automatico,
+                "puo_collegare": puo_collegare}
+    if not puo_collegare:
+        return None
+    return {"candidati": clienti.candidati(conv, azienda), "puo_collegare": True,
+            "puo_creare": request.user.has_perm("contatti.add_contatto") and azienda is not None}
 
 
 def _dati_canale(request, canale):
@@ -229,6 +235,15 @@ def precedenti(request, pk):
                                                         **_diritti(request, canale)})
 
 
+FILE_AL_VISITATORE = ("Il visitatore della chat del sito non riceve i file: togli il file e scrivigli solo il testo, "
+                      "il file mandaglielo in altro modo.")
+
+
+def chat_del_sito(canale):
+    """Una chat con un visitatore del sito (non WhatsApp o Telegram): gli arriva solo il testo dei messaggi."""
+    return canale.livechat and ConversazioneEsterna.objects.filter(canale=canale, connessione__isnull=True).exists()
+
+
 @post_con_accesso
 @permission_required("discuss.add_messaggio", raise_exception=True)
 def invia(request, pk):
@@ -238,9 +253,11 @@ def invia(request, pk):
     risposta_a = None
     if request.POST.get("risposta_a", "").isdigit():
         risposta_a = canale.messaggi.filter(pk=request.POST["risposta_a"]).first()
+    file = request.FILES.getlist("file")
     try:
-        servizi.invia(canale, request.user, request.POST.get("corpo", ""), request.FILES.getlist("file"), risposta_a,
-                      host=request.get_host())
+        if file and chat_del_sito(canale):           # non partirebbe nulla: meglio dirlo adesso che farglielo credere
+            raise ValueError(FILE_AL_VISITATORE)
+        servizi.invia(canale, request.user, request.POST.get("corpo", ""), file, risposta_a, host=request.get_host())
     except (ValueError, allegati.AllegatoNonValido) as e:
         if request.headers.get("HX-Request"):
             return HttpResponse(str(e), status=422)
@@ -523,6 +540,18 @@ def nuovo_canale(request):
     return redirect("discuss:canale", pk=canale.pk)
 
 
+GIA_CON_LORO = "C'è già una conversazione con queste persone: si è aperta quella, senza cambiarle il nome."
+
+
+def _gia_con_loro(request, persone, nome):
+    """La conversazione con le stesse persone che c'è già, o None. Se è stato scritto un nome diverso dal suo, lo dice:
+    il nome di una conversazione che c'è già non cambia per tutti da qui."""
+    esistente = servizi.diretto(persone, crea=False)
+    if esistente is not None and nome and nome[:80] != esistente.nome:
+        messages.info(request, GIA_CON_LORO)
+    return esistente
+
+
 @post_con_accesso
 @permission_required(PERMESSI_AZIONI, raise_exception=True)
 def diretto(request):
@@ -530,7 +559,9 @@ def diretto(request):
     if not altri:
         messages.error(request, "Scegli almeno una persona.")
         return redirect("discuss:home")
-    return redirect("discuss:canale", pk=servizi.diretto([request.user, *altri], request.POST.get("nome", "").strip()).pk)
+    persone, nome = [request.user, *altri], request.POST.get("nome", "").strip()
+    canale = _gia_con_loro(request, persone, nome) or servizi.diretto(persone, nome)
+    return redirect("discuss:canale", pk=canale.pk)
 
 
 @post_con_accesso
@@ -544,7 +575,10 @@ def gruppo(request, pk):
     if not nuovi:
         messages.error(request, "Scegli almeno una persona.")
         return redirect("discuss:canale", pk=pk)
-    return redirect("discuss:canale", pk=servizi.gruppo_da(canale, request.user, nuovi, request.POST.get("nome", "").strip()).pk)
+    nome = request.POST.get("nome", "").strip()
+    gruppo = (_gia_con_loro(request, [*canale.membri.all(), *nuovi], nome)
+              or servizi.gruppo_da(canale, request.user, nuovi, nome))
+    return redirect("discuss:canale", pk=gruppo.pk)
 
 
 @post_con_accesso
@@ -558,7 +592,7 @@ def entra(request, pk):
 @permission_required(PERMESSO, raise_exception=True)
 def esci(request, pk):
     canale = _canale(request, pk)
-    if canale.diretto:
+    if canale.diretto and not canale.gruppo:          # da un messaggio diretto a due non si esce: si silenzia
         raise PermissionDenied
     servizi.esci(canale, request.user)
     messages.success(request, f"Sei uscito da {canale.titolo_per(request.user)}.")
@@ -654,7 +688,9 @@ def posta(request):
     contesto = _contesto(request)
     contesto.update({"voci": voci.select_related("autore").order_by("letta", "-creata")[:200], "in_posta": True,
                      "filtro": filtro, "filtri": [("", "Tutte"), ("nonlette", "Non lette"), ("menzioni", "Menzioni e risposte"),
-                                                  ("diretti", "Messaggi diretti"), ("record", "Record seguiti"), ("attivita", "Attività")]})
+                                                  ("diretti", "Messaggi diretti"), ("canali", "Messaggi nei canali"),
+                                                  ("record", "Record seguiti"), ("condivisi", "Condivisi con te"),
+                                                  ("attivita", "Attività")]})
     return render(request, "discuss/posta.html", contesto)
 
 

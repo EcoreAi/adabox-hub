@@ -18,8 +18,8 @@ WhatsApp e Telegram rispondi da qui anche ai clienti, da solo o con un assistent
   100 file della conversazione) e [[icona icon-users|Membri e impostazioni]].
 - [Posta in arrivo](url:discuss:posta): «Tutto ciò che ti riguarda: menzioni, risposte, messaggi diretti, attività e i
   record che segui», le notifiche non lette in cima. I filtri sono «Tutte», «Non lette», «Menzioni e risposte»,
-  «Messaggi diretti» (qui ci sono anche i messaggi dei canali che segui con «Tutti i messaggi»), «Record seguiti» e
-  «Attività».
+  «Messaggi diretti», «Messaggi nei canali» (quelli dei canali che segui con «Tutti i messaggi»), «Record seguiti»,
+  «Condivisi con te» e «Attività».
 - [Canali](url:discuss:canali_lista): tutti i canali, anche quelli privati, con «Canale», «Tipo», «Creato da»,
   «Creato il» e «Archiviato». I messaggi diretti e le chat con i clienti non ci sono, e i messaggi non si leggono da
   qui: vedi [I canali](guida:discuss#i-canali).
@@ -31,6 +31,9 @@ WhatsApp e Telegram rispondi da qui anche ai clienti, da solo o con un assistent
   con «Nome», «Lingua», «Categoria», «Stato», «Connessione» e «Aggiornato il».
 - [Conoscenza del sito](url:discuss:conoscenza_lista): ciò che l'assistente AI dello sportello può dire ai clienti,
   con «Titolo o domanda», «Tipo», «Sportello», «Attiva», «Frammenti» e «Aggiornata il».
+- [Domande dal portale](url:discuss:domande_portale_lista): con il Portale, le domande dei clienti dell'azienda
+  all'assistente del portale e le sue risposte, con «Creata il», «Cliente», «Persona», «Domanda» e «Senza risposta».
+  Si leggono soltanto.
 
 In ogni pagina di AdaBox, nella barra in alto, [[icona icon-inbox|Messaggi]] apre la Posta in arrivo e mostra quante
 notifiche non hai letto; Ctrl+K apre «Cerca o vai a…», che trova colleghi e canali e, con «Cerca «…» nei messaggi»,
@@ -44,9 +47,10 @@ la sezione «Chat con questo contatto», con le sue chat in cui ci sei anche tu.
 Le chiamate si aprono in una finestra nuova. In un messaggio diretto l'altra persona, su qualsiasi pagina di AdaBox,
 vede il tuo nome con «ti sta chiamando», «Rispondi» e «Rifiuta». In un canale compare «Chiamata in corso» con «Entra»;
 un canale vocale è una stanza sempre aperta, con «Entra nella stanza». Nella chiamata ci sono «Microfono»,
-«Videocamera», «Schermo», «✋ Mano», «Sfoca sfondo», «Premi per parlare», «Registra» e «Persone»: lì, con «Chi ha il
-link può chiedere di entrare», inviti anche ospiti esterni, che entrano solo quando un collega li fa passare. In una
-chiamata stanno al massimo 8 persone, o quante ne ha scelte chi amministra.
+«Videocamera», «Schermo», «✋ Mano», «Sfoca sfondo», «Premi per parlare», «Registra» e «Persone»: lì, se puoi scrivere
+in Discuss, con «Chi ha il link può chiedere di entrare» inviti anche ospiti esterni, che entrano solo quando li fa
+passare un collega che è nella chiamata e può scrivere. In una chiamata stanno al massimo 8 persone, o quante ne ha
+scelte chi amministra.
 
 ## Come si fa
 
@@ -57,15 +61,20 @@ chiamata stanno al massimo 8 persone, o quante ne ha scelte chi amministra.
    un nome.
 3. Premi «Scrivi». Si apre la conversazione: scrivi nel campo in basso e premi Invio (Maiusc+Invio va a capo).
 
-Scegliendo di nuovo le stesse persone si riapre la stessa conversazione. Un clic sul nome di un collega, in
-[[icona icon-users|Membri e impostazioni]] o in una @menzione, apre il messaggio diretto con lui. Per allargare un
-messaggio diretto, in [[icona icon-users|Membri e impostazioni]] usa «Crea un gruppo con altre persone» e premi «Crea
-il gruppo»: si apre una conversazione nuova e quella di prima resta privata. Da un gruppo non si esce.
+Scegliendo di nuovo le stesse persone si riapre la stessa conversazione, con il suo nome: se ne hai scritto un altro,
+AdaBox avvisa «C'è già una conversazione con queste persone: si è aperta quella, senza cambiarle il nome.». Un clic
+sul nome di un collega, in [[icona icon-users|Membri e impostazioni]] o in una @menzione, apre il messaggio diretto con
+lui. Per allargare un messaggio diretto, in [[icona icon-users|Membri e impostazioni]] usa «Crea un gruppo con altre
+persone» e premi «Crea il gruppo»: si apre una conversazione nuova e quella di prima resta privata. Da un gruppo esci
+con «Esci dal gruppo», in [[icona icon-users|Membri e impostazioni]]: nel gruppo resta «… è uscito dal gruppo» e
+per tornarci dovrà aggiungerti qualcuno in un gruppo nuovo. Da un messaggio diretto a due non si esce.
 
 Un clic sul tuo nome, in fondo all'elenco, apre «Il tuo stato»: «Automatico», «Non disturbare» o «Assente», un
 «Messaggio di stato» e «Fuori ufficio fino al». I colleghi vedono «Online», «Assente» (anche dopo 10 minuti senza
 toccare AdaBox), «Non disturbare», «Fuori ufficio fino al …» o «Non collegato», e chi ti scrive vede fino a quando sei
-via. «Non disturbare» è solo un'indicazione per i colleghi: notifiche ed email ti arrivano lo stesso.
+via. Con «Non disturbare» le notifiche restano nella Posta in arrivo, ma non ti arrivano sul telefono o sul computer
+né per email; quando torni ad «Automatico» o ad «Assente», le menzioni e i messaggi diretti che non hai ancora letto
+ti arrivano per email.
 
 ### Menzionare, allegare file e rispondere {permesso: discuss.add_messaggio}
 
@@ -83,7 +92,7 @@ Passando sopra un messaggio trovi anche le reazioni (👍, ❤️, 😂 e «Altr
 tuoi messaggi, «Modifica» ed «Elimina». Un messaggio modificato mostra «(modificato)», uno eliminato «Messaggio
 eliminato.». Amministratori e moderatori di un canale eliminano anche i messaggi degli altri, e nei canali gestiti solo
 loro fissano i messaggi. Il campo ha «Grassetto», «Corsivo», «Codice» ed «Emoji»; i link ai siti mostrano un'anteprima.
-Se chi amministra ha collegato un servizio di trascrizione, sotto un vocale c'è «Trascrivi».
+Se chi amministra ha collegato un servizio di trascrizione, sotto un vocale chi può scrivere trova «Trascrivi».
 
 ### Seguire i canali
 
@@ -134,9 +143,9 @@ Nella posta arrivano:
 Le menzioni e i messaggi diretti che non hai letto dopo un quarto d'ora ti arrivano anche per email, tutti insieme in
 una sola email, se nel tuo utente c'è un indirizzo. Se l'email contiene un messaggio solo, puoi rispondere dalla tua
 casella e la risposta entra nella conversazione, se l'installazione ha la casella per le risposte. Con le notifiche
-sul telefono e sul computer attive nel [Profilo](url:core:profilo), ogni notifica arriva anche lì. «Segna da leggere»
-su un messaggio rimette da leggere la conversazione da quel punto: «Conversazione segnata da leggere fino alla
-prossima apertura.».
+sul telefono e sul computer attive nel [Profilo](url:core:profilo), ogni notifica arriva anche lì. In «Non disturbare»
+non arrivano né le email né le notifiche sul telefono e sul computer. «Segna da leggere» su un messaggio rimette da
+leggere la conversazione da quel punto: «Conversazione segnata da leggere fino alla prossima apertura.».
 
 ### I record nelle conversazioni
 
@@ -147,13 +156,14 @@ prossima apertura.».
 2. La scheda mostra il tipo, il titolo e fino a quattro dati, con i permessi di chi la guarda, e si aggiorna ogni
    minuto. Ha «Apri», «Modifica» se puoi modificare il record e, sui record con messaggi e attività, «Segui» o
    «Smetti di seguire» e «Aggiungi una nota», che scrive una nota sul record («Nota aggiunta al record.»).
-3. Se puoi modificare il record ci sono anche i suoi pulsanti, per esempio «Approva»: AdaBox chiede «Approva:
+3. Ci sono anche i pulsanti che la pagina del record ti mostra, per esempio «Approva»: AdaBox chiede «Approva:
    confermi?» e la scheda mostra l'esito, in verde o in rosso. «Rifiuta» su una nota spese o su una richiesta di
    ferie apre invece la finestra «Motivo del rifiuto (facoltativo)»: scrivi il motivo e premi «Rifiuta».
 
-I pulsanti della scheda compaiono solo a chi può modificare il record: chi decide una richiesta senza poterla
-modificare (per esempio un responsabile che approva le ferie dei suoi collaboratori) la apre con «Apri» e decide
-dalla pagina del record. Se un pulsante non va a buon fine senza dire perché, la scheda mostra «L'operazione non è
+I pulsanti della scheda sono gli stessi della pagina del record, con le stesse regole: un responsabile che approva le
+ferie dei suoi collaboratori, anche senza poterle modificare, trova «Approva» e «Rifiuta» anche nella scheda, e un
+record che non si modifica più (per esempio una nota spese inviata) ha i pulsanti che la sua pagina ammette ancora.
+Se un pulsante non va a buon fine senza dire perché, la scheda mostra «L'operazione non è
 riuscita: apri il record per vedere com'è adesso.». Chi non può vedere il record legge «Hai ricevuto un record che
 non puoi vedere: chiedi a chi te l'ha mandato.», e dopo «Condividi» AdaBox avvisa con «Non hanno accesso a questo
 record e vedranno la scheda senza i dati: …». Sul record resta traccia: «Citato in #…» con un estratto se il canale è
@@ -197,8 +207,10 @@ distribuisce le chat da solo, una chat nuova va all'operatore online con meno ch
 risponde l'AI: se scrivi, subentri tu.»; se l'AI non sa rispondere o il cliente chiede una persona, la chat passa
 alle persone con «L'AI ha passato la chat: …» e agli operatori arriva «… ha bisogno di una persona».
 
-Il visitatore del sito vede il tuo nome di battesimo. I file che alleghi non gli arrivano: legge «(ha inviato un
-allegato: te lo manderemo in altro modo)». Se ha lasciato la pagina e ha scritto la sua email, la tua risposta gli
+Il visitatore del sito vede il tuo nome di battesimo e riceve solo il testo: la fascia dice «ma non riceve i file», e
+nella chat del sito non ci sono [[icona icon-paperclip|Allega file]] e [[icona icon-mic|Messaggio vocale]]. Un file
+incollato o trascinato non parte: «Il visitatore della chat del sito non riceve i file: togli il file e scrivigli solo
+il testo, il file mandaglielo in altro modo.». Se ha lasciato la pagina e ha scritto la sua email, la tua risposta gli
 arriva per email dopo un paio di minuti, una volta per ogni sua visita. Su WhatsApp e Telegram sotto i tuoi messaggi
 compare «Invio in corso», «Inviato», «Consegnato», «Letto» o «Non consegnato» con il motivo. Chiudendo, il cliente
 riceve «Questa conversazione è stata chiusa. Scrivici di nuovo quando vuoi.»; se riscrive, nasce una chat nuova. Se
@@ -225,7 +237,8 @@ corrisponde a un solo contatto dell'azienda dello sportello) o «Cliente collega
 apri «Collega questa chat a un contatto»: confermi una delle «Possibili corrispondenze, da confermare:» (stesso numero
 o stessa email scritta nella chat), oppure cerchi in «Cerca per nome, email, telefono o codice» e premi «Collega». Se
 puoi creare contatti c'è anche «Crea un contatto da questa chat». Le chat successive dallo stesso numero tengono il
-contatto; «Scollega» lo toglie anche da quelle di prima. Serve lavorare nell'azienda dello sportello.
+contatto; «Scollega» lo toglie anche da quelle di prima. Serve lavorare nell'azienda dello sportello, e per collegare,
+scollegare o creare il contatto serve poter scrivere in Discuss.
 
 ## Chiedilo ad Ada {app: ai}
 
@@ -274,14 +287,17 @@ messaggio diretto da «Assistente», con il link al risultato completo (vedi
 4. Premi «Salva». Nella scheda, «Sul tuo sito» ha il codice da incollare nelle pagine del sito prima di </body>, e
    «Prova la chat».
 
-Senza operatori la chat non si apre, nemmeno con «Risponde solo l'AI»; senza «Siti ammessi» non si apre su nessun sito,
-e un sito in HTTPS la carica solo se anche AdaBox è in HTTPS. Il visitatore scrive «Il tuo nome», l'«Email» e il
-«Messaggio»; se non risponde l'AI e nessun operatore è online o assente, legge il testo «Se non c'è nessuno online». Da
-uno stesso indirizzo si aprono al massimo 5 chat all'ora. L'AI risponde solo se Ada è attiva, dice al visitatore che è
-un'intelligenza artificiale e, con «Risponde l'AI, e passa a una persona quando serve», gli offre «Parla con una
-persona». Quando non sa rispondere o raggiunge un tetto passa alle persone; con «Risponde solo l'AI» invece dice che non
-ha informazioni sicure e aggiunge il testo «Se non c'è nessuno online». Con «Risponde anche nel portale clienti» i
-clienti hanno la sezione «Assistente» nel portale (vedi [la guida del Portale](guida:portale)).
+Gli operatori servono, tranne con «Risponde solo l'AI»: senza, il form chiede «Scegli almeno un operatore: senza, la
+chat non si apre.». Con «Risponde solo l'AI» la chat si apre anche senza operatori, purché Ada sia attiva. Senza «Siti
+ammessi» non si apre su nessun sito, e un sito in HTTPS la carica solo se anche AdaBox è in HTTPS. Il visitatore
+scrive «Il tuo nome», l'«Email» e il «Messaggio»; se non risponde l'AI e nessun operatore è online o assente, legge il
+testo «Se non c'è nessuno online». Da uno stesso indirizzo si aprono al massimo 5 chat all'ora. L'AI risponde solo se
+Ada è attiva, dice al visitatore che è un'intelligenza artificiale e, con «Risponde l'AI, e passa a una persona quando
+serve», gli offre «Parla con una persona». Quando non sa rispondere o raggiunge un tetto passa alle persone; con
+«Risponde solo l'AI» invece dice che non ha informazioni sicure e aggiunge il testo «Se non c'è nessuno online». Con
+«Risponde anche nel portale clienti» i clienti hanno la sezione «Assistente» nel portale (vedi
+[la guida del Portale](guida:portale)); le loro domande, con le risposte, sono in
+[Domande dal portale](url:discuss:domande_portale_lista).
 
 ### La conoscenza del sito {permesso: discuss.change_voceconoscenza}
 
@@ -302,9 +318,10 @@ Privacy anonimizza la persona.
 
 Con la Wiki, nella sezione «Conoscenza dalla wiki» dello sportello scegli gli «Spazi della wiki che l'AI può dire ai
 visitatori»: tutte le loro pagine, anche quelle future, diventano voci di tipo «Pagina della wiki» e si aggiornano da
-sole. Si modificano solo nella wiki, e qui non si spengono: una voce eliminata torna quando la pagina o lo sportello
-si salvano di nuovo. Per togliere delle pagine, togli il loro spazio dallo sportello o spostale in un altro spazio.
-Nella wiki quelle pagine mostrano «Pubblica».
+sole. Si modificano solo nella wiki: qui, in «Modifica», togli la spunta ad «Attiva» per spegnere una pagina che l'AI
+non deve dire, e resta spenta anche quando la pagina o lo sportello si salvano di nuovo. Non si eliminano: tornerebbero
+al salvataggio seguente, e «Elimina» lo dice. Per togliere tutte le pagine di uno spazio, togli lo spazio dallo
+sportello. Nella wiki quelle pagine mostrano «Pubblica».
 
 ### Collegare WhatsApp e Telegram {permesso: discuss.change_connessione}
 
@@ -339,7 +356,7 @@ Lo stato è in «Approvazione: …»: «Da inviare a Meta» finché non lo mandi
 «Rifiutato», con il motivo. AdaBox lo chiede a Meta ogni ora. Inviato a Meta, in attesa o approvato, il modello non
 cambia più: «Connessione», «Nome», «Lingua» e «Testo» restano fermi, e sotto il «Testo» leggi «Inviato a Meta: non si
 cambia più. Per un testo diverso crea un modello nuovo e mandalo in approvazione.». La «Categoria» si corregge sempre;
-un modello rifiutato si corregge e si manda di nuovo.
+un modello rifiutato si corregge e si manda di nuovo. Un modello approvato non ha più «Invia a Meta per l'approvazione».
 
 ### I canali
 
@@ -375,9 +392,10 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Discuss d
 - **Sola lettura**: legge i canali pubblici, le conversazioni di cui fa parte e la Posta in arrivo, ed entra nelle
   chiamate avviate da altri. Non scrive né modifica messaggi, non crea canali e non condivide record; non entra nei
   canali, non aggiunge persone, non apre messaggi diretti o gruppi nuovi, non reagisce, non fissa messaggi, non avvia
-  chiamate, non crea attività o record dai messaggi, non prende in carico né chiude le chat dei clienti. Anche se in
-  un canale è amministratore o moderatore, non lo gestisce e non elimina i messaggi degli altri. Nel campo in basso
-  legge «In questo canale scrivono amministratori, moderatori e contributori.» anche nei canali che non sono gestiti.
+  chiamate né fa entrare gli ospiti, non trascrive i vocali, non crea attività o record dai messaggi, non prende in
+  carico né chiude le chat dei clienti e non le collega ai contatti. Anche se in un canale è amministratore o
+  moderatore, non lo gestisce e non elimina i messaggi degli altri. Nel campo in basso legge «Con il tuo livello in
+  Discuss leggi le conversazioni ma non scrivi.».
 - **Lavoro**: in più scrive nei canali e nei messaggi diretti, entra nei canali pubblici e aggiunge persone, reagisce,
   fissa i messaggi, avvia chiamate, crea canali, crea attività o record dai messaggi, condivide i record, apre la
   «Conversazione» di un record e, se è operatore di uno sportello, risponde ai clienti e chiude le loro chat.

@@ -104,7 +104,7 @@ CAMPI_INTERNI_DECISI = {
     "fatturazione.crediti": {"creato", "utente"},
     "documenti.condivisioni": {"revocata"},
     "documenti.spazi": {"creato"},
-    "discuss.canali": {"livechat", "origine"},
+    "discuss.canali": {"gruppo", "livechat", "origine"},
     "discuss.sportelli": {"spazi_wiki"},
     "discuss.conoscenza": {"pagina_wiki"},
     "discuss.connessioni": {"creata", "sandbox_guasto", "ultimo_errore"},

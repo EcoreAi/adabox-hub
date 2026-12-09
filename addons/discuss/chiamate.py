@@ -237,7 +237,7 @@ def pagina(request, token):
         raise Http404
     return render(request, "discuss/chiamata.html", {
         "c": c, "collega": True, "max_byte": settings.ALLEGATI_MAX_MB * 1024 * 1024, "titolo": c.canale.titolo_per(request.user), "nome": servizi.nome_di(request.user),
-        "url_ospiti": request.build_absolute_uri(reverse("discuss:chiamata", args=[c.token]))})
+        "ammette": puo_ammettere(request.user), "url_ospiti": request.build_absolute_uri(reverse("discuss:chiamata", args=[c.token]))})
 
 
 @require_POST
@@ -360,9 +360,18 @@ def carica_registrazione(request, token):
     return JsonResponse({"registrazione": r.pk})
 
 
+def puo_ammettere(utente):
+    """Far entrare gli ospiti e aprire la chiamata a chi ha il link chiede di poter scrivere messaggi: «Sola lettura»
+    ascolta e basta."""
+    return servizi.puo_agire(utente)
+
+
 def _collega_presente(request, token):
+    """Un collega che può far entrare gli ospiti ed è nella chiamata adesso (non solo con la pagina aperta)."""
     c = _chiamata(token)
-    if not _e_collega(request, c):
+    if not _e_collega(request, c) or not puo_ammettere(request.user):
+        raise PermissionDenied
+    if not presenti(c).filter(utente=request.user).exists():
         raise PermissionDenied
     return c
 

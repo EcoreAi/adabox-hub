@@ -1,7 +1,7 @@
 {
     "name": "Discuss",
     "summary": "Chat di lavoro in tempo reale: canali, gruppi, reazioni, risposte, presenza, ricerca e posta unica",
-    "version": "1.17.0",
+    "version": "1.18.0",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Produttività",
     "depends": ["contatti"],
@@ -18,6 +18,8 @@
         {"label": "WhatsApp e Telegram", "url_name": "discuss:connessioni_lista", "permission": "discuss.change_connessione"},
         {"label": "Modelli WhatsApp", "url_name": "discuss:modelliwa_lista", "permission": "discuss.change_modellowhatsapp"},
         {"label": "Conoscenza del sito", "url_name": "discuss:conoscenza_lista", "permission": "discuss.change_voceconoscenza"},
+        {"label": "Domande dal portale", "url_name": "discuss:domande_portale_lista", "permission": "discuss.view_domandaportale",
+         "condizione": "discuss.portale_assistente.voce_visibile"},
     ],
     "groups": {
         "Discuss / Utente": ["discuss.view_canale", "discuss.add_canale", "discuss.view_messaggio",

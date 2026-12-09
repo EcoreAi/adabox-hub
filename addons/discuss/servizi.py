@@ -102,11 +102,15 @@ def entra(canale, utente, da=None):
 
 
 def esci(canale, utente, da=None):
+    """Da un canale o da un gruppo di messaggi diretti (non da un messaggio diretto a due: lo controlla la vista)."""
     trovata = Iscrizione.objects.filter(canale=canale, utente=utente)
     if not trovata.exists():
         return
     trovata.delete()
     if canale.diretto:
+        if canale.gruppo:                          # chi resta lo sa, e le notifiche del gruppo non gli arrivano più
+            avviso(canale, utente, f"{nome_di(utente)} è uscito dal gruppo")
+            eventi.emetti("barra", utente=utente)
         return
     avviso(canale, da or utente, f"{nome_di(utente)} è uscito dal canale" if da in (None, utente)
            else f"{nome_di(da)} ha tolto {nome_di(utente)}")
@@ -142,19 +146,18 @@ def crea_canale(nome, tipo, creato_da, membri=(), descrizione="", gestito=False,
 @transaction.atomic
 def diretto(utenti, nome="", crea=True):
     """La conversazione diretta tra esattamente queste persone (creata la prima volta; con `crea=False` None se non
-    c'è ancora)."""
+    c'è ancora). Con tre o più persone è un gruppo, che resta tale anche quando qualcuno esce: così non diventa il
+    messaggio diretto a due di chi rimane. Il nome vale solo per una conversazione nuova: una che c'è già lo tiene."""
     pk = sorted({u.pk for u in utenti})
-    candidati = (Canale.objects.filter(tipo=Canale.DIRETTO).annotate(n=Count("iscrizioni"))
+    gruppo = len(pk) > 2
+    candidati = (Canale.objects.filter(tipo=Canale.DIRETTO, gruppo=gruppo).annotate(n=Count("iscrizioni"))
                  .filter(n=len(pk)))
     for c in candidati.filter(iscrizioni__utente_id=pk[0]):
         if sorted(c.iscrizioni.values_list("utente_id", flat=True)) == pk:
-            if nome and c.nome != nome:
-                Canale.objects.filter(pk=c.pk).update(nome=nome[:80])
-                c.nome = nome[:80]
             return c
     if not crea:
         return None
-    canale = Canale.objects.create(tipo=Canale.DIRETTO, creato_da=utenti[0], nome=nome[:80])
+    canale = Canale.objects.create(tipo=Canale.DIRETTO, creato_da=utenti[0], nome=nome[:80], gruppo=gruppo)
     for u in get_user_model().objects.filter(pk__in=pk):
         iscrivi(canale, u, 0)
         eventi.emetti("barra", utente=u)
@@ -162,9 +165,13 @@ def diretto(utenti, nome="", crea=True):
 
 
 def gruppo_da(canale, autore, nuovi, nome=""):
-    """Dal messaggio diretto a un gruppo: una conversazione nuova, così quella a due resta privata."""
-    gruppo = diretto([*canale.membri.all(), *nuovi], nome)
-    avviso(gruppo, autore, f"{nome_di(autore)} ha creato il gruppo")
+    """Dal messaggio diretto a un gruppo: una conversazione nuova, così quella a due resta privata. Se il gruppo con
+    queste persone c'è già, si apre quello, con il suo nome."""
+    persone = [*canale.membri.all(), *nuovi]
+    gruppo = diretto(persone, crea=False)
+    if gruppo is None:
+        gruppo = diretto(persone, nome)
+        avviso(gruppo, autore, f"{nome_di(autore)} ha creato il gruppo")
     return gruppo
 
 

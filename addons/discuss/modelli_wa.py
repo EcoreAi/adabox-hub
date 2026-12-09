@@ -130,6 +130,9 @@ def a_meta_vista(request, pk):
     if not request.user.has_perm("discuss.change_modellowhatsapp"):
         raise PermissionDenied
     m = get_object_or_404(ModelloWhatsApp.objects.select_related("connessione"), pk=pk)
+    if m.stato == ModelloWhatsApp.APPROVATO:              # rimandarlo lo toglierebbe da «Manda un modello» fino alla risposta
+        messages.info(request, "Il modello è già approvato: non serve mandarlo di nuovo a Meta.")
+        return redirect("discuss:modelliwa_dettaglio", pk=m.pk)
     try:
         a_meta(m)
         ModelloWhatsApp.objects.filter(pk=m.pk).update(stato=ModelloWhatsApp.IN_ATTESA, motivo="")

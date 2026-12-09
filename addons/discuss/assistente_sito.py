@@ -7,6 +7,7 @@ un marcatore con cui chiede una persona, un tetto di risposte, e tutto ciò che 
 import logging
 import re
 
+from django.contrib.auth import get_user_model
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
@@ -172,7 +173,10 @@ def rispondi(conversazione, messaggio):
                              informazioni="\n\n---\n\n".join(informazioni) or "(nessuna informazione trovata per questa domanda)")
     trascrizione = "\n".join(f"{'Assistente' if x.da_ai else 'Operatore' if not x.autore_esterno else 'Visitatore'}: {_testo_di(x)}" for x in storia[:-1])
     testo = (f"Conversazione finora:\n{trascrizione}\n\n" if trascrizione else "") + f"Ultimo messaggio del visitatore, a cui rispondere:\n{_testo_di(m)}"
-    intestatario = s.operatori.filter(is_active=True).order_by("pk").first()
+    # l'intestatario dei costi (le chat nascoste di Ada sono sue): un operatore o, in uno sportello senza operatori
+    # («Risponde solo l'AI»), il primo superutente attivo
+    intestatario = (s.operatori.filter(is_active=True).order_by("pk").first()
+                    or get_user_model().objects.filter(is_superuser=True, is_active=True).order_by("pk").first())
     azienda = s.azienda or Azienda.objects.order_by("pk").first()
     try:
         risposta = ia.genera(sistema, testo, intestatario, azienda, titolo=f"Sito: {s.nome}"[:120], di_servizio=True).strip()

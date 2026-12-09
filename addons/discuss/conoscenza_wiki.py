@@ -4,7 +4,7 @@ Lo sportello sceglie gli spazi della wiki (prodotti, condizioni, policy) le cui 
 Le pagine si copiano nella conoscenza dello sportello, una voce per pagina, con il percorso nel titolo, e si
 aggiornano a ogni salvataggio, spostamento o eliminazione. L'isolamento resta quello di sempre: l'AI del sito legge
 solo le sue voci, mai la wiki interna; chi sceglie uno spazio rende pubbliche tutte le sue pagine, anche future.
-Le voci copiate si modificano nella wiki."""
+Le voci copiate si modificano nella wiki; nella conoscenza si possono spegnere, e restano spente ai giri seguenti."""
 import re
 
 from django.apps import apps
@@ -35,13 +35,13 @@ def _scrivi(sportello, pagina):
     titolo, testo = titolo_pubblico(pagina), testo_pubblico(pagina)
     voce = VoceConoscenza.objects.filter(sportello=sportello, pagina_wiki=pagina.pk).first()
     if not testo:                                     # pagina vuota: non c'è niente da dire
-        if voce is not None:
+        if voce is not None and voce.attiva:          # una voce spenta resta, così resta spenta quando la pagina torna
             voce.delete()
         return
     if voce is None:
         VoceConoscenza.objects.create(sportello=sportello, pagina_wiki=pagina.pk, tipo=VoceConoscenza.WIKI, titolo=titolo, testo=testo)
     elif (voce.titolo, voce.testo, voce.tipo) != (titolo, testo, VoceConoscenza.WIKI):
-        voce.titolo, voce.testo, voce.tipo = titolo, testo, VoceConoscenza.WIKI
+        voce.titolo, voce.testo, voce.tipo = titolo, testo, VoceConoscenza.WIKI      # «Attiva» resta come l'hanno lasciata
         voce.save()
 
 

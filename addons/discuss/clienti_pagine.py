@@ -1,5 +1,6 @@
 """Le azioni dell'operatore sul cliente di una chat: collega, scollega, cerca, crea. Serve essere nella conversazione
-e poter vedere i contatti; il contatto si cerca sempre nell'azienda corrente, con le regole della sua lista."""
+e poter vedere i contatti; il contatto si cerca sempre nell'azienda corrente, con le regole della sua lista. Collegare,
+scollegare e creare cambiano la chat: chiedono anche di poter scrivere messaggi («Sola lettura» legge e basta)."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -30,6 +31,13 @@ def _conversazione(request, pk):
     return conv
 
 
+def _per_cambiare(request, pk):
+    conv = _conversazione(request, pk)
+    if not servizi.puo_agire(request.user):
+        raise PermissionDenied
+    return conv
+
+
 def _contatti(request):
     from contatti.models import Contatto
     return queryset(request, Contatto)
@@ -48,7 +56,7 @@ def cerca(request, pk):
 
 @post_con_accesso
 def collega(request, pk):
-    conv = _conversazione(request, pk)
+    conv = _per_cambiare(request, pk)
     contatto = get_object_or_404(_contatti(request), pk=request.POST.get("contatto") or 0)
     clienti.collega(conv, contatto)
     messages.success(request, f"Chat collegata a {contatto}.")
@@ -57,14 +65,14 @@ def collega(request, pk):
 
 @post_con_accesso
 def scollega(request, pk):
-    clienti.scollega(_conversazione(request, pk))
+    clienti.scollega(_per_cambiare(request, pk))
     messages.success(request, "Chat scollegata dal contatto.")
     return redirect("discuss:canale", pk=pk)
 
 
 @post_con_accesso
 def crea(request, pk):
-    conv = _conversazione(request, pk)
+    conv = _per_cambiare(request, pk)
     if not request.user.has_perm("contatti.add_contatto") or request.azienda is None:
         raise PermissionDenied
     from contatti.models import Contatto

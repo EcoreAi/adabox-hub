@@ -2,7 +2,7 @@
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ titolo }} · Chiamata</title>
 {% load tema static %}<link rel="stylesheet" href="{% statico 'discuss/chiamata.css' %}"></head>
 <body class="cm-body">
-<div id="cm" data-token="{{ c.token }}" data-collega="{{ collega|yesno:'1,0' }}" data-video="{{ c.video|yesno:'1,0' }}" data-csrf="{{ csrf_token }}"
+<div id="cm" data-token="{{ c.token }}" data-ammette="{{ ammette|yesno:'1,0' }}" data-video="{{ c.video|yesno:'1,0' }}" data-csrf="{{ csrf_token }}"
      data-entra="{% url 'discuss:chiamata_entra' c.token %}" data-segnale="{% url 'discuss:chiamata_segnale' c.token %}" data-stato="{% url 'discuss:chiamata_stato' c.token %}"
      data-esci="{% url 'discuss:chiamata_esci' c.token %}" data-registra="{% url 'discuss:chiamata_registra' c.token %}" data-carica="{% url 'discuss:chiamata_registrazione' c.token %}" data-max-byte="{{ max_byte|default:0 }}" data-ammetti="{% url 'discuss:chiamata_ammetti' c.token %}" data-ospiti="{% url 'discuss:chiamata_ospiti' c.token %}"
      data-eventi="{% url 'discuss:chiamata_eventi' c.token %}" data-selfie="{% static 'discuss/vendor/selfie/' %}" data-ospiti-attivi="{{ c.ospiti_ammessi|yesno:'1,0' }}"{% if collega %} data-link="{{ url_ospiti }}"{% endif %}>
@@ -27,7 +27,7 @@
       <header><h2>Persone</h2><button type="button" class="cm-chiudi" id="cm-lato-chiudi" aria-label="Chiudi">×</button></header>
       <div id="cm-richieste"></div>
       <ul class="cm-persone" id="cm-persone"></ul>
-      {% if collega %}<div class="cm-invito"><h3>Ospiti esterni</h3><label class="cm-spunta"><input type="checkbox" id="cm-ospiti"{% if c.ospiti_ammessi %} checked{% endif %}> Chi ha il link può chiedere di entrare</label>
+      {% if ammette %}<div class="cm-invito"><h3>Ospiti esterni</h3><label class="cm-spunta"><input type="checkbox" id="cm-ospiti"{% if c.ospiti_ammessi %} checked{% endif %}> Chi ha il link può chiedere di entrare</label>
         <div id="cm-link-riga" hidden><input id="cm-link" readonly value="{{ url_ospiti }}" aria-label="Link per gli ospiti"><button type="button" class="cm-tasto" id="cm-copia">Copia</button></div></div>{% endif %}
     </aside>
     <div class="cm-richiesta-volante" id="cm-volante" hidden></div>

@@ -109,6 +109,13 @@ def test_sola_lettura_non_vede_i_pulsanti_che_non_puo_usare(client, scena):
     assert "Chiudi la chat" not in html and "Prendi in carico" not in html and "Da prendere in carico" in html
 
 
+def test_sola_lettura_legge_nel_campo_in_basso_che_non_scrive_per_il_livello(client, scena):
+    client.force_login(scena["lia"])
+    html = client.get(reverse("discuss:canale", args=[scena["privato"].pk])).content.decode()
+    assert "Con il tuo livello in Discuss leggi le conversazioni ma non scrivi." in html
+    assert "In questo canale scrivono amministratori" not in html                 # il canale non è gestito
+
+
 def test_chi_scrive_vede_ancora_i_pulsanti(client, scena):
     client.force_login(scena["anna"])
     html = client.get(reverse("discuss:canale", args=[scena["privato"].pk])).content.decode()
@@ -125,6 +132,41 @@ def test_sola_lettura_ascolta_una_chiamata_ma_non_entra_nel_canale(client, scena
     client.force_login(scena["lia"])
     assert client.post(reverse("discuss:chiamata_entra", args=[c.token])).status_code == 200
     assert servizi.iscrizione(scena["lia"], scena["pubblico"]) is None
+
+
+def test_sola_lettura_non_trascrive_i_vocali(client, scena, settings, tmp_path):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from core.models import Lavoro, Parametro
+    settings.PRIVATE_MEDIA_ROOT = tmp_path
+    Parametro.objects.update_or_create(chiave="discuss.url_trascrizione", azienda=None, defaults={"valore": "http://finto:8000"})
+    vocale = servizi.invia(scena["privato"], scena["anna"], "", [SimpleUploadedFile("messaggio-vocale-1.webm", b"audio",
+                                                                                    content_type="audio/webm")])
+    client.force_login(scena["lia"])
+    assert "Trascrivi" not in client.get(reverse("discuss:canale", args=[scena["privato"].pk])).content.decode()
+    assert client.post(reverse("discuss:trascrivi", args=[vocale.pk])).status_code == 403
+    assert Messaggio.objects.get(pk=vocale.pk).trascrizione_stato == ""
+    assert not Lavoro.objects.filter(funzione="discuss.ia.trascrivi_messaggio").exists()
+
+
+def test_gli_ospiti_li_fa_entrare_solo_chi_scrive_ed_e_nella_chiamata(client, scena):
+    from django.test import Client
+
+    from discuss.models import Partecipante
+    c = chiamate.avvia(scena["privato"], scena["anna"], video=False)
+    ospiti, ammetti = reverse("discuss:chiamata_ospiti", args=[c.token]), reverse("discuss:chiamata_ammetti", args=[c.token])
+    client.force_login(scena["anna"])
+    assert client.post(ospiti, {"si": "1"}).status_code == 403                # la pagina aperta non basta: bisogna esserci
+    client.post(reverse("discuss:chiamata_entra", args=[c.token]))
+    assert client.post(ospiti, {"si": "1"}).json() == {"ospiti": True}
+    giulia = Client().post(reverse("discuss:chiamata_entra", args=[c.token]), {"nome": "Giulia"}).json()
+    client.force_login(scena["lia"])
+    pagina = client.get(reverse("discuss:chiamata", args=[c.token])).content.decode()
+    assert 'data-ammette="0"' in pagina and "Ospiti esterni" not in pagina
+    client.post(reverse("discuss:chiamata_entra", args=[c.token]))            # ascolta, ma non apre la porta
+    assert client.post(ammetti, {"id": giulia["io"], "si": "1"}).status_code == 403
+    assert client.post(ospiti, {"si": "0"}).status_code == 403
+    assert not Partecipante.objects.get(pk=giulia["io"]).ammesso and Chiamata.objects.get(pk=c.pk).ospiti_ammessi
 
 
 # --- la pagina Canali ---

@@ -5,6 +5,33 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Discuss: correzioni minori su permessi, gruppi, Posta in arrivo, sportelli e modelli WhatsApp** — Discuss 1.18.0,
+  migrazione `discuss.0020_canale_gruppo` (un campo nuovo; segna come gruppi i messaggi diretti che hanno tre o più
+  persone). `modulo aggiorna --tutti`, `collectstatic` (cambia `discuss/chiamata.js`), poi ricaricare gunicorn
+  (worker e stream ripartono da soli: cambia il manifest). Dopo l'aggiornamento non serve altro.
+  - **Livello «Sola lettura» in Discuss**: nel campo in basso si legge «Con il tuo livello in Discuss leggi le
+    conversazioni ma non scrivi.». Non collega né scollega più le chat dei clienti ai contatti e non crea contatti
+    dalla chat, non fa entrare gli ospiti in una chiamata (non vede più «Ospiti esterni») e non usa «Trascrivi».
+  - **Ospiti nelle chiamate**: li fa entrare solo un collega che è nella chiamata in quel momento e può scrivere.
+  - **Schede dei record nelle chat**: hanno gli stessi pulsanti della pagina del record, per esempio «Approva» e
+    «Rifiuta» per chi decide senza poter modificare il record.
+  - **«Domande dal portale»**: con il Portale installato è una voce del menu di Discuss, per chi può vederle.
+  - **«Non disturbare»**: ferma anche le notifiche sul telefono e le email dei messaggi non letti; le notifiche
+    restano nella «Posta in arrivo». Tolto «Non disturbare», le menzioni e i messaggi diretti ancora da leggere
+    arrivano per email al giro seguente.
+  - **«Posta in arrivo»**: «Messaggi diretti» mostra solo i messaggi diretti; ci sono i filtri nuovi «Messaggi nei
+    canali» e «Condivisi con te».
+  - **Gruppi**: in «Membri e impostazioni» c'è «Esci dal gruppo»; i messaggi restano e nel gruppo si legge «… è
+    uscito dal gruppo». Scegliendo le stesse persone di una conversazione che c'è già si apre quella, con il suo nome,
+    e AdaBox lo dice.
+  - **Sportelli**: con «Risponde solo l'AI» la chat del sito si apre anche senza operatori; negli altri modi il form
+    chiede almeno un operatore.
+  - **Chat del sito**: l'operatore non ha più «Allega file» e «Messaggio vocale», perché il visitatore non riceve i
+    file, e la fascia in alto lo dice.
+  - **«Conoscenza del sito»**: una voce copiata dalla wiki si spegne togliendo «Attiva» e resta spenta quando la
+    pagina della wiki si salva di nuovo; il resto si cambia nella wiki.
+  - **Modelli WhatsApp**: un modello «Approvato» non ha più «Invia a Meta per l'approvazione».
+
 - **Documenti e Wiki: richieste, spazi, quote, archivio e link più coerenti; nella Wiki le pagine con la madre in un
   altro spazio salgono in cima al loro e le domande senza risposta escono dall'indice di Ada** — Documenti 1.3.6,
   Wiki 1.2.0, Assistente AI 1.77.6, con la migrazione `wiki.0003_madre_nello_stesso_spazio` (l'aiuto di un campo e

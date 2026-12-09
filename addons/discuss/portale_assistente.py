@@ -54,6 +54,12 @@ def sportello_per(accesso):
     return next((s for s in voci if s.azienda_id == accesso.azienda.pk), None) or next(iter(voci), None)
 
 
+def voce_visibile(user, azienda):
+    """La voce di menu «Domande dal portale» (condizione del manifest): c'è solo con il Portale, dove i clienti fanno le
+    domande. Il permesso di vederle lo guarda il menu."""
+    return apps.is_installed("portale")
+
+
 def visibile(accesso):
     """Per portale.sezioni: la sezione c'è se l'assistente è attivo e c'è uno sportello per questo cliente."""
     return ia.disponibile(None) and sportello_per(accesso) is not None

@@ -81,10 +81,34 @@ class VoceConoscenzaView(ModelView):
     list_filter = ["sportello", "tipo", "attiva"]
     search_fields = ["titolo", "testo"]
     form_layout = [("Voce", ["sportello", "tipo", "titolo", "testo", "attiva"])]
+    # le voci copiate dalla wiki seguono la pagina: qui si cambia solo «Attiva»
+    DALLA_WIKI = ("sportello", "tipo", "titolo", "testo")
 
-    def has_change_permission(self, request, obj=None):
-        """Le pagine copiate dalla wiki si modificano nella wiki: qui si possono solo spegnere o togliere."""
-        return super().has_change_permission(request, obj) and (obj is None or obj.pagina_wiki is None)
+    def get_form_class(self, request=None):
+        """Le pagine copiate dalla wiki si modificano nella wiki: qui si spengono e si riaccendono con «Attiva», che
+        resta com'è quando la pagina o lo sportello si salvano di nuovo (conoscenza_wiki non lo tocca)."""
+        base = super().get_form_class(request)
+        bloccati = self.DALLA_WIKI
+
+        class DallaWiki(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                if self.instance.pk and self.instance.pagina_wiki is not None:
+                    for nome in bloccati:
+                        if nome in self.fields:
+                            self.fields[nome].disabled = True
+                    if "sportello" in self.fields:     # fermo sul suo, anche se è comune o di un'altra azienda
+                        self.fields["sportello"].queryset = Sportello.objects.filter(pk=self.instance.sportello_id)
+                    if "testo" in self.fields:
+                        self.fields["testo"].help_text = ("Copiata da una pagina della wiki: si modifica nella wiki. Qui la "
+                                                          "spegni togliendo la spunta ad «Attiva».")
+        return DallaWiki
+
+    def motivo_non_eliminabile(self, request, obj):
+        if obj.pagina_wiki is not None:
+            return ("Questa voce è copiata da una pagina della wiki e tornerebbe al prossimo salvataggio della pagina o "
+                    "dello sportello: per non usarla più togli la spunta ad «Attiva».")
+        return None
 
 
 @register

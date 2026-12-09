@@ -34,6 +34,8 @@ class Canale(models.Model):
     record_ct = models.ForeignKey("contenttypes.ContentType", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
                                   verbose_name="tipo del record", help_text="Se il canale è la conversazione su un record.")
     record_id = models.PositiveBigIntegerField("record", null=True, blank=True)
+    gruppo = models.BooleanField("gruppo", default=False, editable=False,
+                                 help_text="Messaggi diretti nati tra tre o più persone: restano un gruppo anche quando qualcuno esce.")
 
     class Meta:
         verbose_name = "canale"
