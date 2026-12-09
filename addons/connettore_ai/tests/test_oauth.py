@@ -332,6 +332,32 @@ def test_codice_di_un_altro_client_scaduto_o_di_chi_non_puo_piu(client, mario, d
     assert client.post("/connettore_ai/oauth/token", {"grant_type": "password", "client_id": DOCUMENTO_CLAUDE}).json()["error"] == "unsupported_grant_type"
 
 
+def test_il_consenso_nuovo_sostituisce_quello_di_prima(client, collegata, mario, documenti, azienda):
+    """Ricollegare la stessa chat per la stessa azienda (per cambiare le app) revoca il collegamento di prima e i suoi
+    token; restano quelli di un'altra chat e quelli della stessa chat in un'altra azienda."""
+    from core.models import Azienda
+    primo = ChatCollegata.objects.get()
+    chatgpt = scambia(client, DOCUMENTO_CHATGPT, CHATGPT, consenti(client, mario, DOCUMENTO_CHATGPT, CHATGPT)).json()
+    altra = Azienda.objects.create(nome="Beta Srl")
+    mario.profilo.aziende.add(altra)
+    parametri.scrivi("connettore_ai.attivo", True, altra)
+    in_altra = scambia(client, DOCUMENTO_CLAUDE, CLAUDE, consenti(client, mario, DOCUMENTO_CLAUDE, CLAUDE, azienda=altra.pk)).json()
+    nuovo = scambia(client, DOCUMENTO_CLAUDE, CLAUDE, consenti(client, mario, DOCUMENTO_CLAUDE, CLAUDE, azienda=azienda.pk)).json()
+    primo.refresh_from_db()
+    assert primo.revocato is not None and primo.revocato_da == mario and not primo.token.exists()
+    assert rpc(client, collegata["access_token"], "tools/list").status_code == 401
+    assert rinnova(client, DOCUMENTO_CLAUDE, collegata["refresh_token"]).status_code == 400
+    for token in (nuovo, chatgpt, in_altra):
+        assert rpc(client, token["access_token"], "tools/list").status_code == 200
+    assert ChatCollegata.objects.filter(revocato__isnull=True).count() == 3
+    # una chat che si registra da sé a ogni collegamento ha un client nuovo: conta lo stesso nome dello stesso fornitore
+    for _ in range(2):
+        dati = registra(client, client_name="Le Chat", redirect_uris=[MISTRAL]).json()
+        scambia(client, dati["client_id"], MISTRAL, consenti(client, mario, dati["client_id"], MISTRAL, azienda=azienda.pk))
+    assert ChatCollegata.objects.filter(fornitore="mistral").count() == 2
+    assert ChatCollegata.objects.filter(fornitore="mistral", revocato__isnull=True).count() == 1
+
+
 def test_rinnovo_ruota_e_il_riuso_revoca(client, collegata):
     nuovo = rinnova(client, DOCUMENTO_CLAUDE, collegata["refresh_token"])
     assert nuovo.status_code == 200 and nuovo.json()["refresh_token"] != collegata["refresh_token"]

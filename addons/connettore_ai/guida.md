@@ -99,9 +99,9 @@ l'azienda non ha acceso il collegamento (lo accende chi amministra AdaBox) oppur
 partito niente: riprova dalla chat e, se si ripete, passa il messaggio a chi amministra AdaBox. Se sotto l'indirizzo
 compare l'avviso che non è https, le chat lo rifiutano: chiedi a chi ha installato AdaBox.
 
-Un collegamento vale per te, per una chat e per l'azienda scelta. Per cambiare le app o l'azienda collega di nuovo la
-chat: nasce un collegamento nuovo con il nuovo consenso, ma quello di prima resta in «Chat collegate» finché non lo
-scolleghi o non scade. Scollegalo tu.
+Un collegamento vale per te, per una chat e per l'azienda scelta. Per cambiare le app collega di nuovo la chat per la
+stessa azienda: il collegamento nuovo, con il nuovo consenso, prende il posto di quello di prima, che AdaBox scollega
+da solo. La stessa chat collegata per un'altra azienda invece si aggiunge in «Chat collegate» e non tocca le altre.
 
 ### Scollegare una chat {permesso: connettore_ai.add_chatcollegata}
 
