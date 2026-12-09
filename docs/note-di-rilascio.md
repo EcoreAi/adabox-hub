@@ -5,6 +5,42 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **To-Do: «Segna fatta» solo sulle attività aperte, lista dalla scadenza più vicina, chi riceve un'attività ne è
+  avvisato, tag per azienda; Riepilogo: si apre da solo una volta al giorno e conta dall'ultima apertura** — To-Do
+  1.4.0, con le migrazioni `todo.0005_ordine_per_scadenza` (solo l'ordine), `todo.0006_data_dell_assegnazione` (due
+  campi nuovi; le attività già assegnate partono dalla creazione) e `todo.0007_tag_per_azienda`; Riepilogo giornaliero
+  1.2.0, con la migrazione `riepilogo.0003_dalle_aperture`. `modulo aggiorna --tutti`, poi ricaricare gunicorn (worker
+  e stream ripartono da soli: cambiano i manifest). Dopo l'aggiornamento non serve altro: i tag che ci sono restano
+  comuni a tutte le aziende.
+  - **To-Do**:
+    - «Segna fatta» c'è solo sulle attività «Aperta» o «In corso»; su quelle fatte o annullate non compare, e nemmeno
+      Ada o la API lo premono. Per riaprire un'attività si cambia lo «Stato» con «Modifica».
+    - In «Attività» in alto ci sono le scadenze più vicine, prima le scadute; quelle senza scadenza sono in fondo.
+    - Chi riceve un'attività da un collega (alla creazione o con «Modifica», anche dalla API, dall'importazione o da
+      Ada) la segue e trova nei messaggi la nota «Attività assegnata a @…», che lo menziona: gli arriva nella posta di
+      Discuss o, senza Discuss, per email. Da allora riceve anche i «Messaggio» della scheda.
+    - In «Il mio riepilogo», «attività nuove assegnate a te» conta anche le attività che esistevano già e che un
+      collega, o una regola delle Automazioni, ti ha passato da allora; non quelle che ti assegni da solo.
+    - L'email «Attività in scadenza» del mattino non va più a chi è disattivato e non elenca le attività delle aziende
+      in cui la persona non lavora più.
+    - «Tag»: i tag nuovi sono dell'azienda in cui lavori, e il nome è unico nella sua azienda; quelli che ci sono già,
+      come «Urgente», «Cliente» e «Interno», restano comuni a tutte le aziende, e li cambia o li elimina solo il
+      Global Admin. La colonna «Azienda» dice di quale azienda è un tag o «Tutte (comune)». Nella scelta dei tag di
+      un'attività ci sono quelli comuni e quelli dell'azienda; un tag nuovo non può avere il nome di uno comune.
+  - **Riepilogo giornaliero**:
+    - La finestra si apre da sola alla prima pagina di ogni giorno in cui non l'hai ancora aperto, anche se sei
+      rimasto collegato da ieri; non più a ogni accesso, quindi se esci e rientri nello stesso giorno non si riapre.
+      L'interruttore si chiama «Apri da solo ogni giorno».
+    - Le novità di «Dall'ultimo accesso» contano dall'ultima volta che hai aperto il riepilogo in un giorno
+      precedente: in alto «Dall'ultima apertura, …», e la scelta del periodo si chiama «Dall'ultima apertura».
+      Durante il giorno restano le stesse, più quelle arrivate dopo. «Aggiorna» non conta come apertura.
+    - «Dagli ultimi 30 giorni» parte dalla mezzanotte di 30 giorni fa, senza «(al massimo 30 giorni)»; il limite
+      «Guarda indietro al massimo (giorni)» si conta dalla mezzanotte.
+    - Sotto una voce con più di 5 record il link dice quanti restano, per esempio «e altri 3…».
+    - «Attività pianificate» conta solo quelle dell'azienda in cui lavori, più quelle dei record senza azienda, come
+      le voci delle altre app.
+    - Nella pagina «Il mio riepilogo», silenziare una voce con la × riporta sempre a una pagina di AdaBox.
+
 - **Analisi e Chiedi ad Ada: le pagine le dispone solo chi può cambiarle, il ricalcolo automatico non sposta l'ora dei
   numeri, «Chiedi ad Ada» dai grafici con la domanda già scritta e anche con «Sola lettura»** — Analisi 1.18.0, con
   la migrazione `grafici.0006_ricalcolo_fallito` (un campo nuovo e il tetto di 720 su «Aggiorna ogni (ore)»), Chiedi
