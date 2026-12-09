@@ -9,7 +9,7 @@ from core import allegati, lavori
 
 from . import ia, servizi
 from .models import Canale, Messaggio, Registrazione, Riassunto
-from .pagine import PERMESSO, _canale, _messaggio_visibile, _rendi_messaggio
+from .pagine import PERMESSI_AZIONI, PERMESSO, _canale, _messaggio_visibile, _rendi_messaggio
 
 
 @login_required
@@ -29,7 +29,7 @@ def riassunto(request, pk):
 
 
 @post_con_accesso
-@permission_required(PERMESSO, raise_exception=True)
+@permission_required(PERMESSI_AZIONI, raise_exception=True)          # scrive la trascrizione per tutti e usa il servizio
 def trascrivi(request, pk):
     messaggio = _messaggio_visibile(request, pk)
     if messaggio.eliminato or not ia.trascrizione_attiva():

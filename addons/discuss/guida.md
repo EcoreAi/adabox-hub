@@ -47,9 +47,10 @@ la sezione «Chat con questo contatto», con le sue chat in cui ci sei anche tu.
 Le chiamate si aprono in una finestra nuova. In un messaggio diretto l'altra persona, su qualsiasi pagina di AdaBox,
 vede il tuo nome con «ti sta chiamando», «Rispondi» e «Rifiuta». In un canale compare «Chiamata in corso» con «Entra»;
 un canale vocale è una stanza sempre aperta, con «Entra nella stanza». Nella chiamata ci sono «Microfono»,
-«Videocamera», «Schermo», «✋ Mano», «Sfoca sfondo», «Premi per parlare», «Registra» e «Persone»: lì, con «Chi ha il
-link può chiedere di entrare», inviti anche ospiti esterni, che entrano solo quando un collega li fa passare. In una
-chiamata stanno al massimo 8 persone, o quante ne ha scelte chi amministra.
+«Videocamera», «Schermo», «✋ Mano», «Sfoca sfondo», «Premi per parlare», «Registra» e «Persone»: lì, se puoi scrivere
+in Discuss, con «Chi ha il link può chiedere di entrare» inviti anche ospiti esterni, che entrano solo quando li fa
+passare un collega che è nella chiamata e può scrivere. In una chiamata stanno al massimo 8 persone, o quante ne ha
+scelte chi amministra.
 
 ## Come si fa
 
@@ -91,7 +92,7 @@ Passando sopra un messaggio trovi anche le reazioni (👍, ❤️, 😂 e «Altr
 tuoi messaggi, «Modifica» ed «Elimina». Un messaggio modificato mostra «(modificato)», uno eliminato «Messaggio
 eliminato.». Amministratori e moderatori di un canale eliminano anche i messaggi degli altri, e nei canali gestiti solo
 loro fissano i messaggi. Il campo ha «Grassetto», «Corsivo», «Codice» ed «Emoji»; i link ai siti mostrano un'anteprima.
-Se chi amministra ha collegato un servizio di trascrizione, sotto un vocale c'è «Trascrivi».
+Se chi amministra ha collegato un servizio di trascrizione, sotto un vocale chi può scrivere trova «Trascrivi».
 
 ### Seguire i canali
 
@@ -236,7 +237,8 @@ corrisponde a un solo contatto dell'azienda dello sportello) o «Cliente collega
 apri «Collega questa chat a un contatto»: confermi una delle «Possibili corrispondenze, da confermare:» (stesso numero
 o stessa email scritta nella chat), oppure cerchi in «Cerca per nome, email, telefono o codice» e premi «Collega». Se
 puoi creare contatti c'è anche «Crea un contatto da questa chat». Le chat successive dallo stesso numero tengono il
-contatto; «Scollega» lo toglie anche da quelle di prima. Serve lavorare nell'azienda dello sportello.
+contatto; «Scollega» lo toglie anche da quelle di prima. Serve lavorare nell'azienda dello sportello, e per collegare,
+scollegare o creare il contatto serve poter scrivere in Discuss.
 
 ## Chiedilo ad Ada {app: ai}
 
@@ -390,9 +392,10 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Discuss d
 - **Sola lettura**: legge i canali pubblici, le conversazioni di cui fa parte e la Posta in arrivo, ed entra nelle
   chiamate avviate da altri. Non scrive né modifica messaggi, non crea canali e non condivide record; non entra nei
   canali, non aggiunge persone, non apre messaggi diretti o gruppi nuovi, non reagisce, non fissa messaggi, non avvia
-  chiamate, non crea attività o record dai messaggi, non prende in carico né chiude le chat dei clienti. Anche se in
-  un canale è amministratore o moderatore, non lo gestisce e non elimina i messaggi degli altri. Nel campo in basso
-  legge «Con il tuo livello in Discuss leggi le conversazioni ma non scrivi.».
+  chiamate né fa entrare gli ospiti, non trascrive i vocali, non crea attività o record dai messaggi, non prende in
+  carico né chiude le chat dei clienti e non le collega ai contatti. Anche se in un canale è amministratore o
+  moderatore, non lo gestisce e non elimina i messaggi degli altri. Nel campo in basso legge «Con il tuo livello in
+  Discuss leggi le conversazioni ma non scrivi.».
 - **Lavoro**: in più scrive nei canali e nei messaggi diretti, entra nei canali pubblici e aggiunge persone, reagisce,
   fissa i messaggi, avvia chiamate, crea canali, crea attività o record dai messaggi, condivide i record, apre la
   «Conversazione» di un record e, se è operatore di uno sportello, risponde ai clienti e chiude le loro chat.

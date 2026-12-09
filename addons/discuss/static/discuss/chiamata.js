@@ -3,7 +3,7 @@
   const r = document.getElementById('cm');
   const $ = (id) => document.getElementById(id);
   const d = r.dataset;
-  const collega = d.collega === '1';
+  const ammette = d.ammette === '1';              // chi può far entrare gli ospiti: vede le loro richieste
   const sicuro = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
   let flussoLocale = null, audioOn = true, camOn = d.video === '1', io = null, segreto = null, ice = [], fonte = null;
   let tracciaVideo = null, schermo = null, mano = false, ptt = false, spazio = false, sfoca = null;
@@ -357,7 +357,7 @@
   $('cm-lato-chiudi').addEventListener('click', () => { lato.hidden = true; });
   const volante = $('cm-volante');
   function bussa(id, nome) {
-    if (!collega || document.querySelector(`[data-richiesta="${id}"]`)) return;
+    if (!ammette || document.querySelector(`[data-richiesta="${id}"]`)) return;
     const costruisci = () => {
       const c = document.createElement('div'); c.className = 'cm-richiesta'; c.dataset.richiesta = id;
       const t = document.createElement('div'); t.textContent = `${nome} chiede di entrare`;

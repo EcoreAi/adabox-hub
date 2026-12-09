@@ -38,7 +38,7 @@ def s(monkeypatch):
     monkeypatch.setattr("ai.conoscenza.embedding", lambda testi, tipo="document": None)
     azienda = Azienda.objects.first()
     altra = Azienda.objects.create(nome="Altra")
-    op = _utente("olga", azienda)
+    op = _utente("olga", azienda, "add_messaggio")
     sportello = Sportello.objects.create(nome="Assistenza", modalita=Sportello.PERSONE, azienda=azienda)
     sportello.operatori.add(op)
     wa = Connessione.objects.create(tipo="whatsapp", nome="Numero", sportello=sportello, id_numero="111")
@@ -208,3 +208,24 @@ def test_sul_contatto_si_vedono_solo_le_chat_di_cui_si_fa_parte(client, s):
     assert reverse("discuss:canale", args=[conv.canale_id]) in client.get(url).content.decode()
     client.force_login(_utente("estraneo", s["az"]))
     assert reverse("discuss:canale", args=[conv.canale_id]) not in client.get(url).content.decode()
+
+
+def test_con_sola_lettura_si_vede_il_cliente_ma_non_si_collega_ne_si_scollega(client, s):
+    """Collegare, scollegare e creare il contatto cambiano la chat: chi legge e basta in Discuss non li fa."""
+    s["op"].user_permissions.add(Permission.objects.get(codename="add_contatto"))
+    Sequenza.objects.create(codice="contatti.contatto", azienda=s["az"], formato="C{numero:05d}")
+    c = Contatto.objects.create(azienda=s["az"], nome="Rossi Srl", cellulare="3331112222")
+    collegata, libera = _arriva(s["wa"]), _arriva(s["wa"], da="393339998888", mid="wamid.2")
+    lia = _utente("lia", s["az"], "add_contatto")                         # vede i contatti, in Discuss legge e basta
+    for conv in (collegata, libera):
+        servizi.iscrivi(conv.canale, lia, 0, ruolo=Iscrizione.MODERATORE)
+    client.force_login(lia)
+    pagina = client.get(_url("canale", collegata)).content.decode()
+    assert "Riconosciuto dal numero" in pagina and "Rossi Srl" in pagina and "Scollega" not in pagina
+    assert "Collega questa chat a un contatto" not in client.get(_url("canale", libera)).content.decode()
+    assert client.post(_url("lc_cliente_scollega", collegata)).status_code == 403
+    assert client.post(_url("lc_cliente_collega", libera), {"contatto": c.pk}).status_code == 403
+    assert client.post(_url("lc_cliente_crea", libera)).status_code == 403
+    collegata.refresh_from_db()
+    libera.refresh_from_db()
+    assert collegata.contatto_pk == c.pk and libera.contatto_pk is None and Contatto.objects.count() == 1

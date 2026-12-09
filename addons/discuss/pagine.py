@@ -58,7 +58,7 @@ def _diritti(request, canale):
     return {"puo_moderare": servizi.puo_moderare(request.user, canale), "puo_fissare": servizi.puo_fissare(request.user, canale),
             "puo_scrivere": servizi.puo_scrivere(request.user, canale), "puo_agire": puo_agire,
             "puo_reagire": puo_agire and servizi.iscrizione(request.user, canale) is not None and not canale.archiviato,
-            "puo_trascrivere": ia.trascrizione_attiva()}
+            "puo_trascrivere": puo_agire and ia.trascrizione_attiva()}
 
 
 def _clienti(request, iscrizioni):
@@ -144,9 +144,14 @@ def _cliente_chat(request, canale):
     azienda = request.azienda
     if conv.sportello.azienda_id not in (None, getattr(azienda, "pk", None)):
         return None
+    puo_collegare = servizi.puo_agire(request.user)           # collegare e scollegare cambiano la chat
     if conv.contatto_pk is not None and (contatto := clienti.contatto_di(conv)) is not None:
-        return {"scheda": schede.scheda(request, ct_di(contatto).pk, contatto.pk), "automatico": conv.contatto_automatico}
-    return {"candidati": clienti.candidati(conv, azienda), "puo_creare": request.user.has_perm("contatti.add_contatto") and azienda is not None}
+        return {"scheda": schede.scheda(request, ct_di(contatto).pk, contatto.pk), "automatico": conv.contatto_automatico,
+                "puo_collegare": puo_collegare}
+    if not puo_collegare:
+        return None
+    return {"candidati": clienti.candidati(conv, azienda), "puo_collegare": True,
+            "puo_creare": request.user.has_perm("contatti.add_contatto") and azienda is not None}
 
 
 def _dati_canale(request, canale):
