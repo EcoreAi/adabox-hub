@@ -20,6 +20,7 @@
         "Privacy / Responsabile": ["privacy.*"],
     },
     "data": ["data/finalita.json"],
+    "riepilogo": "privacy.riepilogo.voci",
     "cron": [
         {"nome": "Applica i tempi di conservazione", "funzione": "privacy.servizi.applica_conservazione", "ogni": "1d", "alle": "03:15"},
     ],

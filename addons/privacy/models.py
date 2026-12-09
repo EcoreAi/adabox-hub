@@ -49,7 +49,8 @@ class Consenso(AziendaMixin):
 
 
 class RichiestaInteressato(AziendaMixin):
-    """Una richiesta di un interessato (accesso, cancellazione…): va evasa entro 30 giorni."""
+    """Una richiesta di un interessato (accesso, cancellazione…): va evasa entro 30 giorni. «Aperta» finché «Evasa il»
+    è vuoto: un campo vero, per il filtro e per tenere le aperte in cima anche dove i NULL vanno in fondo (Postgres)."""
     TIPI = [("accesso", "Accesso ai dati"), ("portabilita", "Portabilità (esportazione)"), ("rettifica", "Rettifica"),
             ("cancellazione", "Cancellazione"), ("limitazione", "Limitazione"), ("opposizione", "Opposizione")]
     contatto = models.ForeignKey("contatti.Contatto", on_delete=models.SET_NULL, null=True, blank=True,
@@ -59,12 +60,13 @@ class RichiestaInteressato(AziendaMixin):
     ricevuta_il = models.DateField("ricevuta il", default=timezone.localdate)
     scadenza = models.DateField("da evadere entro", null=True, blank=True, editable=False)
     evasa_il = models.DateField("evasa il", null=True, blank=True)
+    aperta = models.BooleanField("aperta", default=True, editable=False, help_text="«Evasa il» ancora vuoto")
     esito = models.TextField("esito", blank=True)
 
     class Meta(AziendaMixin.Meta):
         verbose_name = "richiesta di un interessato"
         verbose_name_plural = "richieste degli interessati"
-        ordering = ["evasa_il", "scadenza", "-pk"]
+        ordering = ["-aperta", "evasa_il", "scadenza", "-pk"]
 
     def __str__(self):
         return f"{self.get_tipo_display()} · {self.richiedente}"
@@ -72,6 +74,9 @@ class RichiestaInteressato(AziendaMixin):
     def save(self, *args, **kwargs):
         import datetime
         self.scadenza = self.ricevuta_il + datetime.timedelta(days=30) if self.ricevuta_il else None
+        self.aperta = self.evasa_il is None
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = {*kwargs["update_fields"], "aperta"}
         super().save(*args, **kwargs)
 
 

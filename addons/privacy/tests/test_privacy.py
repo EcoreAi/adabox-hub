@@ -815,3 +815,54 @@ def test_la_pagina_dell_anonimizzazione_dice_che_cosa_resta_e_che_cosa_si_tocca(
                   "«Chi la fa» nelle richieste degli interessati", "le note dei consensi",
                   "preventivi, ordini, contratti, riparazioni, finanziamenti"):
         assert frase in html, frase
+
+
+# ---------- richieste aperte, riepilogo, conservazione da «Evasa il»
+
+def test_le_richieste_aperte_stanno_in_cima_e_si_filtrano(client, s):
+    """L'ordine non dipende da dove il database mette le date vuote (in fondo su Postgres): conta «Aperta»."""
+    az = s["az"]
+    evasa = RichiestaInteressato.objects.create(azienda=az, richiedente="Lucia Chiusi", tipo="accesso",
+                                                ricevuta_il=datetime.date(2026, 10, 1), evasa_il=datetime.date(2026, 10, 5))
+    aperta = RichiestaInteressato.objects.create(azienda=az, richiedente="Paolo Attesi", tipo="accesso",
+                                                 ricevuta_il=datetime.date(2026, 11, 1))
+    assert (evasa.aperta, aperta.aperta) == (False, True)
+    primo = RichiestaInteressato._meta.ordering[0]
+    assert not RichiestaInteressato._meta.get_field(primo.lstrip("-")).null
+    assert list(RichiestaInteressato.objects.all()) == [aperta, evasa]
+    html = client.get("/privacy/richieste/?f_aperta=1").content.decode()
+    assert "Paolo Attesi" in html and "Lucia Chiusi" not in html
+    aperta.evasa_il = datetime.date(2026, 11, 3)
+    aperta.save(update_fields=["evasa_il"])
+    aperta.refresh_from_db()
+    assert not aperta.aperta
+
+
+def test_nel_riepilogo_le_richieste_vicine_alla_scadenza(rf, s):
+    from privacy import riepilogo
+    az, oggi = s["az"], datetime.date(2026, 12, 9)
+    for richiedente, ricevuta, evasa in (("Scaduta", datetime.date(2026, 11, 1), None),
+                                         ("Fra 5 giorni", datetime.date(2026, 11, 14), None),
+                                         ("Fra 20 giorni", datetime.date(2026, 11, 29), None),
+                                         ("Evasa", datetime.date(2026, 11, 1), datetime.date(2026, 11, 20))):
+        RichiestaInteressato.objects.create(azienda=az, richiedente=richiedente, tipo="accesso", ricevuta_il=ricevuta,
+                                            evasa_il=evasa)
+    r = rf.get("/")
+    r.user, r.azienda = s["io"], az
+    voce, = riepilogo.voci(r, timezone.now(), oggi)
+    assert voce["numero"] == 2 and voce["urgente"] and voce["url"].endswith("?f_aperta=1")
+    assert [t for t, _ in voce["dettagli"]] == ["Accesso ai dati · Scaduta · entro il 01/12/2026 (scaduta)",
+                                                "Accesso ai dati · Fra 5 giorni · entro il 14/12/2026"]
+
+
+def test_la_regola_delle_richieste_evase_conta_da_evasa_il(s):
+    az, oggi = s["az"], timezone.localdate()
+    vecchia = RichiestaInteressato.objects.create(azienda=az, richiedente="Evasa tanto tempo fa", tipo="accesso",
+                                                  ricevuta_il=oggi - datetime.timedelta(days=400),
+                                                  evasa_il=oggi - datetime.timedelta(days=370))
+    in_ritardo = RichiestaInteressato.objects.create(azienda=az, richiedente="Evasa da poco", tipo="accesso",
+                                                     ricevuta_il=oggi - datetime.timedelta(days=400),
+                                                     evasa_il=oggi - datetime.timedelta(days=10))
+    RegolaConservazione.objects.create(chiave="privacy.richieste", giorni=365)
+    assert servizi.applica_conservazione() == 1
+    assert list(RichiestaInteressato.objects.all()) == [in_ritardo] and vecchia.pk

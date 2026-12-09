@@ -31,7 +31,7 @@ def registra_predefiniti():
     registra("core.lavori", "core.Lavoro", "creato", "Lavori in background conclusi",
              filtro=lambda qs: qs.exclude(finito=None), giorni_consigliati=90)
     registra("core.registro", "core.RegistroModifica", "creato", "Registro delle modifiche", giorni_consigliati=3650)
-    registra("privacy.richieste", "privacy.RichiestaInteressato", "ricevuta_il", "Richieste degli interessati evase",
+    registra("privacy.richieste", "privacy.RichiestaInteressato", "evasa_il", "Richieste degli interessati evase",
              filtro=lambda qs: qs.exclude(evasa_il=None), giorni_consigliati=1825)
     if apps.is_installed("ai"):
         registra("ai.conversazioni", "ai.Conversazione", "aggiornata", "Chat con l'assistente", giorni_consigliati=730)

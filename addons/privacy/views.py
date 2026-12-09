@@ -37,7 +37,7 @@ class RichiestaView(ModelView):
     model = RichiestaInteressato
     slug = "richieste"
     list_display = ["ricevuta_il", "richiedente", "tipo", "contatto", "scadenza", "evasa_il"]
-    list_filter = ["tipo", "evasa_il", "ricevuta_il"]
+    list_filter = ["aperta", "tipo", "evasa_il", "ricevuta_il"]
     search_fields = ["richiedente", "contatto__nome", "esito"]
     form_layout = [("Richiesta", [("richiedente", "contatto"), ("tipo", "ricevuta_il"), ("scadenza", "evasa_il"), "esito"])]
     readonly_fields = ["scadenza"]
