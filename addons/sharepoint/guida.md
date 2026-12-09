@@ -10,7 +10,8 @@ solo ogni 15 minuti.
 ## Le pagine
 
 - [Collegamenti](url:sharepoint:collegamenti_lista): le cartelle collegate dell'azienda, con «Nome», «Cartella dei
-  Documenti», «Verso», «Modalità», «Attivo», «Ultimo giro» e «Ultimo esito». Si filtrano per verso, modalità e attivo.
+  Documenti», «Verso», «Modalità», «Attivo», «Da controllare», «Ultimo giro» e «Ultimo esito». Si filtrano per verso,
+  modalità, attivo e «Da controllare», per trovare i collegamenti il cui ultimo giro non è riuscito.
 - [File allineati](url:sharepoint:file_lista): quale documento corrisponde a quale file di SharePoint, con «Percorso su
   SharePoint», «Documento», «Collegamento», «Versione in adabox» e «Allineato il». Si filtrano per collegamento. Le
   righe nascono e si aggiornano da sole a ogni giro.
@@ -33,7 +34,8 @@ sottocartelle. L'«Ultimo esito» non ha mai nomi di file: dice quanti sono da g
 
 - **«Da SharePoint ad adabox»**, di partenza: a ogni giro si leggono i file della cartella su SharePoint, con le
   sottocartelle, e quelli nuovi o cambiati si copiano nella cartella dei Documenti. Le sottocartelle di SharePoint
-  diventano cartelle dei Documenti con lo stesso nome. Ciò che cambi in AdaBox non parte verso SharePoint.
+  diventano cartelle dei Documenti con lo stesso nome, accorciato a 120 caratteri se è più lungo (su SharePoint resta
+  com'è, e i file restano lì). Ciò che cambi in AdaBox non parte verso SharePoint.
 - **«Da adabox a SharePoint»**: a ogni giro i documenti della cartella e delle sue sottocartelle, nuovi o cambiati, si
   copiano su SharePoint; se la cartella su SharePoint manca, si crea. Ciò che cambi su SharePoint non torna in AdaBox.
 - **«Nei due versi»**: a ogni giro prima si copia in AdaBox ciò che è cambiato su SharePoint, poi su SharePoint ciò
@@ -57,7 +59,12 @@ Il verso si cambia quando vuoi: i file già allineati restano abbinati.
   entrambe le parti: tenuto quello di SharePoint, quello di adabox è tra le versioni precedenti».
 - Un documento bloccato in AdaBox non prende le modifiche di SharePoint finché non si sblocca, e sotto «Da guardare:»
   c'è «… è bloccato in adabox da …: si aggiorna dopo lo sblocco». Con «Nei due versi», se intanto chi l'ha bloccato lo
-  cambia, al giro la sua versione va su SharePoint e sostituisce quella cambiata là.
+  cambia, la sua versione non va su SharePoint e non sostituisce quella cambiata là: sotto «Da guardare:» c'è «…
+  cambiato da entrambe le parti, ma è bloccato in adabox da …: non va su SharePoint, …». Dopo lo sblocco arriva il file
+  di SharePoint e la versione di AdaBox resta tra le precedenti, o in una copia se i Documenti non tengono versioni.
+- Un file nuovo su SharePoint con lo stesso nome di un documento bloccato della stessa cartella aspetta lo sblocco,
+  invece di diventarne subito una versione nuova: sotto «Da guardare:» c'è «…: in adabox c'è un documento con lo
+  stesso nome, bloccato da …: il file ne diventa una versione nuova dopo lo sblocco».
 - Le versioni precedenti sono quelle che tengono i Documenti: al massimo quante ne dice l'impostazione «Versioni
   precedenti da tenere per ogni documento», di partenza 10. Con 0 non ne resta nessuna: il file che arriva da
   SharePoint sostituisce il documento. Se però il documento era cambiato anche in AdaBox dall'ultimo giro, il tuo
@@ -120,20 +127,24 @@ collegamento prima di usare quella vera.
 2. Premi «Simula un file nuovo su SharePoint» o «Simula una modifica su SharePoint», poi «Sincronizza ora».
 3. Guarda «Sulla SharePoint finta», l'esito in «Come funziona» e la cartella nei [Documenti](url:documenti:archivio).
 
-Anche in prova l'allineamento gira ogni 15 minuti e i documenti sono veri: nei versi verso SharePoint i documenti della
-cartella si copiano sulla SharePoint finta.
+Anche in prova l'allineamento gira ogni 15 minuti e i documenti che arrivano sono veri. Nei versi verso SharePoint,
+invece, sulla SharePoint finta tornano solo i file della prova (Benvenuto.txt e quelli simulati) quando li cambi in
+AdaBox: gli altri documenti della cartella partono con il collegamento vero, e l'esito dice quanti sono («In prova i
+documenti veri non vanno sulla SharePoint finta: … partiranno con il collegamento vero.»).
 
 ### Passare al collegamento vero {permesso: sharepoint.change_collegamentosharepoint}
 
-1. Prima togli dalla cartella dei Documenti i file della prova, Benvenuto.txt e quelli simulati: restano lì e, nei
-   versi verso SharePoint, finirebbero sulla SharePoint vera.
-2. Apri il collegamento, premi «Modifica» e in «Modalità» scegli «Vera».
-3. In «Credenziali, solo per un collegamento vero» scrivi «Tenant (ID della directory)», «Client id (ID
+1. Apri il collegamento, premi «Modifica» e in «Modalità» scegli «Vera».
+2. In «Credenziali, solo per un collegamento vero» scrivi «Tenant (ID della directory)», «Client id (ID
    dell'applicazione)» e «Client secret» dell'app registrata in Microsoft Entra ID (vedi
    [Le credenziali di Microsoft 365](guida:sharepoint#le-credenziali-di-microsoft-365)). Controlla «Sito SharePoint»,
    «Raccolta documenti» e «Cartella su SharePoint» e premi «Salva».
-4. Premi «Verifica il collegamento». Se AdaBox risponde che il collegamento funziona, premi «Sincronizza ora» o
+3. Premi «Verifica il collegamento». Se AdaBox risponde che il collegamento funziona, premi «Sincronizza ora» o
    aspetta il giro.
+
+Salvando, AdaBox mette nel cestino dei Documenti i file della prova arrivati nella cartella, Benvenuto.txt e quelli
+simulati, così non finiscono sulla SharePoint vera, e lo dice: «Nel cestino dei Documenti i file della prova: …».
+Quelli bloccati restano («Restano, perché bloccati: …»): toglili tu dopo lo sblocco.
 
 Il «Client secret» si salva cifrato e non si rivede: per non cambiarlo lascia il campo vuoto. Cambiare modalità,
 sito, raccolta, cartella su SharePoint o cartella dei Documenti azzera gli abbinamenti dei file: al giro dopo tutto si
@@ -153,8 +164,8 @@ trova un file con il suo nome prende un nome nuovo, come «Offerta (2).pdf».
    riuscito, e l'esito dice che cosa sistemare: per esempio «Accesso a Microsoft rifiutato: controlla tenant, client
    id e client secret (…).»
 
-Nessuno riceve un avviso quando un giro non riesce: guarda ogni tanto l'«Ultimo esito» in
-[Collegamenti](url:sharepoint:collegamenti_lista).
+Nessuno riceve un avviso quando un giro non riesce: guarda ogni tanto [Collegamenti](url:sharepoint:collegamenti_lista),
+filtrando per «Da controllare».
 
 ### Fermare o togliere un collegamento {permesso: sharepoint.change_collegamentosharepoint}
 
@@ -200,8 +211,9 @@ la rete non rispondono il giro si riprova da solo, fino a tre tentativi; gli err
 
 Per il collegamento vero serve un'app registrata in Microsoft Entra ID della vostra organizzazione, con l'accesso al
 sito: quali permessi le servono lo dicono l'aiuto del campo «Client secret» e la sezione «Come funziona» della
-scheda. Il tenant è nella panoramica di Microsoft Entra ID; va bene anche il dominio che finisce in
-.onmicrosoft.com. AdaBox entra a nome dell'app, non di una persona, e vede solo i siti a cui l'app ha accesso.
+scheda. Con «Da SharePoint ad adabox» basta leggere il sito; con gli altri due versi serve anche scriverci. Il tenant
+è nella panoramica di Microsoft Entra ID; va bene anche il dominio che finisce in .onmicrosoft.com. AdaBox entra a
+nome dell'app, non di una persona, e vede solo i siti a cui l'app ha accesso.
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 

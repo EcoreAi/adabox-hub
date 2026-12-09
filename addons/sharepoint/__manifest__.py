@@ -1,7 +1,7 @@
 {
     "name": "SharePoint",
     "summary": "Le cartelle dei Documenti allineate con SharePoint (Microsoft 365): da SharePoint, verso SharePoint o nei due versi, con le sottocartelle",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Integrazioni",
     "depends": ["documenti"],
