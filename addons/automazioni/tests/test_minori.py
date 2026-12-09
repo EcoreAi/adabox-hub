@@ -219,6 +219,64 @@ def test_i_tipi_tecnici_e_i_doppioni_non_sono_nel_quando(superuser, scena):
         assert any(d.modello.lower() == etichetta and d.nascosto for d in catalogo.domini().values()), etichetta
 
 
+# ---------- 13. un ticket riaperto e un preventivo rimandato ripartono
+
+def test_un_ticket_riaperto_riparte(scena):
+    azienda, _ = scena
+    t = Ticket.objects.create(azienda=azienda, oggetto="Stampa ferma")
+    Ticket.objects.filter(pk=t.pk).update(creato=timezone.now() - datetime.timedelta(days=10))
+    regola = _regola(azienda, "ticket.aperto_da", [{"tipo": "nota", "testo": "Ancora aperto"}], giorni=5)
+    [(record, chiave, extra)] = motore.in_attesa(regola)
+    assert chiave == "aperto"
+    motore.applica(regola, record, chiave, extra)
+    assert motore.in_attesa(regola) == []
+    t.refresh_from_db()
+    t.fase = FaseTicket.objects.filter(chiusa=True).first()
+    t.save()
+    t.fase = FaseTicket.objects.filter(chiusa=False).first()
+    t.save()
+    assert motore.in_attesa(regola) == []                     # riaperto adesso: i giorni ripartono da qui
+    quando = timezone.now() - datetime.timedelta(days=6)
+    Ticket.objects.filter(pk=t.pk).update(riaperto_il=quando)
+    [(record, chiave, extra)] = motore.in_attesa(regola)
+    assert chiave == catalogo.chiave_aperto(Ticket.objects.get(pk=t.pk).riaperto_il) != "aperto"
+
+
+def test_un_preventivo_rimandato_con_una_data_nuova_riparte(scena):
+    azienda, cliente = scena
+    o = OrdineVendita.objects.create(azienda=azienda, cliente=cliente, stato=OrdineVendita.INVIATO,
+                                     data=OGGI - datetime.timedelta(days=10))
+    regola = _regola(azienda, "ordine.senza_risposta", [{"tipo": "nota", "testo": "Richiamare"}], giorni=7)
+    [(record, chiave, extra)] = motore.in_attesa(regola)
+    assert chiave == f"r{o.data:%Y%m%d}"
+    motore.applica(regola, record, chiave, extra)
+    assert motore.in_attesa(regola) == []
+    OrdineVendita.objects.filter(pk=o.pk).update(data=OGGI - datetime.timedelta(days=8))
+    assert len(motore.in_attesa(regola)) == 1
+
+
+def test_la_migrazione_da_alle_esecuzioni_di_prima_la_chiave_nuova(scena):
+    azienda, cliente = scena
+    migrazione = importlib.import_module("automazioni.migrations.0003_chiavi_che_ripartono")
+    o = OrdineVendita.objects.create(azienda=azienda, cliente=cliente, stato=OrdineVendita.INVIATO,
+                                     data=OGGI - datetime.timedelta(days=10))
+    preventivo = _regola(azienda, "ordine.senza_risposta", [{"tipo": "nota", "testo": "Richiamare"}], giorni=7)
+    Esecuzione.objects.create(regola=preventivo, content_type=ct_di(o), object_id=o.pk, nome_record=str(o), chiave="risposta")
+    aperti = _regola(azienda, "ticket.aperto_da", [{"tipo": "nota", "testo": "Ancora aperto"}], giorni=5)
+    adesso = timezone.now()
+    mai, dopo, prima = (Ticket.objects.create(azienda=azienda, oggetto=n) for n in ("Mai riaperto", "Riaperto", "Riaperto dopo"))
+    Ticket.objects.filter(pk=dopo.pk).update(riaperto_il=adesso - datetime.timedelta(days=3))     # la riga è venuta dopo
+    Ticket.objects.filter(pk=prima.pk).update(riaperto_il=adesso - datetime.timedelta(days=1))    # la riga è venuta prima
+    for t in (mai, dopo, prima):
+        Esecuzione.objects.create(regola=aperti, content_type=ct_di(t), object_id=t.pk, nome_record=str(t), chiave="aperto")
+    Esecuzione.objects.filter(object_id=prima.pk, regola=aperti).update(creata=adesso - datetime.timedelta(days=2))
+    migrazione.chiavi_nuove(apps, None)
+    assert preventivo.esecuzioni.get().chiave == f"r{o.data:%Y%m%d}"
+    chiavi = dict(aperti.esecuzioni.values_list("object_id", "chiave"))
+    assert chiavi[mai.pk] == "aperto" and chiavi[prima.pk] == "aperto"
+    assert chiavi[dopo.pk] == catalogo.chiave_aperto(Ticket.objects.get(pk=dopo.pk).riaperto_il)
+
+
 # ---------- nuovi 4. «Premi un bottone» senza i pulsanti che chiedono un testo
 
 def test_premi_un_bottone_non_offre_i_pulsanti_che_chiedono_un_testo(superuser, scena):

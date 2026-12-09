@@ -11,6 +11,7 @@ from typing import Callable
 
 from django.apps import apps
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 
 from core.generici import url_record
@@ -135,9 +136,11 @@ def _ticket():
         return [(t, f"sla{t.scadenza_sla:%Y%m%d%H%M}", {}) for t in qs]
 
     def senza_risposta(azienda, giorni):
+        """Aperto da `giorni` giorni, contati dall'ultima riapertura: un ticket riaperto riparte, con una chiave nuova."""
         limite = timezone.now() - timedelta(days=giorni)
-        qs = Ticket.objects.filter(azienda=azienda, fase__chiusa=False, creato__lte=limite).select_related("contatto", "assegnatario")
-        return [(t, "aperto", {}) for t in qs]
+        qs = Ticket.objects.filter(Q(riaperto_il__isnull=True, creato__lte=limite) | Q(riaperto_il__lte=limite),
+                                   azienda=azienda, fase__chiusa=False).select_related("contatto", "assegnatario")
+        return [(t, chiave_aperto(t.riaperto_il), {}) for t in qs]
 
     return Dominio(
         "ticket", "Ticket", "helpdesk",
@@ -178,7 +181,9 @@ def _vendite():
         return [(o, f"v{o.validita:%Y%m%d}", {}) for o in aperti(azienda).filter(validita__gte=oggi, validita__lte=oggi + timedelta(days=giorni))]
 
     def senza_risposta(azienda, giorni):
-        return [(o, "risposta", {}) for o in aperti(azienda).filter(data__lte=timezone.localdate() - timedelta(days=giorni))]
+        """La chiave ha la data del documento: rimandato con una data nuova, il preventivo riparte."""
+        qs = aperti(azienda).filter(data__lte=timezone.localdate() - timedelta(days=giorni))
+        return [(o, chiave_risposta(o.data), {}) for o in qs]
 
     return Dominio(
         "ordine", "Preventivo o ordine", "vendite",
@@ -292,6 +297,16 @@ def _compiti():
                lambda p, c, n: bool(c.completato_il) and p.get("completato_il") is None),
         Evento("compito.scaduto", "compito", "Un compito è in ritardo", cerca=scaduti, giorni="da {n} giorni", giorni_default=1),
     ]
+
+
+def chiave_aperto(riaperto_il):
+    """La chiave di «Un ticket è ancora aperto»: "aperto" per la prima apertura (com'era prima), poi una per riapertura."""
+    return f"aperto{riaperto_il:%Y%m%d%H%M}" if riaperto_il else "aperto"
+
+
+def chiave_risposta(data):
+    """La chiave di «Un preventivo inviato resta senza risposta»: una per data del documento."""
+    return f"r{data:%Y%m%d}"
 
 
 FONTI = {"fatturazione": _fatture, "helpdesk": _ticket, "vendite": _vendite, "crm": _crm, "todo": _attivita,
