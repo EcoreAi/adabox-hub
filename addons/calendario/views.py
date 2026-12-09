@@ -3,13 +3,11 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import redirect
-
 from django.urls import reverse
 
 from core.viste import Inline, ModelView, azioni, register
 
 from . import lavori, prenotazioni
-
 from .ics import ics
 from .models import Evento, OrarioAppuntamento, Prenotazione, TipoAppuntamento
 
@@ -134,8 +132,8 @@ class EventoView(ModelView):
         """L'invito di nuovo a tutti i partecipanti, con la SEQUENCE più alta: i calendari prendono i dati di adesso."""
         n = lavori.invitati(obj).count()
         if not n:
-            raise azioni.NonRiuscito("Nessun invito inviato: l'evento non ha partecipanti con un'email. Aggiungili in "
-                              "«Partecipanti» con «Modifica».")
+            raise azioni.NonRiuscito("Nessun invito inviato: l'evento non ha partecipanti con un'email. "
+                                     "Aggiungili in «Partecipanti» con «Modifica».")
         obj.sequenza += 1
         Evento.objects.filter(pk=obj.pk).update(sequenza=obj.sequenza)
         lavori.accoda_inviti(obj)
