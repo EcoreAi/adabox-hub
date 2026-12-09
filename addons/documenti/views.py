@@ -184,6 +184,8 @@ class CondivisioneView(ModelView):
             obj is not None and obj.creata_da_id == request.user.pk and self._perm(request, "add"))
 
     def get_form_class(self, request=None):
+        """Cartelle e documenti tra quelli che si vedono, più quelli che il link ha già: chi non li vede più (gruppi
+        cambiati, tolto da uno spazio) salva il link senza perderli, come per le scelte delle altre viste."""
         base = super().get_form_class(request)
         if request is None:
             return base
@@ -192,11 +194,15 @@ class CondivisioneView(ModelView):
         class Form(base):
             def __init__(self, *args, **kwargs):
                 super().__init__(*args, **kwargs)
+                cartella, documenti = [], []
                 if not self.instance.pk:
                     self.initial.setdefault("scadenza", timezone.localdate() + datetime.timedelta(days=30))
-                self.fields["cartella"].queryset = Cartella.objects.filter(pk__in=visibili)
-                self.fields["documenti"].queryset = Documento.objects.filter(cartella__in=visibili,
-                                                                             cestinato_il__isnull=True)
+                else:
+                    cartella = [self.instance.cartella_id] if self.instance.cartella_id else []
+                    documenti = list(self.instance.documenti.values_list("pk", flat=True))
+                self.fields["cartella"].queryset = Cartella.objects.filter(pk__in=visibili + cartella)
+                self.fields["documenti"].queryset = Documento.objects.filter(
+                    Q(cartella__in=visibili, cestinato_il__isnull=True) | Q(pk__in=documenti))
 
             def clean(self):
                 dati = super().clean()

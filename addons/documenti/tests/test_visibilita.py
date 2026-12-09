@@ -112,6 +112,23 @@ def test_chi_crea_il_link_lo_revoca_e_lo_proroga(client, s):
     assert c.revocata
 
 
+def test_modifica_del_link_proprio_tiene_cio_che_non_si_vede_piu(client, s):
+    """Chi non vede più la cartella o i documenti del suo link li ritrova tra le scelte di «Modifica»: salvando, il
+    link non li perde."""
+    suo = _link(s, "Per il notaio", s["luca"], cartella=s["comune"], documenti=[s["listino"]])
+    s["comune"].gruppi_lettura.set(Group.objects.filter(name="Documenti / Responsabile"))   # luca non la vede più
+    client.force_login(s["luca"])
+    html = client.get(f"/documenti/condivisioni/{suo.pk}/modifica/").content.decode()
+    assert ">Comune</option>" in html and ">listino.txt</option>" in html and "Buste paga" not in html
+    nuova = OGGI + datetime.timedelta(days=60)
+    r = client.post(f"/documenti/condivisioni/{suo.pk}/modifica/", {
+        "nome": "Per il notaio", "scadenza": nuova.isoformat(), "cartella": s["comune"].pk,
+        "documenti": [s["listino"].pk]})
+    suo.refresh_from_db()
+    assert r.status_code == 302 and suo.scadenza == nuova and suo.cartella == s["comune"]
+    assert list(suo.documenti.all()) == [s["listino"]]
+
+
 def test_cartella_del_documento_solo_dove_si_scrive_e_con_le_quote(client, s):
     """«Modifica» del documento (e Ada, che usa lo stesso form): la «Cartella» è tra quelle in cui si carica, e lo
     spostamento in un altro spazio passa dalle quote come «Sposta»."""
