@@ -29,8 +29,10 @@ from .gruppi import MESI
 
 ESCLUSE = {"ai"}                                         # le viste dell'assistente (provider, chiavi...) mai
 # I segreti non entrano mai: né nelle interrogazioni, né nel registro delle modifiche, né nel file della privacy. Con
-# loro le impronte (un hash: del PIN, di un token, di un documento) e «verifica», il token di verifica di un webhook.
-SENSIBILE = re.compile(r"password|chiave|token|segret|secret|cifrat|hash|impronta|^verifica$", re.IGNORECASE)
+# loro le impronte (un hash: del PIN, di un token, di un documento), «verifica», il token di verifica di un webhook, e
+# i codici di recupero dei due fattori.
+SENSIBILE = re.compile(r"password|chiave|token|segret|secret|cifrat|hash|impronta|^verifica$|codici_recupero",
+                       re.IGNORECASE)
 # I dati personali tecnici, come l'indirizzo IP da cui il cliente ha accettato un preventivo: non sono segreti (il
 # registro delle modifiche e il file della privacy li tengono), ma nelle interrogazioni non si leggono, non si filtrano,
 # non si sommano, non si raggruppano e non servono a ordinare.
