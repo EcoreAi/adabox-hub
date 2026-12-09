@@ -93,6 +93,13 @@ def risposta_senza_informazioni():
                                                          else "Contatta il nostro staff e ti risponde una persona."))
 
 
+def storia_di(accesso):
+    """Le domande fatte con questo accesso per il suo cliente di adesso: un utente ripreso per un contatto nuovo con la
+    stessa email (portale.inviti), o una persona passata a un'altra azienda, non rivede quelle fatte prima per un altro
+    cliente, né nella pagina né come contesto per l'AI."""
+    return DomandaPortale.objects.filter(utente=accesso.utente, cliente=accesso.cliente)
+
+
 def rispondi(accesso, domanda):
     """La DomandaPortale con la risposta. Mai un'eccezione verso il cliente: errori e tetti diventano una risposta."""
     domanda = " ".join((domanda or "").split())[:LUNGHEZZA_DOMANDA]
@@ -103,7 +110,7 @@ def rispondi(accesso, domanda):
         voce.risposta, voce.senza_risposta = "Per oggi hai fatto molte domande: per altro apri una richiesta di assistenza.", True
         voce.save()
         return voce
-    precedenti = list(DomandaPortale.objects.filter(utente=accesso.utente, sportello=s).order_by("-pk")[:STORIA])[::-1]
+    precedenti = list(storia_di(accesso).filter(sportello=s).order_by("-pk")[:STORIA])[::-1]
     ricerca = " ".join([*(p.domanda for p in precedenti[-1:]), domanda])      # «e quanto costa?» ha bisogno della domanda prima
     informazioni, usate, fonti = [], 0, []
     for _, f in cerca(s, ricerca):
@@ -153,7 +160,7 @@ def pagina(request):
         if domanda:
             rispondi(accesso, domanda)
         return redirect("discuss:portale_assistente")
-    storia = list(DomandaPortale.objects.filter(utente=request.user).order_by("-pk")[:20])[::-1]
+    storia = list(storia_di(accesso).order_by("-pk")[:20])[::-1]
     return render(request, "discuss/portale_assistente.html", contesto(request, storia=storia, link_richiesta=link_richiesta(),
                                                                          sportello=sportello_per(accesso)))
 
