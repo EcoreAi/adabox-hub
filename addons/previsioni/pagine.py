@@ -79,12 +79,26 @@ def _sezione_magazzino(request):
             "avviso": esaurimenti.avviso(azienda, StatoCalcolo.MAGAZZINO)}
 
 
+# perché «Nuova previsione» non c'è: la nota sotto il titolo della pagina
+SENZA_ANALISI = ("«Nuova previsione» non c'è: le previsioni su misura si creano con Analisi, che non è attiva "
+                 "per questa azienda.")
+SENZA_PERMESSO_GRAFICI = ("«Nuova previsione» non c'è: le previsioni su misura si creano con Analisi e serve il "
+                          "permesso di creare grafici.")
+SENZA_SERVIZIO_NUOVA = ("«Nuova previsione» non c'è: le previsioni su misura si creano solo con il servizio di "
+                        "previsione configurato.")
+
+
 def _nuova_previsione(request):
-    """«Nuova previsione» (costruttore di Analisi) solo con Analisi attiva per l'azienda e il permesso di creare grafici."""
-    if not (apps.is_installed("grafici") and pronte.app_attiva("grafici", request.azienda, request.user)
-            and request.user.has_perm("grafici.add_grafico")):
-        return ""
-    return f'{reverse("grafici:costruttore")}?tipo=previsione'
+    """(url di «Nuova previsione», "") con Analisi attiva per l'azienda, il permesso di creare grafici e il servizio
+    configurato (senza, Analisi non propone la forma «Previsione»); altrimenti ("", il motivo, per la nota della
+    pagina)."""
+    if not (apps.is_installed("grafici") and pronte.app_attiva("grafici", request.azienda, request.user)):
+        return "", SENZA_ANALISI
+    if not request.user.has_perm("grafici.add_grafico"):
+        return "", SENZA_PERMESSO_GRAFICI
+    if not servizio.attivo(request.azienda, request.user):
+        return "", SENZA_SERVIZIO_NUOVA
+    return f'{reverse("grafici:costruttore")}?tipo=previsione', ""
 
 
 SCHEDE = (("vendite", "Vendite"), ("magazzino", "Magazzino"), ("mie", "Le mie previsioni"))
@@ -106,12 +120,13 @@ def contesto_pagina(request):
     url = reverse("previsioni:pagina")
     schede = [{"chiave": c, "nome": n, "url": f"{url}?scheda={c}", "attiva": c == scheda,
                "conteggio": mie.conteggio(request) if c == "mie" else None} for c, n in disponibili]
+    nuova_url, senza_nuova = _nuova_previsione(request)
     return {"schede": schede if len(schede) > 1 else [], "scheda": scheda, "vuota": not schede,
             "vendite": _sezione_vendite(request) if scheda == "vendite" else None,
             "magazzino": _sezione_magazzino(request) if scheda == "magazzino" else None,
             "mie": mie.sezione(request) if scheda == "mie" else None,
             "senza_servizio": not servizio.attivo(request.azienda, request.user), "messaggio_senza_servizio": SENZA_SERVIZIO,
-            "nuova_previsione_url": _nuova_previsione(request)}
+            "nuova_previsione_url": nuova_url, "senza_nuova_previsione": senza_nuova}
 
 
 # ---------- una previsione pronta ----------
