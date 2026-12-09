@@ -316,9 +316,10 @@ Privacy anonimizza la persona.
 
 Con la Wiki, nella sezione «Conoscenza dalla wiki» dello sportello scegli gli «Spazi della wiki che l'AI può dire ai
 visitatori»: tutte le loro pagine, anche quelle future, diventano voci di tipo «Pagina della wiki» e si aggiornano da
-sole. Si modificano solo nella wiki, e qui non si spengono: una voce eliminata torna quando la pagina o lo sportello
-si salvano di nuovo. Per togliere delle pagine, togli il loro spazio dallo sportello o spostale in un altro spazio.
-Nella wiki quelle pagine mostrano «Pubblica».
+sole. Si modificano solo nella wiki: qui, in «Modifica», togli la spunta ad «Attiva» per spegnere una pagina che l'AI
+non deve dire, e resta spenta anche quando la pagina o lo sportello si salvano di nuovo. Non si eliminano: tornerebbero
+al salvataggio seguente, e «Elimina» lo dice. Per togliere tutte le pagine di uno spazio, togli lo spazio dallo
+sportello. Nella wiki quelle pagine mostrano «Pubblica».
 
 ### Collegare WhatsApp e Telegram {permesso: discuss.change_connessione}
 

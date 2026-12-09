@@ -102,9 +102,46 @@ def test_le_voci_della_wiki_si_modificano_nella_wiki_e_la_pagina_lo_dice(client,
     root.profilo.save()
     client.force_login(root)
     voce = VoceConoscenza.objects.get(pagina_wiki=w["essenziale"].pk)
-    assert client.get(f"/discuss/conoscenza/{voce.pk}/modifica/").status_code == 403
+    modulo = client.get(f"/discuss/conoscenza/{voce.pk}/modifica/").content.decode()      # solo «Attiva» si cambia
+    assert "Copiata da una pagina della wiki: si modifica nella wiki." in modulo
+    form = client.get(f"/discuss/conoscenza/{voce.pk}/modifica/").context["form"]
+    assert all(form.fields[c].disabled for c in ("sportello", "tipo", "titolo", "testo")) and not form.fields["attiva"].disabled
     faq = VoceConoscenza.objects.create(sportello=w["sportello"], titolo="Orari", testo="x")
     assert client.get(f"/discuss/conoscenza/{faq.pk}/modifica/").status_code == 200
     pubblica = client.get(f"/wiki/pagine/{w['essenziale'].pk}/").content.decode()
     assert "Pubblica" in pubblica and "«Sito»" in pubblica
     assert "Pubblica" not in client.get(f"/wiki/pagine/{w['margini'].pk}/").content.decode()
+
+
+def test_una_voce_della_wiki_si_spegne_e_resta_spenta(client, w, django_capture_on_commit_callbacks):
+    _scegli(w["sportello"], django_capture_on_commit_callbacks, w["prodotti"])
+    root = User.objects.create_superuser("root", "r@x.it", "x")
+    root.profilo.aziende.set([w["azienda"]])
+    root.profilo.azienda_predefinita = w["azienda"]
+    root.profilo.save()
+    client.force_login(root)
+    voce = VoceConoscenza.objects.get(pagina_wiki=w["essenziale"].pk)
+    r = client.post(f"/discuss/conoscenza/{voce.pk}/modifica/",                       # «Attiva» senza spunta
+                    {"sportello": w["sportello"].pk, "tipo": VoceConoscenza.FAQ, "titolo": "Cambiato", "testo": "Altro"})
+    voce.refresh_from_db()
+    assert r.status_code == 302, r.context["form"].errors
+    assert not voce.attiva
+    assert voce.titolo == "Prodotti › Piani › Essenziale" and "390 euro" in voce.testo      # il resto viene dalla wiki
+    assert not assistente_sito.cerca(w["sportello"], "quanto costa il piano Essenziale")
+    p = w["essenziale"]
+    with django_capture_on_commit_callbacks(execute=True):                            # la pagina cambia
+        p.testo = "Il piano Essenziale costa 420 euro al mese."
+        p.save()
+    _scegli(w["sportello"], django_capture_on_commit_callbacks, w["prodotti"])          # e lo sportello si risalva
+    voce.refresh_from_db()
+    assert "420 euro" in voce.testo and not voce.attiva
+    for testo in ("", "Il piano Essenziale costa 450 euro al mese."):                  # svuotata e riscritta
+        with django_capture_on_commit_callbacks(execute=True):
+            p.testo = testo
+            p.save()
+    voce = VoceConoscenza.objects.get(pagina_wiki=p.pk)
+    assert "450 euro" in voce.testo and not voce.attiva
+    pagina = client.get(f"/discuss/conoscenza/{voce.pk}/elimina/").content.decode()     # eliminarla non servirebbe
+    assert "per non usarla più togli la spunta ad «Attiva»" in pagina
+    client.post(f"/discuss/conoscenza/{voce.pk}/elimina/")
+    assert VoceConoscenza.objects.filter(pk=voce.pk).exists()
