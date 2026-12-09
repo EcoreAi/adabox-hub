@@ -42,8 +42,11 @@ def _sezione_vendite(request):
 
 
 def _riga_esaurimento(r):
+    """Una riga della scheda «Magazzino». Un articolo finito ha l'esaurimento al giorno del calcolo: la colonna
+    «Esaurimento» dice «Finito» (lo stato), non quella data con la fascia."""
+    esaurimento = r.esaurimento if r.stato != "finito" else None
     return {"prodotto": r.prodotto, "magazzino": r.magazzino or "Tutti i magazzini", "riordino": r.riordino,
-            "esaurimento": r.esaurimento, "fascia": esaurimenti.fascia(r) if r.esaurimento else "",
+            "esaurimento": esaurimento, "fascia": esaurimenti.fascia(r) if esaurimento else "",
             "stato": r.get_stato_display(), "affidabilita": str(r.affidabilita.get("livello", "")).capitalize() or "—",
             "motivo": (r.affidabilita.get("motivi") or [""])[0]}
 

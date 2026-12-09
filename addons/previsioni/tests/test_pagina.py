@@ -132,6 +132,16 @@ def test_pagina_con_vendite_e_magazzino(client, capo, azienda, servizi):
     assert ATTRIBUZIONE in html
 
 
+def test_articolo_finito_nella_scheda_magazzino_dice_finito(client, capo, azienda, servizi):
+    """Per un articolo finito l'esaurimento è il giorno del calcolo: la scheda dice «Finito», non la data con la
+    fascia (lo stato lì non ha una colonna)."""
+    _riga(azienda, "Monitor", _giorni(0), stato="finito", esaurimento=_giorni(0), esaurimento_da=_giorni(0),
+          esaurimento_a=_giorni(5))
+    html = _pagina(client, "magazzino")
+    assert "Monitor" in html and "<td>Finito</td>" in html
+    assert f"{_giorni(0):%d/%m/%Y} – {_giorni(5):%d/%m/%Y}" not in html
+
+
 def test_calcolo_mai_riuscito_si_vede_nella_pagina(client, capo, azienda, servizi):
     """Primo calcolo fallito (chiave sbagliata, nessun utente…): niente «Nessun articolo in esaurimento», ma
     «Previsioni non calcolate» con il motivo e il tentativo, per Magazzino e per Vendite; con righe vecchie «non
