@@ -18,8 +18,8 @@ WhatsApp e Telegram rispondi da qui anche ai clienti, da solo o con un assistent
   100 file della conversazione) e [[icona icon-users|Membri e impostazioni]].
 - [Posta in arrivo](url:discuss:posta): «Tutto ciò che ti riguarda: menzioni, risposte, messaggi diretti, attività e i
   record che segui», le notifiche non lette in cima. I filtri sono «Tutte», «Non lette», «Menzioni e risposte»,
-  «Messaggi diretti» (qui ci sono anche i messaggi dei canali che segui con «Tutti i messaggi»), «Record seguiti» e
-  «Attività».
+  «Messaggi diretti», «Messaggi nei canali» (quelli dei canali che segui con «Tutti i messaggi»), «Record seguiti»,
+  «Condivisi con te» e «Attività».
 - [Canali](url:discuss:canali_lista): tutti i canali, anche quelli privati, con «Canale», «Tipo», «Creato da»,
   «Creato il» e «Archiviato». I messaggi diretti e le chat con i clienti non ci sono, e i messaggi non si leggono da
   qui: vedi [I canali](guida:discuss#i-canali).

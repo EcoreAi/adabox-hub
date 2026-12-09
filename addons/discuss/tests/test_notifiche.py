@@ -129,3 +129,21 @@ def test_non_disturbare_ferma_telefono_ed_email_ma_non_la_posta(persone, monkeyp
     assert notifiche.invia_email() == "email inviate: 1" and mail.outbox[-1].to == ["carla@example.com"]
     Presenza.objects.filter(utente=bruno).update(stato=Presenza.AUTO)          # tornato: se non l'ha letta, l'email arriva
     assert notifiche.invia_email() == "email inviate: 1" and mail.outbox[-1].to == ["bruno@example.com"]
+
+
+def test_ogni_notifica_sta_in_un_filtro_della_posta_adatto(client, persone):
+    anna, bruno, _ = persone
+    canale = servizi.crea_canale("vendite", Canale.PUBBLICO, anna, [bruno])
+    Iscrizione.objects.filter(utente=bruno).update(notifiche="tutto")
+    servizi.invia(canale, anna, "Ordine chiuso")
+    notifiche.condivisione(bruno, anna, "Anna ha condiviso con te «Fatturato 2026»", "/grafici/")
+    servizi.invia(servizi.diretto([anna, bruno]), anna, "Ci sei?")
+    client.force_login(bruno)
+
+    def titoli(filtro):
+        return {n.titolo for n in client.get("/discuss/posta/", {"filtro": filtro}).context["voci"]}
+    assert titoli("diretti") == {"Anna ti ha scritto"}
+    assert titoli("canali") == {"Anna in # vendite"}
+    assert titoli("condivisi") == {"Anna ha condiviso con te «Fatturato 2026»"}
+    html = client.get("/discuss/posta/").content.decode()
+    assert "Messaggi nei canali" in html and "Condivisi con te" in html

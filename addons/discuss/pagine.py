@@ -25,8 +25,9 @@ PERMESSO = "discuss.view_canale"
 # le azioni che cambiano qualcosa (entrare, invitare, reagire, fissare…) chiedono anche di poter scrivere messaggi
 PERMESSI_AZIONI = [PERMESSO, "discuss.add_messaggio"]
 EMOJI_MASSIMA = 16
-FILTRI_POSTA = {"menzioni": [Notifica.MENZIONE, Notifica.RISPOSTA], "diretti": [Notifica.DIRETTO, Notifica.CANALE],
-                "record": [Notifica.RECORD], "attivita": [Notifica.ATTIVITA]}
+# ogni tipo di notifica sta in un filtro, oltre a «Tutte» e «Non lette»
+FILTRI_POSTA = {"menzioni": [Notifica.MENZIONE, Notifica.RISPOSTA], "diretti": [Notifica.DIRETTO], "canali": [Notifica.CANALE],
+                "record": [Notifica.RECORD], "condivisi": [Notifica.CONDIVISO], "attivita": [Notifica.ATTIVITA]}
 
 
 def _canale(request, pk):
@@ -654,7 +655,9 @@ def posta(request):
     contesto = _contesto(request)
     contesto.update({"voci": voci.select_related("autore").order_by("letta", "-creata")[:200], "in_posta": True,
                      "filtro": filtro, "filtri": [("", "Tutte"), ("nonlette", "Non lette"), ("menzioni", "Menzioni e risposte"),
-                                                  ("diretti", "Messaggi diretti"), ("record", "Record seguiti"), ("attivita", "Attività")]})
+                                                  ("diretti", "Messaggi diretti"), ("canali", "Messaggi nei canali"),
+                                                  ("record", "Record seguiti"), ("condivisi", "Condivisi con te"),
+                                                  ("attivita", "Attività")]})
     return render(request, "discuss/posta.html", contesto)
 
 
