@@ -140,18 +140,18 @@ def test_calcolo_mai_riuscito_si_vede_nella_pagina(client, capo, azienda, serviz
     StatoCalcolo.objects.create(azienda=azienda, cosa="magazzino", ultimo_tentativo=tentativo,
                                 errore="Il servizio di previsione ha rifiutato la richiesta: 401")
     StatoCalcolo.objects.create(azienda=azienda, cosa="vendite", ultimo_tentativo=tentativo,
-                                errore="nessun utente con cui calcolare")
+                                errore=calcolo.NESSUN_UTENTE)
     vendite, magazzino = _pagina(client), _pagina(client, "magazzino")
     assert "Nessun articolo in esaurimento" not in magazzino
     assert "Previsioni non calcolate" in magazzino and "rifiutato la richiesta: 401" in magazzino
-    assert "Previsioni non calcolate" in vendite and "nessun utente con cui calcolare" in vendite
+    assert "Previsioni non calcolate" in vendite and "Serve un Global Admin attivo" in vendite
     assert vendite.count("24/11/2026 02:00") == 1 and magazzino.count("24/11/2026 02:00") == 1
     _salva_tutte(azienda)
     _riga(azienda, "Monitor", _giorni(10))
     StatoCalcolo.objects.update(ultimo_ok=timezone.make_aware(datetime.datetime(2026, 11, 20, 3)))
     vendite, magazzino = _pagina(client), _pagina(client, "magazzino")
     assert vendite.count("Previsioni non aggiornate dal 20/11/2026") == 1 and magazzino.count("Previsioni non aggiornate dal 20/11/2026") == 1
-    assert "rifiutato la richiesta: 401" in magazzino and "nessun utente con cui calcolare" in vendite
+    assert "rifiutato la richiesta: 401" in magazzino and "Serve un Global Admin attivo" in vendite
 
 
 def test_carta_della_serie_singola(client, capo, azienda, servizi):
