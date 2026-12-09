@@ -367,12 +367,11 @@ def test_dashboard_e_analisi_restano_libere_con_le_sole_cartelle(azienda, pagina
     assert riservatezza.motivo_pagina(pagina, azienda) == ""
 
 
-@pytest.mark.parametrize("pagina", ["/attivita/", "/attivita", "/riepilogo/", "/riepilogo/impostazioni/",
-                                    "/discuss/posta/", "/discuss/posta/?filtro=attivita"])
+@pytest.mark.parametrize("pagina", ["/attivita/", "/attivita", "/riepilogo/", "/riepilogo/impostazioni/"])
 def test_pagine_con_le_attivita_e_le_richieste_di_documenti(azienda, pagina):
-    """«Le mie attività», «Il mio riepilogo» e la posta in arrivo di Discuss mostrano «Carica il documento: <titolo>»
-    delle richieste aperte: riservate se nell'azienda ce n'è una aperta verso una cartella riservata o sotto una
-    riservata, libere altrimenti."""
+    """«Le mie attività» e «Il mio riepilogo» mostrano «Carica il documento: <titolo>» delle richieste aperte: senza
+    sapere chi chiede, riservate se nell'azienda ce n'è una aperta verso una cartella riservata o sotto una riservata,
+    libere altrimenti."""
     from documenti.models import Cartella, Richiesta
     c = _cartelle(azienda)
     assert riservatezza.motivo_pagina(pagina, azienda) == ""                         # nessuna richiesta
@@ -458,3 +457,123 @@ def test_riassumi_e_scrivi_con_ada_non_mandano_i_documenti_collegati(azienda):
     vista = registry.per_modello(type(c["rossi"]))
     assert "contratto-rossi" not in aiuto_testi.descrivi_record(vista, c["rossi"])
     assert riservatezza.motivo_record(vista, c["rossi"], azienda) == ""
+
+
+# --- Dashboard e Analisi con grafici salvati sui Documenti, posta in arrivo, attività di chi chiede ---
+
+def _grafico(utente, vista="documenti.documenti", tipo="barre", per="cartella"):
+    from grafici.models import Grafico
+    spec = {"vista": vista, "misura": "count", **({"per": per} if tipo != "kpi" else {})}
+    return Grafico.objects.create(utente=utente, titolo=f"{vista} {tipo}", tipo=tipo, spec=spec)
+
+
+def _pagina(utente, *grafici, **campi):
+    from grafici.models import Pagina
+    return Pagina.objects.create(utente=utente, titolo=campi.pop("titolo", "Pagina"),
+                                 layout={"widget": [{"id": g.id_widget} for g in grafici]}, **campi)
+
+
+@pytest.fixture
+def con_grafici():
+    if not apps.is_installed("grafici"):
+        pytest.skip("serve grafici")
+
+
+def test_pagine_di_analisi_con_un_grafico_o_una_tabella_sui_documenti(azienda, con_grafici):
+    """Un grafico o una tabella su una vista dei Documenti mostra nomi di documenti e cartelle (raggruppa per cartella,
+    elenca le richieste): con cartelle riservate nell'azienda la pagina di Analisi che li contiene è riservata. Un KPI
+    è un numero e resta libero, come i grafici sulle altre viste."""
+    c = _cartelle(azienda)
+    u = User.objects.create_user("analista")
+    documenti, tabella = _grafico(u), _grafico(u, "documenti.richieste", "tabella", "titolo")
+    kpi, vendite = _grafico(u, tipo="kpi"), _grafico(u, "vendite.ordini", per="cliente")
+    for grafico in (documenti, tabella):
+        assert riservatezza.motivo_pagina(f"/grafici/pagina/{_pagina(u, vendite, grafico).pk}/", azienda) == MOTIVO_DOCUMENTI
+        assert riservatezza.motivo_pagina(f"/grafici/grafico/{grafico.pk}/", azienda) == MOTIVO_DOCUMENTI
+    assert riservatezza.motivo_pagina(f"/grafici/pagina/{_pagina(u, kpi, vendite).pk}/", azienda) == ""
+    assert riservatezza.motivo_pagina(f"/grafici/grafico/{kpi.pk}/", azienda) == ""
+    _pagina(u, documenti, area=7)                                   # la dashboard di un'area di lavoro
+    assert riservatezza.motivo_pagina("/grafici/area/7/", azienda) == MOTIVO_DOCUMENTI
+    _pagina(u, documenti, app="vendite")                            # la scheda di un'app: è di chi la guarda
+    assert riservatezza.motivo_pagina("/grafici/app/vendite/", azienda, utente=u) == MOTIVO_DOCUMENTI
+    assert riservatezza.motivo_pagina("/grafici/app/vendite/", azienda, utente=User.objects.create_user("altro")) == ""
+    c["personale"].riservata = False                                # senza cartelle riservate: libera
+    c["personale"].save()
+    assert riservatezza.motivo_pagina("/grafici/area/7/", azienda) == ""
+
+
+def test_analisi_leggi_pagina_con_un_grafico_sui_documenti(azienda, con_grafici):
+    """Lo strumento che legge una pagina di Analisi segue la stessa regola della pagina: per id, titolo o area."""
+    _cartelle(azienda)
+    u = User.objects.create_user("analista")
+    archivio = _pagina(u, _grafico(u), titolo="Archivio")
+    libera = _pagina(u, _grafico(u, "vendite.ordini", per="cliente"), titolo="Vendite")
+    _pagina(u, _grafico(u, "documenti.richieste", "tabella", "titolo"), titolo="Richieste", area=3)
+    for valore in (str(archivio.pk), "archivio", "area:3"):
+        assert riservatezza.fonte_riservata("analisi_leggi_pagina", {"pagina": valore}, "{}", azienda,
+                                            utente=u) == MOTIVO_DOCUMENTI, valore
+    for valore in (str(libera.pk), "Vendite", "area:9"):
+        assert riservatezza.fonte_riservata("analisi_leggi_pagina", {"pagina": valore}, "{}", azienda, utente=u) == ""
+
+
+def test_dashboard_di_chi_chiede_con_un_grafico_sui_documenti(azienda, con_grafici):
+    """La Dashboard è di chi la guarda: riservata se la sua ha un grafico su una vista dei Documenti (anche dal
+    ruolo, se non l'ha ancora disposta). Senza sapere chi chiede resta libera, come prima; i KPI restano liberi."""
+    from core.models import DashboardUtente, Ruolo
+    _cartelle(azienda)
+    u, collega, nuovo = (User.objects.create_user(n) for n in ("analista", "collega", "nuovo"))
+    DashboardUtente.objects.create(utente=u, layout={"widget": [{"id": _grafico(u).id_widget}]})
+    DashboardUtente.objects.create(utente=collega, layout={"widget": [{"id": _grafico(collega, tipo="kpi").id_widget}]})
+    ruolo = Ruolo.objects.create(nome="Archivisti", dashboard={"widget": [{"id": _grafico(u).id_widget}]})
+    nuovo.profilo.ruolo = ruolo
+    nuovo.profilo.save()
+    for pagina in ("/dashboard/", "/"):
+        assert riservatezza.motivo_pagina(pagina, azienda, utente=u) == MOTIVO_DOCUMENTI
+        assert riservatezza.motivo_pagina(pagina, azienda, utente=nuovo) == MOTIVO_DOCUMENTI
+        assert riservatezza.motivo_pagina(pagina, azienda, utente=collega) == ""
+        assert riservatezza.motivo_pagina(pagina, azienda) == ""
+
+
+@pytest.mark.parametrize("pagina", ["/discuss/posta/", "/discuss/posta/?filtro=attivita"])
+def test_posta_in_arrivo_riservata_con_cartelle_riservate(azienda, pagina):
+    """Nella «Posta in arrivo» le notifiche delle richieste di documenti restano anche dopo la chiusura e chi segue un
+    documento ne riceve le modifiche: con cartelle riservate è riservata sempre, come «Cerca ovunque». Le notifiche
+    sono di tutte le aziende di chi chiede: contano anche le cartelle riservate delle sue altre aziende."""
+    c = _cartelle(azienda)
+    assert riservatezza.motivo_pagina(pagina, azienda) == MOTIVO_DOCUMENTI       # nessuna richiesta
+    c["personale"].riservata = False
+    c["personale"].save()
+    assert riservatezza.motivo_pagina(pagina, azienda) == ""
+    altra = Azienda.objects.create(nome="Altra Srl")
+    _cartelle(altra)
+    u = User.objects.create_user("lavora-in-due")
+    u.profilo.aziende.set([azienda])
+    assert riservatezza.motivo_pagina(pagina, azienda, utente=u) == ""
+    u.profilo.aziende.set([azienda, altra])
+    assert riservatezza.motivo_pagina(pagina, azienda, utente=u) == MOTIVO_DOCUMENTI
+    assert riservatezza.motivo_pagina(pagina, azienda) == ""
+
+
+@pytest.mark.parametrize("pagina", ["/attivita/", "/riepilogo/"])
+def test_le_mie_attivita_guardano_le_richieste_fatte_a_chi_chiede(azienda, pagina):
+    """«Le mie attività» e «Il mio riepilogo» elencano le attività di chi le guarda in tutte le sue aziende: contano le
+    richieste aperte fatte a lui, in ogni sua azienda, verso una cartella riservata di quell'azienda; non quelle fatte
+    ai colleghi."""
+    from documenti.models import Cartella, Richiesta
+    _cartelle(azienda)
+    altra = Azienda.objects.create(nome="Altra Srl")
+    contratti = Cartella.objects.create(azienda=altra, nome="Contratti riservati", riservata=True)
+    u, collega = User.objects.create_user("lavora-in-due"), User.objects.create_user("collega")
+    u.profilo.aziende.set([azienda, altra])
+    buste = Cartella.objects.get(azienda=azienda, nome="Buste paga")
+    _aperta(azienda, buste, destinatario=collega)                   # al collega: per lui, non per chi chiede
+    assert riservatezza.motivo_pagina(pagina, azienda, utente=u) == ""
+    assert riservatezza.motivo_pagina(pagina, azienda, utente=collega) == "cartella «Personale»"
+    assert riservatezza.motivo_pagina(pagina, azienda) == "cartella «Personale»"   # senza utente: come prima
+    _aperta(altra, Cartella.objects.create(azienda=altra, nome="Libera"), destinatario=u)
+    assert riservatezza.motivo_pagina(pagina, azienda, utente=u) == ""             # verso una cartella libera
+    richiesta = _aperta(altra, contratti, destinatario=u)           # nell'altra sua azienda: compare anche qui
+    assert riservatezza.motivo_pagina(pagina, azienda, utente=u) == "cartella «Contratti riservati»"
+    richiesta.stato = Richiesta.ANNULLATA
+    richiesta.save()
+    assert riservatezza.motivo_pagina(pagina, azienda, utente=u) == ""
