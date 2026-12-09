@@ -153,3 +153,16 @@ def test_convertitore():
     assert c("quando", "03/11/2026") == "2026-11-03" and c("quando", datetime.datetime(2026, 1, 2, 9)) == "2026-01-02"
     assert c("attivo", "Sì") == "on" and c("attivo", "no") == ""
     assert c("importo", "1.234,50") == "1234.50"
+
+
+def test_il_link_dell_importazione_anche_a_chi_puo_solo_aggiornare(db, client, vista, monkeypatch):
+    """Una vista con import_key fa aggiornare i record anche a chi non può crearne: per lui c'è anche il link nel menu
+    «Dati» della lista. Senza import_key no, come la pagina."""
+    u = User.objects.create_user("aggiorna", "a@example.com", "x")
+    u.user_permissions.add(*Permission.objects.filter(content_type__app_label="core", codename__in=["view_azienda", "change_azienda"]))
+    client.force_login(u)
+    lista = client.get("/core/aziende/").content.decode()
+    assert "Importa da CSV o Excel" in lista and client.get(URL).status_code == 200
+    monkeypatch.setattr(vista, "import_key", None)
+    assert "Importa da CSV o Excel" not in client.get("/core/aziende/").content.decode()
+    assert client.get(URL).status_code == 403
