@@ -132,6 +132,20 @@ def test_riprova_quando_le_condizioni_non_valgono_piu_lascia_la_riga(client, sup
     assert _messaggi(r) == ["Le condizioni della regola non valgono più per questo record: nessuna azione."]
 
 
+def test_riprova_dopo_aver_spostato_la_regola_su_un_altro_tipo_di_record(client, superuser, scena):
+    azienda, _ = scena
+    regola = _regola(azienda, "ticket.creato", [{"tipo": "assegna", "utente": 99999}])        # salta: la persona non c'è
+    Ticket.objects.create(azienda=azienda, oggetto="Stampa ferma")
+    esecuzione = regola.esecuzioni.get()
+    assert esecuzione.esito == Esecuzione.SALTATA
+    regola.evento, regola.attiva = "fattura.emessa", False                                    # il «Quando» cambiato
+    regola.condizioni, regola.azioni = [{"campo": "totale", "op": "maggiore", "valore": "1"}], [{"tipo": "nota", "testo": "y"}]
+    regola.save()
+    r = client.post(f"/automazioni/storico/{esecuzione.pk}/riprova/")
+    assert r.status_code == 302 and Esecuzione.objects.get().dettaglio == esecuzione.dettaglio
+    assert _messaggi(r) == ["La regola ora scatta su un altro tipo di record: nessuna azione."]
+
+
 # ---------- 3. {{ azienda }}, {{ marchio }} e {{ sito }} in tutti i testi
 
 def test_azienda_marchio_e_sito_nei_testi_delle_azioni(scena):

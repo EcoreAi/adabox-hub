@@ -182,8 +182,9 @@ valessero.
 «Riprova» c'è solo sulle righe non riuscite dei record che vedi e rifà solo le azioni che non erano riuscite: un'email
 già partita non riparte. Il risultato resta nella stessa riga dello Storico: «Rifatte le azioni non riuscite: …». Se
 le condizioni non valgono più, AdaBox risponde «Le condizioni della regola non valgono più per questo record: nessuna
-azione.» e la riga resta com'era. Se un record dà un errore durante il controllo delle regole a tempo, la riga c'è,
-«Con errori», e gli altri record del controllo non ne risentono.
+azione.» e la riga resta com'era; lo stesso se nel frattempo hai cambiato il «Quando» della regola su un altro tipo di
+record («La regola ora scatta su un altro tipo di record: nessuna azione.»). Se un record dà un errore durante il
+controllo delle regole a tempo, la riga c'è, «Con errori», e gli altri record del controllo non ne risentono.
 
 ### Spegnere o eliminare una regola {permesso: automazioni.change_regola}
 

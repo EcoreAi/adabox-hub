@@ -15,7 +15,8 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     che vedi; se non valgono per nessuno lo dice («Le condizioni non valgono per nessuno degli ultimi 200 record:
     adesso la regola non farebbe nulla.») e mostra che cosa farebbe sull'ultimo record se valessero.
   - **«Riprova»** rifà solo le azioni che non erano riuscite (un'email già partita non riparte) e scrive il risultato
-    nella stessa riga dello Storico. Se le condizioni non valgono più lo dice, e la riga resta.
+    nella stessa riga dello Storico. Se le condizioni non valgono più, o se il «Quando» della regola è passato a un
+    altro tipo di record, lo dice e la riga resta.
   - **Storico, «Ultime esecuzioni» e i record in attesa** prima di accendere una regola: dei record che non vedi c'è
     solo «un record che non puoi vedere», senza link e senza il dettaglio delle azioni, e niente «Riprova».
   - Una regola salvata o accesa agisce sui salvataggi al più tardi dopo 10 secondi, qualunque worker del server li

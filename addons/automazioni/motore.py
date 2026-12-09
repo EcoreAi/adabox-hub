@@ -12,6 +12,7 @@ from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from time import monotonic
 
+from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
@@ -461,14 +462,17 @@ def accendi(regola, anche_esistenti=False):
 
 def riprova(esecuzione):
     """Rifà le azioni non riuscite di un'esecuzione, nella stessa riga dello Storico: quelle già fatte (un'email già
-    partita) non si rifanno. Saltata, con il motivo, se il record non c'è più o se le condizioni non valgono più: allora
-    la riga resta com'era."""
+    partita) non si rifanno. Saltata, con il motivo, se il record non c'è più, se la regola ora scatta su un altro tipo di
+    record o se le condizioni non valgono più: allora la riga resta com'era."""
     regola, record = esecuzione.regola, esecuzione.record
     if record is None:
         raise Saltata("Il record non c'è più: nessuna azione.")
     dominio = catalogo.dominio_di(regola.evento)
     if dominio is None:
         raise Saltata("Questa regola usa un modulo che non è più attivo: nessuna azione.")
+    etichetta = dominio.modello or dominio.vista
+    if etichetta and apps.get_model(etichetta)._meta.concrete_model is not record._meta.concrete_model:
+        raise Saltata("La regola ora scatta su un altro tipo di record: nessuna azione.")   # il «Quando» cambiato dopo
     if not tutte_vere(regola, dominio, record):
         raise Saltata("Le condizioni della regola non valgono più per questo record: nessuna azione.")
     riuscite = [p for p in esecuzione.dettaglio if p.get("esito") == Esecuzione.FATTA]
