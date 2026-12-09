@@ -125,3 +125,24 @@ def test_ripristina_chiede_il_permesso_di_modifica(client, s):
     client.force_login(s["anna"])
     html = client.get(f"/wiki/pagine/{p.pk}/").content.decode()
     assert "Ripristina" in html and "Pagina qui sotto" in html
+
+
+def test_l_aiuto_di_tutta_l_azienda_legge_usa_il_nome_del_ruolo():
+    assert "«Legge e scrive»" in SpazioWiki._meta.get_field("aperto").help_text
+
+
+def test_la_migrazione_toglie_la_madre_di_un_altro_spazio(s):
+    """Le pagine rimaste in uno spazio con la madre in un altro (spostate prima che il ramo la seguisse) perdono
+    «Sotto la pagina» e restano nel loro spazio; le altre non cambiano."""
+    import importlib
+
+    from django.apps import apps
+    migrazione = importlib.import_module("wiki.migrations.0003_madre_nello_stesso_spazio")
+    divisa = PaginaWiki.objects.create(azienda=s["azienda"], spazio=s["hr"], titolo="Licenziamento di Rossi",
+                                       padre=s["ferie"])
+    giusta = PaginaWiki.objects.create(azienda=s["azienda"], spazio=s["procedure"], titolo="Rimborsi", padre=s["ferie"])
+    migrazione.madri_nello_stesso_spazio(apps, None)
+    divisa.refresh_from_db()
+    giusta.refresh_from_db()
+    assert divisa.padre is None and divisa.spazio == s["hr"]
+    assert giusta.padre == s["ferie"] and giusta.spazio == s["procedure"]

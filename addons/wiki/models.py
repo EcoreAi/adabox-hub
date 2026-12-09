@@ -11,7 +11,8 @@ class SpazioWiki(AziendaMixin):
     nome = models.CharField("nome", max_length=100, help_text="es. Procedure, Commerciale, Tecnico")
     descrizione = models.TextField("descrizione", blank=True)
     aperto = models.BooleanField("tutta l'azienda legge", default=True,
-                                 help_text="se no, solo i membri; scrivono sempre e solo i membri con «scrive» (e i responsabili della wiki)")
+                                 help_text="se no, solo i membri; scrivono sempre e solo i membri con «Legge e scrive» "
+                                           "(e i responsabili della wiki)")
     membri = models.ManyToManyField(settings.AUTH_USER_MODEL, through="MembroWiki", blank=True, related_name="+", verbose_name="membri")
 
     class Meta(AziendaMixin.Meta):

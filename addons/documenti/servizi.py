@@ -44,8 +44,11 @@ def carica(cartella, file, utente=None, **altri):
 
 @transaction.atomic
 def nuova_versione(documento, file, utente=None):
-    """Il file attuale diventa una versione salvata, `file` il contenuto attuale; si tengono le ultime N."""
-    if documento.bloccato_da_id and utente is not None and documento.bloccato_da_id != utente.pk:
+    """Il file attuale diventa una versione salvata, `file` il contenuto attuale; si tengono le ultime N. Un documento
+    bloccato lo sovrascrivono solo chi l'ha bloccato e i responsabili, come per le altre modifiche."""
+    from . import accesso
+    if (documento.bloccato_da_id and utente is not None and documento.bloccato_da_id != utente.pk
+            and not accesso.gestore(utente)):
         raise allegati.AllegatoNonValido(f"«{documento}» è bloccato da {documento.bloccato_da}: non si sovrascrive")
     Versione.objects.create(documento=documento, numero=documento.versione, file=documento.file.name,
                             dimensione=documento.dimensione, caricata_da=documento.caricato_da or documento.proprietario,
@@ -143,9 +146,3 @@ def zip_di(documenti):
             with d.contenuto.open("rb") as f:
                 archivio.writestr(nome, f.read())
     return buffer.getvalue()
-
-
-def spazio_usato(azienda):
-    from django.db.models import Sum
-    return Documento.objects.filter(azienda=azienda, allegato__isnull=True).aggregate(t=Sum("dimensione"))["t"] or 0
-

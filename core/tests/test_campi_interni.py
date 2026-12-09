@@ -127,7 +127,6 @@ CAMPI_INTERNI_DECISI = {
     "connettori.collegamenti": {"accesso_scade", "cursore", "cursori", "in_errore"},
     "pagamenti.fornitori": {"creato"},
     "cassa.movimenti": {"creato", "id_documento", "tipo_documento"},
-    "wiki.domande": {"prima"},
     "flotta.costi": {"km_veicolo_prima"},
     "riparazioni.riparazioni": {"fattura_id"},
     "finanziamenti.rate": {"estinzione"},

@@ -184,6 +184,8 @@ class CondivisioneView(ModelView):
             obj is not None and obj.creata_da_id == request.user.pk and self._perm(request, "add"))
 
     def get_form_class(self, request=None):
+        """Cartelle e documenti tra quelli che si vedono, più quelli che il link ha già: chi non li vede più (gruppi
+        cambiati, tolto da uno spazio) salva il link senza perderli, come per le scelte delle altre viste."""
         base = super().get_form_class(request)
         if request is None:
             return base
@@ -192,11 +194,15 @@ class CondivisioneView(ModelView):
         class Form(base):
             def __init__(self, *args, **kwargs):
                 super().__init__(*args, **kwargs)
+                cartella, documenti = [], []
                 if not self.instance.pk:
                     self.initial.setdefault("scadenza", timezone.localdate() + datetime.timedelta(days=30))
-                self.fields["cartella"].queryset = Cartella.objects.filter(pk__in=visibili)
-                self.fields["documenti"].queryset = Documento.objects.filter(cartella__in=visibili,
-                                                                             cestinato_il__isnull=True)
+                else:
+                    cartella = [self.instance.cartella_id] if self.instance.cartella_id else []
+                    documenti = list(self.instance.documenti.values_list("pk", flat=True))
+                self.fields["cartella"].queryset = Cartella.objects.filter(pk__in=visibili + cartella)
+                self.fields["documenti"].queryset = Documento.objects.filter(
+                    Q(cartella__in=visibili, cestinato_il__isnull=True) | Q(pk__in=documenti))
 
             def clean(self):
                 dati = super().clean()
@@ -289,11 +295,15 @@ class RichiestaView(ModelView):
 
     def save_model(self, request, obj, form, change):
         nuova = not change
+        prima = None if nuova else Richiesta.objects.filter(pk=obj.pk).values("destinatario_id", "scadenza").first()
         if nuova:
             obj.richiesta_da = request.user
         super().save_model(request, obj, form, change)
         if nuova:
             richieste.apri(obj, request.user)
+        elif prima and obj.stato == Richiesta.APERTA and (prima["destinatario_id"], prima["scadenza"]) != (
+                obj.destinatario_id, obj.scadenza):
+            richieste.riassegna(obj, prima["destinatario_id"])
 
     def _puo_annullare(self, request, obj):
         return request.user.pk in (obj.richiesta_da_id, obj.destinatario_id) or accesso.gestore(request.user)
@@ -338,10 +348,35 @@ class SpazioView(ModelView):
     def has_delete_permission(self, request, obj=None):
         return accesso.gestore(request.user)
 
+    def get_form_class(self, request=None):
+        """La «Quota (MB)» la cambiano solo i responsabili: gli altri la vedono in sola lettura."""
+        base = super().get_form_class(request)
+        if request is None or accesso.gestore(request.user):
+            return base
+
+        class Form(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                if "quota_mb" in self.fields:
+                    self.fields["quota_mb"].disabled = True
+                    self.fields["quota_mb"].help_text = "la decide un responsabile dei Documenti"
+        return Form
+
+    def formsets(self, request, obj, data=None, files=None):
+        """Gli spazi personali non hanno membri (li vede solo il proprietario): il form non ne mostra la sezione."""
+        if obj is not None and obj.personale:
+            return []
+        return super().formsets(request, obj, data, files)
+
     def save_model(self, request, obj, form, change):
-        if change and not accesso.gestore(request.user):   # la quota la decidono i responsabili
-            obj.quota_mb = Spazio.objects.get(pk=obj.pk).quota_mb
+        prima = Spazio.objects.filter(pk=obj.pk).values("nome", "quota_mb").first() if change else None
+        if prima and not accesso.gestore(request.user):    # la quota la decidono i responsabili
+            obj.quota_mb = prima["quota_mb"]
         super().save_model(request, obj, form, change)
+        if prima and prima["nome"] != obj.nome:            # la cartella radice ha il nome dello spazio, nell'albero
+            for radice in obj.cartelle.filter(padre__isnull=True):
+                radice.nome = obj.nome[:120]
+                radice.save(update_fields=["nome"])
 
     def col_uso(self, obj):
         r = quote.riepilogo(obj)

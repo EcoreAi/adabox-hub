@@ -86,6 +86,19 @@ def test_carica_una_cartella_intera(client, d):
     assert Documento.objects.filter(cartella__nome="2026", cartella__padre=note, nome="c.txt").exists()
 
 
+def test_oltre_il_massimo_di_file_lo_dice(client, d, monkeypatch):
+    """Oltre il numero massimo di file per volta il messaggio dice di caricare gli altri a parte (i Documenti non
+    caricano archivi zip)."""
+    monkeypatch.setattr(archivio, "MASSIMI_FILE_CARICAMENTO", 2)
+    client.force_login(d["u"])
+    file = [SimpleUploadedFile(f"{n}.txt", b"x") for n in "abc"]
+    r = client.post(reverse("ai:carica_archivio", args=[d["progetto"].pk]),
+                    {"file": file, "percorso": ["P/a.txt", "P/b.txt", "P/c.txt"]})
+    assert r.json()["caricati"] == 2
+    errore, = r.json()["errori"]
+    assert errore.startswith("Caricati i primi 2 file: ") and "zip" not in errore
+
+
 def test_senza_permesso_di_scrittura_non_carica(client, d):
     d["u"].user_permissions.remove(Permission.objects.get(codename="add_documento", content_type__app_label="documenti"))
     client.force_login(User.objects.get(pk=d["u"].pk))

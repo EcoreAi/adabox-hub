@@ -12,9 +12,11 @@ dall'azienda, con un link che scade.
   «Spazi condivisi» e «Archivio aziendale» (le cartelle dell'azienda fuori dagli spazi), con «Tutti i documenti» in
   cima e il «Cestino» in fondo; accanto a ogni voce il numero dei documenti. Al centro i documenti della cartella
   scelta, con dimensione, data e tag: «Cerca nei documenti…» cerca nel nome e nella descrizione, non dentro i file, e
-  «Tutti i tag» li filtra per tag. Si vedono al massimo 500 documenti alla volta. Un clic su un documento apre a
-  destra l'anteprima (immagini e PDF) con «Scarica», «Scheda e messaggi», nome, descrizione e tag da cambiare e le
-  «Versioni precedenti». In alto c'è lo spazio occupato e la dimensione massima di un file.
+  «Tutti i tag» li filtra per tag. Si vedono al massimo 500 documenti alla volta, dal più recente: quando sono di
+  più, in alto c'è il numero vero e sopra i documenti «Mostrati i primi 500 di … documenti, dal più recente», e gli
+  altri li trovi cercando o scegliendo un tag o una cartella. Un clic su un documento apre a destra l'anteprima
+  (immagini e PDF) con «Scarica», «Scheda e messaggi», nome, descrizione e tag da cambiare e le «Versioni
+  precedenti». In alto c'è lo spazio occupato e la dimensione massima di un file.
 - [Richieste](url:documenti:richieste_lista): i documenti chiesti ai colleghi, con «Documento richiesto», «Richiesto
   a», «Entro il», «Stato» («Aperta», «Completata» o «Annullata»), «Dove va archiviato» e «Richiesto da». C'è anche la
   vista a colonne, una per stato. Ci sono le richieste che hai fatto, quelle fatte a te e quelle che vanno in una
@@ -39,8 +41,9 @@ collegati che puoi vedere: sono gli allegati di quell'elemento, raccolti da una 
 collegato a quel tipo di elemento.
 
 Tra i numeri della [Dashboard](url:core:dashboard) ci sono «documenti», «caricati negli ultimi 7 giorni», «spazio
-usato» e «documenti richiesti a te». [Il mio riepilogo](url:riepilogo:pagina) ti dice in «Dall'ultimo accesso» quali
-documenti nuovi ti hanno chiesto, in «Oggi» quelli da consegnare oggi e in «Da fare» quelli in ritardo.
+usato» (come nell'archivio: documenti, versioni e cestino) e «documenti richiesti a te».
+[Il mio riepilogo](url:riepilogo:pagina) ti dice in «Dall'ultimo accesso» quali documenti nuovi ti hanno chiesto, in
+«Oggi» quelli da consegnare oggi e in «Da fare» quelli in ritardo.
 
 ## Come si fa
 
@@ -61,12 +64,13 @@ e script, per esempio i file .exe o .js. Se carichi un file con lo stesso nome d
 nasce un doppione: diventa la versione nuova di quel documento (vedi
 [Versioni, blocco e cestino](guida:documenti#versioni-blocco-e-cestino)).
 
-Le cartelle in cima all'archivio aziendale le crea solo chi gestisce le cartelle: agli altri, «Nuova cartella» senza
-una cartella aperta dà un errore, come una sottocartella dove non puoi caricare. Spostando dei documenti in un altro
-spazio contano le quote di quello spazio: se non bastano, AdaBox lo dice con «Spostamento non fatto: …». Vale anche
-quando cambi la «Cartella» con «Modifica», nella scheda del documento: si sceglie tra quelle in cui puoi caricare. I
-documenti bloccati da un collega o in cartelle che puoi solo leggere restano dove sono, e AdaBox li conta in
-«Documenti esclusi perché bloccati o in cartelle di sola lettura: …».
+Le cartelle in cima all'archivio aziendale le crea solo chi gestisce le cartelle: agli altri, senza una cartella aperta,
+«Nuova cartella» non compare, come «Nuova sottocartella» nelle cartelle dove non puoi caricare. Spostando dei documenti
+in un altro spazio contano le quote di quello spazio (non lo spazio totale dell'azienda, che li conta già): se non
+bastano, AdaBox lo dice con «Spostamento non fatto: …». Vale anche quando cambi la «Cartella» con «Modifica», nella
+scheda del documento: si sceglie tra quelle in cui puoi caricare. I documenti bloccati da un collega o in cartelle che
+puoi solo leggere restano dove sono, e AdaBox li conta in «Documenti esclusi perché bloccati o in cartelle di sola
+lettura: …».
 
 ### Lavorare negli spazi di lavoro {permesso: documenti.add_documento}
 
@@ -82,11 +86,11 @@ ruolo; i responsabili dei Documenti vedono e modificano tutti gli spazi condivis
 3. In «Membri (solo per gli spazi condivisi)» aggiungi una riga per persona, con l'«Utente» e il «Ruolo»: «Legge»,
    «Legge e scrive» o «Gestisce (anche i membri)». Premi «Salva».
 
-Chi crea uno spazio condiviso ne è il primo membro, con «Gestisce (anche i membri)». I membri aggiunti a uno spazio
-personale non contano: lo vede solo il proprietario. La «Quota (MB)» di uno spazio la decide un responsabile: se la
-cambia chi non lo è, resta com'era. Il nome che cambi in [Spazi](url:documenti:spazi_lista) non cambia quello della
-cartella che vedi nell'albero. Gli spazi della Wiki sono un'altra cosa, con i loro membri (vedi
-[la guida della Wiki](guida:wiki#creare-uno-spazio-e-sceglierne-i-membri)).
+Chi crea uno spazio condiviso ne è il primo membro, con «Gestisce (anche i membri)». Uno spazio personale non ha membri:
+lo vede solo il proprietario, e quando lo modifichi la sezione dei membri non c'è. La «Quota (MB)» di uno spazio la
+decide un responsabile: gli altri la vedono senza poterla cambiare. Se cambi il nome di uno spazio in
+[Spazi](url:documenti:spazi_lista), cambia anche quello della sua cartella nell'albero. Gli spazi della Wiki sono
+un'altra cosa, con i loro membri (vedi [la guida della Wiki](guida:wiki#creare-uno-spazio-e-sceglierne-i-membri)).
 
 > **Esempio.** Lo spazio condiviso «Gara Comune di Sassari» ha Marta con «Gestisce (anche i membri)», Luca con
 > «Legge e scrive» e il commercialista interno con «Legge»: Luca carica le offerte, il commercialista le scarica
@@ -103,7 +107,8 @@ cartella che vedi nell'albero. Gli spazi della Wiki sono un'altra cosa, con i lo
 
 Finché è «Aperta», la richiesta la modificano chi l'ha fatta e i responsabili dei Documenti; «Annulla la richiesta»
 la chiude e toglie l'attività al collega. La annullano chi l'ha fatta, chi la deve consegnare o un responsabile dei
-Documenti. Se cambi la persona o la data con «Modifica», l'attività resta a chi l'aveva, con la data di prima.
+Documenti. Se cambi la persona o la data con «Modifica», l'attività passa alla persona e alla data nuove, e la
+persona nuova segue la richiesta.
 
 ### Consegnare un documento che ti hanno chiesto
 
@@ -142,9 +147,9 @@ il link, anche con il livello «Lavoro», e i responsabili dei Documenti su tutt
   versione nuova, senza perdere nulla: ««…»: ripristinata la versione 2 (ora è la 4).». Si tengono le ultime 10
   versioni, o quante ne ha scelte l'azienda.
 - **Blocco**: nella scheda del documento premi «Blocca»: ««…» bloccato: solo tu puoi modificarlo.». Finché non premi
-  «Sblocca», gli altri non lo rinominano, non lo spostano e non lo cestinano (i responsabili dei Documenti sì), e
-  nessuno tranne te ne carica una versione nuova: AdaBox risponde «… è bloccato da …: non si sovrascrive». Nell'archivio
-  il documento ha il [[icona icon-lock|lucchetto]].
+  «Sblocca», gli altri non lo rinominano, non lo spostano, non lo cestinano e non ne caricano una versione nuova
+  (AdaBox risponde «… è bloccato da …: non si sovrascrive»); i responsabili dei Documenti sì. Nell'archivio il
+  documento ha il [[icona icon-lock|lucchetto]].
 - **Cestino**: «Cestina» nella barra o «Sposta nel cestino» nella scheda lo mettono nel «Cestino». Da lì, spuntato,
   «Ripristina» lo rimette nella sua cartella ed «Elimina definitivamente» lo cancella con le sue versioni, dopo la
   conferma. Si elimina solo dal cestino.

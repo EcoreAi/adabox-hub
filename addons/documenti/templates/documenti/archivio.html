@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="{% statico 'documenti/documenti.css' %}">
 <div class="ui-pagehead">
   <div><h1>{% if cestino %}Cestino{% elif corrente %}{{ corrente.nome }}{% else %}Tutti i documenti{% endif %}</h1>
-    <div class="sub">{% if corrente %}{{ corrente.percorso }} · {% endif %}{{ documenti|length }} documenti{% if not uso %} · {{ spazio|filesizeformat }} archiviati{% if quota_azienda %} su {{ quota_azienda|filesizeformat }}{% endif %}{% endif %} · file fino a {{ max_file_mb }} MB</div>
+    <div class="sub">{% if corrente %}{{ corrente.percorso }} · {% endif %}{{ n_documenti }} documenti{% if not uso %} · {{ spazio|filesizeformat }} archiviati{% if quota_azienda %} su {{ quota_azienda|filesizeformat }}{% endif %}{% endif %} · file fino a {{ max_file_mb }} MB</div>
     {% if uso %}<div class="doc-uso" title="Spazio usato {{ uso.di }}">
       <div class="doc-uso-barra"><span style="width:{% if uso.quota %}{% widthratio uso.usato uso.quota 100 %}{% else %}0{% endif %}%"></span></div>
       <small>{{ uso.usato|filesizeformat }}{% if uso.quota %} di {{ uso.quota|filesizeformat }}{% endif %} {{ uso.di }}</small></div>{% endif %}</div>
@@ -34,10 +34,11 @@
       {% if puo_creare_condivisi %}<label class="ui-checkbox-row"><input type="checkbox" class="ui-checkbox" name="tipo" value="condiviso"> condiviso</label>{% endif %}
     </form>{% endif %}
     <a class="doc-voce doc-cestino{% if cestino %} is-active{% endif %}" href="?cartella=cestino"><svg><use href="#icon-trash"/></svg> Cestino <span>{{ n_cestino }}</span></a>
+    {% if puo_creare_cartella %}
     <form method="post" action="{% url 'documenti:nuova_cartella' %}" class="doc-nuova">{% csrf_token %}
       {% if corrente %}<input type="hidden" name="padre" value="{{ corrente.pk }}">{% endif %}
       <input class="ui-input" name="nome" placeholder="{% if corrente %}Nuova sottocartella{% else %}Nuova cartella{% endif %}" aria-label="Nome della nuova cartella" required maxlength="120">
-    </form>
+    </form>{% endif %}
   </aside>
 
   <main class="doc-centro">

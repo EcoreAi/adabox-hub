@@ -5,6 +5,33 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Documenti e Wiki: richieste, spazi, quote, archivio e link più coerenti; nella Wiki le pagine con la madre in un
+  altro spazio salgono in cima al loro e le domande senza risposta escono dall'indice di Ada** — Documenti 1.3.6,
+  Wiki 1.2.0, Assistente AI 1.77.6, con la migrazione `wiki.0003_madre_nello_stesso_spazio` (l'aiuto di un campo e
+  una correzione di soli dati). `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano viste e template, niente
+  `collectstatic`). Dopo l'aggiornamento non serve altro: Ada non cita più le domande senza risposta già indicizzate,
+  che escono dall'indice al prossimo giro dell'«Indicizzazione programmata di documenti, note e record» (con «Mai»,
+  dopo `python manage.py ai_indicizza`).
+  - **Richieste** (Documenti): cambiando «Richiesto a» o «Entro il» di una richiesta aperta, l'attività «Carica il
+    documento: …» passa alla persona e alla data nuove, e la persona nuova segue la richiesta.
+  - **Archivio** (Documenti): «Nuova cartella» compare solo a chi crea le cartelle in cima, «Nuova sottocartella»
+    solo nelle cartelle in cui si carica. Con più di 500 documenti il numero in alto è quello vero e sopra i
+    documenti c'è «Mostrati i primi 500 di … documenti, dal più recente». Un responsabile dei Documenti carica anche
+    la versione nuova di un documento bloccato da un collega, come già lo rinominava, lo spostava e lo cestinava.
+  - **Spazi e quote** (Documenti): rinominare uno spazio rinomina anche la sua cartella nell'albero; nella modifica di
+    uno spazio personale non c'è più la sezione dei membri, che non contavano; chi non è responsabile vede la «Quota
+    (MB)» senza poterla cambiare. Spostare documenti da uno spazio all'archivio aziendale o a un altro spazio non li
+    conta più una seconda volta nello spazio totale dell'azienda. «spazio usato» della Dashboard conta come
+    l'archivio e le quote, versioni comprese.
+  - **Condivisioni** (Documenti): nella modifica di un link la cartella e i documenti che ha già restano tra le
+    scelte anche se chi lo modifica non li vede più, e salvando il link non li perde.
+  - **Caricare una cartella intera in un'area di lavoro** (Assistente AI): oltre i 200 file il messaggio dice di
+    caricare gli altri a parte, per esempio una sottocartella alla volta, e non rimanda più a un archivio zip.
+  - **Wiki**: le pagine rimaste in uno spazio con la pagina madre in un altro (spostate prima che il ramo seguisse la
+    madre) perdono «Sotto la pagina» e salgono in cima al loro spazio, senza cambiare spazio. Ada non legge più le
+    domande senza risposta, che restano in «Domande senza risposta» per i responsabili. L'aiuto di «Tutta l'azienda
+    legge» parla del ruolo «Legge e scrive».
+
 - **Privacy: l'anonimizzazione toglie anche l'utente del portale rimasto senza accesso; la ricerca di Ada nella
   conoscenza segue le colonne scelte in Studio** — Privacy 1.0.7, Assistente AI 1.77.5, nessuna migrazione.
   `modulo aggiorna --tutti`, poi ricaricare gunicorn (worker e stream ripartono da soli: cambiano i manifest). Dopo
