@@ -160,6 +160,20 @@ def test_ritorni_aggiunti_a_mano_e_programmi_locali(client, azienda):
     assert registra(client, redirect_uris=["https://chat.cliente.it/oauth/altro"]).status_code == 400
 
 
+def test_consenso_per_i_ritorni_aggiunti_a_mano_e_i_programmi_locali(client, mario):
+    """Il titolo e l'avviso del consenso nominano il dominio del ritorno aggiunto a mano, dove arriva il codice, o
+    «un programma sul tuo computer»: mai le voci «Altro» e «Programma sul computer» dell'elenco dei fornitori."""
+    parametri.scrivi("connettore_ai.client_locali", True)
+    parametri.scrivi("connettore_ai.ritorni_extra", "https://chat.cliente.it/oauth/cb")
+    client.force_login(mario)
+    for ritorno, chi in (("https://chat.cliente.it/oauth/cb", "chat.cliente.it"),
+                         ("http://127.0.0.1:47823/callback", "un programma sul tuo computer")):
+        dati = registra(client, client_name="Prova", redirect_uris=[ritorno]).json()
+        html = client.get("/connettore_ai/oauth/authorize", richiesta(dati["client_id"], ritorno)).content.decode()
+        assert f"Collegare {chi} ad adabox?" in html and f"avviato tu il collegamento da {chi}, adesso" in html, chi
+        assert "Altro" not in html and "Programma sul computer" not in html
+
+
 def test_programma_locale_la_porta_cambia(client, mario, documenti):
     """Claude Code dichiara http://localhost/callback senza porta e ogni volta ne usa una diversa."""
     codice_claude = "https://claude.ai/oauth/claude-code-client-metadata"

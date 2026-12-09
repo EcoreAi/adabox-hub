@@ -118,6 +118,16 @@ def _ritorno(uri, **parametri):
     return risposta
 
 
+def _chi_si_collega(fornitore, uri):
+    """Come la pagina del consenso chiama chi chiede di collegarsi: il fornitore; per un indirizzo di ritorno aggiunto
+    a mano il suo dominio, perché è lì che arriva il codice; per i programmi locali «un programma sul tuo computer»."""
+    if fornitore == "locale":
+        return "un programma sul tuo computer"
+    if fornitore == "altro":
+        return urlsplit(uri).hostname or "una chat esterna"
+    return dict(FORNITORI).get(fornitore) or "una chat esterna"
+
+
 def _app_scelte(request):
     """Gli slug da salvare: vuoto = tutte le app che la persona vede; altrimenti quelle spuntate, tra le sue."""
     from core.registry import modules
@@ -144,7 +154,7 @@ def autorizza(request):
     except oauth.ErroreOAuth as e:
         return _ritorno(e.richiesta.redirect_uri, error=e.codice, error_description=e.descrizione, state=e.richiesta.stato)
     fornitore = clienti.fornitore_di(richiesta.redirect_uri)
-    contesto = {"richiesta": richiesta, "fornitore": dict(FORNITORI).get(fornitore, "una chat esterna"),
+    contesto = {"richiesta": richiesta, "fornitore": _chi_si_collega(fornitore, richiesta.redirect_uri),
                 "nome_client": richiesta.client.nome, "nascosti": [(k, p[k]) for k in PARAMETRI if k in p],
                 "locale": fornitore == "locale"}
     aziende = stato.aziende_collegabili(request.user)
