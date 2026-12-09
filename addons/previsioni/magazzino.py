@@ -216,7 +216,8 @@ def proietta(partenza, futuro: list[tuple[float, float, float]], per, primo_peri
     """Giorno per giorno da `oggi`: la giacenza a fine giornata è la partenza meno il consumo previsto (quantile del
     periodo ripartito sui suoi giorni di calendario). `futuro[0]` è il periodo corrente, che comincia in `primo_periodo`.
     Esaurimento = primo giorno a giacenza ≤ 0 (mediana; `_da` col quantile 90, `_a` col 10); riordino = primo giorno a
-    giacenza < `riordina_sotto`. Le date oltre l'ultimo periodo sono None. Calcolo esatto con le frazioni."""
+    giacenza < `riordina_sotto`. Le date oltre l'ultimo periodo sono None. Calcolo esatto con le frazioni. Senza soglia
+    l'articolo che finisce dentro l'orizzonte è «senza_soglia», non «ok» («In ordine» vuole una data di riordino)."""
     partenza = _fraction(partenza)
     soglia = _fraction(riordina_sotto) if riordina_sotto is not None and riordina_sotto > 0 else None
     periodi = _periodi(primo_periodo, per, len(futuro))
@@ -249,6 +250,8 @@ def proietta(partenza, futuro: list[tuple[float, float, float]], per, primo_peri
                       stato="nessun_consumo")
     elif finale["riordino"] is None and finale["esaurimento"] is None:
         finale["stato"] = "oltre"
+    elif soglia is None:                    # finisce dentro l'orizzonte, ma senza soglia non si sa quando riordinare
+        finale["stato"] = "senza_soglia"
     return finale
 
 

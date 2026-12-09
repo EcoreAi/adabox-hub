@@ -80,11 +80,16 @@ def test_oltre_l_orizzonte():
     assert r["riordino"] is None and r["esaurimento"] is None
 
 
-def test_senza_soglia_solo_esaurimento():
+def test_senza_soglia_solo_esaurimento_e_non_in_ordine():
+    """Senza soglia non c'è data di riordino: un articolo che finisce dentro l'orizzonte, anche tra pochi giorni, non è
+    «In ordine» ma «Senza soglia di riordino»."""
     for soglia in (None, 0):
         r = proietta(sotto=soglia)
         assert r["riordino"] is None and r["quantita_suggerita"] is None
-        assert r["esaurimento"] == date(2027, 3, 25) and r["stato"] == "ok"
+        assert r["esaurimento"] == date(2027, 3, 25) and r["stato"] == "senza_soglia"
+        r = proietta(partenza=3, sotto=soglia)                    # finisce in tre giorni
+        assert r["esaurimento"] == date(2026, 11, 27) and r["stato"] == "senza_soglia"
+    assert proietta(futuro=[(0, 1, 2)] * 12, sotto=None)["stato"] == "oltre"    # basta oltre l'orizzonte
 
 
 def test_settimane():
