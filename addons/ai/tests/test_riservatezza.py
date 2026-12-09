@@ -335,3 +335,126 @@ def test_pagine_strumenti_e_record_dei_documenti_con_la_stessa_regola(azienda):
     assert riservatezza.motivo_record(viste["condivisioni"], c["link_documenti"], azienda) == MOTIVO_DOCUMENTI
     from documenti.models import Cartella
     assert riservatezza.motivo_record(viste["cartelle"], Cartella(), azienda) == ""     # nuovo: ad Ada va solo il tipo
+
+
+# --- Pagine comuni e schede delle altre app con le sole cartelle riservate (nessuna app riservata) ---
+
+def _aperta(azienda, cartella, titolo="Certificato", destinatario=None):
+    from documenti.models import Richiesta
+    destinatario = destinatario or User.objects.get_or_create(username="destinatario")[0]
+    return Richiesta.objects.create(azienda=azienda, titolo=titolo, cartella=cartella, destinatario=destinatario,
+                                    scadenza="2030-01-01")
+
+
+def test_cerca_ovunque_con_cartelle_riservate(azienda):
+    """«Cerca ovunque» elenca i primi record di ogni vista che si cerca, anche nomi di documenti e percorsi di
+    cartelle: con cartelle riservate nell'azienda conta come riservata, qualunque cosa si cerchi."""
+    c = _cartelle(azienda)
+    assert riservatezza.motivo_pagina("/cerca/?q=busta", azienda) == MOTIVO_DOCUMENTI
+    assert riservatezza.motivo_pagina("/cerca/", azienda) == MOTIVO_DOCUMENTI
+    c["personale"].riservata = False
+    c["personale"].save()
+    assert riservatezza.motivo_pagina("/cerca/?q=busta", azienda) == ""
+
+
+@pytest.mark.parametrize("pagina", ["/", "/dashboard/", "/grafici/", "/grafici/pagine/1/", "/vendite/ordini/"])
+def test_dashboard_e_analisi_restano_libere_con_le_sole_cartelle(azienda, pagina):
+    """Dei Documenti la Dashboard mostra solo numeri: le sole cartelle riservate, anche con richieste aperte verso una
+    riservata, non rendono riservate Dashboard e Analisi."""
+    from documenti.models import Cartella
+    _cartelle(azienda)
+    _aperta(azienda, Cartella.objects.get(nome="Buste paga"))
+    assert riservatezza.motivo_pagina(pagina, azienda) == ""
+
+
+@pytest.mark.parametrize("pagina", ["/attivita/", "/attivita", "/riepilogo/", "/riepilogo/impostazioni/",
+                                    "/discuss/posta/", "/discuss/posta/?filtro=attivita"])
+def test_pagine_con_le_attivita_e_le_richieste_di_documenti(azienda, pagina):
+    """«Le mie attività», «Il mio riepilogo» e la posta in arrivo di Discuss mostrano «Carica il documento: <titolo>»
+    delle richieste aperte: riservate se nell'azienda ce n'è una aperta verso una cartella riservata o sotto una
+    riservata, libere altrimenti."""
+    from documenti.models import Cartella, Richiesta
+    c = _cartelle(azienda)
+    assert riservatezza.motivo_pagina(pagina, azienda) == ""                         # nessuna richiesta
+    _aperta(azienda, c["altro"], "Listino nuovo")
+    assert riservatezza.motivo_pagina(pagina, azienda) == ""                         # verso una cartella libera
+    altra = Azienda.objects.create(nome="Altra Srl")
+    _aperta(altra, _cartelle(altra)["personale"])
+    assert riservatezza.motivo_pagina(pagina, azienda) == ""                         # in un'altra azienda
+    richiesta = _aperta(azienda, Cartella.objects.get(azienda=azienda, nome="Buste paga"))
+    assert riservatezza.motivo_pagina(pagina, azienda) == "cartella «Personale»"     # sotto la riservata
+    richiesta.stato = Richiesta.COMPLETATA                                           # chiusa: l'attività non c'è più
+    richiesta.save()
+    assert riservatezza.motivo_pagina(pagina, azienda) == ""
+
+
+def _contatti_con_allegati(azienda):
+    """Rossi con un allegato raccolto da «Personale / Contratti» (cartella degli allegati dei contatti, sotto la
+    riservata), Bianchi con un documento collegato in una cartella libera, Verdi senza documenti."""
+    from contatti.models import Contatto
+    from core.generici import ct_di
+    from core.models import Allegato
+    from documenti.models import Cartella, Documento
+    c = _cartelle(azienda)
+    ct = ct_di(Contatto)
+    Cartella.objects.create(azienda=azienda, nome="Contratti", padre=c["personale"], modello=ct)
+    rossi, bianchi, verdi = (Contatto.objects.create(azienda=azienda, nome=n) for n in ("Rossi", "Bianchi", "Verdi"))
+    allegato = Allegato.objects.create(content_type=ct, object_id=rossi.pk, file="allegati/contratto-rossi.pdf",
+                                       nome="contratto-rossi.pdf", azienda=azienda)
+    Documento.objects.create(azienda=azienda, cartella=c["altro"], nome="offerta.pdf", content_type=ct,
+                             object_id=bianchi.pk)
+    return {**c, "rossi": rossi, "bianchi": bianchi, "verdi": verdi, "allegato": allegato}
+
+
+def test_scheda_di_un_record_con_documenti_in_cartelle_riservate(azienda, client):
+    """La scheda di un record di qualunque app ha la sezione «Documenti» con nome e cartella dei documenti collegati
+    al record (gli allegati raccolti dalla cartella del suo tipo di record): riservata se uno sta in una cartella
+    riservata o sotto una riservata. La lista non li mostra."""
+    from documenti.models import Documento
+    c = _contatti_con_allegati(azienda)
+    assert Documento.objects.get(nome="contratto-rossi.pdf").cartella.nome == "Contratti"
+    client.force_login(User.objects.create_superuser("vede", "vede@example.com", "x"))
+    assert "contratto-rossi.pdf" in client.get(f"/contatti/contatti/{c['rossi'].pk}/").content.decode()
+    assert riservatezza.motivo_pagina(f"/contatti/contatti/{c['rossi'].pk}/", azienda) == "cartella «Personale»"
+    assert riservatezza.motivo_pagina(f"/contatti/contatti/{c['bianchi'].pk}/", azienda) == ""
+    assert riservatezza.motivo_pagina(f"/contatti/contatti/{c['verdi'].pk}/", azienda) == ""
+    assert riservatezza.motivo_pagina("/contatti/contatti/", azienda) == ""
+    c["personale"].riservata = False
+    c["personale"].save()
+    assert riservatezza.motivo_pagina(f"/contatti/contatti/{c['rossi'].pk}/", azienda) == ""
+
+
+def test_scheda_di_un_record_con_tanti_documenti_stesse_query(azienda):
+    """Una query per i documenti collegati, non una per documento."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+    from contatti.models import Contatto
+    from core.generici import ct_di
+    from documenti.models import Documento
+    c = _cartelle(azienda)
+    uno, tanti = (Contatto.objects.create(azienda=azienda, nome=n) for n in ("Uno", "Tanti"))
+    for contatto, quanti in ((uno, 1), (tanti, 6)):
+        for i in range(quanti):
+            Documento.objects.create(azienda=azienda, cartella=c["altro"], nome=f"{contatto.nome}-{i}.pdf",
+                                     content_type=ct_di(Contatto), object_id=contatto.pk)
+
+    def query(contatto):
+        with CaptureQueriesContext(connection) as fatte:
+            assert riservatezza.motivo_pagina(f"/contatti/contatti/{contatto.pk}/", azienda) == ""
+        return len(fatte)
+    query(uno)
+    assert query(uno) == query(tanti)
+
+
+def test_riassumi_e_scrivi_con_ada_non_mandano_i_documenti_collegati(azienda):
+    """«Riassumi con Ada» e «Scrivi con Ada» sul record mandano campi e chatter (aiuto_testi.descrivi_record), non i
+    documenti collegati né i nomi degli allegati: il record resta libero. Se un giorno li mandassero, motivo_record
+    dovrà guardare i documenti collegati come la scheda (_motivo_documenti_collegati)."""
+    from ai import aiuto_testi
+    from core import chatter
+    from core.viste import registry
+    c = _contatti_con_allegati(azienda)
+    chatter.scrivi(c["rossi"], None, "", tipo="nota", allegati=[c["allegato"]])
+    vista = registry.per_modello(type(c["rossi"]))
+    assert "contratto-rossi" not in aiuto_testi.descrivi_record(vista, c["rossi"])
+    assert riservatezza.motivo_record(vista, c["rossi"], azienda) == ""

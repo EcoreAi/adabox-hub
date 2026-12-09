@@ -2,7 +2,8 @@
 dall'utente. Una chat che legge una fonte riservata diventa riservata per sempre, e da lì usa solo modelli locali:
 il dato riservato non arriva mai a un modello cloud. Senza un modello locale attivo Ada si ferma e non invia nulla.
 Le cartelle valgono anche nelle viste di altre app che mostrano nomi, percorsi o contenuti dei file dei Documenti
-(i file allineati e i collegamenti di SharePoint): vedi `legami_documenti`."""
+(i file allineati e i collegamenti di SharePoint): vedi `legami_documenti`. Per Chiedi ad Ada valgono anche nella scheda
+di un record con documenti collegati, in «Cerca ovunque» e nelle pagine con le attività: vedi `motivo_pagina`."""
 import json
 import re
 
@@ -357,6 +358,9 @@ def filtra(catena, conversazione, azienda=None):
 
 PAGINE_DI_TUTTE = {"", "grafici", "riepilogo"}           # home, Analisi, riepilogo: dati di ogni app (sono app)
 _SCHEDA_DOCUMENTI = re.compile(r"^/documenti/(documenti|cartelle)/(\d+)/?$")   # la scheda, non il form
+# «Le mie attività», «Il mio riepilogo» e la posta di Discuss: le attività «Carica il documento: <titolo>» delle
+# richieste di documenti aperte (documenti/richieste.py) e, nel riepilogo, i titoli delle richieste
+PAGINE_CON_LE_ATTIVITA = ("/attivita/", "/riepilogo/", "/discuss/posta/")
 # strumenti che portano testo fuori dal server (catalogo_agenti: il testo del modello va al negozio esterno)
 USCITE = {"cerca_web", "leggi_pagina", "catalogo_agenti", "richiedi_squadra", "stato_richieste_agenti"}
 
@@ -380,6 +384,36 @@ def _app_installate():
     return {slug.lower() for slug in modules.manifests_attivi()}
 
 
+def _motivo_documenti_collegati(modello, pk, azienda):
+    """La scheda di un record di un'altra app ha la sezione «Documenti» (documenti/_documenti_record.html) con nome e
+    cartella dei documenti collegati al record, cioè dei suoi allegati raccolti da una cartella: il motivo, se uno sta
+    in una cartella riservata o sotto una riservata; "" se no. Una query per i documenti del record, più l'albero
+    delle cartelle solo se ne ha."""
+    from . import archivio
+    if azienda is None or modello is None or not archivio.attivo():
+        return ""
+    from core.generici import ct_di
+    from documenti.models import Documento
+    cartelle_del_record = set(Documento.objects.filter(azienda=azienda, content_type=ct_di(modello), object_id=pk)
+                              .values_list("cartella_id", flat=True))
+    if not cartelle_del_record:
+        return ""
+    cartelle = cartelle_riservate(azienda)
+    return next((f"cartella «{cartelle[c]}»" for c in sorted(cartelle_del_record) if c in cartelle), "")
+
+
+def _motivo_richieste_riservate(azienda):
+    """Le pagine con le attività (PAGINE_CON_LE_ATTIVITA) mostrano i titoli delle richieste di documenti aperte: il
+    motivo, se nell'azienda ce n'è una aperta verso una cartella riservata o sotto una riservata; "" se no."""
+    cartelle = cartelle_riservate(azienda)
+    if not cartelle:
+        return ""
+    from documenti.models import Richiesta
+    cartella = (Richiesta.objects.filter(azienda=azienda, stato=Richiesta.APERTA, cartella_id__in=list(cartelle))
+                .values_list("cartella_id", flat=True).first())
+    return f"cartella «{cartelle[cartella]}»" if cartella else ""
+
+
 def motivo_pagina(url, azienda):
     """Il motivo per cui una pagina (Chiedi ad Ada) mostra dati riservati; "" se non li mostra."""
     from urllib.parse import urlsplit
@@ -395,12 +429,22 @@ def motivo_pagina(url, azienda):
     if slug == "documenti":         # libera solo la scheda di un documento o di una cartella libera (motivo_documenti)
         m = _SCHEDA_DOCUMENTI.match(percorso)
         return motivo_documenti(m.group(1), int(m.group(2)), azienda) if m else motivo_documenti("", None, azienda)
-    # la pagina di una vista di un'altra app che mostra file dei Documenti: un record, o la lista e le altre viste
+    # con le sole cartelle riservate: «Cerca ovunque» elenca anche nomi di documenti e percorsi di cartelle, le pagine
+    # con le attività i titoli delle richieste aperte. Dashboard e Analisi mostrano dei Documenti solo numeri
+    if slug == "cerca" and cartelle_riservate(azienda):
+        return MOTIVO_DOCUMENTI
+    if (percorso.rstrip("/") + "/").startswith(PAGINE_CON_LE_ATTIVITA):
+        return _motivo_richieste_riservate(azienda)
     parti = percorso.strip("/").split("/")
-    if len(parti) >= 2 and slug != "documenti" and (vista := _vista(f"{slug}.{parti[1]}")) is not None \
-            and legami_documenti(vista):
-        return _motivo_legami(vista, azienda, int(parti[2]) if len(parti) > 2 and parti[2].isdigit() else None)
-    return ""
+    vista = _vista(f"{slug}.{parti[1]}") if len(parti) >= 2 else None
+    if vista is None:
+        return ""
+    pk = int(parti[2]) if len(parti) > 2 and parti[2].isdigit() else None
+    # la pagina di una vista di un'altra app che mostra file dei Documenti: un record, o la lista e le altre viste
+    if legami_documenti(vista) and (motivo := _motivo_legami(vista, azienda, pk)):
+        return motivo
+    # la scheda di un record, con la sezione «Documenti» dei documenti collegati
+    return _motivo_documenti_collegati(vista.model, pk, azienda) if pk is not None and len(parti) == 3 else ""
 
 
 def motivo_area(conversazione, azienda):
