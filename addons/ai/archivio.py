@@ -93,7 +93,8 @@ def carica_cartella(utente, azienda, radice, file, percorsi):
         except AllegatoNonValido as e:
             errori.append(str(e))
     if len(file) > MASSIMI_FILE_CARICAMENTO:
-        errori.append(f"Caricati i primi {MASSIMI_FILE_CARICAMENTO} file: per cartelle più grandi usa l'archivio zip dei Documenti.")
+        errori.append(f"Caricati i primi {MASSIMI_FILE_CARICAMENTO} file: carica gli altri a parte, per esempio una "
+                      "sottocartella alla volta.")
     return caricati, errori
 
 
