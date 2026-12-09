@@ -222,9 +222,13 @@ class Istanza(models.Model):
         return utenti or self.utenti_attivi or 0
 
     def canone_mese(self):
-        """Il canone in euro senza l'utilizzo dell'AI: piano, prezzo per utente, suite e moduli in più."""
+        """Il canone in euro senza l'utilizzo dell'AI: piano, prezzo per utente, suite e moduli in più. Un modulo in più
+        che l'istanza ha già dal piano o da una suite comprata non si conta due volte (come in rivendita.servizi.moduli_di)."""
+        gia = (set(self.piano.moduli.filter(su_misura=False).values_list("pk", flat=True))
+               | set(ModuloVendibile.objects.filter(suite__istanze=self, su_misura=False).values_list("pk", flat=True)))
         return (self.piano.prezzo_mese + self.piano.prezzo_utente_mese * self.posti()
-                + sum(su.prezzo_mese for su in self.suite.all()) + sum(m.prezzo_mese for m in self.moduli_extra.all()))
+                + sum(su.prezzo_mese for su in self.suite.all())
+                + sum(m.prezzo_mese for m in self.moduli_extra.all() if m.pk not in gia))
 
     def quota_voce(self):
         """La quota mensile della voce cloud in dollari: quella dell'istanza, se c'è, altrimenti del piano."""

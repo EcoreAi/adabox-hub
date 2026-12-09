@@ -81,3 +81,20 @@ def test_la_licenza_dice_chi_vende_se_l_impostazione_c_e(client, scena):  # noqa
     assert in_licenza() == (None, "")                         # vuota: la licenza resta com'era, l'istanza dice «il tuo fornitore»
     parametri.scrivi("rivendita.fornitore", "  Rossi Informatica ")
     assert in_licenza() == ("Rossi Informatica", "Rossi Informatica")
+
+
+@pytest.mark.django_db
+def test_il_canone_non_conta_due_volte_un_modulo_che_l_istanza_ha_gia():
+    from rivendita.models import ModuloVendibile, Suite
+    crm, magazzino, premium = (ModuloVendibile.objects.create(slug=s, nome=s, prezzo_mese=p)
+                               for s, p in (("crm", 10), ("magazzino", 20), ("premium", 15)))
+    piano = Piano.objects.create(nome="Base", prezzo_mese=99)
+    piano.moduli.add(crm)
+    suite = Suite.objects.create(nome="Logistica", slug="logistica", prezzo_mese=40)
+    suite.moduli.add(magazzino)
+    rossi = _istanza(piano=piano)
+    rossi.suite.add(suite)
+    rossi.moduli_extra.add(crm, magazzino, premium)             # crm dal piano, magazzino dalla suite: solo premium in più
+    assert Istanza.objects.get(pk=rossi.pk).canone_mese() == 99 + 40 + 15
+    rossi.suite.remove(suite)                                    # senza la suite il magazzino è davvero in più
+    assert Istanza.objects.get(pk=rossi.pk).canone_mese() == 99 + 15 + 20

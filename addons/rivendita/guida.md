@@ -18,12 +18,13 @@ moduli in più: la sua licenza comprende tutte queste app, più quelle di cui ha
 
 - [Istanze](url:rivendita:istanze_lista): un'istanza per cliente, con «Cliente», «Piano», «Canone al mese»,
   «Scadenza della licenza», «Ultimo contatto», «Utenti attivi», «Ospitata da noi» e «Attiva». Il canone è il prezzo
-  del piano, più il prezzo per utente moltiplicato per gli utenti, più le suite e i moduli in più; l'assistente a
-  consumo è a parte. «Ultimo contatto» è l'ultima volta che l'istanza si è collegata al portale, «Utenti attivi»
-  quanti utenti attivi ha riferito. Si cerca per cliente, email e indirizzo; «Raggruppa per» le divide per piano, per
-  «Ospitata da noi» o per mese di scadenza. Nella scheda, in «Stato», «Moduli presenti» elenca i moduli installati
-  sull'istanza con la loro versione, come li ha riferiti all'ultimo contatto. Tra messaggi e attività restano i cambi
-  di piano, scadenza, utenti, «Attiva» e formula dell'assistente.
+  del piano, più il prezzo per utente moltiplicato per gli utenti, più le suite e i moduli in più (un modulo in più
+  che l'istanza ha già dal piano o da una suite comprata non si conta due volte); l'assistente a consumo è a parte.
+  «Ultimo contatto» è l'ultima volta che l'istanza si è collegata al portale, «Utenti attivi» quanti utenti attivi ha
+  riferito. Si cerca per cliente, email e indirizzo; «Raggruppa per» le divide per piano, per «Ospitata da noi» o per
+  mese di scadenza. Nella scheda, in «Stato», «Moduli presenti» elenca i moduli installati sull'istanza con la loro
+  versione, come li ha riferiti all'ultimo contatto. Tra messaggi e attività restano i cambi di piano, scadenza,
+  utenti, «Attiva» e formula dell'assistente.
 - [Richieste](url:rivendita:richieste_lista): le richieste arrivate dalle istanze, dalla più recente, con «Chiesta
   il», «Istanza», «Nome», «Tipo» («Installazione», «Demo» o «Suite»), «Chiesta da» e «Stato» («Nuova», «Approvata» o
   «Rifiutata»). Non si creano, non si cambiano e non si eliminano da qui: arrivano dai clienti e si decidono con i
