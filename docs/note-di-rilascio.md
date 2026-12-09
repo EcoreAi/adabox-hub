@@ -3,6 +3,27 @@
 Ciò che chi aggiorna un'istanza deve sapere: cambi di comportamento, azioni da fare, migrazioni. Il dettaglio è nei
 commit; qui solo ciò che si vede o che chiede un intervento.
 
+## 2026-12-09
+
+- **Chiedi ad Ada con le cartelle riservate: «Cerca ovunque», le schede con documenti riservati e le pagine con le
+  attività restano nei server dell'azienda** — Assistente AI 1.77.3, Chiedi ad Ada 1.1.2 e Documenti 1.3.4 (solo le
+  guide), nessuna migrazione. `modulo aggiorna --tutti`, poi ricaricare gunicorn.
+  - Quando nell'azienda c'è una cartella «Riservata per l'assistente», anche senza app riservate, «Chiedi ad Ada»
+    rende la chat riservata e risponde solo con i modelli locali da queste pagine, che prima restavano libere:
+    - «Cerca ovunque», sempre: tra i risultati ci sono anche i nomi dei documenti e delle cartelle;
+    - la scheda di un record di qualunque app (un cliente, un ordine…) quando la sua sezione «Documenti» ha un
+      documento di una cartella riservata o di una sua sottocartella, per esempio un allegato raccolto da una
+      cartella dentro quella riservata;
+    - «Le mie attività», «Il mio riepilogo» e la «Posta in arrivo» di Discuss quando nell'azienda c'è una richiesta
+      di documenti aperta verso una cartella riservata: mostrano «Carica il documento: …» con il titolo della
+      richiesta. Quando nessuna è più aperta tornano libere.
+  - La finestra dice «Questa pagina è riservata…» e in «Domande fatte» restano solo la pagina, senza la parte dopo
+    «?», e la data.
+  - Restano libere la Dashboard, Analisi, le liste delle altre app e la scheda di un record senza documenti riservati.
+    «Riassumi con Ada» e «Scrivi con Ada» su un record di un'altra app non cambiano: ad Ada vanno i campi e i messaggi
+    del record, non i suoi documenti.
+  - Senza cartelle riservate nell'azienda non cambia nulla.
+
 ## 2026-12-07
 
 - **Doppioni fermati anche dalla API e da Ada, raggruppamenti solo per i campi che la vista mostra, «Campi

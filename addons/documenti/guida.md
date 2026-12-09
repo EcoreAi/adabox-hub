@@ -195,6 +195,14 @@ ricerca, le liste, le richieste, le condivisioni (vedi [la guida di Chiedi ad Ad
 «Riassumi con Ada» sulla scheda di una richiesta o di una condivisione. Fanno eccezione la scheda di un documento e
 quella di una cartella che non stanno in una cartella riservata.
 
+Con una cartella riservata nell'azienda «Chiedi ad Ada» risponde solo con i modelli locali anche da queste pagine:
+
+- «Cerca ovunque», sempre: tra i risultati ci sono anche i nomi dei documenti e delle cartelle;
+- la scheda di un record di un'altra app (un cliente, un ordine…) quando la sua sezione «Documenti» ha un documento
+  che sta in una cartella riservata, per esempio un allegato raccolto da una cartella dentro quella riservata;
+- «Le mie attività», «Il mio riepilogo» e la «Posta in arrivo» di Discuss, che mostrano il titolo delle richieste di
+  documenti fatte a te, finché nell'azienda c'è una richiesta aperta che va in una cartella riservata.
+
 #### Far dimenticare un documento ad Ada {permesso: ai.add_obliodocumento}
 
 Nella scheda del documento, in «Per l'assistente», premi «Fai dimenticare ad Ada…», scrivi il «Motivo» e premi «Fai
