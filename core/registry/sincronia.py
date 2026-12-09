@@ -81,10 +81,15 @@ def _verifica(risposta):
 
 
 def _aggiorna_richieste(stato, risposta):
+    """Chiude le richieste aperte con l'esito del portale. Un modulo arrivato in licenza chiude anche la sua demo; le
+    altre liste valgono ciascuna per il suo tipo: un'installazione rifiutata non chiude una demo chiesta dopo."""
     aperte = RichiestaModulo.objects.filter(stato=RichiestaModulo.INVIATA)
     moduli, suite = aperte.exclude(tipo=RichiestaModulo.SUITE), aperte.filter(tipo=RichiestaModulo.SUITE)
+    installazioni, demo = aperte.filter(tipo=RichiestaModulo.INSTALLAZIONE), aperte.filter(tipo=RichiestaModulo.DEMO)
     moduli.filter(slug__in=stato.moduli).update(stato=RichiestaModulo.EVASA)
-    moduli.filter(slug__in=risposta.get("rifiutate") or []).update(stato=RichiestaModulo.RIFIUTATA)
+    installazioni.filter(slug__in=risposta.get("rifiutate") or []).update(stato=RichiestaModulo.RIFIUTATA)
+    demo.filter(slug__in=risposta.get("demo_gestite") or []).update(stato=RichiestaModulo.EVASA)
+    demo.filter(slug__in=risposta.get("demo_rifiutate") or []).update(stato=RichiestaModulo.RIFIUTATA)
     suite.filter(slug__in=[s["slug"] for s in stato.suite]).update(stato=RichiestaModulo.EVASA)
     suite.filter(slug__in=risposta.get("suite_rifiutate") or []).update(stato=RichiestaModulo.RIFIUTATA)
     RichiestaModulo.objects.filter(pk__in=risposta.get("ricevute") or []).update(consegnata=True)

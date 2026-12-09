@@ -315,11 +315,17 @@ def ricevi_richieste(istanza, voci):
     return ricevute
 
 
+def decise(istanza, tipo, stato):
+    """I moduli (o le suite) di questo tipo di richiesta con una richiesta decisa in `stato` e nessuna ancora aperta:
+    vanno nella risposta della sincronizzazione, e l'istanza chiude le sue richieste aperte."""
+    richieste = Richiesta.objects.filter(istanza=istanza, tipo=tipo)
+    aperte = set(richieste.filter(stato=Richiesta.NUOVA).values_list("slug", flat=True))
+    return sorted(set(richieste.filter(stato=stato).values_list("slug", flat=True)) - aperte)
+
+
 def rifiutate(istanza, tipo=Richiesta.INSTALLAZIONE):
     """I moduli (o le suite) la cui ultima richiesta è stata rifiutata: l'istanza lo mostra all'amministratore."""
-    installazioni = Richiesta.objects.filter(istanza=istanza, tipo=tipo)
-    aperte = set(installazioni.filter(stato=Richiesta.NUOVA).values_list("slug", flat=True))
-    return sorted(set(installazioni.filter(stato=Richiesta.RIFIUTATA).values_list("slug", flat=True)) - aperte)
+    return decise(istanza, tipo, Richiesta.RIFIUTATA)
 
 
 def istanze_attive():

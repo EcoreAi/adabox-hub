@@ -39,8 +39,12 @@ def sincronizza(request):
         catalogo, firma_catalogo = servizi.catalogo_di(istanza, request.build_absolute_uri("/").rstrip("/"))
     except servizi.ChiaveMancante as e:
         return JsonResponse({"errore": str(e)}, status=503)
+    Richiesta = servizi.Richiesta
+    # gli esiti delle richieste: l'istanza chiude le sue (le demo gestite o rifiutate si possono chiedere di nuovo)
     return JsonResponse({**file_licenza, "catalogo": catalogo, "firma_catalogo": firma_catalogo, "ricevute": ricevute,
-                         "rifiutate": servizi.rifiutate(istanza), "suite_rifiutate": servizi.rifiutate(istanza, servizi.Richiesta.SUITE)})
+                         "rifiutate": servizi.rifiutate(istanza), "suite_rifiutate": servizi.rifiutate(istanza, Richiesta.SUITE),
+                         "demo_gestite": servizi.decise(istanza, Richiesta.DEMO, Richiesta.APPROVATA),
+                         "demo_rifiutate": servizi.rifiutate(istanza, Richiesta.DEMO)})
 
 
 @csrf_exempt

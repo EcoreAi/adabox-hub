@@ -94,3 +94,43 @@ def test_una_suite_non_piu_nel_catalogo_si_segna_rifiutata_e_l_istanza_la_chiude
                                                                                                            "Sparita"]
     sincronia._aggiorna_richieste(licenza.leggi(sincronia._verifica(risposta)[0]), risposta)
     assert set(RichiestaModulo.objects.values_list("stato", flat=True)) == {RichiestaModulo.RIFIUTATA}
+
+
+def _sincronizza(client, token):
+    """Un giro dell'istanza verso il portale, senza la rete: rapporto, risposta, esito delle richieste."""
+    risposta = _post(client, token, sincronia._rapporto()).json()
+    RichiestaModulo.objects.filter(pk__in=risposta["ricevute"]).update(consegnata=True)
+    sincronia._aggiorna_richieste(licenza.leggi(sincronia._verifica(risposta)[0]), risposta)
+    return risposta
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("bottone, esito", [("gestita", RichiestaModulo.EVASA), ("rifiuta", RichiestaModulo.RIFIUTATA)])
+def test_la_demo_decisa_si_chiude_sull_istanza_che_ne_puo_chiedere_un_altra(client, superuser, scena, bottone, esito):  # noqa: F811
+    istanza, token = scena
+    demo = RichiestaModulo.objects.create(slug="premium", nome="Premium", tipo=RichiestaModulo.DEMO)
+    assert _sincronizza(client, token)["demo_gestite"] == []
+    richiesta = Richiesta.objects.get(tipo=Richiesta.DEMO)
+    demo.refresh_from_db()
+    assert demo.stato == RichiestaModulo.INVIATA and demo.consegnata             # in attesa: il portale non ha deciso
+    client.post(reverse("rivendita:richieste_bottone", args=[richiesta.pk, bottone]))
+    _sincronizza(client, token)
+    demo.refresh_from_db()
+    assert demo.stato == esito
+    # il cliente ne chiede un'altra: sul portale arriva come nuova, e sull'istanza resta aperta
+    seconda = RichiestaModulo.objects.create(slug="premium", nome="Premium", tipo=RichiestaModulo.DEMO)
+    risposta = _sincronizza(client, token)
+    assert "premium" not in risposta["demo_gestite"] + risposta["demo_rifiutate"]
+    assert Richiesta.objects.filter(tipo=Richiesta.DEMO, stato=Richiesta.NUOVA).count() == 1
+    seconda.refresh_from_db()
+    assert seconda.stato == RichiestaModulo.INVIATA
+
+
+@pytest.mark.django_db
+def test_un_installazione_rifiutata_non_chiude_la_demo_chiesta_dopo(client, superuser, scena):  # noqa: F811
+    istanza, token = scena
+    Richiesta.objects.create(istanza=istanza, slug="premium", nome="Premium", stato=Richiesta.RIFIUTATA)
+    demo = RichiestaModulo.objects.create(slug="premium", nome="Premium", tipo=RichiestaModulo.DEMO)
+    assert _sincronizza(client, token)["rifiutate"] == ["premium"]
+    demo.refresh_from_db()
+    assert demo.stato == RichiestaModulo.INVIATA

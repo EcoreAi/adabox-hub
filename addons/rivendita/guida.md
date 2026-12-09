@@ -138,7 +138,8 @@ Attenzione a tre cose:
 2. Per un'«Installazione» premi «Approva e attiva»: il modulo entra nei «Moduli in più» dell'istanza («… aggiunto a
    …: l'istanza lo installa alla prossima sincronizzazione.»). Per una «Suite» lo stesso pulsante la aggiunge alle
    «Suite comprate». In tutti e due i casi il canone sale del prezzo al mese del modulo o della suite.
-3. Per una «Demo» organizza la demo con il cliente, poi premi «Demo gestita»: la licenza non cambia.
+3. Per una «Demo» organizza la demo con il cliente, poi premi «Demo gestita»: la licenza non cambia, e la richiesta
+   si chiude anche sull'istanza del cliente, che può chiederne un'altra.
 4. Se non la accogli premi «Rifiuta».
 
 I pulsanti ci sono solo sulle richieste «Nuova». Ognuno apre una finestra che dice che cosa succede, dove puoi
@@ -147,10 +148,10 @@ il pulsante nella finestra, e non si annulla. Per tornare indietro togli il modu
 dell'istanza. Se intanto il modulo o la suite non sono più in vendita, AdaBox risponde per esempio «Il modulo … non è
 più in vendita.»; se il modulo non ha un pacchetto pubblicato risponde «… non ha un pacchetto pubblicato: …», perché
 l'istanza non avrebbe niente da installare. Il cliente vede l'esito alla sincronizzazione successiva: un modulo
-rifiutato torna da richiedere, una suite rifiutata è segnata «Non accolta». Della demo invece non gli arriva niente:
-resta «Demo richiesta». La richiesta di una suite che non è nel catalogo dei clienti arriva già «Rifiutata», con il
-messaggio «Rifiutata dal portale: la suite non è nel catalogo dei clienti.», e il cliente la vede «Non accolta». Le
-richieste nuove si contano nella Dashboard, in «richieste nuove».
+rifiutato torna da richiedere, una suite rifiutata è segnata «Non accolta», e una demo gestita o rifiutata non è più
+«Demo richiesta»: torna «Richiedi una demo». La richiesta di una suite che non è nel catalogo dei clienti arriva già
+«Rifiutata», con il messaggio «Rifiutata dal portale: la suite non è nel catalogo dei clienti.», e il cliente la vede
+«Non accolta». Le richieste nuove si contano nella Dashboard, in «richieste nuove».
 
 ### Mettere in vendita un modulo {permesso: rivendita.change_pacchetto}
 
