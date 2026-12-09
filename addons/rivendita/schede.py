@@ -59,7 +59,7 @@ SCHEDE = {
                ["Colonne e filtri delle viste", "Form ed etichette", "Campi personalizzati"]),
     "timesheet": ("Le ore lavorate su progetti e compiti, per sapere dove va il tempo.",
                   ["Foglio ore settimanale", "Ore su progetti e compiti", "Approvazione", "Totali e analisi"]),
-    "todo": ("Le attività personali e di squadra con le loro scadenze.", ["Attività con scadenza", "Assegnazione ai colleghi", "Tag", "Vista kanban"]),
+    "todo": ("Le attività con scadenza, per te o assegnate ai colleghi.", ["Attività con scadenza", "Assegnazione ai colleghi", "Tag", "Vista kanban"]),
     "vendite": ("Dal preventivo all'ordine, con listini e sconti, e il cliente che accetta online.",
                 ["Preventivi e ordini", "Listini e sconti", "Stampa e invio per email", "Accettazione online", "Analisi delle vendite"]),
 }
