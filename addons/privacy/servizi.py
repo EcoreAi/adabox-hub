@@ -230,12 +230,25 @@ def _senza_risposta(domande):
     return DomandaSenzaRisposta.objects.filter(domanda_portale__in=domande)
 
 
+LIMITE = 500                                             # righe per elenco nel file: oltre, il file lo dice
+
+
+def _primi(qs, nome, troncati):
+    """Le prime LIMITE righe; se ce ne sono di più, in `troncati` il nome dell'elenco con quante sono in tutto."""
+    righe = list(qs[:LIMITE + 1])
+    if len(righe) > LIMITE:
+        troncati[nome] = f"solo i primi {LIMITE} di {qs.count()}"
+        righe = righe[:LIMITE]
+    return righe
+
+
 def esporta(contatto):
     """Tutti i dati del contatto, in ogni app, anche dove chi esporta non ha accesso: anagrafica, consensi, i record che
     lo citano, quelli legati uno a uno (coordinate bancarie, condizioni, posizione fiscale) e i messaggi; con le domande
     all'assistente del portale, quelle senza risposta che ne sono nate. Delle persone collegate a un'azienda solo i
-    nomi: le loro schede sono dati di altri."""
-    collegati, persone = {}, []
+    nomi: le loro schede sono dati di altri. Ogni elenco ha al massimo LIMITE righe: quelli più lunghi sono in
+    «elenchi_troncati», in cima al file, con quante righe hanno in tutto."""
+    collegati, persone, troncati = {}, [], {}
     relazioni = _relazioni(contatto)
     per_modello = Counter(rel.related_model for rel in relazioni)
     for rel in relazioni:
@@ -243,26 +256,31 @@ def esporta(contatto):
         if modello is Consenso or chiave in NASCOSTE_ESCLUSE or chiave == CONSEGNE_DIRETTE:
             continue
         if _persone_collegate(rel, contatto):
-            persone = list(_righe(rel, contatto).values_list("nome", flat=True)[:500])
+            persone = _primi(_righe(rel, contatto).values_list("nome", flat=True), "persone", troncati)
             continue
-        righe = list((_domande_portale(contatto) if chiave == DOMANDE_PORTALE else _righe(rel, contatto))[:500])
+        nome = str(modello._meta.verbose_name_plural)
+        if rel.hidden and per_modello[modello] > 1:        # es. «segmenti (esclusi a mano)» accanto a «segmenti»
+            nome += f" ({rel.field.verbose_name})"
+        righe = _primi(_domande_portale(contatto) if chiave == DOMANDE_PORTALE else _righe(rel, contatto), nome, troncati)
         if righe:
-            nome = str(modello._meta.verbose_name_plural)
-            if rel.hidden and per_modello[modello] > 1:    # es. «segmenti (esclusi a mano)» accanto a «segmenti»
-                nome += f" ({rel.field.verbose_name})"
             collegati[nome] = [_record(r, contatto) for r in righe]
         if chiave == DOMANDE_PORTALE:
-            senza = list(_senza_risposta(_domande_portale(contatto))[:500])
-            if senza:
-                collegati[str(senza[0]._meta.verbose_name_plural)] = [_record(r, contatto) for r in senza]
-    dati = {
-        "esportato_il": timezone.now().isoformat(), "contatto": _record(contatto, contatto),
+            senza = _senza_risposta(_domande_portale(contatto))
+            righe = _primi(senza, str(senza.model._meta.verbose_name_plural), troncati)
+            if righe:
+                collegati[str(senza.model._meta.verbose_name_plural)] = [_record(r, contatto) for r in righe]
+    messaggi = [{"il": m.creato.isoformat(), "tipo": m.get_tipo_display(), "testo": m.corpo, "modifiche": m.modifiche}
+                for m in _primi(chatter.messaggi_di(contatto), "messaggi", troncati)]
+    dati = {"esportato_il": timezone.now().isoformat()}
+    if troncati:
+        dati["elenchi_troncati"] = troncati
+    dati.update({
+        "contatto": _record(contatto, contatto),
         "consensi": [{"finalita": c.finalita.nome, "dato": c.dato, "il": c.il.isoformat(), "come": c.get_fonte_display(),
                       "note": c.note} for c in Consenso.objects.filter(contatto=contatto).select_related("finalita")],
         "collegati": collegati,
-        "messaggi": [{"il": m.creato.isoformat(), "tipo": m.get_tipo_display(), "testo": m.corpo,
-                      "modifiche": m.modifiche} for m in chatter.messaggi_di(contatto)[:500]],
-    }
+        "messaggi": messaggi,
+    })
     if persone:
         dati["persone"] = persone
     return dati

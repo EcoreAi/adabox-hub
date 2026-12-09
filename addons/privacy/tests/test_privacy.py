@@ -41,7 +41,7 @@ def test_consensi_con_storico(client, s):
 
 def test_esportazione(client, s):
     servizi.registra(s["mario"], s["news"], True, "modulo", s["io"])
-    r = client.get(reverse("privacy:esporta", args=[s["mario"].pk]))
+    r = client.post(reverse("privacy:esporta", args=[s["mario"].pk]))
     assert r.status_code == 200 and r["Content-Disposition"].endswith('.json"')
     dati = json.loads(r.content)
     assert dati["contatto"]["dati"]["email"] == "mario@rossi.it" and dati["consensi"][0]["dato"] is True
@@ -230,7 +230,7 @@ def test_l_esportazione_comprende_i_dati_legati_uno_a_uno(client, s):
     from vendite.models import CondizioniCliente
     CoordinateBancarie.objects.create(contatto=s["mario"], iban=IBAN, bic="BPMOIT22", banca="Banca di Mario")
     CondizioniCliente.objects.create(azienda=s["az"], contatto=s["mario"], sconto=5)
-    dati = json.loads(client.get(reverse("privacy:esporta", args=[s["mario"].pk])).content)
+    dati = json.loads(client.post(reverse("privacy:esporta", args=[s["mario"].pk])).content)
     coordinate = dati["collegati"]["coordinate bancarie"]
     assert [(c["dati"]["iban"], c["dati"]["bic"], c["dati"]["banca"]) for c in coordinate] == [
         (IBAN, "BPMOIT22", "Banca di Mario")]
@@ -238,14 +238,14 @@ def test_l_esportazione_comprende_i_dati_legati_uno_a_uno(client, s):
 
 
 def test_l_esportazione_di_un_azienda_ha_solo_i_nomi_delle_persone_collegate(client, s, acme):
-    r = client.get(reverse("privacy:esporta", args=[acme["acme"].pk]))
+    r = client.post(reverse("privacy:esporta", args=[acme["acme"].pk]))
     dati, testo = json.loads(r.content), r.content.decode()
     assert dati["contatto"]["dati"]["email"] == "info@acme.it"
     assert sorted(dati["persone"]) == ["Acme Sud Srl", "Luca Bianchi"]
     assert "contatti" not in dati["collegati"]
     for di_altri in ("luca@acme.it", "347 222", "BNCLCU80A01H501X", "chiamato la mattina", "sud@acme.it"):
         assert di_altri not in testo
-    persona = json.loads(client.get(reverse("privacy:esporta", args=[acme["luca"].pk])).content)
+    persona = json.loads(client.post(reverse("privacy:esporta", args=[acme["luca"].pk])).content)
     assert persona["contatto"]["dati"]["email"] == "luca@acme.it" and "info@acme.it" not in json.dumps(persona)
 
 
@@ -284,7 +284,7 @@ def test_il_file_comprende_anche_i_record_delle_app_che_chi_esporta_non_vede(cli
     responsabile = User.objects.get(pk=responsabile.pk)
     assert not responsabile.has_perm("crm.view_opportunita")
     client.force_login(responsabile)
-    r = client.get(reverse("privacy:esporta", args=[s["mario"].pk]))
+    r = client.post(reverse("privacy:esporta", args=[s["mario"].pk]))
     assert r.status_code == 200 and "Offerta riservata" in r.content.decode()
 
 
@@ -293,7 +293,7 @@ def test_il_file_ha_anche_i_campi_che_non_si_scrivono_a_mano(client, s):
     Contatto.objects.filter(pk=s["mario"].pk).update(codice="CLI-0042", classe_abc="A")
     RichiestaInteressato.objects.create(azienda=s["az"], richiedente="Mario Rossi", tipo="accesso",
                                         ricevuta_il=datetime.date(2026, 11, 1), contatto=s["mario"])
-    dati = json.loads(client.get(reverse("privacy:esporta", args=[s["mario"].pk])).content)
+    dati = json.loads(client.post(reverse("privacy:esporta", args=[s["mario"].pk])).content)
     assert (dati["contatto"]["dati"]["codice"], dati["contatto"]["dati"]["classe_abc"]) == ("CLI-0042", "A")
     assert dati["collegati"]["richieste degli interessati"][0]["dati"]["scadenza"] == "2026-12-01"
 
@@ -333,7 +333,7 @@ def test_le_domande_al_portale_sono_della_persona_che_le_ha_fatte(client, s, acm
     assert di_luca.cliente == acme["acme"]
 
     def domande(contatto):
-        dati = json.loads(client.get(reverse("privacy:esporta", args=[contatto.pk])).content)
+        dati = json.loads(client.post(reverse("privacy:esporta", args=[contatto.pk])).content)
         return [d["dati"]["domanda"] for d in dati["collegati"].get("domande dal portale", [])]
     assert domande(s["mario"]) == ["Quando arriva il mio ordine?"]
     assert domande(acme["luca"]) == ["Avete la fattura di Acme?"]
@@ -354,7 +354,8 @@ def test_le_domande_al_portale_sono_della_persona_che_le_ha_fatte(client, s, acm
 def test_consegne_dirette_al_contatto(client, s, in_parte):
     """Gli ordini ai fornitori che spediscono al contatto non escono nel suo file (sono documenti del fornitore, con i
     prezzi d'acquisto). L'anonimizzazione svuota l'indirizzo copiato; in parte restano solo la sede e gli indirizzi di
-    fatturazione, che restano anche nella scheda, come negli ordini e nelle consegne del contatto."""
+    fatturazione, che restano anche nella scheda, come negli ordini e nelle consegne del contatto. L'ordine di vendita
+    da solo non la rende in parte: non è un documento da conservare."""
     _servono("acquisti", "vendite")
     from acquisti.models import OrdineAcquisto
     from acquisti.triangolazione import _indirizzo
@@ -372,7 +373,7 @@ def test_consegne_dirette_al_contatto(client, s, in_parte):
         ordini[nome] = OrdineAcquisto.objects.create(azienda=az, fornitore=fornitore, consegna_a=mario,
                                                      indirizzo_consegna=_indirizzo(vendita))
     assert "Via Roma 1" in ordini["sede"].indirizzo_consegna and "Via Lontana 9" in ordini["cantiere"].indirizzo_consegna
-    dati = json.loads(client.get(reverse("privacy:esporta", args=[mario.pk])).content)
+    dati = json.loads(client.post(reverse("privacy:esporta", args=[mario.pk])).content)
     assert "ordini ai fornitori" not in dati["collegati"]
     if in_parte:
         _fattura_emessa(s, mario)
@@ -461,7 +462,7 @@ def test_nel_file_accanto_ai_collegamenti_c_e_il_nome(client, s, acme):
     luca = acme["luca"]
     Contatto.objects.filter(pk=luca.pk).update(responsabile=s["io"])
     IndirizzoContatto.objects.create(azienda=s["az"], contatto=luca, tipo="consegna", indirizzo="Via Acme 1", citta="Roma")
-    dati = json.loads(client.get(reverse("privacy:esporta", args=[luca.pk])).content)
+    dati = json.loads(client.post(reverse("privacy:esporta", args=[luca.pk])).content)
     anagrafica = dati["contatto"]["dati"]
     assert anagrafica["societa"] == {"id": acme["acme"].pk, "descrizione": "Acme Srl"}
     assert anagrafica["azienda"] == {"id": s["az"].pk, "descrizione": str(s["az"])}
@@ -477,7 +478,7 @@ def test_il_file_ha_i_segmenti_in_cui_il_contatto_e_aggiunto_o_escluso_a_mano(cl
     newsletter = Segmento.objects.create(azienda=s["az"], nome="Newsletter")
     clienti.aggiunti.add(s["mario"])
     newsletter.esclusi.add(s["mario"])
-    collegati = json.loads(client.get(reverse("privacy:esporta", args=[s["mario"].pk])).content)["collegati"]
+    collegati = json.loads(client.post(reverse("privacy:esporta", args=[s["mario"].pk])).content)["collegati"]
     assert [r["descrizione"] for r in collegati["segmenti (aggiunti a mano)"]] == ["Clienti di Roma"]
     assert [r["descrizione"] for r in collegati["segmenti (esclusi a mano)"]] == ["Newsletter"]
 
@@ -512,7 +513,7 @@ def test_il_file_ha_i_molti_a_molti_dei_record(client, s, acme):
     o = Opportunita.objects.create(azienda=s["az"], titolo="Offerta", contatto=mario,
                                    fase=FaseCrm.objects.first() or FaseCrm.objects.create(nome="Nuova"))
     o.etichette.set([caldo])
-    r = client.get(reverse("privacy:esporta", args=[mario.pk]))
+    r = client.post(reverse("privacy:esporta", args=[mario.pk]))
     dati, testo = json.loads(r.content), r.content.decode()
     assert dati["contatto"]["dati"]["categorie"] == [{"id": vip.pk, "descrizione": "VIP"},
                                                      {"id": fiere.pk, "descrizione": "Visitatori fiere"}]
@@ -593,7 +594,7 @@ def test_le_domande_senza_risposta_dal_portale_seguono_le_domande(client, s, acm
     assert di_luca.testo == di_marta.testo == "[portale, Acme Srl] Orari del magazzino?"
 
     def nel_file(contatto):
-        dati = json.loads(client.get(reverse("privacy:esporta", args=[contatto.pk])).content)
+        dati = json.loads(client.post(reverse("privacy:esporta", args=[contatto.pk])).content)
         return [(d["id"], d["dati"]["testo"]) for d in dati["collegati"].get("domande senza risposta", [])]
     assert nel_file(s["mario"]) == [(di_mario.pk, "[portale, Mario Rossi] Mi fate uno sconto?")]
     assert nel_file(acme["luca"]) == [(di_luca.pk, di_luca.testo)]
@@ -674,7 +675,7 @@ def test_l_utente_del_portale_si_anonimizza_anche_con_l_accesso_gia_eliminato(cl
     accesso.delete()
     utente.refresh_from_db()
     assert not utente.is_active and utente.username == "luca@acme.it"      # portale.segnali: solo disattivato
-    dati = json.loads(client.get(reverse("privacy:esporta", args=[acme["luca"].pk])).content)
+    dati = json.loads(client.post(reverse("privacy:esporta", args=[acme["luca"].pk])).content)
     assert [d["dati"]["domanda"] for d in dati["collegati"].get("domande dal portale", [])] == ["Avete la fattura di Acme?"]
     esito = servizi.anonimizza(acme["luca"], s["io"])
     utente.refresh_from_db()
@@ -918,3 +919,30 @@ def test_le_finalita_che_non_chiedono_il_consenso_non_si_registrano_dalla_scheda
     html = client.get(f"/contatti/contatti/{s['mario'].pk}/").content.decode()
     assert html.count("non serve il consenso") == 2 and html.count(">non chiesto<") == 3
     assert html.count(reverse("privacy:consenso", args=[s["mario"].pk])) == 3       # solo le tre con il consenso
+
+
+# ---------- esportazione
+
+def test_l_esportazione_parte_solo_da_un_post(client, s):
+    url = reverse("privacy:esporta", args=[s["mario"].pk])
+    assert client.get(url).status_code == 405
+    assert not chatter.messaggi_di(s["mario"]).filter(corpo__startswith="Dati del contatto esportati").exists()
+    html = client.get(f"/contatti/contatti/{s['mario'].pk}/").content.decode()
+    assert f'<form method="post" action="{url}"' in html
+    assert client.post(url).status_code == 200
+    assert chatter.messaggi_di(s["mario"]).filter(corpo__startswith="Dati del contatto esportati").exists()
+
+
+def test_il_file_dice_quali_elenchi_sono_troncati(client, s, monkeypatch):
+    monkeypatch.setattr(servizi, "LIMITE", 2)
+    for via in ("Via Uno 1", "Via Due 2"):
+        IndirizzoContatto.objects.create(azienda=s["az"], contatto=s["mario"], tipo="consegna", indirizzo=via)
+    chatter.scrivi(s["mario"], s["io"], "Una nota", tipo="nota")
+    dati = json.loads(client.post(reverse("privacy:esporta", args=[s["mario"].pk])).content)
+    assert dati["elenchi_troncati"] == {"indirizzi": "solo i primi 2 di 3"}
+    assert len(dati["collegati"]["indirizzi"]) == 2 and len(dati["messaggi"]) == 1
+    chatter.scrivi(s["mario"], s["io"], "Un'altra nota", tipo="nota")
+    chatter.scrivi(s["mario"], s["io"], "La terza", tipo="nota")
+    dati = json.loads(client.post(reverse("privacy:esporta", args=[s["mario"].pk])).content)
+    assert dati["elenchi_troncati"]["messaggi"].startswith("solo i primi 2 di ")
+    assert list(dati)[:2] == ["esportato_il", "elenchi_troncati"]

@@ -2,7 +2,7 @@
 <section class="ui-card is-revealed ui-section">
   <div class="ui-card-head"><div class="ui-card-title">Privacy</div>
     <div class="ui-card-actions">
-      {% if perms.privacy.esporta_dati %}<a class="ui-btn ui-btn-ghost ui-btn-sm" href="{% url 'privacy:esporta' obj.pk %}"><svg><use href="#icon-download"/></svg> Esporta i dati</a>{% endif %}
+      {% if perms.privacy.esporta_dati %}<form method="post" action="{% url 'privacy:esporta' obj.pk %}" class="pv-esporta">{% csrf_token %}<button class="ui-btn ui-btn-ghost ui-btn-sm" type="submit"><svg><use href="#icon-download"/></svg> Esporta i dati</button></form>{% endif %}
       {% if perms.privacy.anonimizza_contatto and not p.anonimizzato %}<a class="ui-btn ui-btn-ghost ui-btn-sm" href="{% url 'privacy:anonimizza' obj.pk %}">Anonimizza…</a>{% endif %}
     </div></div>
   <div class="ui-card-body">
@@ -25,4 +25,4 @@
 </section>
 <style>.pv-riga{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--ui-border)}
 .pv-riga>div:first-child{flex:1 1 220px;min-width:0}.pv-riga:last-child{border-bottom:0}
-.pv-form{display:flex;gap:6px;align-items:center}.pv-form .ui-input{width:auto;min-width:130px;height:32px;padding:0 28px 0 10px;font-size:13px}</style>
+.pv-form,.pv-esporta{display:flex;gap:6px;align-items:center}.pv-form .ui-input{width:auto;min-width:130px;height:32px;padding:0 28px 0 10px;font-size:13px}</style>

@@ -34,9 +34,11 @@ def consenso(request, pk):
     return redirect(vista.url("dettaglio", pk=contatto.pk))
 
 
-@login_required
+@post_con_accesso
 @permission_required("privacy.esporta_dati", raise_exception=True)
 def esporta(request, pk):
+    """Solo con un POST, dal pulsante «Esporta i dati»: un link aperto da un'anteprima o da un prefetch non scrive tra
+    i messaggi un'esportazione mai fatta."""
     _, contatto = _contatto(request, pk)
     risposta = HttpResponse(servizi.esporta_json(contatto), content_type="application/json; charset=utf-8")
     risposta["Content-Disposition"] = f'attachment; filename="dati-{slugify(contatto.nome) or contatto.pk}.json"'
