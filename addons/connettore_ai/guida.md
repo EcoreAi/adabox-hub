@@ -20,9 +20,9 @@ crea, non modifica e non elimina niente.
   «Solo queste app» (vuoto vuol dire tutte), «Scollegata da» e, se la chat è ancora collegata, il pulsante «Scollega».
   I collegamenti non si creano e non si modificano a mano: nascono dal consenso di chi collega la sua chat.
 - [Chiamate](url:connettore_ai:chiamate_lista): ogni lettura chiesta da una chat, con «Il», «Persona», «Collegamento»,
-  «Strumento» (la lettura chiesta, con il suo nome tecnico, per esempio cerca_record), «Vista» (la lista letta),
-  «Esito» («Fatta», «Errore» o «Rifiutata»), «Durata (ms)» e «Dati personali protetti». Nella scheda c'è il «Motivo»
-  di un rifiuto o di un errore. Non ci sono mai i valori chiesti né quelli restituiti.
+  «Strumento» (la lettura chiesta, con il titolo che mostra la chat, per esempio «Cerca nei dati»), «Vista» (la lista
+  letta), «Esito» («Fatta», «Errore» o «Rifiutata»), «Durata (ms)» e «Dati personali protetti». Nella scheda c'è il
+  «Motivo» di un rifiuto o di un errore. Non ci sono mai i valori chiesti né quelli restituiti.
 - [Chat conosciute](url:connettore_ai:client_lista): le chat che si sono presentate ad AdaBox, per tutte le aziende, con
   «Nome dichiarato», «Fornitore», «Tipo» («Documento pubblico», «Registrata da sé» o «Credenziali create a mano»),
   «Vista la prima volta», «Ultimo uso» e «Revocata il» (le credenziali create a mano e poi revocate). «Ultimo uso» è
@@ -136,7 +136,8 @@ lettura che chiedono o, al più tardi, entro un'ora. Se il permesso torna, le de
 ### Controllare che cosa leggono le chat {permesso: connettore_ai.view_chiamata}
 
 1. Apri [Chiamate](url:connettore_ai:chiamate_lista): le più recenti sono in alto.
-2. Filtra per «Esito», «Strumento», «Persona» o data, oppure raggruppa per persona, strumento, esito o mese.
+2. Filtra per «Esito», «Strumento», «Persona» o data, oppure raggruppa per persona, strumento, esito o mese. Nel
+   filtro e nei gruppi lo strumento ha il suo nome tecnico, per esempio cerca_record per «Cerca nei dati».
 3. Apri una chiamata per leggere il «Motivo» di un rifiuto o di un errore: «parametri non validi», «app fuori dal
    collegamento», «fonte riservata», «errore dello strumento», «protezione dei dati personali non disponibile» (il
    servizio non risponde) o «protezione dei dati personali non configurata».

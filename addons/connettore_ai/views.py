@@ -60,6 +60,11 @@ class ChiamateView(_SolaLettura, ModelView):
     readonly_fields = ["creato", "utente", "collegamento", "strumento", "vista", "esito", "motivo", "durata_ms", "mascherati"]
     list_group_by = ["utente", "strumento", "esito", "creato:mese"]
 
+    def col_strumento(self, obj):
+        """Il titolo che la chat mostra per lo strumento («Cerca nei dati»), non il suo nome tecnico."""
+        from .catalogo import TITOLI
+        return TITOLI.get(obj.strumento, obj.strumento)
+
 
 @register
 class ClientView(_SolaLettura, ModelView):

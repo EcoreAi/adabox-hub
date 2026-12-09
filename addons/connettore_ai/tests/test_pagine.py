@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from django.contrib.auth.models import User
@@ -95,6 +96,18 @@ def test_ultimo_uso_della_chat_conosciuta_a_ogni_lettura(client, collegata):
     assert rpc(client, collegata["access_token"], "tools/list").status_code == 200
     assert ClientOAuth.objects.get().ultimo_uso > timezone.now() - timedelta(minutes=1)
     assert ChatCollegata.objects.get().ultimo_uso > timezone.now() - timedelta(minutes=1)
+
+
+def test_chiamate_con_il_titolo_dello_strumento(client, collegata, superuser, azienda):
+    """In «Chiamate» lo strumento ha il titolo che mostra la chat, nella lista e nella scheda."""
+    chiama(client, collegata["access_token"], "data_e_ora")
+    superuser.profilo.aziende.set([azienda])
+    superuser.profilo.azienda_predefinita = azienda
+    superuser.profilo.save()
+    client.force_login(superuser)
+    for percorso in ("/connettore_ai/chiamate/", f"/connettore_ai/chiamate/{Chiamata.objects.get().pk}/"):
+        html = re.sub(r"<select.*?</select>", "", client.get(percorso).content.decode(), flags=re.S)   # filtri a parte
+        assert "Data e ora" in html and ">data_e_ora<" not in html, percorso
 
 
 def test_le_viste_del_connettore_non_arrivano_alle_chat(client, collegata, mario):
