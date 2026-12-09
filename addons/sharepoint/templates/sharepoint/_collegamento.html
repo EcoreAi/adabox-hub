@@ -10,7 +10,7 @@
     {% if d.avvisi %}<p>Da guardare:</p><ul>{% for a in d.avvisi %}<li>{{ a.testo }}</li>{% endfor %}</ul>{% endif %}
     {% if d.avvisi_nascosti %}<p class="ui-help">{% if d.avvisi %}E altri {{ d.avvisi_nascosti }}{% else %}Da guardare: {{ d.avvisi_nascosti }}{% endif %} file in cartelle che non vedi nei Documenti: i nomi li vede solo chi vede quelle cartelle.</p>{% endif %}
     {% if obj.modalita == 'prova' %}<p>Sei in prova: risponde una SharePoint finta con lo stesso formato di Microsoft Graph, e non si esce in rete.</p>
-    {% else %}<p class="ui-help">Client secret: {% if obj.segreto_cifrato %}salvato (cifrato){% else %}mancante{% endif %}. Per Sites.Selected l'amministratore concede all'app l'accesso in scrittura al sito con Microsoft Graph (POST /sites/{id}/permissions) o PnP PowerShell (Grant-PnPAzureADAppSitePermission).</p>{% endif %}
+    {% else %}<p class="ui-help">Client secret: {% if obj.segreto_cifrato %}salvato (cifrato){% else %}mancante{% endif %}. Per Sites.Selected l'amministratore concede all'app l'accesso {% if obj.scrive %}in scrittura{% else %}in lettura (in questo verso adabox legge soltanto){% endif %} al sito con Microsoft Graph (POST /sites/{id}/permissions) o PnP PowerShell (Grant-PnPAzureADAppSitePermission).</p>{% endif %}
   </div>
 </section>
 {% if obj.modalita == 'prova' %}<section class="ui-card is-revealed ui-section">

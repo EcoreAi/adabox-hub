@@ -130,8 +130,7 @@ CAMPI_INTERNI_DECISI = {
     "riparazioni.riparazioni": {"fattura_id"},
     "finanziamenti.rate": {"estinzione"},
     "posta.caselle_utenti": {"accesso_scade", "ambiti", "collegata_il", "cursore_calendario", "cursore_posta"},
-    "sharepoint.collegamenti": {"accesso_scade", "cartella_id_esterna", "creato", "drive_id", "in_corso_dal",
-                                "in_errore"},
+    "sharepoint.collegamenti": {"accesso_scade", "cartella_id_esterna", "creato", "drive_id", "in_corso_dal"},
     "sharepoint.file": {"percorso_adabox"},
 }
 DA_FARE = ("Per ognuno decidi: se è un segreto o un dato personale tecnico, rendilo sensibile (un nome che "

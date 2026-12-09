@@ -9,7 +9,8 @@ from .models import CollegamentoSharePoint, FileProva, FileSharePoint
 
 AIUTO_SEGRETO = ("Il valore (non l'ID) di un client secret dell'app registrata in Microsoft Entra ID → Registrazioni app → "
                  "Certificati e segreti. All'app servono i permessi applicativi di Microsoft Graph Sites.Selected, con "
-                 "l'accesso concesso al solo sito, oppure Sites.ReadWrite.All.")
+                 "l'accesso al solo sito, oppure Sites.Read.All: per «Da SharePoint ad adabox» basta leggere, per gli "
+                 "altri versi serve anche scrivere (Sites.Selected in scrittura, oppure Sites.ReadWrite.All).")
 
 
 def _antenate(cartella):

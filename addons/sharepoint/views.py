@@ -18,8 +18,8 @@ class CollegamentoSharePointView(ModelView):
     model = CollegamentoSharePoint
     api = False                   # contiene segreti o credenziali: niente API
     slug = "collegamenti"
-    list_display = ["nome", "cartella", "verso", "modalita", "attivo", "ultimo_giro", "ultimo_esito"]
-    list_filter = ["verso", "modalita", "attivo"]
+    list_display = ["nome", "cartella", "verso", "modalita", "attivo", "in_errore", "ultimo_giro", "ultimo_esito"]
+    list_filter = ["verso", "modalita", "attivo", "in_errore"]
     search_fields = ["nome", "sito", "percorso"]
     form_class = CollegamentoForm
     form_layout = [("Collegamento", ["nome", ("cartella", "verso"), ("modalita", "attivo")]),

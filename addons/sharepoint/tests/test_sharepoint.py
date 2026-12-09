@@ -370,6 +370,28 @@ def test_cambiare_modalita_azzera_la_corrispondenza(cartella):
     assert not FileSharePoint.objects.filter(collegamento=c).exists() and not FileProva.objects.filter(collegamento=c).exists()
 
 
+def test_da_controllare_nell_elenco(client, azienda, cartella):
+    CollegamentoSharePoint.objects.filter(pk=_collegamento(cartella).pk).update(nome="Offerte a posto")
+    CollegamentoSharePoint.objects.create(azienda=azienda, nome="Listini rotti", cartella=Cartella.objects.create(azienda=azienda, nome="Listini"),
+                                          verso=DA, in_errore=True)
+    client.force_login(_utente(azienda, "view_collegamentosharepoint"))
+    pagina = client.get(URL).content.decode()
+    assert "Da controllare" in pagina and "Offerte a posto" in pagina
+    filtrata = client.get(URL + "?f_in_errore=1").content.decode()
+    assert "Listini rotti" in filtrata and "Offerte a posto" not in filtrata
+
+
+def test_l_aiuto_chiede_la_scrittura_solo_ai_versi_che_scrivono(client, azienda, cartella):
+    c = _collegamento(cartella)
+    CollegamentoSharePoint.objects.filter(pk=c.pk).update(modalita=CollegamentoSharePoint.VERA)
+    client.force_login(_utente(azienda, "view_collegamentosharepoint"))
+    assert "accesso in lettura (in questo verso adabox legge soltanto) al sito" in client.get(f"{URL}{c.pk}/").content.decode()
+    CollegamentoSharePoint.objects.filter(pk=c.pk).update(verso=ENTRAMBI)
+    assert "accesso in scrittura al sito" in client.get(f"{URL}{c.pk}/").content.decode()
+    aiuto = CollegamentoForm().fields["nuovo_segreto"].help_text
+    assert "per «Da SharePoint ad adabox» basta leggere" in aiuto and "Sites.ReadWrite.All)" in aiuto
+
+
 def test_bottoni_in_prova(client, azienda, cartella):
     c = _collegamento(cartella)
     client.force_login(_utente(azienda, "view_collegamentosharepoint", "change_collegamentosharepoint"))
