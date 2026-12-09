@@ -46,13 +46,27 @@ def _icona(percorso_zip, slug, m):
     return "data:image/svg+xml;base64," + base64.b64encode(dati).decode() if len(dati) <= 20000 else ""
 
 
+class GiaCaricata(pacchetti.PacchettoNonValido):
+    """La versione è già sul portale: le istanze che la hanno non la riscaricherebbero, e due clienti con la «stessa»
+    versione avrebbero codice diverso. `pacchetto` è quello che c'è già."""
+
+    def __init__(self, pacchetto):
+        self.pacchetto = pacchetto
+        super().__init__(f"la versione {pacchetto.versione} di {pacchetto.modulo} è già sul portale: per pubblicare "
+                         "delle modifiche alza la versione nel manifest del modulo e prepara un pacchetto nuovo")
+
+
 def pubblica(percorso_zip, nome_file=""):
-    """Controlla un pacchetto firmato e lo mette in vendita; la stessa versione si sostituisce. Restituisce il Pacchetto."""
+    """Controlla un pacchetto firmato e lo mette in vendita. Una versione già caricata non si sostituisce (GiaCaricata).
+    Nome, riassunto, categoria ed «È un'app» vengono dal manifest solo al primo pacchetto: dopo restano quelli del
+    portale; l'icona segue il manifest. Restituisce il Pacchetto."""
     percorso_zip = Path(percorso_zip)
     esito = pacchetti.controlla(percorso_zip)
     shutil.rmtree(esito.cartella.parent, ignore_errors=True)
     if not esito.firmato_da:
         raise pacchetti.PacchettoNonValido("sul portale vanno solo pacchetti firmati: le istanze rifiuterebbero gli altri")
+    if gia := Pacchetto.objects.filter(modulo__slug=esito.slug, versione=esito.versione).select_related("modulo").first():
+        raise GiaCaricata(gia)
     with zipfile.ZipFile(percorso_zip) as z:
         m = ast.literal_eval(z.read(f"{esito.slug}/__manifest__.py").decode("utf-8"))
     su_misura = m.get("su_misura") is True
@@ -60,15 +74,11 @@ def pubblica(percorso_zip, nome_file=""):
     modulo, _ = ModuloVendibile.objects.update_or_create(slug=esito.slug, create_defaults={
         "su_misura": su_misura, "in_catalogo": not su_misura, "nome": m.get("nav_label") or m.get("name", esito.slug),
         "riassunto": (m.get("summary") or "")[:300], "categoria": m.get("category", "")[:60], "application": bool(m.get("application")),
-        "icona": _icona(percorso_zip, esito.slug, m)}, defaults={
-        "nome": m.get("nav_label") or m.get("name", esito.slug), "riassunto": (m.get("summary") or "")[:300], "categoria": m.get("category", ""),
-        "application": bool(m.get("application")), "icona": _icona(percorso_zip, esito.slug, m)})
+        "icona": _icona(percorso_zip, esito.slug, m)}, defaults={"icona": _icona(percorso_zip, esito.slug, m)})
     applica_scheda(modulo)
     allinea_funzioni(modulo, m.get("funzioni") or [])
     nome = nome_file or percorso_zip.name
-    p = Pacchetto.objects.filter(modulo=modulo, versione=esito.versione).first() or Pacchetto(modulo=modulo, versione=esito.versione)
-    if p.pk and p.file:
-        p.file.delete(save=False)
+    p = Pacchetto(modulo=modulo, versione=esito.versione)
     p.min_core, p.dipendenze, p.nome_file = m.get("min_core", ""), m.get("depends", []), nome
     p.sha256 = hashlib.sha256(percorso_zip.read_bytes()).hexdigest()
     p.dimensione, p.pubblicato = percorso_zip.stat().st_size, True

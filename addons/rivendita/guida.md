@@ -163,11 +163,12 @@ su misura, se non li ha. Un modulo «Su misura» è di un cliente: lo riceve sol
 un piano o da una suite, e non si può chiedere.
 
 Per una versione nuova carica il suo pacchetto: le istanze che hanno il modulo si aggiornano alla sincronizzazione.
-Ricaricare la stessa versione sostituisce il file, ma chi ha già quella versione non la scarica di nuovo. Ogni
-pacchetto riscrive nome, riassunto, categoria ed «È un'app» con quelli del modulo; prezzo, catalogo, su misura e
-scheda restano i tuoi. In [Pacchetti](url:rivendita:pacchetti_lista), spegnere «Pubblicato» ritira una versione: le
-istanze ricevono l'ultima versione ancora pubblicata (se non ce n'è nessuna, il modulo non arriva più a chi non l'ha)
-e chi ha già quella ritirata la tiene.
+Una versione già caricata non si carica di nuovo, perché chi la ha già non la scaricherebbe: AdaBox risponde
+«Pacchetto rifiutato: la versione … è già sul portale: …». Per delle modifiche serve un pacchetto con una versione
+più alta. I pacchetti dopo il primo cambiano solo l'icona del modulo: nome, riassunto, categoria, «È un'app», prezzo,
+catalogo, su misura e scheda restano i tuoi. In [Pacchetti](url:rivendita:pacchetti_lista), spegnere «Pubblicato»
+ritira una versione: le istanze ricevono l'ultima versione ancora pubblicata (se non ce n'è nessuna, il modulo non
+arriva più a chi non l'ha) e chi ha già quella ritirata la tiene. «Elimina» toglie il pacchetto e il suo file.
 
 Un modulo in vendita che è in un piano, in una suite o nei «Moduli in più» di un'istanza (anche spenta), o di cui ha
 bisogno l'ultima versione pubblicata di un altro modulo, non si elimina: AdaBox risponde «Questo modulo non si

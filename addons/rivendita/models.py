@@ -4,7 +4,7 @@ import uuid
 
 from django.conf import settings
 from django.core.validators import MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
 from core.storage import StoragePrivato
@@ -83,6 +83,14 @@ class Pacchetto(models.Model):
 
     def __str__(self):
         return self.nome_file
+
+
+def togli_file(sender, instance, **_):
+    """Eliminato un pacchetto, il suo file se ne va dall'archivio privato: a transazione chiusa, così se l'eliminazione
+    torna indietro il file resta (collegato in apps.py)."""
+    if instance.file:
+        nome, archivio = instance.file.name, instance.file.storage
+        transaction.on_commit(lambda: archivio.delete(nome))
 
 
 class Piano(models.Model):
