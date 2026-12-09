@@ -83,6 +83,15 @@ def test_previsione_rifiuta_storie_corte_e_campi_non_data(scena, servizi):
     assert not servizi
 
 
+def test_la_data_della_serie_e_tra_i_campi_che_la_vista_mostra(scena, servizi):
+    """La serie storica raggruppa per periodi della data, come aggrega e i KPI: «Periodo chiuso fino al» delle aziende
+    non è modificabile né mostrato dalla vista, quindi non fa da data di una previsione (i periodi la rivelerebbero)."""
+    Azienda.objects.filter(pk=scena["azienda"].pk).update(chiuso_fino_al=datetime.date(2025, 12, 31))
+    with pytest.raises(ErrorePrevisione, match="Non si raggruppa per «chiuso_fino_al»"):
+        motore.calcola_previsione(_spec(vista="core.aziende", data="chiuso_fino_al"), scena["request"])
+    assert not servizi
+
+
 def test_la_vista_si_cerca_tra_quelle_dell_utente(scena, servizi):
     with pytest.raises(ErrorePrevisione, match="inesistente o non accessibile"):
         motore.calcola_previsione(_spec(vista="core.nessuna"), scena["request"])
