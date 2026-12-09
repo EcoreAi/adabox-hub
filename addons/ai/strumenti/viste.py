@@ -260,7 +260,7 @@ def leggi_record(contesto, vista, id):
     risultato = record(v, obj, campi)
     if s := scelte(campi):
         risultato["scelte"] = s
-    for inline in v.inlines:
+    for inline in v.righe_della_scheda(request, obj):
         campi_righe = [inline.model._meta.get_field(c) for c in inline.fields]
         righe = _ottimizza(inline.model._default_manager.filter(**{inline.fk: obj}).order_by("pk"), campi_righe)
         risultato.setdefault("righe", {})[inline.titolo] = [
