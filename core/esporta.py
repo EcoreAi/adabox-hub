@@ -20,15 +20,47 @@ FORMATI = {"csv": ("text/csv; charset=utf-8", "csv"),
            "xlsx": ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx")}
 
 
-def campi(vista, nascosti=()):
+def personalizzati(vista, request):
+    """{prop_<nome>: definizione} dei campi personalizzati che la lista mostra a chi esporta: quelli messi tra le colonne
+    (con Studio) e quelli con «Mostra nella lista», validi per la sua azienda. Senza richiesta nessuno."""
+    if request is None or not hasattr(vista, "proprieta"):
+        return {}
+    from core import proprieta
+    definizioni = {proprieta.nome_campo(d): d for d in vista.proprieta(request)}
+    colonne = [c for c in vista.list_display if c in definizioni]
+    colonne += [n for n, d in definizioni.items() if d.in_lista and n not in colonne]
+    return {n: definizioni[n] for n in colonne}
+
+
+def campi(vista, nascosti=(), request=None):
+    """Le colonne dell'export: export_fields, oppure id e i campi di list_display; poi i campi personalizzati della
+    lista (personalizzati), con la richiesta."""
+    prop = personalizzati(vista, request)
     if vista.export_fields:
-        return [c for c in vista.export_fields if c not in nascosti]
+        return [c for c in vista.export_fields if c not in nascosti] + [c for c in prop if c not in vista.export_fields]
     nomi = {f.name for f in vista.opts.get_fields() if getattr(f, "concrete", False) or f.many_to_many}
-    return ["id"] + [c for c in vista.list_display if c in nomi and c != "id" and c not in nascosti]
+    colonne = ["id"] + [c for c in vista.list_display if (c in nomi or c in prop) and c != "id" and c not in nascosti]
+    return colonne + [c for c in prop if c not in colonne]
 
 
-def valore(obj, campo):
-    """Valore tipizzato per il foglio: numeri e date restano tali, il resto è testo leggibile."""
+def valore_personalizzato(d, obj):
+    """Il valore di un campo personalizzato per il foglio: numeri e date restano tali, il resto come nella lista."""
+    from core import proprieta
+    from core.models import CampoPersonalizzato as C
+    v = proprieta.da_json(d, (getattr(obj, "proprieta", None) or {}).get(d.nome))
+    if v is None:
+        return ""
+    if d.tipo in (C.INTERO, C.DECIMALE, C.DATA) and not isinstance(v, str):
+        return v
+    testo = proprieta.testo(d, obj)
+    return "" if testo == proprieta.VUOTO else testo
+
+
+def valore(obj, campo, prop=None):
+    """Valore tipizzato per il foglio: numeri e date restano tali, il resto è testo leggibile. `prop`: le definizioni
+    dei campi personalizzati (personalizzati)."""
+    if prop and campo in prop:
+        return valore_personalizzato(prop[campo], obj)
     f = obj._meta.get_field(campo)
     if f.many_to_many:
         return ", ".join(str(v) for v in getattr(obj, campo).all())
@@ -48,9 +80,11 @@ def valore(obj, campo):
     return v
 
 
-def tabella(vista, qs, nascosti=()):
-    nomi = campi(vista, nascosti)
-    return [vista.etichetta(c) for c in nomi], ([valore(obj, c) for c in nomi] for obj in qs)
+def tabella(vista, qs, nascosti=(), request=None):
+    nomi = campi(vista, nascosti, request)
+    prop = personalizzati(vista, request)
+    intestazioni = [(vista.etichette.get(c) or prop[c].label) if c in prop else vista.etichetta(c) for c in nomi]
+    return intestazioni, ([valore(obj, c, prop) for c in nomi] for obj in qs)
 
 
 def _csv_testo(v):
@@ -100,8 +134,8 @@ def xlsx_bytes(intestazioni, righe, titolo="Dati"):
     return uscita.getvalue()
 
 
-def contenuto(vista, qs, formato, nascosti=()):
-    intestazioni, righe = tabella(vista, qs, nascosti)
+def contenuto(vista, qs, formato, nascosti=(), request=None):
+    intestazioni, righe = tabella(vista, qs, nascosti, request)
     if formato == "xlsx":
         return xlsx_bytes(intestazioni, righe, str(vista.verbose_name_plural))
     return csv_bytes(intestazioni, righe)
@@ -125,8 +159,9 @@ def in_background(modulo, slug, utente_id, azienda_id, parametri, formato, pks):
     utente = get_user_model().objects.get(pk=utente_id)
     richiesta = SimpleNamespace(user=utente, azienda=Azienda.objects.filter(pk=azienda_id).first(),
                                 GET=QueryDict(parametri))
+    vista = vista.personalizzata(richiesta)              # le colonne come le ha adattate Studio, come nella pagina
     from core import regole
-    dati = contenuto(vista, queryset(vista, richiesta, pks), formato, regole.nascosti(vista, richiesta))
+    dati = contenuto(vista, queryset(vista, richiesta, pks), formato, regole.nascosti(vista, richiesta), richiesta)
     allegato = allegati.salva(utente, ContentFile(dati, name=nome_file(vista, formato)), utente)
     link = settings.SITO_URL + reverse("core:allegato_scarica", args=[allegato.pk])
     if utente.email:
