@@ -78,3 +78,23 @@ def test_la_regola_della_guida_nel_prompt():
 def test_condizioni_web_e_voce_registrate(db):
     from core.registry import hooks
     assert {"ai.ricerca_web", "ai.voce"} <= set(hooks.condizioni_guida())
+
+
+def test_ada_legge_la_guida_di_chi_usa_il_modulo_senza_vederne_il_menu(tmp_path, monkeypatch, db):
+    """Chi fa domande con «Chiedi ad Ada» (un permesso senza voci di menu) legge con Ada la guida del modulo."""
+    cartelle = {}
+    for slug, testo in ((fonti.KERNEL, "Le basi."), ("askada", "Le domande ad Ada.")):
+        cartelle[slug] = tmp_path / slug
+        cartelle[slug].mkdir()
+        (cartelle[slug] / "guida.md").write_text(testo)
+    monkeypatch.setattr(fonti, "_cartelle", lambda: cartelle)
+    fonti.tutte.cache_clear()
+    try:
+        u = User.objects.create_user("domande", "domande@example.com", "pass12345!")
+        with pytest.raises(strumenti.ErroreStrumento):
+            guida(_contesto(u), app="askada")
+        u.user_permissions.add(Permission.objects.get(content_type__app_label="askada", codename="add_domanda"))
+        u = User.objects.get(pk=u.pk)
+        assert guida(_contesto(u), app="askada")["testo"].startswith("Le domande ad Ada.")
+    finally:
+        fonti.tutte.cache_clear()

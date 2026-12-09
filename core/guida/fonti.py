@@ -1,7 +1,8 @@
 """Quali guide ci sono e quali vede una persona: la guida del kernel (core/guida.md, «AdaBox: le basi») per ogni
 utente interno, e la guida.md di ogni modulo con app che la persona vede nel menu (stessa regola del menu:
-core.registry.modules.app_visibili). Una guida non visibile per la persona non esiste: niente elenco, niente pagina,
-niente Ada."""
+core.registry.modules.app_visibili) o che usa senza vederne il menu (usate_senza_menu: il pulsante «Chiedi ad Ada»,
+«I miei account esterni»). Una guida non visibile per la persona non esiste: niente elenco, niente pagina, niente
+Ada."""
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -64,16 +65,36 @@ def _apps(utente, azienda):
     return modules.app_visibili(utente) if azienda is _DALL_UTENTE else modules.app_visibili(utente, azienda)
 
 
+def usate_senza_menu(utente, azienda, gia):
+    """Le app (fuori da `gia`, gli slug di quelle nel menu) che la persona usa senza vederne le voci di menu: ha un
+    permesso del modulo (il pulsante «Chiedi ad Ada» con il livello «Lavoro») o vede una sua voce nel menu del profilo
+    («I miei account esterni» di Connettori). Valgono le stesse regole del menu per app spente, dipartimenti e app
+    riservate ad altre aziende. [{slug, label, category}]"""
+    from core import dipartimenti
+    azienda = getattr(utente, "_azienda_corrente", None) if azienda is _DALL_UTENTE else azienda
+    spenti, nomi = modules.disattivati(), modules.etichette()
+    risultato = []
+    for slug, m in modules.manifests_attivi().items():
+        if (slug in gia or not m.application or slug in spenti or not dipartimenti.ammessa(utente, slug)
+                or not modules.per_azienda(slug, azienda, utente)):
+            continue
+        if utente.has_module_perms(slug) or any(modules._voce_visibile(utente, v) for v in m.menu_profilo):
+            risultato.append({"slug": slug, "label": nomi.get(slug) or m.name, "category": m.category})
+    return risultato
+
+
 def visibili(utente, azienda=_DALL_UTENTE, apps=None):
-    """Le guide che la persona vede: il kernel per primo, poi quelle delle sue app per categoria e nome."""
+    """Le guide che la persona vede: il kernel per primo, poi quelle delle sue app (nel menu o usate senza menu) per
+    categoria e nome."""
     from core.middleware import esterno
     if not getattr(utente, "is_authenticated", False) or esterno(utente):
         return []
     esistenti = tutte()
     guide = [esistenti[KERNEL]] if KERNEL in esistenti else []
     apps = _apps(utente, azienda) if apps is None else apps
+    senza_menu = [a for a in usate_senza_menu(utente, azienda, {a["slug"] for a in apps}) if a["slug"] in esistenti]
     delle_app = [Guida(a["slug"], a["label"], a.get("category") or "", esistenti[a["slug"]].percorso)
-                 for a in apps if a["slug"] in esistenti and a["slug"] != KERNEL]
+                 for a in [*apps, *senza_menu] if a["slug"] in esistenti and a["slug"] != KERNEL]
     return guide + sorted(delle_app, key=lambda g: (g.categoria.casefold(), g.titolo.casefold()))
 
 
