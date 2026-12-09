@@ -33,7 +33,8 @@ anche le voci: per esempio, le richieste di assenza da approvare arrivano a chi 
 
 - **Attività pianificate**, sempre: quelle nuove per te (create da altri o dalle
   [regole delle Automazioni](guida:automazioni#che-cosa-puo-fare)), quelle per oggi e quelle in ritardo, come in
-  [Le mie attività](url:core:attivita).
+  [Le mie attività](url:core:attivita), ma solo dell'azienda in cui lavori (più quelle sui record senza azienda):
+  «Le mie attività» le mostra di tutte le tue aziende.
 - **Vendite**: ordini confermati, preventivi accettati o rifiutati online dai clienti, preventivi che scadono entro 7
   giorni, preventivi scaduti senza risposta.
 - **CRM**: opportunità vinte (con il valore) e perse, con chiusura prevista oggi, oltre la chiusura prevista.

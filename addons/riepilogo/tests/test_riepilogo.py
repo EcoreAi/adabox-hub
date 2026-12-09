@@ -238,3 +238,18 @@ def test_ritorno_solo_sullo_stesso_sito(scena, client):
     assert r["Location"] == "/riepilogo/"
     r = client.post("/riepilogo/silenzia/", {"chiave": chiave, "ritorno": "/riepilogo/?da=ieri"})
     assert r["Location"] == "/riepilogo/?da=ieri"
+
+
+def test_attivita_pianificate_dell_azienda_corrente(scena):
+    """Le «Attività pianificate» contavano quelle dell'utente in tutte le aziende, le voci dei moduli solo quelle
+    dell'azienda corrente: ora anche loro sono dell'azienda in cui si lavora (più quelle dei record senza azienda)."""
+    from core import attivita
+    from core.models import TipoAttivita
+    altra = Azienda.objects.create(nome="Altra Srl")
+    tipo, oggi = TipoAttivita.objects.get(nome="Chiamata"), scena["oggi"]
+    for azienda, nome in ((scena["az"], "Rossi qui"), (altra, "Bianchi altrove")):
+        cliente = Contatto.objects.create(azienda=azienda, nome=nome, cliente=True)
+        attivita.pianifica(cliente, tipo, scena["root"], oggi, riepilogo=f"Chiamare {nome}")
+    voci = {v["etichetta"]: v for v in motore._kernel(_richiesta(scena["root"], scena["az"]), timezone.now(), oggi)}
+    di_oggi = voci["attività pianificata per oggi"]
+    assert di_oggi["numero"] == 1 and [t for t, _ in di_oggi["dettagli"]] == ["Chiamata · Chiamare Rossi qui"]

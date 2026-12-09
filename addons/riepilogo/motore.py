@@ -2,6 +2,7 @@
 import datetime
 import logging
 
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -44,7 +45,10 @@ def da_quando(preferenza, scelta="accesso", adesso=None):
 
 
 def _kernel(request, dal, oggi):
-    mie = attivita.mie(request.user)
+    """Le attività pianificate dell'utente nell'azienda in cui lavora, come le voci dei moduli, più quelle sui record
+    senza azienda («Le mie attività» invece le mostra di tutte le aziende)."""
+    azienda_id = getattr(getattr(request, "azienda", None), "pk", None)
+    mie = attivita.mie(request.user).filter(Q(azienda_id=azienda_id) | Q(azienda__isnull=True))
     url = reverse("core:attivita")
 
     def righe(qs):
