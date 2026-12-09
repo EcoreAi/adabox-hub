@@ -135,6 +135,22 @@ def test_solo_per_i_clienti_e_lo_staff_vede_le_domande(client, scena, modello):
     assert "Come faccio un reso?" in client.get("/discuss/domande_portale/").content.decode()
 
 
+def test_le_domande_hanno_una_voce_di_menu_per_lo_staff_che_le_puo_vedere(scena):
+    from django.contrib.auth.models import Permission
+
+    from core.registry import modules
+
+    def voci(utente):
+        return [v["label"] for a in modules.app_visibili(User.objects.get(pk=utente.pk), scena["azienda"])
+                if a["slug"] == "discuss" for v in a["menu"]]
+    rita = User.objects.create_user("rita", "rita@example.com", "x")
+    rita.user_permissions.set(Permission.objects.filter(content_type__app_label="discuss",
+                                                        codename__in=["view_canale", "view_domandaportale"]))
+    assert "Domande dal portale" in voci(rita)
+    rita.user_permissions.remove(Permission.objects.get(content_type__app_label="discuss", codename="view_domandaportale"))
+    assert "Domande dal portale" not in voci(rita) and "Conversazioni" in voci(rita)
+
+
 def test_gli_articoli_pubblicati_della_guida_entrano_nelle_informazioni(client, scena, modello):
     from helpdesk.models import Articolo
     Articolo.objects.create(azienda=scena["azienda"], titolo="Cambio password", corpo="Per cambiare la password usa Profilo.", pubblicato=True)

@@ -31,6 +31,9 @@ WhatsApp e Telegram rispondi da qui anche ai clienti, da solo o con un assistent
   con «Nome», «Lingua», «Categoria», «Stato», «Connessione» e «Aggiornato il».
 - [Conoscenza del sito](url:discuss:conoscenza_lista): ciò che l'assistente AI dello sportello può dire ai clienti,
   con «Titolo o domanda», «Tipo», «Sportello», «Attiva», «Frammenti» e «Aggiornata il».
+- [Domande dal portale](url:discuss:domande_portale_lista): con il Portale, le domande dei clienti dell'azienda
+  all'assistente del portale e le sue risposte, con «Creata il», «Cliente», «Persona», «Domanda» e «Senza risposta».
+  Si leggono soltanto.
 
 In ogni pagina di AdaBox, nella barra in alto, [[icona icon-inbox|Messaggi]] apre la Posta in arrivo e mostra quante
 notifiche non hai letto; Ctrl+K apre «Cerca o vai a…», che trova colleghi e canali e, con «Cerca «…» nei messaggi»,
@@ -282,7 +285,8 @@ uno stesso indirizzo si aprono al massimo 5 chat all'ora. L'AI risponde solo se 
 un'intelligenza artificiale e, con «Risponde l'AI, e passa a una persona quando serve», gli offre «Parla con una
 persona». Quando non sa rispondere o raggiunge un tetto passa alle persone; con «Risponde solo l'AI» invece dice che non
 ha informazioni sicure e aggiunge il testo «Se non c'è nessuno online». Con «Risponde anche nel portale clienti» i
-clienti hanno la sezione «Assistente» nel portale (vedi [la guida del Portale](guida:portale)).
+clienti hanno la sezione «Assistente» nel portale (vedi [la guida del Portale](guida:portale)); le loro domande, con
+le risposte, sono in [Domande dal portale](url:discuss:domande_portale_lista).
 
 ### La conoscenza del sito {permesso: discuss.change_voceconoscenza}
 
