@@ -23,7 +23,7 @@ def test_l_indice_tiene_solo_i_campi_che_ada_legge():
     non restituisce nell'estratto un campo che le altre letture non danno."""
     fuori = {}
     for vista, campi in conoscenza._viste_indicizzabili():
-        leggibili = {f.name for f in campi_leggibili(vista)}
+        leggibili = {f.name for f in campi_leggibili(vista.personalizzata(None))}     # con le colonne di Studio
         if (troppi := {f.name for f in campi} - leggibili):
             fuori[id_vista(vista)] = sorted(troppi)
     assert not fuori, f"Campi nell'indice che Ada non legge: {fuori}"
@@ -43,6 +43,23 @@ def test_segreti_campi_interni_e_iban_fuori_dall_indice(vista, campo):
         pytest.skip(f"serve {vista.partition('.')[0]}")
     indicizzati = _indicizzati()
     assert campo not in indicizzati.get(vista, set())
+
+
+def test_l_indice_segue_le_colonne_di_studio():
+    """Ada legge con la vista personalizzata in Studio (per tutte le aziende): un campo non modificabile che Studio
+    toglie dalla lista non lo legge più, e neanche l'indice lo tiene."""
+    for app in ("banca", "studio"):
+        if not apps.is_installed(app):
+            pytest.skip(f"serve {app}")
+    from core.viste import registry
+    from studio.models import Personalizzazione
+    vista = next(v for v in registry.viste_di("banca") if v.slug == "movimenti")
+    assert "categoria" in _indicizzati()["banca.movimenti"]
+    Personalizzazione.objects.create(modulo="banca", vista="movimenti",
+                                     dati={"list_display": [c for c in vista.list_display if c != "categoria"]})
+    assert "categoria" not in {f.name for f in campi_leggibili(vista.personalizzata(None))}
+    assert "categoria" not in _indicizzati()["banca.movimenti"]
+    assert next(v for v, _ in conoscenza._viste_indicizzabili() if id_vista(v) == "banca.movimenti") is vista
 
 
 def test_i_campi_di_testo_mostrati_restano():

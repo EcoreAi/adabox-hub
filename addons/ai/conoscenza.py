@@ -144,7 +144,9 @@ def _viste_indicizzabili():
     leggi_record: `campi_leggibili` del kernel), cioè né i segreti con le loro impronte né i campi interni (non
     modificabili e non mostrati dalla vista); in più fuori l'IBAN (SENSIBILE). Fuori anche le viste che l'assistente
     non legge (`per_assistente = False`) e i campi nascosti ad almeno un ruolo (core.regole): l'indice è uno solo per
-    tutti, e la ricerca restituirebbe l'estratto con quel campo anche a chi nella scheda non lo vede."""
+    tutti, e la ricerca restituirebbe l'estratto con quel campo anche a chi nella scheda non lo vede. I campi sono
+    quelli della vista con le colonne scelte in Studio, come la legge Ada: Studio le cambia per tutte le aziende, come
+    l'indice. La vista restituita resta quella registrata (indicizza_record la ritrova così)."""
     from core.models import PermessoCampo
     from core.viste import registry
     from core.viste.interroga import campi_leggibili, id_vista
@@ -156,7 +158,7 @@ def _viste_indicizzabili():
         for vista in registry.viste_di(modulo):
             if vista.opts.label_lower in MODELLI_ESCLUSI or not getattr(vista, "per_assistente", True):
                 continue
-            campi = [f for f in campi_leggibili(vista)
+            campi = [f for f in campi_leggibili(vista.personalizzata(None))
                      if isinstance(f, (models.CharField, models.TextField)) and not f.choices
                      and not SENSIBILE.search(f.name) and (id_vista(vista), f.name) not in nascosti]
             if campi and not (modulo == "documenti" and vista.model.__name__ == "Documento"):
