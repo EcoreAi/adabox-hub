@@ -76,13 +76,14 @@ Nel file ci sono i campi dell'anagrafica, tutte le registrazioni dei consensi, i
 contatto (indirizzi, opportunità, ticket, preventivi e ordini, fatture, accessi al portale, richieste, segmenti, anche
 quelli in cui è aggiunto o escluso a mano, e così via, fino a 500 per tipo), le coordinate bancarie, le condizioni di
 vendita o d'acquisto, la posizione fiscale del cliente, le domande che ha fatto all'assistente del portale, con le
-risposte, e i messaggi della scheda del contatto, fino a 500, note interne comprese. Ogni record ha i suoi campi, anche
-quelli che non si scrivono a mano, come numero, stato e totale di una fattura, e gli elenchi dei record a cui è
-collegato, come le categorie del contatto o le etichette di un'opportunità. Dove un record ne cita un altro, accanto
-al numero c'è il nome: per esempio la società di una persona o la fase di un'opportunità. Degli utenti di AdaBox, come
-il responsabile del contatto, il commerciale di un ordine o i partecipanti a un evento, c'è solo il numero. Negli
-elenchi di contatti, come i contatti di un evento del calendario, i fornitori di una gara o i contatti aggiunti a mano
-a un segmento, c'è solo il contatto del file: gli altri sono dati di altri.
+risposte e, per quelle a cui l'assistente non ha saputo rispondere, la voce scritta per lo staff in «Domande senza
+risposta» dello sportello, e i messaggi della scheda del contatto, fino a 500, note interne comprese. Ogni record ha i
+suoi campi, anche quelli che non si scrivono a mano, come numero, stato e totale di una fattura, e gli elenchi dei
+record a cui è collegato, come le categorie del contatto o le etichette di un'opportunità. Dove un record ne cita un
+altro, accanto al numero c'è il nome: per esempio la società di una persona o la fase di un'opportunità. Degli utenti di
+AdaBox, come il responsabile del contatto, il commerciale di un ordine o i partecipanti a un evento, c'è solo il numero.
+Negli elenchi di contatti, come i contatti di un evento del calendario, i fornitori di una gara o i contatti aggiunti a
+mano a un segmento, c'è solo il contatto del file: gli altri sono dati di altri.
 
 Non ci sono i file allegati e i messaggi scritti nelle schede degli altri record (per esempio nei ticket). Non ci sono
 nemmeno gli ordini ai fornitori che spediscono direttamente al contatto, che sono documenti del fornitore con i prezzi
@@ -132,9 +133,13 @@ In tutti e due i casi:
 - dal registro delle modifiche del contatto e degli indirizzi cancellati spariscono i valori di prima;
 - i consensi dati diventano revocati, con la nota «revocato con l'anonimizzazione»; le registrazioni di prima restano;
 - l'accesso al portale clienti, se c'era, si toglie: l'utente è disattivato, senza nome, email e password, e non entra
-  più con Google o Microsoft. Si può invitare di nuovo la stessa email, come una persona nuova;
+  più con Google o Microsoft. Si può invitare di nuovo la stessa email, come una persona nuova. Nello «Storico delle
+  modifiche» dei record che ha cambiato dal portale, per esempio le richieste di assistenza che ha aperto, in «Chi» c'è
+  «anonimizzato-» seguito da un numero al posto della sua email. Si cancellano anche le chat interne di Ada in cui
+  l'assistente del portale ha scritto le risposte a quell'utente: resta solo quanto sono costate;
 - si cancellano le domande che ha fatto all'assistente del portale, con le risposte, anche quelle fatte per l'azienda
-  di cui fa parte;
+  di cui fa parte, e le voci che l'assistente ne ha scritto in «Domande senza risposta» dello sportello quando non
+  sapeva rispondere;
 - negli ordini ai fornitori che spediscono direttamente al contatto si svuota l'indirizzo di consegna copiato lì, e
   dalle «Note per il fornitore» si toglie la frase «Spedire direttamente a …» che AdaBox scrive quando crea l'ordine da
   una vendita, se ha ancora il nome del contatto e l'indirizzo dell'ordine; il resto della nota resta. Se
@@ -162,8 +167,8 @@ schede (vedi [Collegare le persone a un'azienda](guida:contatti#collegare-le-per
 - Se l'anonimizzazione è in parte, le coordinate bancarie, le condizioni di vendita o d'acquisto e la posizione
   fiscale.
 - I messaggi e il registro delle modifiche degli altri record, per esempio negli ordini ai fornitori il messaggio
-  «Il fornitore ha spedito a …» e le note di prima, se sono state cambiate a mano; le chat con Ada e ciò che è già
-  uscito da AdaBox, come le email inviate e i file esportati.
+  «Il fornitore ha spedito a …» e le note di prima, se sono state cambiate a mano; le chat con Ada tue e dei
+  colleghi e ciò che è già uscito da AdaBox, come le email inviate e i file esportati.
 - I costi accessori dei ricevimenti di Magazzino e i contratti dei veicoli di Flotta che hanno il contatto come
   fornitore: sono dati commerciali.
 

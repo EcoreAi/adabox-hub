@@ -157,10 +157,19 @@ def _domande_portale(contatto):
         | models.Q(cliente=contatto, utente__accesso_portale__isnull=True))
 
 
+def _senza_risposta(domande):
+    """Le domande senza risposta che l'assistente del portale ha scritto per lo staff, con il nome del cliente e la
+    domanda («[portale, <cliente>] <domanda>»), quando non ha saputo rispondere a queste domande: sono collegate alla
+    domanda da cui nascono (quelle di prima le ha collegate la migrazione discuss.0019)."""
+    from discuss.models import DomandaSenzaRisposta
+    return DomandaSenzaRisposta.objects.filter(domanda_portale__in=domande)
+
+
 def esporta(contatto):
     """Tutti i dati del contatto, in ogni app, anche dove chi esporta non ha accesso: anagrafica, consensi, i record che
-    lo citano, quelli legati uno a uno (coordinate bancarie, condizioni, posizione fiscale) e i messaggi. Delle persone
-    collegate a un'azienda solo i nomi: le loro schede sono dati di altri."""
+    lo citano, quelli legati uno a uno (coordinate bancarie, condizioni, posizione fiscale) e i messaggi; con le domande
+    all'assistente del portale, quelle senza risposta che ne sono nate. Delle persone collegate a un'azienda solo i
+    nomi: le loro schede sono dati di altri."""
     collegati, persone = {}, []
     relazioni = _relazioni(contatto)
     per_modello = Counter(rel.related_model for rel in relazioni)
@@ -177,6 +186,10 @@ def esporta(contatto):
             if rel.hidden and per_modello[modello] > 1:    # es. «segmenti (esclusi a mano)» accanto a «segmenti»
                 nome += f" ({rel.field.verbose_name})"
             collegati[nome] = [_record(r, contatto) for r in righe]
+        if chiave == DOMANDE_PORTALE:
+            senza = list(_senza_risposta(_domande_portale(contatto))[:500])
+            if senza:
+                collegati[str(senza[0]._meta.verbose_name_plural)] = [_record(r, contatto) for r in senza]
     dati = {
         "esportato_il": timezone.now().isoformat(), "contatto": _record(contatto, contatto),
         "consensi": [{"finalita": c.finalita.nome, "dato": c.dato, "il": c.il.isoformat(), "come": c.get_fonte_display(),
@@ -259,14 +272,18 @@ def _pulisci_consegne_dirette(rel, contatto, tolti, parziale, nome):
 def _pulisci_collegati(contatto, tolti, parziale, nome):
     """Nei record non fiscali che citano il contatto si tolgono email, telefoni e nomi copiati (opportunità, ticket…);
     nell'anonimizzazione completa si cancellano i record legati uno a uno a lui. Le domande all'assistente del portale
-    si cancellano sempre. Le persone collegate a un'azienda (quelle che l'hanno in «Società») non si toccano: sono altri
-    interessati, e restano collegate."""
+    si cancellano sempre, con le domande senza risposta che ne sono nate. Le persone collegate a un'azienda (quelle che
+    l'hanno in «Società») non si toccano: sono altri interessati, e restano collegate."""
     for rel in _relazioni(contatto):
         modello, chiave = rel.related_model, _chiave(rel)
         if modello in (Consenso, Anonimizzazione) or chiave in NASCOSTE_ESCLUSE or _persone_collegate(rel, contatto):
             continue
         if chiave == DOMANDE_PORTALE:                      # prima di togliere l'accesso, che dice di chi sono
-            if _cancella(_domande_portale(contatto), contatto):
+            domande = _domande_portale(contatto)
+            senza = _senza_risposta(domande)               # prima delle domande, con cui se ne andrebbero
+            if _cancella(senza, contatto):
+                tolti.append(str(senza.model._meta.verbose_name_plural))
+            if _cancella(domande, contatto):
                 tolti.append(str(modello._meta.verbose_name_plural))
             continue
         if chiave == CONSEGNE_DIRETTE:
@@ -295,7 +312,11 @@ def _pulisci_collegati(contatto, tolti, parziale, nome):
 def _anonimizza_portale(contatto, tolti):
     """L'utente del portale del contatto: disattivato, senza password né account Google o Microsoft collegati, con
     email e nomi vuoti e un nome utente che non è più la sua email (anonimizzato-<numero>); il registro delle modifiche
-    dell'accesso non lo nomina più. L'email si può invitare di nuovo, come un utente nuovo."""
+    dell'accesso non lo nomina più, e le righe che ha scritto lui (per esempio aprendo una richiesta di assistenza dal
+    portale) portano come autore il nome utente nuovo. Si cancellano le sue chat nascoste di Ada con le risposte
+    dell'assistente del portale: i turni restano come righe di costo, senza testo (ai.segnali). Mai le chat di altri
+    utenti: l'utente di un accesso al portale è sempre esterno (portale.inviti). L'email si può invitare di nuovo, come
+    un utente nuovo. Il registro si corregge con update(), come il resto della pulizia."""
     from django.utils.crypto import get_random_string
 
     from core.generici import ct_di
@@ -309,6 +330,13 @@ def _anonimizza_portale(contatto, tolti):
         utente_portale.save()
         IdentitaEsterna.objects.filter(utente=utente_portale).delete()
         RegistroModifica.objects.filter(content_type=ct_di(a), object_id=a.pk).update(modifiche=[], oggetto=str(a)[:200])
+        RegistroModifica.objects.filter(utente=utente_portale).update(utente_nome=utente_portale.get_username())
+        if apps.is_installed("ai") and apps.is_installed("discuss"):
+            from discuss.portale_assistente import chat_di
+            chat = chat_di(utente_portale)
+            if chat.exists():
+                chat.delete()
+                tolti.append("risposte dell'assistente del portale nelle chat di Ada")
         a.delete()
         tolti.append("accesso al portale")
 
