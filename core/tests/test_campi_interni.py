@@ -122,7 +122,7 @@ CAMPI_INTERNI_DECISI = {
     "rivendita.moduli": {"icona"},
     "connettori.webhook": {"creato"},
     "connettori.consegne": {"azienda", "uid"},
-    "connettori.riferimenti": {"per_utente"},
+    "connettori.riferimenti": {"nato_in_adabox", "per_utente"},
     "connettori.collegamenti": {"accesso_scade", "cursore", "cursori", "in_errore"},
     "pagamenti.fornitori": {"creato"},
     "cassa.movimenti": {"creato", "id_documento", "tipo_documento"},

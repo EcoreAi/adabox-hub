@@ -36,13 +36,14 @@ def controlla_libero(obj, sistema, id_esterno):
                            "controlla in «Collegamenti esterni».")
 
 
-def collega(obj, sistema, id_esterno):
+def collega(obj, sistema, id_esterno, nato_in_adabox=False):
     """Un record ha un solo identificativo per sistema: se cambia si aggiorna. Se l'identificativo è già di un altro
-    record, l'errore di controlla_libero, mai un errore del database."""
+    record, l'errore di controlla_libero, mai un errore del database. `nato_in_adabox` vale solo per un collegamento
+    nuovo: il record c'era già in adabox e si è appena scritto nel sistema con la chiave di chi l'ha salvato."""
     controlla_libero(obj, sistema, id_esterno)
     rif, _ = RiferimentoEsterno.objects.update_or_create(
         azienda_id=obj.azienda_id, sistema=sistema, content_type=ContentType.objects.get_for_model(obj), object_id=obj.pk,
-        defaults={"id_esterno": str(id_esterno)})
+        defaults={"id_esterno": str(id_esterno)}, create_defaults={"id_esterno": str(id_esterno), "nato_in_adabox": nato_in_adabox})
     return rif
 
 

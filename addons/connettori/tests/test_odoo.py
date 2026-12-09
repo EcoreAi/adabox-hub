@@ -339,6 +339,23 @@ def test_senza_account_o_da_un_lavoro_il_record_dice_che_non_e_passato(s, django
     assert len(note()) == 2
 
 
+def test_cio_che_nasce_in_adabox_resta_di_tutti_anche_dopo_odoo(s, django_capture_on_commit_callbacks):
+    """Scritto in Odoo con la chiave di chi salva, un contatto nato in adabox segue le regole di sempre: lo vedono
+    anche i colleghi, prima e dopo che torna dal giro."""
+    CollegamentoEsterno.objects.filter(pk=s["c"].pk).update(scrive_da_adabox=True)
+    ditta = _salva(django_capture_on_commit_callbacks, s["mario"], lambda: Contatto.objects.create(
+        azienda=s["azienda"], codice="C10", nome="Bianchi Srl", tipo=Contatto.AZIENDA, partita_iva="00743110157"))
+    _salva(django_capture_on_commit_callbacks, s["mario"], lambda: Contatto.objects.create(
+        azienda=s["azienda"], codice="C11", nome="Paolo Bianchi", tipo=Contatto.PERSONA, email="paolo@bianchi.it", societa=ditta))
+    nati = {"Bianchi Srl", "Paolo Bianchi"}
+    assert nati <= _vede(s["lucia"], s["azienda"], Contatto) and nati <= _vede(s["capo"], s["azienda"], Contatto)
+    assert RiferimentoEsterno.objects.filter(sistema=OD, nato_in_adabox=True, per_utente=False).count() == 2
+    _giro(s, "mario", "lucia")
+    capo = _vede(s["capo"], s["azienda"], Contatto)
+    assert nati <= capo and not {"Verdi Srl", "Anna Verdi"} & capo           # quelli arrivati da Odoo restano per utente
+    assert not RiferimentoEsterno.objects.filter(sistema=OD, nato_in_adabox=True, per_utente=True).exists()
+
+
 def test_azienda_creata_in_adabox_va_in_odoo_e_resta_visibile(s, django_capture_on_commit_callbacks):
     from connettori.models import RecordProva
     CollegamentoEsterno.objects.filter(pk=s["c"].pk).update(scrive_da_adabox=True)

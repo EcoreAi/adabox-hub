@@ -103,14 +103,19 @@ class ConsegnaWebhook(models.Model):
 class RiferimentoEsterno(AziendaMixin):
     """Questo record di adabox corrisponde a quel record del sistema esterno (es. il contatto 123 in HubSpot).
 
-    `per_utente`: il record è arrivato (o è stato scritto) con la chiave di un utente, perché il sistema aveva un
-    collegamento «ogni utente con la sua chiave». Finché il riferimento esiste, in adabox lo vede solo chi lo vede
-    là (VisibilitaEsterna), anche se poi il collegamento si spegne, cambia o si elimina: la spunta non si toglie."""
+    `per_utente`: il record è arrivato con la chiave di un utente, perché il sistema aveva un collegamento «ogni
+    utente con la sua chiave». Finché il riferimento esiste, in adabox lo vede solo chi lo vede là
+    (VisibilitaEsterna), anche se poi il collegamento si spegne, cambia o si elimina: la spunta non si toglie.
+
+    `nato_in_adabox`: il record c'era già in adabox ed è stato scritto nel sistema con la chiave di chi l'ha salvato
+    («le modifiche fatte in adabox tornano lì»): segue le regole di sempre, quindi `per_utente` resta spenta, anche
+    quando poi il record torna dal sistema."""
     sistema = models.CharField("sistema", max_length=40, help_text="es. hubspot, salesforce, zoho")
     content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, verbose_name="tipo di record")
     object_id = models.PositiveBigIntegerField("record")
     id_esterno = models.CharField("identificativo esterno", max_length=200)
     per_utente = models.BooleanField("arrivato con la chiave di un utente", default=False, editable=False)
+    nato_in_adabox = models.BooleanField("nato in adabox", default=False, editable=False)
     creato = models.DateTimeField("creato il", auto_now_add=True)
 
     class Meta(AziendaMixin.Meta):
@@ -146,7 +151,8 @@ class RiferimentoEsterno(AziendaMixin):
                                                      "agli identificativi delle aziende."})
 
     def save(self, *args, **kwargs):
-        if not self.per_utente and CollegamentoEsterno.objects.filter(azienda_id=self.azienda_id, sistema=self.sistema, per_utente=True).exists():
+        if (not self.per_utente and not self.nato_in_adabox
+                and CollegamentoEsterno.objects.filter(azienda_id=self.azienda_id, sistema=self.sistema, per_utente=True).exists()):
             self.per_utente = True
             if kwargs.get("update_fields") is not None:
                 kwargs["update_fields"] = {*kwargs["update_fields"], "per_utente"}

@@ -667,9 +667,10 @@ def _rendi_visibile(account, *oggetti):
             VisibilitaEsterna.objects.get_or_create(riferimento=rif, utente_id=account.utente_id)
 
 
-def _id_azienda_fuori(collegamento, sistema, contatto):
+def _id_azienda_fuori(collegamento, sistema, contatto, account=None):
     """L'id esterno dell'azienda: dal collegamento, poi dal dominio del sito, poi dal nome; se non c'è si crea.
-    ErroreConnettore se il nome porta a più aziende di là."""
+    ErroreConnettore se il nome porta a più aziende di là. Con `account` (la chiave di chi ha salvato) un'azienda
+    collegata adesso resta «nata in adabox»: segue le regole di sempre (RiferimentoEsterno)."""
     chiave = riferimenti.id_esterno(contatto, collegamento.sistema)
     proprieta = sistema.fuori(AZIENDE, contatto)
     if chiave and chiave.startswith(f"{AZIENDE}:"):
@@ -693,7 +694,7 @@ def _id_azienda_fuori(collegamento, sistema, contatto):
         else:
             id_est = sistema.crea(AZIENDE, proprieta)
     with eventi.senza_eventi():
-        riferimenti.collega(contatto, collegamento.sistema, chiave_azienda(id_est))
+        riferimenti.collega(contatto, collegamento.sistema, chiave_azienda(id_est), nato_in_adabox=account is not None)
     return id_est
 
 
@@ -714,9 +715,9 @@ def _id_persona_fuori(collegamento, sistema, contatto, account=None):
     else:
         id_est = sistema.crea(PERSONE, proprieta)
     with eventi.senza_eventi():
-        riferimenti.collega(contatto, collegamento.sistema, id_est)
+        riferimenti.collega(contatto, collegamento.sistema, id_est, nato_in_adabox=account is not None)
     if collegamento.aziende and contatto.societa_id:
-        sistema.associa(CONTATTI, id_est, AZIENDE, _id_azienda_fuori(collegamento, sistema, contatto.societa))
+        sistema.associa(CONTATTI, id_est, AZIENDE, _id_azienda_fuori(collegamento, sistema, contatto.societa, account))
     return id_est
 
 
@@ -794,11 +795,11 @@ def scrivi_fuori(collegamento_id, contatto_id, utente_id=None):
     if contatto.tipo == Contatto.AZIENDA:
         if not collegamento.aziende:
             return "saltato: le aziende non passano in questo collegamento"
-        esito = _scrivi(collegamento, contatto, lambda: _id_azienda_fuori(collegamento, sistema, contatto), account, contatto)
+        esito = _scrivi(collegamento, contatto, lambda: _id_azienda_fuori(collegamento, sistema, contatto, account), account, contatto)
     elif not contatto.email:
         return "saltato: serve una persona con un'email"
     else:
-        esito = _scrivi(collegamento, contatto, lambda: _id_persona_fuori(collegamento, sistema, contatto), account, contatto)
+        esito = _scrivi(collegamento, contatto, lambda: _id_persona_fuori(collegamento, sistema, contatto, account), account, contatto)
     _rendi_visibile(account, contatto, contatto.societa)
     return esito
 
@@ -828,18 +829,18 @@ def scrivi_opportunita(collegamento_id, opportunita_id, utente_id=None):
         else:
             id_est = sistema.crea(OPPORTUNITA, proprieta)
         with eventi.senza_eventi():
-            riferimenti.collega(opportunita, collegamento.sistema, id_est)
+            riferimenti.collega(opportunita, collegamento.sistema, id_est, nato_in_adabox=account is not None)
         cliente = opportunita.contatto
         if cliente is None:
             return
         if cliente.tipo == Contatto.AZIENDA:
             if collegamento.aziende:
-                sistema.associa(OPPORTUNITA, id_est, AZIENDE, _id_azienda_fuori(collegamento, sistema, cliente))
+                sistema.associa(OPPORTUNITA, id_est, AZIENDE, _id_azienda_fuori(collegamento, sistema, cliente, account))
             return
         if cliente.email:
-            sistema.associa(OPPORTUNITA, id_est, CONTATTI, _id_persona_fuori(collegamento, sistema, cliente))
+            sistema.associa(OPPORTUNITA, id_est, CONTATTI, _id_persona_fuori(collegamento, sistema, cliente, account))
         if collegamento.aziende and cliente.societa_id:
-            sistema.associa(OPPORTUNITA, id_est, AZIENDE, _id_azienda_fuori(collegamento, sistema, cliente.societa))
+            sistema.associa(OPPORTUNITA, id_est, AZIENDE, _id_azienda_fuori(collegamento, sistema, cliente.societa, account))
     esito = _scrivi(collegamento, f"l'opportunità {opportunita}", scrivi, account, opportunita)
     cliente = opportunita.contatto
     _rendi_visibile(account, opportunita, cliente, getattr(cliente, "societa", None))
