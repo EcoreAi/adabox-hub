@@ -3,6 +3,7 @@ import datetime
 from decimal import Decimal
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 
 from rivendita import dashboard
@@ -35,3 +36,32 @@ def test_le_licenze_in_scadenza_non_contano_le_gia_scadute(rf, superuser):
     _istanza("Verdi Snc", giorni=200)
     _istanza("Neri Srl", giorni=0)                           # scade oggi: conta
     assert _kpi(rf, superuser)["licenze in scadenza entro 60 giorni"] == 2
+
+
+@pytest.mark.django_db
+def test_la_scheda_mostra_i_moduli_presenti_in_sola_lettura(client, superuser):
+    rossi = _istanza(moduli_presenti={"crm": "1.2.0", "ai": "1.77.6"})
+    html = client.get(reverse("rivendita:istanze_dettaglio", args=[rossi.pk])).content.decode()
+    assert "Moduli presenti" in html and "ai 1.77.6, crm 1.2.0" in html
+    form = client.get(reverse("rivendita:istanze_modifica", args=[rossi.pk])).context["form"]
+    assert "moduli_presenti" not in form.fields
+    assert "Moduli presenti" in client.get(reverse("rivendita:istanze_dettaglio", args=[_istanza("Bianchi").pk])).content.decode()
+
+
+@pytest.mark.django_db
+def test_un_piano_spento_non_si_sceglie_ma_chi_lo_ha_lo_tiene(client, superuser):
+    base, vecchio = Piano.objects.create(nome="Base"), Piano.objects.create(nome="Vecchio", attivo=False)
+    scelte = client.get(reverse("rivendita:istanze_nuovo")).context["form"].fields["piano"].queryset
+    assert base in scelte and vecchio not in scelte
+    rossi = _istanza(piano=vecchio)
+    form = client.get(reverse("rivendita:istanze_modifica", args=[rossi.pk])).context["form"]
+    assert vecchio in form.fields["piano"].queryset                           # il valore che ha già resta
+    dati = {"cliente": "Rossi Srl", "piano": vecchio.pk, "scadenza": "31/12/2027", "grazia_giorni": 30, "attiva": "on",
+            "ospitata": "on"}
+    r = client.post(reverse("rivendita:istanze_modifica", args=[rossi.pk]), {**dati, "note": "rinnovata"})
+    rossi.refresh_from_db()
+    assert r.status_code == 302 and rossi.note == "rinnovata" and rossi.piano == vecchio
+    bianchi = _istanza("Bianchi Spa", piano=base)
+    r = client.post(reverse("rivendita:istanze_modifica", args=[bianchi.pk]), {**dati, "cliente": "Bianchi Spa"})
+    bianchi.refresh_from_db()
+    assert r.status_code == 200 and "piano" in r.context["form"].errors and bianchi.piano == base

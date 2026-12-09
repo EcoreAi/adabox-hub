@@ -35,8 +35,8 @@ class IstanzeView(ModelView):
                    ("Licenza", [("piano", "scadenza"), ("utenti", "grazia_giorni"), "suite", "moduli_extra", "funzioni_extra", "attiva"]),
                    ("Assistente AI (vuoto = come il piano)", [("ai_formula", "ai_ricarico"), ("ai_quota_utente", "ai_quota_istanza"),
                                                               "ai_quota_voce"]),
-                   ("Stato", [("ultimo_contatto", "utenti_attivi"), "codice"]), ("Note", ["note"])]
-    readonly_fields = ["ultimo_contatto", "utenti_attivi", "codice"]
+                   ("Stato", [("ultimo_contatto", "utenti_attivi"), "moduli_presenti", "codice"]), ("Note", ["note"])]
+    readonly_fields = ["ultimo_contatto", "utenti_attivi", "moduli_presenti", "codice"]
     list_group_by = ["piano", "ospitata", "scadenza:mese"]
     chatter = True
     tracked_fields = ["piano", "scadenza", "utenti", "attiva", "ai_formula"]
@@ -45,6 +45,12 @@ class IstanzeView(ModelView):
     def col_canone(self, obj):
         return f"{obj.canone_mese():.2f} €"
     col_canone.short_description = "Canone al mese"
+
+    def col_moduli_presenti(self, obj):
+        """I moduli installati sull'istanza con la loro versione, come li ha riferiti all'ultimo contatto."""
+        moduli = obj.moduli_presenti if isinstance(obj.moduli_presenti, dict) else {}
+        return ", ".join(f"{slug} {versione}" for slug, versione in sorted(moduli.items())) or "—"
+    col_moduli_presenti.short_description = "Moduli presenti"
 
     def genera_token(self, request, obj):
         """Prima di partire la pagina chiede conferma (con `chiede_testo` il kernel apre la sua finestra): il token di

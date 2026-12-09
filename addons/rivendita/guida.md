@@ -21,8 +21,9 @@ moduli in più: la sua licenza comprende tutte queste app, più quelle di cui ha
   del piano, più il prezzo per utente moltiplicato per gli utenti, più le suite e i moduli in più; l'assistente a
   consumo è a parte. «Ultimo contatto» è l'ultima volta che l'istanza si è collegata al portale, «Utenti attivi»
   quanti utenti attivi ha riferito. Si cerca per cliente, email e indirizzo; «Raggruppa per» le divide per piano, per
-  «Ospitata da noi» o per mese di scadenza. Nella scheda, tra messaggi e attività, restano i cambi di piano, scadenza,
-  utenti, «Attiva» e formula dell'assistente.
+  «Ospitata da noi» o per mese di scadenza. Nella scheda, in «Stato», «Moduli presenti» elenca i moduli installati
+  sull'istanza con la loro versione, come li ha riferiti all'ultimo contatto. Tra messaggi e attività restano i cambi
+  di piano, scadenza, utenti, «Attiva» e formula dell'assistente.
 - [Richieste](url:rivendita:richieste_lista): le richieste arrivate dalle istanze, dalla più recente, con «Chiesta
   il», «Istanza», «Nome», «Tipo» («Installazione», «Demo» o «Suite»), «Chiesta da» e «Stato» («Nuova», «Approvata» o
   «Rifiutata»). Non si creano e non si cambiano da qui: arrivano dai clienti e si decidono con i pulsanti.
@@ -58,7 +59,8 @@ Un cambio al piano vale per tutte le sue istanze alla loro sincronizzazione succ
 disinstalla dalle istanze che non la hanno anche in altro modo (i dati restano, e tornano se il cliente la ricompra).
 Un piano
 con delle istanze non si elimina: AdaBox risponde «Impossibile eliminare «…»: altri dati vi fanno riferimento.».
-Spegnere «Attivo» non toglie il piano a chi lo ha, e il piano si può ancora scegliere nella scheda di un'istanza.
+Spegnere «Attivo» non toglie il piano a chi lo ha, ma non si può più scegliere nella scheda di un'istanza: chi lo ha
+già lo tiene, anche salvando la scheda.
 
 #### L'assistente AI
 
@@ -200,9 +202,9 @@ emette fatture: le fai tu, con questi numeri.
 
 ## Chiedilo ad Ada {app: ai}
 
-Ada legge le istanze (cliente, piano, scadenza, giorni di grazia, utenti, utenti attivi, ultimo contatto, suite,
-moduli e funzioni in più, condizioni dell'assistente, note), le richieste, i consumi AI, i piani, le suite, i moduli
-in vendita e i pacchetti. Il token no.
+Ada legge le istanze (cliente, piano, scadenza, giorni di grazia, utenti, utenti attivi, ultimo contatto, moduli
+presenti, suite, moduli e funzioni in più, condizioni dell'assistente, note), le richieste, i consumi AI, i piani, le
+suite, i moduli in vendita e i pacchetti. Il token no.
 
 > **Esempio.** «Quali licenze scadono entro marzo?» · «Quali istanze non si collegano da più di una settimana?» ·
 > «Quanto c'è da fatturare per l'assistente a consumo a novembre, per cliente?» · «Quali richieste sono ancora nuove?»

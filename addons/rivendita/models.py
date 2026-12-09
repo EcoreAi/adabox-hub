@@ -95,6 +95,7 @@ def togli_file(sender, instance, **_):
 
 class Piano(models.Model):
     """Il prezzo base con le sue app."""
+    SCELTA_SOLO_ATTIVI = "attivo"           # nella scheda di un'istanza si scelgono i piani attivi; un'istanza tiene il suo
     nome = models.CharField("nome", max_length=80, unique=True)
     descrizione = models.TextField("descrizione", blank=True)
     moduli = models.ManyToManyField(ModuloVendibile, blank=True, limit_choices_to={"su_misura": False}, related_name="piani", verbose_name="moduli inclusi")
