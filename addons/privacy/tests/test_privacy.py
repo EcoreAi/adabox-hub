@@ -2,6 +2,7 @@
 regole di conservazione eseguite dal cron, richieste con scadenza a 30 giorni."""
 import datetime
 import json
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -381,6 +382,54 @@ def test_consegne_dirette_al_contatto(client, s, in_parte):
 
 
 @pytest.mark.parametrize("in_parte", [False, True])
+def test_la_frase_della_triangolazione_esce_dalle_note_per_il_fornitore(s, acme, in_parte):
+    """La triangolazione scrive nelle «Note per il fornitore» a chi e dove spedire: con l'indirizzo copiato si toglie
+    anche quella frase, con il nome che la persona aveva prima (qui con la sua società, che l'anonimizzazione toglie).
+    Il resto della nota, scritto a mano, resta; in parte restano la sede e la sua frase, come l'indirizzo."""
+    _servono("acquisti", "vendite", "magazzino")
+    import fiscale
+    import prodotti
+    from acquisti.models import OrdineAcquisto, VoceListino
+    from magazzino.models import Magazzino
+    from prodotti.models import Prodotto
+    from vendite import operazioni as vendite
+    from vendite.models import OrdineVendita, RigaVendita
+    for app in (fiscale, prodotti):
+        call_command("loaddata", str(Path(app.__file__).parent / "data" / "iniziali.json"), verbosity=0)
+    luca, az = acme["luca"], s["az"]
+    Contatto.objects.filter(pk=luca.pk).update(indirizzo="Via Acme 1", citta="Roma")
+    luca.refresh_from_db()
+    Magazzino.objects.get_or_create(azienda=az, nome="Sede", defaults={"predefinito": True})
+    fornitore = Contatto.objects.create(azienda=az, nome="Fornitore Spa", fornitore=True)
+    stampante = Prodotto.objects.create(azienda=az, nome="Stampante", prezzo_vendita=Decimal("500"))
+    VoceListino.objects.create(azienda=az, fornitore=fornitore, prodotto=stampante, prezzo=Decimal("300"))
+    cantiere = IndirizzoContatto.objects.create(azienda=az, contatto=luca, tipo="consegna", indirizzo="Via Lontana 9",
+                                                citta="Bari")
+    ordini = {}
+    for nome, indirizzo in (("cantiere", cantiere), ("sede", None)):
+        vendita = OrdineVendita.objects.create(azienda=az, cliente=luca, indirizzo_consegna=indirizzo)
+        RigaVendita.objects.create(ordine=vendita, prodotto=stampante, quantita=1, diretta=True)
+        vendita.ricalcola()
+        vendite.conferma(vendita)
+        ordine = OrdineAcquisto.objects.get(ordine_vendita_id=vendita.pk)
+        assert ordine.note.startswith("Spedire direttamente a Luca Bianchi (Acme Srl): ")
+        assert vendita.numero_ordine in ordine.note
+        OrdineAcquisto.objects.filter(pk=ordine.pk).update(note=f"Imballo rinforzato.\n{ordine.note}\nChiamare prima.")
+        ordini[nome] = ordine
+    if not in_parte:
+        OrdineVendita.objects.filter(cliente=luca).delete()
+    assert servizi.anonimizza(luca, s["io"]).parziale == in_parte
+    for nome, ordine in ordini.items():
+        ordine.refresh_from_db()
+        resta = in_parte and nome == "sede"
+        assert ("Luca Bianchi" in ordine.note) == resta and ("Via Acme 1" in ordine.note) == resta, nome
+        assert "Via Lontana" not in ordine.note and "Bari" not in ordine.note
+        assert ordine.note.startswith("Imballo rinforzato.") and ordine.note.endswith("Chiamare prima."), ordine.note
+        if not resta:
+            assert ordine.note == "Imballo rinforzato.\nChiamare prima."
+
+
+@pytest.mark.parametrize("in_parte", [False, True])
 def test_il_registro_degli_indirizzi_cancellati_non_li_tiene_piu(s, in_parte):
     """Come per i record legati uno a uno: chi si cancella perde anche i valori di prima nel registro; in parte gli
     indirizzi di fatturazione restano, con il loro registro."""
@@ -430,3 +479,86 @@ def test_il_file_ha_i_segmenti_in_cui_il_contatto_e_aggiunto_o_escluso_a_mano(cl
     collegati = json.loads(client.get(reverse("privacy:esporta", args=[s["mario"].pk])).content)["collegati"]
     assert [r["descrizione"] for r in collegati["segmenti (aggiunti a mano)"]] == ["Clienti di Roma"]
     assert [r["descrizione"] for r in collegati["segmenti (esclusi a mano)"]] == ["Newsletter"]
+
+
+def test_il_file_ha_i_molti_a_molti_dei_record(client, s, acme):
+    """Le categorie del contatto e gli altri molti a molti dei record escono come liste di collegamenti, con il nome.
+    Degli utenti di AdaBox solo il numero; degli altri contatti (gli altri partecipanti a un evento, i fornitori di
+    una gara, i membri di un segmento) niente: sono dati di altri."""
+    _servono("calendario", "acquisti", "crm")
+    from django.contrib.auth.models import User
+
+    from acquisti.models import Gara
+    from calendario.models import Evento
+    from contatti.models import Categoria, Segmento
+    from crm.models import EtichettaCrm, FaseCrm, Opportunita
+    mario, luca = s["mario"], acme["luca"]
+    vip, fiere = Categoria.objects.create(nome="VIP"), Categoria.objects.create(nome="Visitatori fiere")
+    mario.categorie.set([vip, fiere])
+    collega = User.objects.create_user("collega.riservato", password="x")
+    inizio = timezone.now()
+    evento = Evento.objects.create(azienda=s["az"], titolo="Incontro", inizio=inizio, fine=inizio)
+    evento.partecipanti.set([s["io"], collega])
+    evento.contatti.set([mario, luca])
+    mario.fornitore = luca.fornitore = True
+    mario.save()
+    luca.save()
+    gara = Gara.objects.create(azienda=s["az"], titolo="Stampanti")
+    gara.fornitori.set([mario, luca])
+    segmento = Segmento.objects.create(azienda=s["az"], nome="Clienti di Roma")
+    segmento.aggiunti.add(mario, luca)
+    caldo = EtichettaCrm.objects.create(nome="Caldo")
+    o = Opportunita.objects.create(azienda=s["az"], titolo="Offerta", contatto=mario,
+                                   fase=FaseCrm.objects.first() or FaseCrm.objects.create(nome="Nuova"))
+    o.etichette.set([caldo])
+    r = client.get(reverse("privacy:esporta", args=[mario.pk]))
+    dati, testo = json.loads(r.content), r.content.decode()
+    assert dati["contatto"]["dati"]["categorie"] == [{"id": vip.pk, "descrizione": "VIP"},
+                                                     {"id": fiere.pk, "descrizione": "Visitatori fiere"}]
+    lui = [{"id": mario.pk, "descrizione": "Mario Rossi"}]
+    evento_nel_file, = dati["collegati"]["eventi"]
+    assert evento_nel_file["dati"]["partecipanti"] == sorted([s["io"].pk, collega.pk])
+    assert evento_nel_file["dati"]["contatti"] == lui
+    assert dati["collegati"]["gare"][0]["dati"]["fornitori"] == lui
+    assert dati["collegati"]["segmenti (aggiunti a mano)"][0]["dati"]["aggiunti"] == lui
+    assert dati["collegati"]["segmenti (aggiunti a mano)"][0]["dati"]["esclusi"] == []
+    assert dati["collegati"]["opportunità"][0]["dati"]["etichette"] == [{"id": caldo.pk, "descrizione": "Caldo"}]
+    for di_altri in ("Luca Bianchi", "collega.riservato", s["io"].username):
+        assert di_altri not in testo
+
+
+def test_le_domande_rimaste_da_anonimizzazioni_di_prima_si_cancellano(s, acme):
+    """Prima della 1.0.4 l'anonimizzazione toglieva l'accesso al portale ma non le domande all'assistente: una
+    migrazione di Discuss le cancella. Solo quelle degli utenti anonimizzati: un utente sospeso o rimasto senza accesso
+    le tiene. Si può rifare."""
+    _servono("discuss", "portale")
+    import importlib
+
+    from django.contrib.auth.models import User
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    from discuss.models import DomandaPortale
+    from portale.inviti import invita, sospendi
+    from portale.models import AccessoPortale
+    nome = "0018_domande_portale_degli_anonimizzati"
+    migrazione = importlib.import_module(f"discuss.migrations.{nome}")
+    apps = MigrationExecutor(connection).loader.project_state(("discuss", nome)).apps      # i modelli della migrazione
+    di_luca = _domanda(invita(acme["luca"], s["io"]), "Avete la fattura di Acme?")
+    di_mario = _domanda(invita(s["mario"], s["io"]), "Quando arriva il mio ordine?")
+    anna = Contatto.objects.create(azienda=s["az"], tipo="persona", nome="Anna Verdi", email="anna@verdi.it")
+    sospesa = invita(anna, s["io"])
+    di_anna = _domanda(sospesa, "Posso pagare a rate?")
+    sospendi(sospesa)
+    rimasta = _domanda(invita(acme["filiale"], s["io"]), "Orari del magazzino?")
+    AccessoPortale.objects.filter(contatto=acme["filiale"]).delete()           # senza accesso: non anonimizzata
+    falso = User.objects.create_user("anonimizzato-1", is_active=False)       # il numero non è il suo
+    falso.profilo.esterno = True
+    falso.profilo.save()
+    di_falso = DomandaPortale.objects.create(sportello=di_luca.sportello, utente=falso, cliente=s["mario"], domanda="?")
+    servizi._anonimizza_portale(acme["luca"], [])                    # come l'anonimizzazione prima della 1.0.4
+    servizi._anonimizza_portale(s["mario"], [])
+    migrazione.cancella(apps, None)
+    assert set(DomandaPortale.objects.all()) == {di_anna, rimasta, di_falso}
+    migrazione.cancella(apps, None)                                   # la seconda volta non trova niente
+    assert DomandaPortale.objects.count() == 3

@@ -38,3 +38,24 @@ def test_triangolazione(scena):  # noqa: F811
     assert not Ricevimento.objects.filter(origine_id=oa.pk).exists()                          # niente ricevimento
     triangolazione.segna_spedito(oa)
     assert oa.spedito_il is not None
+
+
+
+@pytest.mark.parametrize("note, restano", [
+    ("{frase}", ""),
+    ("Imballo rinforzato. {frase}\nChiamare prima di scaricare.", "Imballo rinforzato. Chiamare prima di scaricare."),
+    ("{con_altro_riferimento}", ""),                                   # il riferimento all'ordine di vendita è qualunque
+    ("{con_altro_indirizzo}", "{con_altro_indirizzo}"),                # non è identica: resta
+    ("{con_altro_nome}", "{con_altro_nome}"),
+    ("  Solo a mano.  ", "  Solo a mano.  "),
+])
+def test_la_frase_della_consegna_diretta_si_toglie_solo_se_identica(note, restano):
+    """Privacy toglie la frase con nome e indirizzo del cliente dalle «Note per il fornitore»; il resto, scritto a mano,
+    resta com'è."""
+    cliente, indirizzo = "Anna Rossi (Rossi Srl)", "Via Roma 1, 00100 Roma"
+    frasi = {"frase": triangolazione.nota_consegna_diretta(cliente, indirizzo, "OV/2026/0007"),
+             "con_altro_riferimento": triangolazione.nota_consegna_diretta(cliente, indirizzo, 42),
+             "con_altro_indirizzo": triangolazione.nota_consegna_diretta(cliente, "Via Roma 2, 00100 Roma", "OV/2026/0007"),
+             "con_altro_nome": triangolazione.nota_consegna_diretta("Anna Bianchi", indirizzo, "OV/2026/0007")}
+    note, restano = note.format(**frasi), restano.format(**frasi)
+    assert triangolazione.senza_nota_consegna_diretta(note, cliente, indirizzo) == restano

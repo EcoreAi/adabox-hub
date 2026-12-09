@@ -5,6 +5,29 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Privacy: la frase della consegna diretta esce dalle note per il fornitore, nel file anche categorie ed elenchi
+  collegati; assistente del portale con le sole domande del cliente di adesso** — Privacy 1.0.5, Acquisti 1.6.5 e
+  Discuss 1.16.0, con la migrazione di soli dati `discuss.0018_domande_portale_degli_anonimizzati`. `modulo aggiorna
+  --tutti`, poi ricaricare gunicorn (cambiano la pagina «Anonimizza …» e la sezione «Assistente» del portale).
+  - **«Anonimizza…»**: negli ordini ai fornitori che spediscono direttamente al contatto, oltre all'indirizzo di
+    consegna copiato, toglie dalle «Note per il fornitore» la frase «Spedire direttamente a …» che AdaBox scrive quando
+    crea l'ordine da una vendita, se ha ancora il nome del contatto e l'indirizzo dell'ordine. Il resto della nota,
+    scritto a mano, resta com'è; se l'anonimizzazione è in parte, la frase resta come l'indirizzo quando è la sede o un
+    indirizzo di fatturazione. I messaggi degli ordini, come «Il fornitore ha spedito a …», e il loro registro delle
+    modifiche restano.
+  - **«Esporta i dati»**: ogni record del file ha anche gli elenchi dei record a cui è collegato, nella forma dei
+    collegamenti: per esempio `"categorie": [{"id": 3, "descrizione": "VIP"}]` per le categorie del contatto, o le
+    etichette di un'opportunità. Degli utenti di AdaBox, come i partecipanti a un evento, c'è solo il numero; negli
+    elenchi di contatti, come i contatti di un evento, i fornitori di una gara o i contatti di un segmento, c'è solo il
+    contatto del file.
+  - **Assistente del portale**: la sezione «Assistente» mostra, e dà all'AI come contesto, solo le domande fatte per il
+    cliente di adesso. Chi è invitato di nuovo per un contatto di un altro cliente con la stessa email, o il cui
+    contatto cambia «Società», non rivede più le domande fatte prima per l'altro cliente. Nel file di «Esporta i dati»
+    della persona restano tutte, come prima.
+  - L'aggiornamento di Discuss cancella le domande all'assistente del portale, con le risposte, rimaste dalle
+    anonimizzazioni fatte prima di Privacy 1.0.4. Riguarda solo gli utenti anonimizzati (nome utente
+    «anonimizzato-…», non attivi, senza email): quelli sospesi o rimasti senza accesso tengono le loro domande.
+
 - **Chiedi ad Ada con le cartelle riservate: «Cerca ovunque», le schede con documenti riservati e le pagine con le
   attività restano nei server dell'azienda** — Assistente AI 1.77.3, Chiedi ad Ada 1.1.2 e Documenti 1.3.4 (solo le
   guide), nessuna migrazione. `modulo aggiorna --tutti`, poi ricaricare gunicorn.

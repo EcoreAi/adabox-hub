@@ -117,3 +117,23 @@ def test_gli_articoli_pubblicati_della_guida_entrano_nelle_informazioni(client, 
     portale_assistente.rispondi(scena["accesso"], "come cambio la password?")
     sistema = modello["chiamate"][0]["sistema"]
     assert "usa Profilo" in sistema and "server" not in sistema
+
+
+def test_ripreso_per_un_contatto_nuovo_non_rivede_le_domande_di_prima(client, scena, modello):
+    """L'utente rimasto senza accesso (qui il contatto è stato eliminato) e invitato di nuovo per un contatto di un
+    altro cliente con la stessa email vede, e dà all'AI come contesto, solo le domande fatte per il cliente di adesso."""
+    vecchio = scena["accesso"]
+    portale_assistente.rispondi(vecchio, "Quando scade la fattura FT/1 di Rossi?")
+    vecchio.contatto.delete()                                  # via l'accesso; la domanda resta, con Rossi Srl cliente
+    bianchi = Contatto.objects.get(nome="Bianchi Spa")
+    anna = Contatto.objects.create(azienda=scena["azienda"], nome="Anna Rossi", tipo="persona", societa=bianchi,
+                                   email="anna@rossi.it")
+    nuovo = invita(anna, scena["interno"])
+    assert nuovo.utente_id == vecchio.utente_id and DomandaPortale.objects.filter(cliente=scena["rossi"]).exists()
+    client.force_login(nuovo.utente)
+    assert "FT/1 di Rossi" not in client.get(reverse("discuss:portale_assistente")).content.decode()
+    client.post(reverse("discuss:portale_assistente"), {"domanda": "Come funzionano i resi?"})
+    assert "FT/1 di Rossi" not in modello["chiamate"][-1]["testo"]
+    client.post(reverse("discuss:portale_assistente"), {"domanda": "E entro quanto?"})
+    assert "Cliente: Come funzionano i resi?" in modello["chiamate"][-1]["testo"]
+    assert "Come funzionano i resi?" in client.get(reverse("discuss:portale_assistente")).content.decode()
