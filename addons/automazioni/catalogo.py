@@ -31,6 +31,7 @@ class Dominio:
     modello: str = ""                               # app_label.Model dei record (per cambiare campi e premere bottoni)
     vista: str = ""                                 # app_label.Model della vista che decide chi vede i record, se
                                                     # manca `modello` (i tipi con i soli eventi a tempo)
+    campi_evento: dict = field(default_factory=dict)  # {campo: (eventi)}: i campi che riempiono solo quegli eventi
 
 
 @dataclass
@@ -104,6 +105,7 @@ def _fatture():
          "link_interno": ("Link interno alla fattura", "https://hub.example.it/fatturazione/fatture/1/")},
         valori,
         esterni={"cliente": ("Il cliente", lambda f: f.cliente.email)},
+        campi_evento={c: ("fattura.scaduta", "fattura.in_scadenza") for c in ("scadenza", "importo_scadenza", "giorni_ritardo")},
         condizioni={"totale": ("Totale", "numero", lambda f: f.totale),
                     "residuo": ("Ancora da incassare", "numero", lambda f: f.residuo),
                     "pa": ("Il cliente è una PA", "sino", lambda f: f.cliente.pubblica_amministrazione),
@@ -371,6 +373,20 @@ def _campi_del_form(vista):
     nomi = set(vista.campi_form()) - set(vista.readonly_fields)
     base = getattr(vista.form_class, "base_fields", None)
     return nomi & set(base) if base is not None else nomi
+
+
+def campi(dominio, codice_evento):
+    """{nome: (etichetta, esempio)} dei campi che i testi di una regola con quell'evento possono usare: senza quelli
+    che riempiono solo altri eventi (le scadenze della fattura, per esempio, con «Una fattura viene emessa»)."""
+    return {n: v for n, v in dominio.campi.items() if codice_evento in dominio.campi_evento.get(n, (codice_evento,))}
+
+
+def solo_con(dominio):
+    """[(etichette dei campi, nomi degli eventi)] dei campi che solo alcuni eventi riempiono: per l'editor dei modelli."""
+    gruppi = {}
+    for nome, codici in dominio.campi_evento.items():
+        gruppi.setdefault(tuple(codici), []).append(dominio.campi[nome][0])
+    return [(etichette, [evento(c).nome for c in codici if evento(c)]) for codici, etichette in gruppi.items()]
 
 
 def modificabili(dominio):

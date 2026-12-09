@@ -70,7 +70,7 @@ def _dati_costruttore(request):
     for d in visibili.values():
         domini[d.codice] = {
             "nome": d.nome, "assegna": permessi.assegnabile(d, request), "modelli": modelli.get(d.codice, []),
-            "campi": [{"nome": n, "etichetta": v[0]} for n, v in d.campi.items()],
+            "campi": [{"nome": n, "etichetta": v[0], "eventi": list(d.campi_evento.get(n, []))} for n, v in d.campi.items()],
             "esterni": [{"ruolo": r, "etichetta": v[0]} for r, v in d.esterni.items()],
             "interni": [{"ruolo": r, "etichetta": v[0]} for r, v in d.interni.items()],
             "condizioni": [{"nome": n, "etichetta": v[0], "tipo": v[1],
@@ -256,7 +256,8 @@ def _voce_modello(request, codice):
     if dominio is None:
         raise Http404
     return {"codice": codice, "nome": proprio.nome, "gruppo": dominio.nome, "campi": _campi_dominio(dominio), "obbligatori": [],
-            "oggetto": proprio.oggetto, "corpo": proprio.corpo, "proprio": proprio, "del_modulo": False}
+            "oggetto": proprio.oggetto, "corpo": proprio.corpo, "proprio": proprio, "del_modulo": False,
+            "solo_con": catalogo.solo_con(dominio)}
 
 
 def _campi_dominio(dominio):
@@ -319,7 +320,8 @@ def modello_nuovo(request):
         messages.error(request, "Scegli su che tipo di record si usa il modello.")
         return redirect("automazioni:modelli")
     voce = {"codice": f"personale.{uuid.uuid4().hex[:12]}", "nome": "", "gruppo": dominio.nome, "campi": _campi_dominio(dominio),
-            "obbligatori": [], "oggetto": "", "corpo": "", "proprio": None, "del_modulo": False}
+            "obbligatori": [], "oggetto": "", "corpo": "", "proprio": None, "del_modulo": False,
+            "solo_con": catalogo.solo_con(dominio)}
     if request.method == "POST" and _salva(request, voce, dominio.codice):
         return redirect("automazioni:modelli")
     return render(request, "automazioni/modello.html", {"voce": voce, "dominio": dominio.codice, "nuovo": True})

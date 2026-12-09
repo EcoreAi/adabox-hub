@@ -132,6 +132,29 @@ def test_azienda_marchio_e_sito_nei_testi_delle_azioni(scena):
     assert t.oggetto == f"Server giù ({azienda})"
 
 
+# ---------- 4. i campi della scadenza solo con gli eventi sulle scadenze
+
+def test_i_campi_della_scadenza_solo_con_gli_eventi_sulle_scadenze(client, superuser, scena):
+    azienda, _ = scena
+    req = _richiesta(superuser, azienda)
+    for azione in ({"tipo": "nota", "testo": "Scade il {{ scadenza }}"},
+                   {"tipo": "campo", "campo": "note", "valore": "{{ giorni_ritardo }} giorni"}):
+        with pytest.raises(ValidationError, match="resta vuoto"):
+            controlli.pulisci({"nome": "X", "evento": "fattura.emessa", "azioni": json.dumps([azione])}, req)
+        assert controlli.pulisci({"nome": "X", "evento": "fattura.scaduta", "giorni": "7", "azioni": json.dumps([azione])}, req)
+    _modello(azienda)                                   # usa {{ importo_scadenza }}
+    email = json.dumps([{"tipo": "email", "a": "cliente", "modello": "personale.a"}])
+    with pytest.raises(ValidationError, match="Il modello «Prova» usa .* resta vuoto"):
+        controlli.pulisci({"nome": "X", "evento": "fattura.incassata", "azioni": email}, req)
+    assert controlli.pulisci({"nome": "X", "evento": "fattura.in_scadenza", "giorni": "3", "azioni": email}, req)
+    html = client.get("/automazioni/modelli/personale.a/").content.decode()
+    assert "«Data della scadenza», «Importo della scadenza», «Giorni di ritardo» si riempiono solo con" in html
+    fattura = catalogo.domini()["fattura"]
+    assert "scadenza" not in catalogo.campi(fattura, "fattura.emessa") and "scadenza" in catalogo.campi(fattura, "fattura.scaduta")
+    campi = {c["nome"]: c["eventi"] for c in _dati_costruttore(req)["domini"]["fattura"]["campi"]}
+    assert set(campi["giorni_ritardo"]) == {"fattura.scaduta", "fattura.in_scadenza"} and campi["documento"] == []
+
+
 # ---------- 6. una regola salvata in un altro processo vale entro pochi secondi
 
 def test_una_regola_salvata_in_un_altro_processo_vale_entro_pochi_secondi(scena, monkeypatch):
@@ -166,3 +189,18 @@ def test_un_record_che_da_errore_non_annulla_il_giro(scena, monkeypatch):
     assert regola.esecuzioni.get(object_id=buona.pk).esito == Esecuzione.FATTA
     errore = regola.esecuzioni.get(object_id=rotta.pk)
     assert errore.esito == Esecuzione.ERRORE and errore.dettaglio[0]["testo"].startswith("Errore: ")
+
+
+# ---------- nuovi 4. «Premi un bottone» senza i pulsanti che chiedono un testo
+
+def test_premi_un_bottone_non_offre_i_pulsanti_che_chiedono_un_testo(superuser, scena):
+    azienda, _ = scena
+    req = _richiesta(superuser, azienda)
+    note = catalogo.domini()["v_spese_notaspese"]
+    assert "rifiuta" in dict(catalogo.bottoni(note))                # nella scheda c'è, con la richiesta del motivo
+    offerti = dict(permessi.bottoni(note, req))
+    assert "rifiuta" not in offerti and "approva" in offerti
+    assert "rifiuta" not in {b["nome"] for b in _dati_costruttore(req)["domini"]["v_spese_notaspese"]["bottoni"]}
+    with pytest.raises(ValidationError, match="bottone"):
+        controlli.pulisci({"nome": "X", "evento": "v_spese_notaspese.creato",
+                           "azioni": json.dumps([{"tipo": "bottone", "bottone": "rifiuta"}])}, req)

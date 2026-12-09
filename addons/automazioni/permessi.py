@@ -64,8 +64,11 @@ def assegnabile(dominio, richiesta):
 
 
 def bottoni(dominio, richiesta):
-    """I pulsanti di «Premi un bottone» per chi scrive: quelli che lui stesso può usare nella scheda."""
+    """I pulsanti di «Premi un bottone» per chi scrive: quelli che lui stesso può usare nella scheda, tranne quelli che
+    prima di partire chiedono un testo (un motivo, una conferma): la regola li premerebbe senza."""
+    from core.viste.azioni import chiede_testo
     vista = _modifica_tipo(dominio, richiesta)
     if vista is None:
         return []
-    return [(n, e) for n, e in catalogo.bottoni(dominio) if vista.permesso_metodo(richiesta, getattr(vista, n))]
+    return [(n, e) for n, e in catalogo.bottoni(dominio)
+            if vista.permesso_metodo(richiesta, getattr(vista, n)) and not chiede_testo(getattr(vista, n))]
