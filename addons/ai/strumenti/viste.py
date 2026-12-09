@@ -142,7 +142,8 @@ def _ordina(vista, qs, ordina, request=None):
         return qs
     if request is not None:                             # l'ordine per un campo nascosto al ruolo lo farebbe ricostruire
         controlla_nascosti(vista, request, ordina.lstrip("-"))
-    lookup, f, _ = _percorso(vista, ordina.lstrip("-"), con_operatore=False)
+    # solo per i campi per cui si raggruppa: l'ordine per un campo interno ne farebbe ricostruire i valori
+    lookup, f, _ = _percorso(vista, ordina.lstrip("-"), con_operatore=False, per_raggruppare=True, request=request)
     if f.many_to_many:
         raise ErroreStrumento("Non si ordina per un campo con più valori.")
     return qs.order_by(f"-{lookup}" if ordina.startswith("-") else lookup, "pk")
@@ -204,7 +205,10 @@ def descrivi(vista, request):
         "azioni_su_piu_record": [{"nome": n, "etichetta": str(e)} for n, e in vista.get_actions(request)
                                  if _ammesso(getattr(vista, n))],
     }
-    personalizzati = [{"nome": d.nome, "etichetta": d.label, "tipo": d.tipo} for d in vista.proprieta(request)]
+    # «campo»: il nome con cui filtrarli, raggrupparli e contarli (filtri, per, ordina); «nome» quello per scriverli
+    personalizzati = [{"nome": d.nome, "campo": f"prop_{d.nome}", "etichetta": d.label, "tipo": d.tipo,
+                       **({"scelte": dict(d.elenco_scelte())} if d.tipo == "scelta" else {})}
+                      for d in vista.proprieta(request)]
     if personalizzati:
         risultato["campi_personalizzati"] = personalizzati
     if vista.inlines:
@@ -287,7 +291,9 @@ def aggrega_record(contesto, vista, per="", misura="count", filtri=None, testo="
 VISTA = {"type": "string", "description": "nome della vista come in elenco_viste, es. vendite.ordini"}
 FILTRI = {"type": "object", "description": "filtri {campo: valore}; operatori con __: gte, lte, gt, lt, in (lista), "
                                            "icontains, istartswith, isnull, year, month. Un salto su una relazione: "
-                                           "cliente__nome__icontains. Date in formato AAAA-MM-GG.",
+                                           "cliente__nome__icontains. Date in formato AAAA-MM-GG. I campi personalizzati "
+                                           "con il loro «campo» di descrivi_vista (es. prop_settore), le scelte con il "
+                                           "codice.",
           "additionalProperties": True}
 TESTO = {"type": "string", "description": "ricerca libera (nomi, numeri di documento...)"}
 ORDINA_GRUPPI = {"type": "string", "description": "ordine dei gruppi: -valore (dal più grande), valore, oppure il campo "
@@ -323,8 +329,8 @@ registra(Strumento(
                       "(campo, relazione o data per giorno/mese/anno). Usalo per ogni numero di sintesi.",
     {"type": "object", "properties": {
         "vista": VISTA, "testo": TESTO, "filtri": FILTRI,
-        "per": {"type": "string", "description": "raggruppa per campo (es. stato, cliente) o data (es. data:mese); "
-                                                 "vuoto = solo il totale"},
+        "per": {"type": "string", "description": "raggruppa per campo (es. stato, cliente), campo personalizzato (es. "
+                                                 "prop_settore) o data (es. data:mese); vuoto = solo il totale"},
         "misura": {"type": "string", "description": "count (default) oppure sum:campo, avg:campo, min:campo, "
                                                     "max:campo"},
         "aziende": {"description": "per il consolidato di più aziende dell'utente: \"tutte\" oppure una lista di id; "
