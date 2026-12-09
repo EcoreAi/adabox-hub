@@ -56,12 +56,16 @@ class Esito:
 
 
 def per(collegamento):
-    """{nome: Strumento} che questo collegamento può chiamare adesso."""
+    """{nome: Strumento} che questo collegamento può chiamare adesso. Gli strumenti di un'app riservata ad alcune
+    aziende valgono solo se l'azienda del collegamento è tra quelle, come nella chat di Ada in quell'azienda (qui senza
+    passare l'azienda a `disponibili`, che aggiungerebbe gli strumenti dei sistemi esterni)."""
     from ai import elenco_strumenti
     from ai.strumenti import disponibili
+    from core.registry.modules import per_azienda
     spenti = elenco_strumenti.spenti(collegamento.azienda)
     return {s.nome: s for s in disponibili(collegamento.utente)
             if s.nome in TITOLI and s.rischio == "lettura" and s.nome not in spenti
+            and (not s.app or per_azienda(s.app, collegamento.azienda, collegamento.utente))
             and (not collegamento.app or not s.app or s.app in collegamento.app)}
 
 
