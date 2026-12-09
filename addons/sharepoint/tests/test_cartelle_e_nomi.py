@@ -26,7 +26,7 @@ from sharepoint import graph, prova
 from sharepoint.models import CollegamentoSharePoint, FileProva, FileSharePoint
 
 from .test_sharepoint import (DA, ENTRAMBI, URL, VERSO, _avvisi, _carica, _client, _collegamento, _giro, _sp,  # noqa: F401
-                              _testo, _utente, azienda, cartella, file_privati)
+                              _testo, _utente, azienda, cartella, file_privati, prova_come_trasporto)
 
 pytestmark = pytest.mark.django_db
 TUTTI = ("view_collegamentosharepoint", "add_collegamentosharepoint", "change_collegamentosharepoint",
@@ -275,3 +275,23 @@ def test_graph_non_chiede_mai_di_sostituire():
         g.sposta("d", "mio", "p", "Offerta.pdf")
     assert g.sposta("d", "mio", "p", "Mio.pdf")["name"] == "Mio.pdf"   # il suo stesso nome
     assert json.loads(chiamate[-1].content)["@microsoft.graph.conflictBehavior"] == "fail"
+
+
+# --- nomi di cartella lunghi ------------------------------------------------------------------------------------------
+
+def test_una_cartella_con_il_nome_lungo_non_sposta_i_file(cartella):  # noqa: F811
+    """I nomi delle cartelle dei Documenti si fermano a 120 caratteri: il file in una cartella di SharePoint con un nome
+    più lungo resta dov'è, non si sposta in una cartella nuova con il nome accorciato."""
+    c = _collegamento(cartella, verso=ENTRAMBI)
+    lunga = "Verbali delle riunioni " + "del consiglio di amministrazione " * 4
+    prova.prepara(c)
+    prova.scrivi(c, f"Adabox/{lunga}/Verbale.txt", b"verbale")
+    _giro(c)
+    doc = Documento.objects.get(nome="Verbale.txt")
+    assert len(lunga) > 120 and doc.cartella.nome == lunga[:120]
+    assert "0 file copiati da SharePoint, 0 file copiati su SharePoint" in _giro(c)
+    assert list(FileProva.objects.filter(collegamento=c, percorso__endswith="Verbale.txt").values_list("percorso", flat=True)) == [
+        f"Adabox/{lunga}/Verbale.txt"]
+    servizi.nuova_versione(doc, ContentFile(b"verbale firmato", name="x.txt"))
+    assert "1 file copiati su SharePoint" in _giro(c)
+    assert _sp(c, f"Adabox/{lunga}/Verbale.txt") == b"verbale firmato"

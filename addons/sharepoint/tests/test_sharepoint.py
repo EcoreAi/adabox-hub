@@ -5,6 +5,7 @@ from urllib.parse import parse_qs
 import httpx2 as httpx
 import pytest
 from django.contrib.auth.models import Permission, User
+from django.contrib.messages import get_messages
 from django.core.files.base import ContentFile
 
 from core.models import Azienda, Lavoro
@@ -22,6 +23,12 @@ DA, VERSO, ENTRAMBI = CollegamentoSharePoint.DA_SHAREPOINT, CollegamentoSharePoi
 @pytest.fixture(autouse=True)
 def file_privati(settings, tmp_path):
     settings.PRIVATE_MEDIA_ROOT = tmp_path
+
+
+@pytest.fixture(autouse=True)
+def prova_come_trasporto(monkeypatch):
+    """La SharePoint finta come trasporto per i test: anche i documenti veri ci vanno (dal vero, con la prova, no)."""
+    monkeypatch.setattr(sincronia, "PROVA_SOLO_I_SUOI_FILE", False)
 
 
 @pytest.fixture
@@ -368,6 +375,39 @@ def test_cambiare_modalita_azzera_la_corrispondenza(cartella):
     assert form.is_valid(), form.errors
     form.save()
     assert not FileSharePoint.objects.filter(collegamento=c).exists() and not FileProva.objects.filter(collegamento=c).exists()
+
+
+def test_passare_al_vero_mette_nel_cestino_i_file_della_prova(client, azienda, cartella):
+    c = _collegamento(cartella, verso=ENTRAMBI)
+    client.force_login(_utente(azienda, "view_collegamentosharepoint", "change_collegamentosharepoint"))
+    client.post(f"{URL}{c.pk}/bottone/simula_nuovo/")                  # Benvenuto.txt e un file simulato
+    vero = _carica(cartella, "Vero.txt", b"caricato in adabox")
+    _giro(c)
+    simulato = Documento.objects.exclude(nome__in=["Benvenuto.txt", "Vero.txt"]).get(cartella=cartella)
+    Documento.objects.filter(pk=simulato.pk).update(bloccato_da=User.objects.create_user("lucia", "l@example.com", "x"))
+    r = client.post(f"{URL}{c.pk}/modifica/", {
+        "nome": c.nome, "cartella": cartella.pk, "verso": ENTRAMBI, "modalita": "vera", "attivo": "on", "sito": "azienda.sharepoint.com",
+        "libreria": "", "percorso": "Adabox", "tenant": "azienda.onmicrosoft.com", "client_id": "app", "nuovo_segreto": "s"})
+    assert r.status_code == 302, r.content.decode()[:2000]
+    assert (f"Nel cestino dei Documenti i file della prova: «Benvenuto.txt». Restano, perché bloccati: «{simulato.nome}»: se non "
+            "servono, toglili dopo lo sblocco.") in [str(m) for m in get_messages(r.wsgi_request)]
+    assert Documento.objects.get(nome="Benvenuto.txt").cestinato_il is not None
+    simulato.refresh_from_db()
+    vero.refresh_from_db()
+    assert simulato.cestinato_il is None and vero.cestinato_il is None         # bloccato, e caricato in adabox: restano
+
+
+def test_in_prova_i_documenti_veri_non_vanno_sulla_sharepoint_finta(cartella, monkeypatch):
+    monkeypatch.setattr(sincronia, "PROVA_SOLO_I_SUOI_FILE", True)
+    c = _collegamento(cartella, verso=ENTRAMBI)
+    _carica(cartella, "Vero.txt", b"documento vero")
+    esito = _giro(c)
+    assert not FileProva.objects.filter(collegamento=c, percorso="Adabox/Vero.txt").exists()
+    assert "In prova i documenti veri non vanno sulla SharePoint finta: 1 partiranno con il collegamento vero." in esito
+    benvenuto = Documento.objects.get(cartella=cartella, nome="Benvenuto.txt")
+    servizi.nuova_versione(benvenuto, ContentFile(b"cambiato in adabox", name="x.txt"))
+    _giro(c)
+    assert _sp(c, "Adabox/Benvenuto.txt") == b"cambiato in adabox"      # i file della prova sì
 
 
 def test_da_controllare_nell_elenco(client, azienda, cartella):

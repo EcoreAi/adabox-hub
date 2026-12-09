@@ -73,11 +73,12 @@ def _assicura_cartelle(collegamento, percorso):
                                         defaults={"cartella": True, "id_esterno": "F" + secrets.token_hex(8), "ctag": nuovo_ctag()})
 
 
-def scrivi(collegamento, percorso, contenuto):
-    """Un file sulla SharePoint finta (nuovo o sostituito), con un cTag nuovo."""
+def scrivi(collegamento, percorso, contenuto, nato_qui=False):
+    """Un file sulla SharePoint finta (nuovo o sostituito), con un cTag nuovo. `nato_qui`: un file nuovo creato dalla
+    prova stessa (Benvenuto.txt, le simulazioni), non caricato da adabox."""
     _assicura_cartelle(collegamento, _padre(percorso))
     f, _ = FileProva.objects.get_or_create(collegamento=collegamento, percorso=percorso,
-                                           defaults={"id_esterno": "I" + secrets.token_hex(8)})
+                                           defaults={"id_esterno": "I" + secrets.token_hex(8), "nato_su_sharepoint": nato_qui})
     f.contenuto, f.ctag, f.cartella = contenuto, nuovo_ctag(), False
     f.save()
     return f
@@ -90,7 +91,7 @@ def prepara(collegamento):
     base = collegamento.percorso.strip("/")
     _assicura_cartelle(collegamento, base)
     scrivi(collegamento, f"{base}/Benvenuto.txt" if base else "Benvenuto.txt",
-           "Questo file sta sulla SharePoint finta del collegamento in prova.".encode())
+           "Questo file sta sulla SharePoint finta del collegamento in prova.".encode(), nato_qui=True)
 
 
 def trasporto(collegamento):
