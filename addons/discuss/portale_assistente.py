@@ -29,6 +29,7 @@ DOMANDE_AL_GIORNO = 30                 # per persona: oltre, si chiede di aprire
 LUNGHEZZA_DOMANDA = 1000
 STORIA = 4                             # domande e risposte precedenti date come contesto
 ARTICOLI = 3
+CHAT = "Portale: "                     # titolo delle chat nascoste di Ada con le risposte, seguito dallo sportello
 
 SISTEMA = """Sei {nome_ai}, l'assistente del portale clienti di «{sportello}». Rispondi a {persona} di {cliente}, che è entrato nel portale con le sue credenziali. Scrivi in italiano (o nella lingua del cliente), con frasi brevi e testo semplice, senza grassetti: al massimo 150 parole.
 
@@ -93,6 +94,13 @@ def risposta_senza_informazioni():
                                                          else "Contatta il nostro staff e ti risponde una persona."))
 
 
+def chat_di(utente):
+    """Le chat nascoste di Ada in cui ia.genera salva le risposte dell'assistente a questo utente del portale (con
+    l'Assistente AI installato): Privacy le cancella quando anonimizza la persona."""
+    from ai.models import Conversazione
+    return Conversazione.objects.filter(utente=utente, nascosta=True, titolo__startswith=CHAT)
+
+
 def storia_di(accesso):
     """Le domande fatte con questo accesso per il suo cliente di adesso: un utente ripreso per un contatto nuovo con la
     stessa email (portale.inviti), o una persona passata a un'altra azienda, non rivede quelle fatte prima per un altro
@@ -135,15 +143,18 @@ def rispondi(accesso, domanda):
     storia = "\n".join(f"Cliente: {p.domanda}\nAssistente: {p.risposta}" for p in precedenti)
     testo = (f"Domande precedenti:\n{storia}\n\n" if storia else "") + f"Domanda del cliente, a cui rispondere:\n{domanda}"
     try:
-        risposta = ia.genera(sistema, testo, accesso.utente, accesso.azienda, titolo=f"Portale: {s.nome}"[:120], di_servizio=True).strip()
+        risposta = ia.genera(sistema, testo, accesso.utente, accesso.azienda, titolo=f"{CHAT}{s.nome}"[:120], di_servizio=True).strip()
     except Exception as e:                         # modello giù o tetto di spesa: il cliente non resta senza risposta
         log.warning("risposta del portale non riuscita, sportello %s: %s", s.pk, e)
         risposta = ""
     if not risposta or MARCATORE in risposta:
-        DomandaSenzaRisposta.objects.create(sportello=s, testo=f"[portale, {accesso.cliente}] {domanda}"[:2000])
         voce.risposta, voce.senza_risposta, voce.fonti = risposta_senza_informazioni(), True, []
-    else:
-        voce.risposta, voce.fonti = re.sub(r"\*\*(.+?)\*\*", r"\1", risposta), fonti
+        voce.save()
+        # collegata alla domanda: se ne va con lei, anche quando Privacy anonimizza la persona
+        DomandaSenzaRisposta.objects.create(sportello=s, domanda_portale=voce,
+                                            testo=f"[portale, {accesso.cliente}] {domanda}"[:2000])
+        return voce
+    voce.risposta, voce.fonti = re.sub(r"\*\*(.+?)\*\*", r"\1", risposta), fonti
     voce.save()
     return voce
 

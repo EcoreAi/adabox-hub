@@ -1,7 +1,7 @@
 {
     "name": "Privacy",
     "summary": "GDPR: consensi dei contatti, richieste degli interessati, esportazione e anonimizzazione dei dati, tempi di conservazione",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Amministrazione",
     "depends": ["contatti"],

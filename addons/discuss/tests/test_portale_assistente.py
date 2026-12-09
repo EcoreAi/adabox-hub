@@ -43,7 +43,8 @@ def modello(monkeypatch):
     stato = {"risposta": "Hai una fattura da pagare, la FT/1.", "chiamate": []}
 
     def genera(sistema, testo, utente, azienda=None, titolo="", di_servizio=False):
-        stato["chiamate"].append({"sistema": sistema, "testo": testo, "utente": utente, "azienda": azienda, "di_servizio": di_servizio})
+        stato["chiamate"].append({"sistema": sistema, "testo": testo, "utente": utente, "azienda": azienda, "di_servizio": di_servizio,
+                                  "titolo": titolo})
         if isinstance(stato["risposta"], Exception):
             raise stato["risposta"]
         return stato["risposta"]
@@ -88,6 +89,30 @@ def test_quando_non_sa_propone_una_richiesta(client, scena, modello):
     assert voce.senza_risposta and "Apri una richiesta" in voce.risposta
     assert DomandaSenzaRisposta.objects.filter(sportello=scena["sportello"], testo__contains="sconto").exists()
     assert reverse("assistenza:portale_nuovo") in client.get(reverse("discuss:portale_assistente")).content.decode()
+
+
+def test_la_domanda_senza_risposta_e_collegata_alla_domanda_e_se_ne_va_con_lei(scena, modello):
+    """Con il nome del cliente e la domanda: quando la domanda si cancella (per esempio con l'anonimizzazione della
+    persona in Privacy) non resta nell'elenco dello sportello."""
+    modello["risposta"] = MARCATORE
+    voce = portale_assistente.rispondi(scena["accesso"], "Mi fate uno sconto del 20%?")
+    senza = DomandaSenzaRisposta.objects.get()
+    assert senza.domanda_portale == voce and senza.testo == "[portale, Rossi Srl] Mi fate uno sconto del 20%?"
+    voce.delete()
+    assert not DomandaSenzaRisposta.objects.exists()
+
+
+def test_le_chat_di_ada_con_le_risposte_sono_quelle_dell_utente_del_portale(scena, modello):
+    """chat_di trova le chat nascoste in cui ia.genera salva le risposte all'utente del portale (Privacy le cancella
+    con l'anonimizzazione), non quelle di altri utenti con lo stesso titolo, né le altre chat dell'utente."""
+    from ai.models import Conversazione
+    portale_assistente.rispondi(scena["accesso"], "Come funzionano i resi?")
+    titolo = modello["chiamate"][0]["titolo"]
+    utente = scena["accesso"].utente
+    sua = Conversazione.objects.create(utente=utente, nascosta=True, titolo=titolo)
+    Conversazione.objects.create(utente=scena["interno"], nascosta=True, titolo=titolo)
+    Conversazione.objects.create(utente=utente, titolo="Nuova chat")
+    assert list(portale_assistente.chat_di(utente)) == [sua]
 
 
 def test_modello_giu_e_tetto_del_giorno(client, scena, modello, monkeypatch):
@@ -137,3 +162,42 @@ def test_ripreso_per_un_contatto_nuovo_non_rivede_le_domande_di_prima(client, sc
     client.post(reverse("discuss:portale_assistente"), {"domanda": "E entro quanto?"})
     assert "Cliente: Come funzionano i resi?" in modello["chiamate"][-1]["testo"]
     assert "Come funzionano i resi?" in client.get(reverse("discuss:portale_assistente")).content.decode()
+
+
+def test_la_migrazione_collega_le_domande_senza_risposta_di_prima(scena):
+    """Quelle scritte prima del collegamento, nel momento prima di salvare la domanda: la migrazione le collega alla
+    domanda dello stesso sportello salvata subito dopo con il testo esatto, una per domanda, anche quando due persone
+    della stessa azienda hanno chiesto la stessa cosa insieme. Non quelle del sito, né quelle con un nome del cliente
+    che non è più quello. Si può rifare."""
+    import importlib
+
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+    nome = "0019_domanda_senza_risposta_dal_portale"
+    migrazione = importlib.import_module(f"discuss.migrations.{nome}")
+    apps = MigrationExecutor(connection).loader.project_state(("discuss", nome)).apps      # i modelli della migrazione
+    s, anna = scena["sportello"], scena["accesso"]
+    paolo = invita(Contatto.objects.create(azienda=scena["azienda"], nome="Paolo Rossi", tipo="persona",
+                                           societa=scena["rossi"], email="paolo@rossi.it"), scena["interno"])
+
+    def senza(testo):
+        return DomandaSenzaRisposta.objects.create(sportello=s, testo=testo)
+
+    def domanda(accesso, testo):
+        return DomandaPortale.objects.create(sportello=s, utente=accesso.utente, cliente=accesso.cliente, domanda=testo,
+                                             senza_risposta=True)
+    del_sito = senza("Orari?")
+    di_anna, di_paolo = senza("[portale, Rossi Srl] Orari?"), senza("[portale, Rossi Srl] Orari?")   # insieme
+    d_anna, d_paolo = domanda(anna, "Orari?"), domanda(paolo, "Orari?")
+    nome_vecchio = senza("[portale, Rossi Vecchia Srl] Resi?")
+    domanda(anna, "Resi?")
+    gia_collegata = DomandaSenzaRisposta.objects.create(sportello=s, testo="[portale, Rossi Srl] Orari?",
+                                                        domanda_portale=domanda(anna, "Orari?"))
+    migrazione.collega(apps, None)
+
+    def collegate():
+        return dict(DomandaSenzaRisposta.objects.values_list("pk", "domanda_portale"))
+    assert collegate() == {del_sito.pk: None, di_anna.pk: d_anna.pk, di_paolo.pk: d_paolo.pk, nome_vecchio.pk: None,
+                           gia_collegata.pk: gia_collegata.domanda_portale_id}
+    migrazione.collega(apps, None)                                   # la seconda volta non cambia niente
+    assert collegate()[di_paolo.pk] == d_paolo.pk and collegate()[del_sito.pk] is None

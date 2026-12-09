@@ -296,7 +296,9 @@ ci scrivi può finire in una risposta.
 Nella scheda dello sportello, se non rispondono solo le persone, c'è «Conoscenza dell'AI»: con «Aggiungi documenti»
 carichi file PDF, Word, .txt o .md (AdaBox ne tiene il testo: rileggilo), con «Vedi e correggi le voci» apri le voci
 dello sportello. In «Domande senza risposta» ci sono le domande a cui l'AI non ha saputo rispondere, anche dal portale
-clienti: «Aggiungi la risposta» apre una voce nuova con la domanda come titolo, «Fatto» la toglie dall'elenco.
+clienti: «Aggiungi la risposta» apre una voce nuova con la domanda come titolo, «Fatto» la toglie dall'elenco. Quelle
+dal portale cominciano con «[portale, …]» e il nome del cliente, e si cancellano con la sua domanda, per esempio quando
+Privacy anonimizza la persona.
 
 Con la Wiki, nella sezione «Conoscenza dalla wiki» dello sportello scegli gli «Spazi della wiki che l'AI può dire ai
 visitatori»: tutte le loro pagine, anche quelle future, diventano voci di tipo «Pagina della wiki» e si aggiornano da

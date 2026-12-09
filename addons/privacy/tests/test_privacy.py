@@ -562,3 +562,88 @@ def test_le_domande_rimaste_da_anonimizzazioni_di_prima_si_cancellano(s, acme):
     assert set(DomandaPortale.objects.all()) == {di_anna, rimasta, di_falso}
     migrazione.cancella(apps, None)                                   # la seconda volta non trova niente
     assert DomandaPortale.objects.count() == 3
+
+
+# ---------- assistente del portale: domande senza risposta e chat di Ada; il registro delle modifiche del portale
+
+def test_le_domande_senza_risposta_dal_portale_seguono_le_domande(client, s, acme, monkeypatch):
+    """Quando l'assistente del portale non sa rispondere scrive anche una domanda senza risposta per lo staff, con il
+    nome del cliente e la domanda: esce nel file della persona con le sue domande e l'anonimizzazione la cancella con
+    loro. Restano quelle di altre persone, anche della stessa azienda con la stessa domanda, e quelle del sito."""
+    _servono("discuss", "portale")
+    from discuss import ia, portale_assistente
+    from discuss.assistente_sito import MARCATORE
+    from discuss.models import DomandaSenzaRisposta, Sportello
+    from portale.inviti import invita
+    monkeypatch.setattr("ai.conoscenza.embedding", lambda testi, tipo="document": None)
+    monkeypatch.setattr(ia, "genera", lambda *a, **k: MARCATORE)
+    sportello = Sportello.objects.create(nome="Assistenza", modalita=Sportello.AI, portale=True, azienda=s["az"])
+    marta = Contatto.objects.create(azienda=s["az"], tipo="persona", nome="Marta Neri", societa=acme["acme"],
+                                    email="marta@acme.it")
+    accessi = {chi: invita(c, s["io"]) for chi, c in (("mario", s["mario"]), ("luca", acme["luca"]), ("marta", marta))}
+
+    def chiedi(chi, testo):
+        portale_assistente.rispondi(accessi[chi], testo)
+        return DomandaSenzaRisposta.objects.order_by("pk").last()
+    del_sito = DomandaSenzaRisposta.objects.create(sportello=sportello, testo="Mi fate uno sconto?")
+    di_mario = chiedi("mario", "Mi fate uno sconto?")
+    di_luca = chiedi("luca", "Orari del magazzino?")
+    di_marta = chiedi("marta", "Orari del magazzino?")              # stesso testo di Luca: «[portale, Acme Srl] …»
+    assert di_luca.testo == di_marta.testo == "[portale, Acme Srl] Orari del magazzino?"
+
+    def nel_file(contatto):
+        dati = json.loads(client.get(reverse("privacy:esporta", args=[contatto.pk])).content)
+        return [(d["id"], d["dati"]["testo"]) for d in dati["collegati"].get("domande senza risposta", [])]
+    assert nel_file(s["mario"]) == [(di_mario.pk, "[portale, Mario Rossi] Mi fate uno sconto?")]
+    assert nel_file(acme["luca"]) == [(di_luca.pk, di_luca.testo)]
+    assert nel_file(marta) == [(di_marta.pk, di_marta.testo)]
+    assert nel_file(acme["acme"]) == []                             # sono delle persone: altri interessati
+    assert "domande senza risposta" in servizi.anonimizza(s["mario"], s["io"]).dettagli
+    servizi.anonimizza(acme["luca"], s["io"])
+    assert set(DomandaSenzaRisposta.objects.all()) == {del_sito, di_marta}
+
+
+def test_le_risposte_dell_assistente_del_portale_nelle_chat_di_ada_si_cancellano(s):
+    """Le risposte dell'assistente del portale restano anche nelle chat nascoste di Ada dell'utente del portale
+    (discuss.ia.genera): l'anonimizzazione le cancella, e i turni restano solo come costo, senza testo. Le chat degli
+    utenti interni non si toccano, neanche con lo stesso titolo."""
+    _servono("ai", "discuss", "portale")
+    from ai.models import Conversazione, Turno
+    from discuss.portale_assistente import CHAT
+    from portale.inviti import invita
+    utente = invita(s["mario"], s["io"]).utente
+    del_portale = Conversazione.objects.create(utente=utente, nascosta=True, titolo=f"{CHAT}Assistenza")
+    turno = Turno.objects.create(conversazione=del_portale, utente=utente, azienda=s["az"], stato=Turno.COMPLETATO,
+                                 testo="Mario, la fattura FT/7 di 1.200 euro scade il 31.", costo=Decimal("0.0123"))
+    interna = Conversazione.objects.create(utente=s["io"], nascosta=True, titolo=f"{CHAT}Assistenza")
+    turno_interno = Turno.objects.create(conversazione=interna, utente=s["io"], azienda=s["az"], testo="Per Mario Rossi…")
+    esito = servizi.anonimizza(s["mario"], s["io"])
+    assert not Conversazione.objects.filter(pk=del_portale.pk).exists()
+    turno.refresh_from_db()
+    assert turno.testo == "" and turno.costo == Decimal("0.0123")          # resta il costo, per i tetti di spesa
+    assert "Mario" not in json.dumps(list(Turno.objects.filter(utente=utente).values()), default=str)
+    assert Conversazione.objects.filter(pk=interna.pk).exists()
+    turno_interno.refresh_from_db()
+    assert turno_interno.testo == "Per Mario Rossi…"
+    assert "risposte dell'assistente del portale nelle chat di Ada" in esito.dettagli
+
+
+def test_nel_registro_delle_modifiche_l_utente_del_portale_non_e_piu_la_sua_email(s):
+    """Il registro scrive come autore il nome utente, che per il portale era l'email: dopo l'anonimizzazione le righe
+    scritte da quell'utente portano il nome utente nuovo. Quelle degli altri utenti restano come sono."""
+    _servono("portale", "vendite")
+    from core import registro
+    from portale.inviti import invita
+    from vendite.models import OrdineVendita
+    utente = invita(s["mario"], s["io"]).utente
+    with registro.origine("ui", utente=s["io"]):
+        ordine = OrdineVendita.objects.create(azienda=s["az"], cliente=s["mario"])
+    with registro.origine("ui", utente=utente):                   # per esempio dal portale
+        ordine.note = "Va bene, confermo."
+        ordine.save()
+    assert RegistroModifica.objects.filter(utente=utente, utente_nome="mario@rossi.it").exists()
+    servizi.anonimizza(s["mario"], s["io"])
+    assert set(RegistroModifica.objects.filter(utente=utente).values_list("utente_nome", flat=True)) == {
+        f"anonimizzato-{utente.pk}"}
+    assert not RegistroModifica.objects.filter(utente_nome__icontains="mario@rossi.it").exists()
+    assert RegistroModifica.objects.filter(utente=s["io"], utente_nome=s["io"].username).exists()

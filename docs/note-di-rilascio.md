@@ -5,6 +5,26 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Privacy: l'anonimizzazione toglie anche le domande senza risposta e le chat interne di Ada dell'assistente del
+  portale, e l'email dell'utente del portale dal registro delle modifiche** — Privacy 1.0.6 e Discuss 1.17.0, con la
+  migrazione `discuss.0019_domanda_senza_risposta_dal_portale` (un campo nuovo, e il collegamento delle voci già
+  scritte). `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano l'assistente del portale, «Esporta i dati» e
+  «Anonimizza…»).
+  - **«Esporta i dati»**: con le domande all'assistente del portale, nel file escono anche le voci che l'assistente ha
+    scritto per lo staff in «Domande senza risposta» dello sportello quando non sapeva rispondere, con il nome del
+    cliente e la domanda.
+  - **«Anonimizza…»**: con le domande della persona all'assistente del portale cancella anche quelle voci, e cancella
+    le chat interne di Ada in cui l'assistente del portale ha scritto le risposte al suo utente del portale: ne resta
+    solo il costo, come per le chat eliminate. Le chat con Ada degli utenti interni non si toccano. Nello «Storico
+    delle modifiche» dei record che la persona ha cambiato dal portale, per esempio le richieste di assistenza che ha
+    aperto, in «Chi» compare «anonimizzato-» seguito da un numero al posto della sua email.
+  - **Discuss**: le voci di «Domande senza risposta» che vengono dal portale sono collegate alla domanda del cliente e
+    si cancellano con lei. L'aggiornamento collega quelle già scritte, riconosciute dallo sportello, dal testo esatto
+    («[portale, <cliente>] <domanda>») e dal momento; quelle che non riconosce, perché da allora il nome del cliente è
+    cambiato o la domanda non c'è più, restano come prima, senza collegamento. Le anonimizzazioni già fatte non si
+    ripuliscono da sole: le loro voci in «Domande senza risposta», le chat interne di Ada e il registro delle
+    modifiche restano come erano.
+
 - **Impronte, token di verifica e IP fuori da Ada e da Analisi, previsioni solo su date che la vista mostra, Studio
   con i campi personalizzati delle proprie aziende, «Grafici salvati» senza «Pagina»** — kernel 1.27.3, Previsioni
   1.2.1, Studio 1.1.1, Analisi 1.17.1, nessuna migrazione. Dopo l'aggiornamento `modulo aggiorna --tutti`, poi
