@@ -394,3 +394,29 @@ def test_riepilogo_nuove_dalla_data_dell_assegnazione(client, membro, collega):
     vecchia.refresh_from_db()
     assert vecchia.assegnata_il > quando and vecchia.assegnata_da is None
 
+
+@pytest.mark.parametrize("da_nuova", [True, False])
+def test_assegnare_a_un_collega_lo_rende_follower_e_lo_avvisa(client, membro, collega, da_nuova):
+    """Assegnare un'attività a un collega non lo avvisava e non lo rendeva follower: nemmeno i «Messaggio» della scheda
+    gli arrivavano."""
+    from django.apps import apps
+
+    from core import chatter
+    if da_nuova:
+        client.post("/todo/attivita/nuovo/", {"titolo": "Per Marco", "stato": "aperta", "assegnatario": collega.pk})
+        a = Attivita.objects.get(titolo="Per Marco")
+    else:
+        a = Attivita.objects.create(azienda=membro.profilo.azienda_predefinita, titolo="Per Marco", creato_da=membro)
+        assert _modifica(client, a, assegnatario=collega.pk).status_code == 302
+    assert chatter.segue(a, collega)
+    (nota,) = chatter.messaggi_di(a).filter(tipo="nota")
+    assert nota.autore == membro and chatter.menzionati(nota.corpo) == [collega]
+    if apps.is_installed("discuss"):                     # la menzione arriva nella posta in arrivo di Discuss
+        Notifica = apps.get_model("discuss", "Notifica")
+        assert Notifica.objects.filter(utente=collega, messaggio_chatter=nota).count() == 1
+    # salvare di nuovo senza cambiare l'assegnatario non lo avvisa un'altra volta; chi si assegna da sé non si avvisa
+    assert _modifica(client, a, titolo="Per Marco, rivista").status_code == 302
+    assert client.post("/todo/attivita/nuovo/", {"titolo": "Per me", "stato": "aperta",
+                                                 "assegnatario": membro.pk}).status_code == 302
+    assert chatter.messaggi_di(a).filter(tipo="nota").count() == 1
+    assert not chatter.messaggi_di(Attivita.objects.get(titolo="Per me")).filter(tipo="nota").exists()

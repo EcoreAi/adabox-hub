@@ -63,9 +63,17 @@ class AttivitaView(ModelView):
         return qs.filter(Q(assegnatario=user) | Q(creato_da=user) | Q(assegnatario=None, creato_da=None))
 
     def save_model(self, request, obj, form, change):
+        """Pagina, API, importazione e Ada passano di qui. Chi riceve l'attività da un altro la segue (gli arrivano i
+        «Messaggio» della scheda) e ne è avvisato con una nota che lo menziona: posta di Discuss, o email."""
         if not change:
             obj.creato_da = request.user
+        assegnata_prima = obj.assegnata_il
         super().save_model(request, obj, form, change)
+        chi = obj.assegnatario
+        if chi is not None and obj.assegnata_il != assegnata_prima and chi.pk != request.user.pk:
+            chatter.segui(obj, chi)
+            # senza punto finale, che la menzione prenderebbe come parte del nome utente
+            chatter.scrivi(obj, request.user, f"Attività assegnata a @{chi.username}", tipo="nota")
 
     def get_buttons(self, request, obj):
         """«Segna fatta» solo sulle attività aperte o in corso: una fatta lo è già, una annullata non si chiude così.

@@ -56,9 +56,11 @@ Le scadenze delle attività non entrano nel Calendario degli appuntamenti (vedi
 3. In «Classificazione» scegli i «Tag» e lo «Stato»: di partenza «Aperta».
 4. Premi «Salva». L'attività prende il numero, per esempio ATT/2026/0042, e tu la segui.
 
-L'assegnatario non riceve un avviso quando gli dai l'attività: la trova nel suo riepilogo e, quando si avvicina la
-scadenza, nell'email del mattino. Un «Messaggio» scritto nella scheda gli arriva solo se segue l'attività, perché lo
-ricevono le persone che la seguono.
+Quando dai l'attività a un collega, alla creazione o dopo con «Modifica», lui la segue e ne è avvisato: nei messaggi
+della scheda resta la nota «Attività assegnata a @…» che lo menziona, e la menzione gli arriva nella posta in arrivo
+di Discuss o, senza Discuss, per email. Da quel momento gli arrivano anche i «Messaggio» scritti nella scheda,
+perché li ricevono le persone che la seguono. La trova anche nel suo riepilogo e, quando si avvicina la scadenza,
+nell'email del mattino.
 
 ### Lavorarla e chiuderla {permesso: todo.change_attivita}
 
