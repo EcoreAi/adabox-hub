@@ -80,7 +80,9 @@ come segnaposto, per esempio `[FULLNAME_1]`, e nella chat si leggono così. Puoi
 chiedendo le fatture di `[FULLNAME_1]`: AdaBox li riconosce anche giorni dopo, perché per quella chat collegata restano
 sempre gli stessi. È una protezione, non un anonimato: il resto del testo esce com'è. Se il servizio che protegge i
 dati non risponde non esce niente, e AdaBox risponde alla chat «Il servizio che protegge i dati personali non
-risponde: per sicurezza non è uscito nessun dato. Riprova tra poco.»
+risponde: per sicurezza non è uscito nessun dato. Riprova tra poco.» Se chi amministra ha acceso la protezione senza
+configurare il servizio, non esce niente finché non lo configura, e la chat riceve «Il servizio che protegge i dati
+personali non è configurato: per sicurezza non è uscito nessun dato.» con l'impostazione che manca.
 
 ## Come si fa
 
@@ -136,7 +138,8 @@ lettura che chiedono o, al più tardi, entro un'ora. Se il permesso torna, le de
 1. Apri [Chiamate](url:connettore_ai:chiamate_lista): le più recenti sono in alto.
 2. Filtra per «Esito», «Strumento», «Persona» o data, oppure raggruppa per persona, strumento, esito o mese.
 3. Apri una chiamata per leggere il «Motivo» di un rifiuto o di un errore: «parametri non validi», «app fuori dal
-   collegamento», «fonte riservata», «errore dello strumento» o «protezione dei dati personali non disponibile».
+   collegamento», «fonte riservata», «errore dello strumento», «protezione dei dati personali non disponibile» (il
+   servizio non risponde) o «protezione dei dati personali non configurata».
 
 «Dati personali protetti» conta quanti dati sono usciti come segnaposto. Le chiamate restano un anno, poi si
 cancellano da sole.
@@ -184,7 +187,8 @@ Dal menu con il tuo nome, «Impostazioni», scheda «Connettore AI»:
 - **Proteggi i dati personali verso le chat esterne**: spenta di partenza. Accesa, nomi, codici fiscali, IBAN ed email
   escono come segnaposto (vedi [I dati personali](guida:connettore_ai#i-dati-personali)). Serve il servizio di
   protezione dei dati personali dell'assistente, quello di «URL del servizio di protezione dei dati personali» nella
-  scheda «Assistente AI»: senza, ogni lettura finisce in errore e non esce niente. Vale per l'azienda in cui lavori.
+  scheda «Assistente AI»: senza, ogni lettura finisce in errore con il «Motivo» «protezione dei dati personali non
+  configurata» e non esce niente, e l'aiuto sotto l'impostazione lo ricorda. Vale per l'azienda in cui lavori.
 
 Le chat raggiungono AdaBox solo se è raggiungibile da internet in https: lo prepara chi installa AdaBox. Senza una
 licenza valida dell'assistente, o con l'Assistente AI o questa app spenti, il collegamento non risponde e «Le mie chat

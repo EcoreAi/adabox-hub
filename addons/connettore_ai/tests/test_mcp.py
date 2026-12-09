@@ -283,6 +283,21 @@ def test_senza_servizio_di_protezione_non_esce_niente(client, token, contatti, a
     assert protezione.maschera(ChatCollegata.objects.get(), "Rossi Srl") == ("Rossi Srl", 0)
 
 
+@serve_contatti
+def test_protezione_accesa_senza_servizio_configurato(client, token, contatti, azienda, servizio_pii):
+    """Con la protezione accesa e l'indirizzo del servizio vuoto l'errore dice che il servizio non è configurato (non
+    che non risponde) e quale impostazione manca; l'aiuto dell'impostazione lo dice già nella pagina delle impostazioni."""
+    from core import parametri as definiti
+    parametri.scrivi("connettore_ai.maschera", True, azienda)
+    servizio_pii.update(url="")
+    testo = chiama(client, token, "cerca_record", {"vista": "contatti.contatti"})["content"][0]["text"]
+    etichetta = definiti.definizioni()["ai.url_pii"]["label"]
+    assert "non è configurato" in testo and "non risponde" not in testo and f"«{etichetta}»" in testo and "Rossi" not in testo
+    assert Chiamata.objects.get().motivo == "protezione dei dati personali non configurata"
+    aiuto = definiti.definizioni()["connettore_ai.maschera"]["help"]
+    assert f"«{etichetta}» nella scheda «Assistente AI»" in aiuto and "finché è vuoto" in aiuto
+
+
 def test_misure_aziendali_anche_nelle_chat_esterne(client, token):
     strumenti = {t["name"]: t for t in rpc(client, token, "tools/list").json()["result"]["tools"]}
     m = strumenti["misura"]

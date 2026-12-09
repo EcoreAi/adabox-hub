@@ -127,6 +127,9 @@ def _solo_app(nome, risultato, app):
 
 
 RISERVATA = "Fonte riservata: si consulta solo dentro adabox, con modelli locali."
+NON_CONFIGURATA = ("Il servizio che protegge i dati personali non è configurato: per sicurezza non è uscito nessun dato. "
+                   "Chi amministra adabox deve impostare «URL del servizio di protezione dei dati personali» "
+                   "dell'Assistente AI, oppure spegnere la protezione.")
 
 
 def _senza_riservate(nome, risultato, azienda):
@@ -217,6 +220,9 @@ def chiama(collegamento, nome, argomenti):
         risultato = _link_assoluti(risultato, stato.base())
         testo, troncato = _testo(risultato)
         testo, mascherati = protezione.maschera(collegamento, testo)
+    except protezione.NonConfigurato:
+        registra(Chiamata.ERRORE, "protezione dei dati personali non configurata")
+        return Esito(NON_CONFIGURATA, errore=True)
     except protezione.NonDisponibile:
         registra(Chiamata.ERRORE, "protezione dei dati personali non disponibile")
         return Esito("Il servizio che protegge i dati personali non risponde: per sicurezza non è uscito nessun dato. "

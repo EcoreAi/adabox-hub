@@ -35,8 +35,10 @@
                  "chat e dà un consenso nuovo"},
         {"chiave": "maschera", "label": "Proteggi i dati personali verso le chat esterne", "tipo": "booleano", "default": False,
          "per_azienda": True,
-         "help": "nomi, codici fiscali, IBAN ed email escono come segnaposto ([FULLNAME_1]) e nella chat si leggono così; serve il "
-                 "servizio di protezione dei dati personali dell'assistente. Se il servizio non risponde non esce nulla"},
+         "help": "nomi, codici fiscali, IBAN ed email escono come segnaposto ([FULLNAME_1]) e nella chat si leggono così. Serve "
+                 "il servizio di protezione dei dati personali dell'assistente, «URL del servizio di protezione dei dati "
+                 "personali» nella scheda «Assistente AI»: finché è vuoto, con questa accesa le chat non leggono niente. "
+                 "Se il servizio non risponde non esce nulla"},
         # «Ammetti i programmi sul computer dell'utente» e «Altri indirizzi di ritorno ammessi» valgono per tutta l'istanza:
         # stanno nella pagina «Programmi e indirizzi ammessi» del Global Admin (clienti.impostazione), non qui
     ],

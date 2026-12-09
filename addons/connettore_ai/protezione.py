@@ -13,6 +13,10 @@ class NonDisponibile(Exception):
     pass
 
 
+class NonConfigurato(NonDisponibile):
+    """La protezione è accesa ma l'assistente non ha l'indirizzo del servizio: non è giù, manca l'impostazione."""
+
+
 def attiva(collegamento):
     from core import parametri
     return bool(parametri.leggi("connettore_ai.maschera", collegamento.azienda))
@@ -46,7 +50,7 @@ def maschera(collegamento, testo):
     from ai import protezione as di_ada
     url, esclusi = di_ada.impostazioni()
     if not url:
-        raise NonDisponibile("servizio di protezione dei dati personali non configurato")
+        raise NonConfigurato("servizio di protezione dei dati personali non configurato")
     try:
         intervalli = sorted(di_ada.spans(url, testo, esclusi))
     except di_ada.ServizioNonDisponibile as e:
