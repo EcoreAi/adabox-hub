@@ -526,3 +526,39 @@ def test_il_file_ha_i_molti_a_molti_dei_record(client, s, acme):
     for di_altri in ("Luca Bianchi", "collega.riservato", s["io"].username):
         assert di_altri not in testo
 
+
+def test_le_domande_rimaste_da_anonimizzazioni_di_prima_si_cancellano(s, acme):
+    """Prima della 1.0.4 l'anonimizzazione toglieva l'accesso al portale ma non le domande all'assistente: una
+    migrazione di Discuss le cancella. Solo quelle degli utenti anonimizzati: un utente sospeso o rimasto senza accesso
+    le tiene. Si può rifare."""
+    _servono("discuss", "portale")
+    import importlib
+
+    from django.contrib.auth.models import User
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    from discuss.models import DomandaPortale
+    from portale.inviti import invita, sospendi
+    from portale.models import AccessoPortale
+    nome = "0018_domande_portale_degli_anonimizzati"
+    migrazione = importlib.import_module(f"discuss.migrations.{nome}")
+    apps = MigrationExecutor(connection).loader.project_state(("discuss", nome)).apps      # i modelli della migrazione
+    di_luca = _domanda(invita(acme["luca"], s["io"]), "Avete la fattura di Acme?")
+    di_mario = _domanda(invita(s["mario"], s["io"]), "Quando arriva il mio ordine?")
+    anna = Contatto.objects.create(azienda=s["az"], tipo="persona", nome="Anna Verdi", email="anna@verdi.it")
+    sospesa = invita(anna, s["io"])
+    di_anna = _domanda(sospesa, "Posso pagare a rate?")
+    sospendi(sospesa)
+    rimasta = _domanda(invita(acme["filiale"], s["io"]), "Orari del magazzino?")
+    AccessoPortale.objects.filter(contatto=acme["filiale"]).delete()           # senza accesso: non anonimizzata
+    falso = User.objects.create_user("anonimizzato-1", is_active=False)       # il numero non è il suo
+    falso.profilo.esterno = True
+    falso.profilo.save()
+    di_falso = DomandaPortale.objects.create(sportello=di_luca.sportello, utente=falso, cliente=s["mario"], domanda="?")
+    servizi._anonimizza_portale(acme["luca"], [])                    # come l'anonimizzazione prima della 1.0.4
+    servizi._anonimizza_portale(s["mario"], [])
+    migrazione.cancella(apps, None)
+    assert set(DomandaPortale.objects.all()) == {di_anna, rimasta, di_falso}
+    migrazione.cancella(apps, None)                                   # la seconda volta non trova niente
+    assert DomandaPortale.objects.count() == 3
