@@ -264,11 +264,21 @@ class Giro:
             return False
         doc = legame.documento if legame is not None else None
         if doc is not None and doc.bloccato_da_id:
-            self.problema(f"«{percorso}» è bloccato in adabox da {doc.bloccato_da}: si aggiorna dopo lo sblocco", doc.cartella_id)
+            if self.c.scrive and doc.versione != legame.versione:      # scrivi non lo carica: niente si sovrascrive
+                self.problema(f"«{percorso}» cambiato da entrambe le parti, ma è bloccato in adabox da {doc.bloccato_da}: non va su "
+                              "SharePoint, e dopo lo sblocco arriva quello di SharePoint mentre quello di adabox resta tra le "
+                              "versioni precedenti (o in una copia, se i Documenti non tengono versioni)", doc.cartella_id)
+            else:
+                self.problema(f"«{percorso}» è bloccato in adabox da {doc.bloccato_da}: si aggiorna dopo lo sblocco", doc.cartella_id)
+            return False
+        cartella = self.cartella_per(percorso.rpartition("/")[0]) if doc is None else None
+        if cartella is not None and (omonimo := self._omonimo_bloccato(cartella, nome)) is not None:
+            self.problema(f"«{percorso}»: in adabox c'è un documento con lo stesso nome, bloccato da {omonimo.bloccato_da}: il "
+                          "file ne diventa una versione nuova dopo lo sblocco", cartella.pk)
             return False
         contenuto = ContentFile(self.g.scarica(self.c.drive_id, item["id"], self.max_byte), name=nome)
         if doc is None:
-            doc = servizi.carica(self.cartella_per(percorso.rpartition("/")[0]), contenuto, None)
+            doc = servizi.carica(cartella, contenuto, None)
         else:
             contenuto.name = allegati.valida(contenuto, max_mb=quote.max_file_mb(doc.azienda))
             quote.controlla(doc.cartella, contenuto.size)
@@ -287,6 +297,15 @@ class Giro:
         FileSharePoint.objects.update_or_create(collegamento=self.c, id_esterno=item["id"], defaults={
             "azienda": self.c.azienda, "documento": doc, "percorso": percorso, "ctag": item.get("cTag") or "", "versione": doc.versione})
         return True
+
+    def _omonimo_bloccato(self, cartella, nome):
+        """Il documento della cartella di cui un file nuovo di SharePoint diventerebbe una versione (come in
+        servizi.carica), se è bloccato: senza utente il blocco non lo fermerebbe."""
+        if not self._versioni():                       # senza versioni il file arriva come documento a parte
+            return None
+        doc = (Documento.objects.filter(cartella=cartella, nome=nome, cestinato_il__isnull=True, allegato__isnull=True)
+               .exclude(file="").select_related("bloccato_da").first())
+        return doc if doc is not None and doc.bloccato_da_id else None
 
     def _versioni(self):
         """Quante versioni precedenti tengono i Documenti dell'azienda (0 = nessuna)."""
@@ -325,6 +344,9 @@ class Giro:
             legame = legami.get(doc.pk)
             if legame is not None and legame.versione == doc.versione and legame.atteso == percorso and legame.id_esterno in presenti:
                 continue
+            if (legame is not None and self.c.legge and legame.id_esterno in presenti
+                    and (presenti[legame.id_esterno]["item"].get("cTag") or "") != legame.ctag):
+                continue                    # cambiato anche su SharePoint e non copiato qui (bloccato, non passato): non si sovrascrive
             if copiati >= MAX_FILE_PER_GIRO:
                 break
             try:

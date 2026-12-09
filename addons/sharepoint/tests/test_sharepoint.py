@@ -271,6 +271,49 @@ def test_entrambi_senza_rimbalzi_e_con_il_conflitto(cartella):
     assert "0 file copiati da SharePoint, 0 file copiati su SharePoint" in _giro(c)
 
 
+def test_entrambi_un_documento_bloccato_non_sovrascrive_sharepoint(cartella):
+    """Chi ha bloccato il documento lo cambia, e intanto cambia anche su SharePoint: quello di SharePoint non si
+    sovrascrive; dopo lo sblocco arriva, e quello di adabox resta tra le versioni precedenti."""
+    c = _collegamento(cartella, verso=ENTRAMBI)
+    lucia = User.objects.create_user("lucia", "l@example.com", "x")
+    qui = _carica(cartella, "Offerta.txt", b"di partenza")
+    _giro(c)
+    Documento.objects.filter(pk=qui.pk).update(bloccato_da=lucia)
+    qui.refresh_from_db()
+    servizi.nuova_versione(qui, ContentFile(b"modificato da lucia", name="x.txt"), lucia)
+    prova.scrivi(c, "Adabox/Offerta.txt", b"modificato la")
+    _giro(c)
+    assert _sp(c, "Adabox/Offerta.txt") == b"modificato la" and _testo(qui) == b"modificato da lucia"
+    assert _avvisi(c) == ["«Offerta.txt» cambiato da entrambe le parti, ma è bloccato in adabox da lucia: non va su SharePoint, e "
+                          "dopo lo sblocco arriva quello di SharePoint mentre quello di adabox resta tra le versioni precedenti (o in "
+                          "una copia, se i Documenti non tengono versioni)"]
+    Documento.objects.filter(pk=qui.pk).update(bloccato_da=None)
+    _giro(c)
+    assert _testo(qui) == b"modificato la" and _sp(c, "Adabox/Offerta.txt") == b"modificato la"
+    assert any(_contenuto(v) == b"modificato da lucia" for v in qui.versioni.all())           # niente si perde
+
+
+def test_un_file_nuovo_con_il_nome_di_un_documento_bloccato_aspetta_lo_sblocco(cartella):
+    c = _collegamento(cartella)
+    lucia = User.objects.create_user("lucia", "l@example.com", "x")
+    doc = _carica(cartella, "Listino.csv", b"di adabox")
+    Documento.objects.filter(pk=doc.pk).update(bloccato_da=lucia)
+    prova.prepara(c)
+    prova.scrivi(c, "Adabox/Listino.csv", b"di sharepoint")
+    _giro(c)
+    assert _testo(doc) == b"di adabox" and doc.versione == 1 and not FileSharePoint.objects.filter(documento=doc).exists()
+    assert _avvisi(c) == ["«Listino.csv»: in adabox c'è un documento con lo stesso nome, bloccato da lucia: il file ne diventa "
+                          "una versione nuova dopo lo sblocco"]
+    Documento.objects.filter(pk=doc.pk).update(bloccato_da=None)
+    _giro(c)
+    assert _testo(doc) == b"di sharepoint" and doc.versione == 2
+
+
+def _contenuto(versione):
+    with versione.file.open("rb") as f:
+        return f.read()
+
+
 def test_un_giro_alla_volta(cartella):
     c = _collegamento(cartella)
     assert sincronia._prendi(c.pk)
