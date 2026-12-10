@@ -5,6 +5,29 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Privacy: anonimizzazione più precisa, richieste aperte in cima e nel riepilogo, consensi da «Nuovo» tra i messaggi,
+  finalità e regole di conservazione solo del Global Admin, esportazione da un pulsante** — Privacy 1.1.0, con la
+  migrazione `privacy.0002_richiesta_aperta` (un campo nuovo, «Aperta», riempito per le richieste che ci sono già).
+  `modulo aggiorna --tutti`, poi ricaricare gunicorn (worker e stream ripartono da soli: cambia il manifest). Dopo
+  l'aggiornamento non serve altro.
+  - **Anonimizzazione**: «Codice» e «Tipo» del contatto restano anche quando è completa. Nelle prenotazioni si
+    svuotano anche l'azienda, e il nome diventa quello che resta al contatto, come «Chi la fa» nelle richieste degli
+    interessati; si svuotano le note dei suoi consensi. I testi scritti in ticket, opportunità e messaggi restano.
+  - **Documenti da conservare per legge**: sono solo fatture e note emesse, fatture ricevute, consegne spedite,
+    ricevimenti della merce già ricevuta, dichiarazioni d'intento e crediti dei clienti. Un preventivo, un ordine, una
+    fattura in bozza, un contratto, una riparazione o un finanziamento non rendono più l'anonimizzazione «in parte».
+    La pagina «Anonimizza …» elenca che cosa si toglie e che cosa resta.
+  - **Richieste**: quelle aperte stanno in cima alla lista anche su Postgres, e c'è il filtro «Aperta». Con l'app
+    Riepilogo, in «Il mio riepilogo», nella sezione «Da fare», ci sono le richieste privacy da evadere entro 7 giorni,
+    comprese quelle scadute. La regola di conservazione «Richieste degli interessati evase» conta da «Evasa il».
+  - **Consensi**: una registrazione fatta con «Nuovo» in «Consensi» o da Ada compare tra i messaggi del contatto, come
+    dalla scheda, e si fa solo per finalità attive e contatti non anonimizzati. Nella scheda del contatto le finalità
+    con base «Esecuzione di un contratto» o «Obbligo di legge» dicono «non serve il consenso», senza «Registra».
+  - **Finalità e Conservazione**: le crea, le cambia e le elimina solo il Global Admin; il livello Responsabile le
+    legge, e «Finalità» compare nel menu anche ai livelli Lavoro e Sola lettura.
+  - **«Esporta i dati»**: è un pulsante e il file parte solo da lì. Se un elenco supera le 500 righe, in cima al file
+    «elenchi_troncati» dice quale e quante righe ha in tutto.
+
 - **Rivendita: pacchetti, richieste, demo, Dashboard e canone più coerenti; l'avviso della licenza scaduta non nomina
   più ICHNOBYTE** — Rivendita 1.8.0, kernel 1.27.4, migrazione `rivendita.0009_link_alla_demo_senza_nomi_tecnici`
   (solo il testo d'aiuto di «Link alla demo», nessun cambio al database). `modulo aggiorna --tutti`, poi

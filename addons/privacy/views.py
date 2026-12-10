@@ -26,9 +26,26 @@ class ConsensoView(ModelView):
     def has_delete_permission(self, request, obj=None):
         return False
 
+    def get_form_class(self, request=None):
+        """Come nella sezione «Privacy»: niente contatti anonimizzati. Le finalità non attive le toglie il kernel
+        (Finalita.SCELTA_SOLO_ATTIVI)."""
+        base = super().get_form_class(request)
+
+        class SenzaAnonimizzati(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                campo = self.fields.get("contatto")
+                if campo is not None:
+                    campo.queryset = campo.queryset.filter(anonimizzazione__isnull=True)
+        return SenzaAnonimizzati
+
     def save_model(self, request, obj, form, change):
+        """Da «Nuovo», da Ada, dalla API o dall'importazione: anche qui il messaggio tra quelli del contatto."""
+        from . import servizi
         obj.registrato_da = obj.registrato_da or request.user
         super().save_model(request, obj, form, change)
+        if not change:
+            servizi.scrivi_registrato(obj, request.user)
 
 
 @register
@@ -37,7 +54,7 @@ class RichiestaView(ModelView):
     model = RichiestaInteressato
     slug = "richieste"
     list_display = ["ricevuta_il", "richiedente", "tipo", "contatto", "scadenza", "evasa_il"]
-    list_filter = ["tipo", "evasa_il", "ricevuta_il"]
+    list_filter = ["aperta", "tipo", "evasa_il", "ricevuta_il"]
     search_fields = ["richiedente", "contatto__nome", "esito"]
     form_layout = [("Richiesta", [("richiedente", "contatto"), ("tipo", "ricevuta_il"), ("scadenza", "evasa_il"), "esito"])]
     readonly_fields = ["scadenza"]
@@ -47,8 +64,22 @@ class RichiestaView(ModelView):
     ai_descrizione = "Le richieste privacy degli interessati (accesso, cancellazione, portabilità…) con scadenza ed esito."
 
 
+class DiTuttaLIstanza:
+    """Finalità e regole di conservazione valgono per tutte le aziende dell'istanza: le crea, le cambia e le elimina
+    solo il Global Admin; gli altri, con il permesso di vederle, le leggono. Vale per le pagine, Ada e la API."""
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser and super().has_add_permission(request)
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser and super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser and super().has_delete_permission(request, obj)
+
+
 @register
-class FinalitaView(ModelView):
+class FinalitaView(DiTuttaLIstanza, ModelView):
     model = Finalita
     slug = "finalita"
     list_display = ["nome", "base_giuridica", "attiva"]
@@ -68,7 +99,7 @@ class RegolaForm(forms.ModelForm):
 
 
 @register
-class RegolaConservazioneView(ModelView):
+class RegolaConservazioneView(DiTuttaLIstanza, ModelView):
     """Quanto si tengono i dati che i moduli dichiarano cancellabili; il cron di ogni notte applica le regole."""
     model = RegolaConservazione
     slug = "conservazione"
