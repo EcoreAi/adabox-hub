@@ -1,7 +1,7 @@
 {
     "name": "Previsioni",
     "summary": "Previsioni di vendite e magazzino sui dati dell'azienda, con Timestral",
-    "version": "1.2.1",
+    "version": "1.3.0",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Direzione",
     "depends": [],
@@ -23,9 +23,9 @@
     ],
     "groups": {
         "Previsioni / Utente": ["previsioni.view_previsionearticolo", "previsioni.view_previsionepronta"],
+        # lo stato del calcolo non ha una pagina: lo dice l'avviso, che vede chi vede le previsioni
         "Previsioni / Responsabile": ["previsioni.view_previsionearticolo", "previsioni.change_previsionearticolo",
-                                      "previsioni.view_previsionepronta", "previsioni.change_previsionepronta",
-                                      "previsioni.view_statocalcolo"],
+                                      "previsioni.view_previsionepronta", "previsioni.change_previsionepronta"],
     },
     "cron": [{"nome": "Previsioni della notte", "funzione": "previsioni.calcolo.notturno", "ogni": "1d", "alle": "02:00"}],
 }

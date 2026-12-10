@@ -64,6 +64,26 @@ def test_lista_ordinata_per_riordino_e_filtro_entro_30_giorni(client, capo):
 
 
 @serve_magazzino
+def test_senza_data_di_riordino_conta_l_esaurimento(client, capo):
+    """Un articolo senza soglia (niente data di riordino) che finisce presto sta prima di quelli da riordinare più
+    tardi: in fondo solo le righe senza nessuna delle due date. Vale anche per i primi 10 della pagina."""
+    azienda = Azienda.objects.get(pk=1)
+    _riga(azienda, "Gamma", None, stato="oltre")
+    _riga(azienda, "Beta", _giorni(60))
+    _riga(azienda, "Alfa", _giorni(10))
+    _riga(azienda, "Finisce presto", None, esaurimento=_giorni(5), stato="senza_soglia")
+    _riga(azienda, "Finito senza soglia", None, esaurimento=_giorni(0), stato="finito")
+    html = client.get(reverse("previsioni:esaurimenti_lista")).content.decode()
+    nomi = ("Finito senza soglia", "Finisce presto", "Alfa", "Beta", "Gamma")
+    posizioni = [html.index(n) for n in nomi]
+    assert posizioni == sorted(posizioni)
+    for i in range(10):
+        _riga(azienda, f"Articolo {i:02d}", _giorni(20 + i))
+    html = client.get(reverse("previsioni:pagina"), {"scheda": "magazzino"}).content.decode()
+    assert "Finito senza soglia" in html and "Finisce presto" in html and "Gamma" not in html
+
+
+@serve_magazzino
 def test_un_azienda_non_vede_le_righe_di_un_altra(client, capo):
     altra = Azienda.objects.create(nome="Altra Srl")
     _riga(altra, "Gamma", _giorni(5), magazzino="Segreto")

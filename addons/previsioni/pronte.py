@@ -22,7 +22,7 @@ from core.viste.interroga import ErroreInterrogazione
 
 from . import motore, servizio
 from .models import PrevisionePronta
-from .servizio import ErrorePrevisione
+from .servizio import ErrorePrevisione, StoriaInsufficiente
 
 log = logging.getLogger("previsioni.pronte")
 
@@ -30,6 +30,8 @@ CACHE_SECONDI = 600                 # le calcolate al momento e il confronto dei
 CACHE_ERRORE = 60                   # un calcolo al momento fallito: il servizio non si richiama a ogni pagina (Ruling 27)
 NON_DISPONIBILE = "Previsione non disponibile per te in questa azienda."
 NON_CALCOLATA = "Previsione non ancora calcolata: si calcola stanotte, o subito con «Aggiorna»."
+POCA_STORIA = ("Servono almeno {minimo} {periodi} di storia (finora {finora}): la previsione comparirà quando ce ne "
+               "saranno abbastanza.")
 
 
 @dataclass(frozen=True)
@@ -75,8 +77,16 @@ def calcola(spec, request):
 
 
 def calcola_pronta(pronta, spec, request):
-    """La previsione pronta con i permessi della richiesta, con le sue aggiunte (es. le righe escluse)."""
-    risultato = calcola(spec, request)
+    """La previsione pronta con i permessi della richiesta, con le sue aggiunte (es. le righe escluse). Con la storia
+    troppo corta il messaggio è per chi guarda la card (POCA_STORIA): il periodo della pronta non si cambia."""
+    try:
+        risultato = calcola(spec, request)
+    except StoriaInsufficiente as e:
+        if e.periodi is None:
+            raise
+        molti = motore.PERIODI.get(spec.get("per", "mese"), ("periodo", "periodi"))[1]
+        raise StoriaInsufficiente(POCA_STORIA.format(minimo=motore.MIN_PERIODI, periodi=molti, finora=e.periodi),
+                                  periodi=e.periodi) from e
     if pronta.aggiunte is not None:
         risultato.update(pronta.aggiunte(request))
     return risultato

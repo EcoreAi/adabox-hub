@@ -201,7 +201,8 @@ def test_request_per_senza_superuser(s, servizi):
     assert calcolo.request_per(azienda) is None
     assert calcolo.magazzino(azienda) == 0
     assert not PrevisioneArticolo.objects.exists() and servizi == []
-    assert StatoCalcolo.objects.get(azienda=azienda, cosa="magazzino").errore == "nessun utente con cui calcolare"
+    assert StatoCalcolo.objects.get(azienda=azienda, cosa="magazzino").errore == (
+        "Serve un Global Admin attivo: il calcolo usa il suo accesso per vedere tutta l'azienda.")
 
     User.objects.create_superuser("spento", "spento@example.com", "x", is_active=False)
     User.objects.create_user("normale", "normale@example.com", "x")

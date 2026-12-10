@@ -162,6 +162,21 @@ def test_fatturato_se_c_e_fatturazione_altrimenti_ordinato(s, servizi):
 
 
 @serve_vendite
+@serve_fatturazione
+def test_poca_storia_nella_card_senza_consigli_su_per(s, servizi):
+    """Con meno di 6 mesi di storia la card dice quanti ce ne sono e che la previsione arriverà: niente consiglio di
+    cambiare «per», che nella pagina non si sceglie (vale per Ada e Analisi)."""
+    azienda = s["azienda"]
+    for m in range(1, 4):
+        _fattura(azienda, s["rossi"], s["monitor"], "1", m)                     # tre mesi di fatture
+    calcolo.vendite(azienda)
+    errore = _salvata(azienda, "vendite.fatturato_mese").dati["errore"]
+    assert errore == ("Servono almeno 6 mesi di storia (finora 3): la previsione comparirà quando ce ne saranno "
+                      "abbastanza.")
+    assert "«per»" not in errore
+
+
+@serve_vendite
 def test_prodotti_primi_dieci(s, servizi):
     azienda = s["azienda"]
     from prodotti.models import Prodotto
@@ -456,6 +471,15 @@ def test_gruppo_utente_vede_le_pronte():
     from core.registry import manifest
     gruppi = manifest.leggi(Path(previsioni.__file__).parent).groups
     assert "previsioni.view_previsionepronta" in gruppi["Previsioni / Utente"]
+
+
+def test_i_gruppi_danno_solo_permessi_che_una_pagina_usa():
+    """Lo stato del calcolo non ha una pagina: il suo permesso non è in nessun gruppo (l'avviso lo vede chi vede le
+    previsioni)."""
+    import previsioni
+    from core.registry import manifest
+    gruppi = manifest.leggi(Path(previsioni.__file__).parent).groups
+    assert not [g for g, permessi in gruppi.items() if any("statocalcolo" in p for p in permessi)]
 
 
 @serve_vendite

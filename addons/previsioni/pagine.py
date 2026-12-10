@@ -42,8 +42,11 @@ def _sezione_vendite(request):
 
 
 def _riga_esaurimento(r):
+    """Una riga della scheda «Magazzino». Un articolo finito ha l'esaurimento al giorno del calcolo: la colonna
+    «Esaurimento» dice «Finito» (lo stato), non quella data con la fascia."""
+    esaurimento = r.esaurimento if r.stato != "finito" else None
     return {"prodotto": r.prodotto, "magazzino": r.magazzino or "Tutti i magazzini", "riordino": r.riordino,
-            "esaurimento": r.esaurimento, "fascia": esaurimenti.fascia(r) if r.esaurimento else "",
+            "esaurimento": esaurimento, "fascia": esaurimenti.fascia(r) if esaurimento else "",
             "stato": r.get_stato_display(), "affidabilita": str(r.affidabilita.get("livello", "")).capitalize() or "—",
             "motivo": (r.affidabilita.get("motivi") or [""])[0]}
 
@@ -79,12 +82,26 @@ def _sezione_magazzino(request):
             "avviso": esaurimenti.avviso(azienda, StatoCalcolo.MAGAZZINO)}
 
 
+# perché «Nuova previsione» non c'è: la nota sotto il titolo della pagina
+SENZA_ANALISI = ("«Nuova previsione» non c'è: le previsioni su misura si creano con Analisi, che non è attiva "
+                 "per questa azienda.")
+SENZA_PERMESSO_GRAFICI = ("«Nuova previsione» non c'è: le previsioni su misura si creano con Analisi e serve il "
+                          "permesso di creare grafici.")
+SENZA_SERVIZIO_NUOVA = ("«Nuova previsione» non c'è: le previsioni su misura si creano solo con il servizio di "
+                        "previsione configurato.")
+
+
 def _nuova_previsione(request):
-    """«Nuova previsione» (costruttore di Analisi) solo con Analisi attiva per l'azienda e il permesso di creare grafici."""
-    if not (apps.is_installed("grafici") and pronte.app_attiva("grafici", request.azienda, request.user)
-            and request.user.has_perm("grafici.add_grafico")):
-        return ""
-    return f'{reverse("grafici:costruttore")}?tipo=previsione'
+    """(url di «Nuova previsione», "") con Analisi attiva per l'azienda, il permesso di creare grafici e il servizio
+    configurato (senza, Analisi non propone la forma «Previsione»); altrimenti ("", il motivo, per la nota della
+    pagina)."""
+    if not (apps.is_installed("grafici") and pronte.app_attiva("grafici", request.azienda, request.user)):
+        return "", SENZA_ANALISI
+    if not request.user.has_perm("grafici.add_grafico"):
+        return "", SENZA_PERMESSO_GRAFICI
+    if not servizio.attivo(request.azienda, request.user):
+        return "", SENZA_SERVIZIO_NUOVA
+    return f'{reverse("grafici:costruttore")}?tipo=previsione', ""
 
 
 SCHEDE = (("vendite", "Vendite"), ("magazzino", "Magazzino"), ("mie", "Le mie previsioni"))
@@ -106,12 +123,13 @@ def contesto_pagina(request):
     url = reverse("previsioni:pagina")
     schede = [{"chiave": c, "nome": n, "url": f"{url}?scheda={c}", "attiva": c == scheda,
                "conteggio": mie.conteggio(request) if c == "mie" else None} for c, n in disponibili]
+    nuova_url, senza_nuova = _nuova_previsione(request)
     return {"schede": schede if len(schede) > 1 else [], "scheda": scheda, "vuota": not schede,
             "vendite": _sezione_vendite(request) if scheda == "vendite" else None,
             "magazzino": _sezione_magazzino(request) if scheda == "magazzino" else None,
             "mie": mie.sezione(request) if scheda == "mie" else None,
             "senza_servizio": not servizio.attivo(request.azienda, request.user), "messaggio_senza_servizio": SENZA_SERVIZIO,
-            "nuova_previsione_url": _nuova_previsione(request)}
+            "nuova_previsione_url": nuova_url, "senza_nuova_previsione": senza_nuova}
 
 
 # ---------- una previsione pronta ----------
@@ -143,14 +161,16 @@ def contesto_pronta(request, chiave):
 
 def vendite_prodotto(request, pk):
     """La riga «Vendite previste nei prossimi N mesi» del prodotto `pk`: il totale del suo gruppo in `vendite.prodotti`,
-    o None se il gruppo non c'è («non tra i 10 più venduti»). Il contesto è vuoto se la previsione non è disponibile."""
+    o None se il gruppo non c'è: tra i primi 10 ma con poca storia («poca_storia»), altrimenti «non tra i 10 più
+    venduti». Il contesto è vuoto se la previsione non è disponibile."""
     esito = pronte.dati_per(request, "vendite.prodotti")
     dati = esito["dati"]
     if not dati:
         return {"errore": esito["errore"]}
     gruppo = next((g for g in dati.get("gruppi", []) if str(g["chiave"]) == str(pk)), None)
     c = {"mesi": len(dati.get("periodi", [])) or 3, "modello": dati.get("modello", ""), "gruppo": gruppo,
-         "calcolata_il": esito["calcolata_il"], "calcolata_ora": not esito["salvata"]}
+         "calcolata_il": esito["calcolata_il"], "calcolata_ora": not esito["salvata"],
+         "poca_storia": str(pk) in {str(k) for k in dati.get("chiavi_escluse", [])}, "min_periodi": motore.MIN_PERIODI}
     if gruppo:
         c.update(totale=gruppo["totale"], affidabilita=gruppo["affidabilita"],
                  motivo=(gruppo["affidabilita"].get("motivi") or [""])[0])

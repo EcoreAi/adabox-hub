@@ -5,6 +5,33 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Previsioni: «Nuova previsione» e la sua nota, la scheda del prodotto, gli articoli finiti o senza soglia, l'ordine
+  degli articoli in esaurimento e gli avvisi più chiari; nel Magazzino le richieste da inviare e gli ordini da
+  approvare non sono più merce in arrivo** — Previsioni 1.3.0, Magazzino 1.16.4, con la migrazione
+  `previsioni.0008_stato_senza_soglia` (lo stato nuovo e una correzione di soli dati). `modulo aggiorna --tutti`
+  (toglie anche al gruppo «Previsioni / Responsabile» un permesso che nessuna pagina usava), poi ricaricare gunicorn
+  (cambiano viste e template, niente `collectstatic`). Dopo l'aggiornamento non serve altro: gli articoli salvati
+  senza soglia passano subito allo stato nuovo; giacenza prevista e date senza gli ordini da inviare, e i messaggi
+  nuovi delle previsioni delle Vendite salvate, arrivano con il calcolo della notte (o subito con «Aggiorna»).
+  - **«Nuova previsione»** (Previsioni): non compare quando il servizio di previsione non è configurato. La nota
+    sotto il titolo dice il motivo vero: Analisi non attiva per l'azienda, il permesso di creare grafici che manca o
+    il servizio non configurato.
+  - **Scheda del prodotto**: un prodotto tra i 10 più venduti ma con meno di 6 mesi di storia non è più «non tra i
+    10 più venduti»: la sezione «Previsioni» dice che la storia è troppo corta per una previsione.
+  - **Previsioni delle Vendite**: con meno di 6 mesi di storia la previsione dice «Servono almeno 6 mesi di storia
+    (finora …): la previsione comparirà quando ce ne saranno abbastanza.», senza il consiglio pensato per Ada e
+    Analisi.
+  - **Scheda «Magazzino» e Articoli in esaurimento**: un articolo «Finito» dice «Finito» invece della data con la
+    fascia. Un articolo senza soglia di riordino che finisce prima della fine della previsione ha lo stato nuovo
+    «Senza soglia di riordino», non più «In ordine». In cima ci sono gli articoli da riordinare o che finiscono prima:
+    senza data di riordino conta quella di esaurimento.
+  - **Avvisi del calcolo** (Previsioni): senza un Global Admin attivo dicono «Serve un Global Admin attivo: il calcolo
+    usa il suo accesso per vedere tutta l'azienda.»; se il servizio rifiuta la richiesta, il motivo dice il codice
+    dell'errore e i dettagli vanno nel registro del server, non nella pagina.
+  - **In arrivo** (Magazzino): nelle Giacenze, in «Prodotti sotto scorta» e nella «Giacenza prevista» delle Previsioni
+    contano gli ordini ai fornitori in «Richiesta inviata», non più le richieste ancora da inviare e gli ordini «Da
+    approvare». «Da riordinare» degli Acquisti le conta ancora, per non richiedere due volte la stessa merce.
+
 - **To-Do: «Segna fatta» solo sulle attività aperte, lista dalla scadenza più vicina, chi riceve un'attività ne è
   avvisato, tag per azienda; Riepilogo: si apre da solo una volta al giorno e conta dall'ultima apertura** — To-Do
   1.4.0, con le migrazioni `todo.0005_ordine_per_scadenza` (solo l'ordine), `todo.0006_data_dell_assegnazione` (due

@@ -69,11 +69,16 @@ def test_senza_url_chiama_si_rifiuta():
         servizio.chiama("/x", {})
 
 
-def test_servizio_che_rifiuta(monkeypatch):
+def test_servizio_che_rifiuta(monkeypatch, caplog):
+    """Il corpo della risposta (dettagli interni del servizio) va nel registro, non nel motivo che vede la pagina."""
     servizio.imposta_url("http://forecast:8080")
-    _finto(monkeypatch, errore=urllib.error.HTTPError("u", 422, "no", {}, io.BytesIO(b"serie troppo corta")))
-    with pytest.raises(servizio.ErrorePrevisione, match="serie troppo corta"):
-        servizio.chiama("/x", {})
+    _finto(monkeypatch, errore=urllib.error.HTTPError("u", 422, "no", {}, io.BytesIO(b"serie troppo corta in /srv/x")))
+    with caplog.at_level("WARNING", logger="previsioni.servizio"):
+        with pytest.raises(servizio.ErrorePrevisione) as errore:
+            servizio.chiama("/x", {})
+    assert str(errore.value) == ("Il servizio di previsione ha rifiutato la richiesta (codice 422): i dettagli sono "
+                                 "nel registro del server.")
+    assert "serie troppo corta in /srv/x" in caplog.text and "422" in caplog.text
 
 
 def test_la_pagina_del_servizio_solo_al_global_admin(client):

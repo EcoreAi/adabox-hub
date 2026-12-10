@@ -135,14 +135,15 @@ def prodotti_movimentati(azienda) -> list[int]:
 
 
 def partenze(azienda) -> dict[Chiave, Decimal]:
-    """Giacenza + in arrivo − impegnato, per magazzino e sul totale."""
+    """Giacenza + in arrivo − impegnato, per magazzino e sul totale. In arrivo come nelle Giacenze: gli ordini ai
+    fornitori in bozza e da approvare non contano (un ordine mai inviato non sposta il riordino)."""
     from magazzino.models import Movimento, impegni_e_arrivi
 
     valori = defaultdict(Decimal)
     for prodotto, magazzino, t in (Movimento.objects.filter(azienda=azienda).values_list("prodotto", "magazzino")
                                    .annotate(t=Sum("quantita"))):
         valori[(prodotto, magazzino)] += t
-    impegni, arrivi = impegni_e_arrivi(azienda)
+    impegni, arrivi = impegni_e_arrivi(azienda, con_richieste=False)
     for chiave, q in arrivi.items():
         valori[chiave] += q
     for chiave, q in impegni.items():
@@ -216,7 +217,8 @@ def proietta(partenza, futuro: list[tuple[float, float, float]], per, primo_peri
     """Giorno per giorno da `oggi`: la giacenza a fine giornata è la partenza meno il consumo previsto (quantile del
     periodo ripartito sui suoi giorni di calendario). `futuro[0]` è il periodo corrente, che comincia in `primo_periodo`.
     Esaurimento = primo giorno a giacenza ≤ 0 (mediana; `_da` col quantile 90, `_a` col 10); riordino = primo giorno a
-    giacenza < `riordina_sotto`. Le date oltre l'ultimo periodo sono None. Calcolo esatto con le frazioni."""
+    giacenza < `riordina_sotto`. Le date oltre l'ultimo periodo sono None. Calcolo esatto con le frazioni. Senza soglia
+    l'articolo che finisce dentro l'orizzonte è «senza_soglia», non «ok» («In ordine» vuole una data di riordino)."""
     partenza = _fraction(partenza)
     soglia = _fraction(riordina_sotto) if riordina_sotto is not None and riordina_sotto > 0 else None
     periodi = _periodi(primo_periodo, per, len(futuro))
@@ -249,6 +251,8 @@ def proietta(partenza, futuro: list[tuple[float, float, float]], per, primo_peri
                       stato="nessun_consumo")
     elif finale["riordino"] is None and finale["esaurimento"] is None:
         finale["stato"] = "oltre"
+    elif soglia is None:                    # finisce dentro l'orizzonte, ma senza soglia non si sa quando riordinare
+        finale["stato"] = "senza_soglia"
     return finale
 
 

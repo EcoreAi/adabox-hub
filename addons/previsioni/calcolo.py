@@ -23,7 +23,7 @@ from .servizio import ErrorePrevisione, ErroreServizio
 log = logging.getLogger("previsioni.calcolo")
 
 ORIZZONTE = {"mese": 12, "settimana": 52}          # periodi previsti, dal periodo in corso
-NESSUN_UTENTE = "nessun utente con cui calcolare"
+NESSUN_UTENTE = "Serve un Global Admin attivo: il calcolo usa il suo accesso per vedere tutta l'azienda."
 ERRORE_INTERNO = "Errore interno durante il calcolo: i dettagli sono nel registro del server."
 
 

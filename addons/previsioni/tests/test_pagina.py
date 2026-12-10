@@ -7,11 +7,12 @@ from django.contrib.auth.models import Permission, User
 from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from core import dashboard
 from core.models import Azienda, Modulo
 from core.viste.interroga import richiesta_di
-from previsioni import pronte, servizio
+from previsioni import calcolo, pagine, pronte, servizio
 from previsioni.models import PrevisioneArticolo, PrevisionePronta, StatoCalcolo
 from previsioni.tests.test_esaurimenti import _giorni, _riga, prodotto  # noqa: F401  (la fixture `prodotto`)
 
@@ -131,6 +132,16 @@ def test_pagina_con_vendite_e_magazzino(client, capo, azienda, servizi):
     assert ATTRIBUZIONE in html
 
 
+def test_articolo_finito_nella_scheda_magazzino_dice_finito(client, capo, azienda, servizi):
+    """Per un articolo finito l'esaurimento è il giorno del calcolo: la scheda dice «Finito», non la data con la
+    fascia (lo stato lì non ha una colonna)."""
+    _riga(azienda, "Monitor", _giorni(0), stato="finito", esaurimento=_giorni(0), esaurimento_da=_giorni(0),
+          esaurimento_a=_giorni(5))
+    html = _pagina(client, "magazzino")
+    assert "Monitor" in html and "<td>Finito</td>" in html
+    assert f"{_giorni(0):%d/%m/%Y} – {_giorni(5):%d/%m/%Y}" not in html
+
+
 def test_calcolo_mai_riuscito_si_vede_nella_pagina(client, capo, azienda, servizi):
     """Primo calcolo fallito (chiave sbagliata, nessun utente…): niente «Nessun articolo in esaurimento», ma
     «Previsioni non calcolate» con il motivo e il tentativo, per Magazzino e per Vendite; con righe vecchie «non
@@ -139,18 +150,18 @@ def test_calcolo_mai_riuscito_si_vede_nella_pagina(client, capo, azienda, serviz
     StatoCalcolo.objects.create(azienda=azienda, cosa="magazzino", ultimo_tentativo=tentativo,
                                 errore="Il servizio di previsione ha rifiutato la richiesta: 401")
     StatoCalcolo.objects.create(azienda=azienda, cosa="vendite", ultimo_tentativo=tentativo,
-                                errore="nessun utente con cui calcolare")
+                                errore=calcolo.NESSUN_UTENTE)
     vendite, magazzino = _pagina(client), _pagina(client, "magazzino")
     assert "Nessun articolo in esaurimento" not in magazzino
     assert "Previsioni non calcolate" in magazzino and "rifiutato la richiesta: 401" in magazzino
-    assert "Previsioni non calcolate" in vendite and "nessun utente con cui calcolare" in vendite
+    assert "Previsioni non calcolate" in vendite and "Serve un Global Admin attivo" in vendite
     assert vendite.count("24/11/2026 02:00") == 1 and magazzino.count("24/11/2026 02:00") == 1
     _salva_tutte(azienda)
     _riga(azienda, "Monitor", _giorni(10))
     StatoCalcolo.objects.update(ultimo_ok=timezone.make_aware(datetime.datetime(2026, 11, 20, 3)))
     vendite, magazzino = _pagina(client), _pagina(client, "magazzino")
     assert vendite.count("Previsioni non aggiornate dal 20/11/2026") == 1 and magazzino.count("Previsioni non aggiornate dal 20/11/2026") == 1
-    assert "rifiutato la richiesta: 401" in magazzino and "nessun utente con cui calcolare" in vendite
+    assert "rifiutato la richiesta: 401" in magazzino and "Serve un Global Admin attivo" in vendite
 
 
 def test_carta_della_serie_singola(client, capo, azienda, servizi):
@@ -260,20 +271,40 @@ def test_nuova_previsione_vuole_il_permesso_di_creare_grafici(client, azienda, s
     assert f'{reverse("grafici:costruttore")}?tipo=previsione' in _pagina(client)
 
 
-NOTA_V1 = "senza Analisi il bottone «Nuova previsione» non compare"
+def _note_senza_nuova(html):
+    """Le note che dicono perché «Nuova previsione» non c'è, presenti nella pagina."""
+    return [n for n in (pagine.SENZA_ANALISI, pagine.SENZA_PERMESSO_GRAFICI, pagine.SENZA_SERVIZIO_NUOVA)
+            if escape(n) in html]
 
 
-def test_limite_senza_analisi_scritto_nella_pagina(client, capo, servizi, monkeypatch):
+def test_senza_analisi_la_nota_dice_che_manca_analisi(client, capo, servizi, monkeypatch):
     vera = pronte.app_attiva
     monkeypatch.setattr(pronte, "app_attiva", lambda slug, *a, **k: slug != "grafici" and vera(slug, *a, **k))
     html = _pagina(client)
-    assert NOTA_V1 in html and "Nuova previsione</a>" not in html
+    assert _note_senza_nuova(html) == [pagine.SENZA_ANALISI] and "Nuova previsione</a>" not in html
 
 
 @pytest.mark.skipif(not apps.is_installed("grafici"), reason="serve Analisi")
-def test_nota_del_limite_assente_se_il_bottone_c_e(client, capo, servizi):
+def test_senza_il_permesso_di_creare_grafici_la_nota_lo_dice(client, azienda, servizi):
+    """Analisi c'è: la nota non dice più «senza Analisi», ma che manca il permesso."""
+    _utente(client, azienda, "previsioni.view_previsionepronta")
+    assert _note_senza_nuova(_pagina(client)) == [pagine.SENZA_PERMESSO_GRAFICI]
+
+
+@pytest.mark.skipif(not apps.is_installed("grafici"), reason="serve Analisi")
+def test_senza_servizio_niente_nuova_previsione_e_la_nota_lo_dice(client, capo, azienda):
+    """Con l'indirizzo del servizio vuoto Analisi non propone la forma «Previsione»: il pulsante non c'è."""
+    servizio.imposta_url("")
     html = _pagina(client)
-    assert "Nuova previsione</a>" in html and NOTA_V1 not in html
+    assert f'{reverse("grafici:costruttore")}?tipo=previsione' not in html and "Nuova previsione</a>" not in html
+    assert _note_senza_nuova(html) == [pagine.SENZA_SERVIZIO_NUOVA]
+
+
+@pytest.mark.skipif(not apps.is_installed("grafici"), reason="serve Analisi")
+def test_nessuna_nota_se_il_bottone_c_e(client, capo, servizi):
+    html = _pagina(client)
+    assert "Nuova previsione</a>" in html and _note_senza_nuova(html) == []
+    assert "non compare (limite di questa versione)" not in html
 
 
 def test_utente_senza_permesso_403(client, azienda):
@@ -351,6 +382,16 @@ def test_prodotto_fuori_dai_primi_dieci(client, capo, azienda, servizi, prodotto
     _salva_tutte(azienda, prodotto_pk=prodotto.pk + 1000)
     html = client.get(reverse("previsioni:prodotto_vendite", args=[prodotto.pk])).content.decode()
     assert "Vendite previste nei prossimi 3 mesi" in html and "non tra i 10 più venduti" in html
+
+
+def test_prodotto_escluso_per_poca_storia_non_e_fuori_dai_primi_dieci(client, capo, azienda, servizi, prodotto):
+    """Tra i 10 più venduti ma con meno di 6 mesi di storia: la scheda dice questo, non «non tra i 10 più venduti»."""
+    _salva(azienda, "vendite.prodotti", {"periodi": ["09/2026", "10/2026", "11/2026"], "modello": "timestral-1",
+                                         "gruppi": [_gruppo(prodotto.pk + 1000, "Altro")], "esclusi": 1,
+                                         "chiavi_escluse": [prodotto.pk]})
+    html = client.get(reverse("previsioni:prodotto_vendite", args=[prodotto.pk])).content.decode()
+    assert "Vendite previste nei prossimi 3 mesi" in html and "meno di 6 mesi di storia" in html
+    assert "non tra i 10 più venduti" not in html
 
 
 def test_scheda_prodotto_permessi_separati(client, azienda, servizi, prodotto):

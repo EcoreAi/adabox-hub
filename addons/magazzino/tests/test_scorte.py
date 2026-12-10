@@ -39,6 +39,23 @@ def test_giacenze_con_previsto(client, s):
     assert righe[0]["sotto_magazzino"] == ["Negozio"]                  # nel negozio: 0 + 1 in arrivo < 3
 
 
+@pytest.mark.parametrize("stato, conta", [("bozza", False), ("da_approvare", False), ("inviato", True)])
+def test_in_arrivo_solo_gli_ordini_inviati(s, stato, conta):
+    """Nelle Giacenze una richiesta ancora da inviare o da approvare non è merce in arrivo: non fa sembrare coperto il
+    prodotto. Il riordino di Acquisti la conta ancora, per non richiedere due volte la stessa merce."""
+    from acquisti.models import OrdineAcquisto, RigaAcquisto
+    from magazzino.models import impegni_e_arrivi
+    from magazzino.pagine import situazione
+    ordine = OrdineAcquisto.objects.create(azienda=s["azienda"], fornitore=s["fornitore"], stato=stato)
+    RigaAcquisto.objects.create(ordine=ordine, prodotto=s["monitor"], quantita=7)
+    richiesta = type("R", (), {"user": User.objects.create_superuser("root", "r@x.it", "x"), "azienda": s["azienda"]})()
+    _, righe = situazione(richiesta)
+    r = next(x for x in righe if x["prodotto"] == s["monitor"])
+    assert r["in_arrivo"] == (1 + 7 if conta else 1)                  # 1 è il ricevimento da ricevere nel negozio
+    _, arrivi = impegni_e_arrivi(s["azienda"])
+    assert arrivi[(s["monitor"].pk, s["magazzino"].pk)] == 7
+
+
 def test_riordino_per_magazzino(client, s):
     ScortaMagazzino.objects.create(azienda=s["azienda"], magazzino=s["negozio"], prodotto=s["monitor"], punto_riordino=3, scorta_obiettivo=5)
     ScortaMagazzino.objects.create(azienda=s["azienda"], magazzino=s["magazzino"], prodotto=s["monitor"], punto_riordino=10, scorta_obiettivo=30)

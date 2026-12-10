@@ -22,7 +22,7 @@ def situazione(request, solo_sotto_scorta=False, cerca="", alla=None):
         saldi[(r["prodotto"], r["magazzino"])] = r["t"]
     from .models import ScortaMagazzino, impegni_e_arrivi
     azienda = getattr(request, "azienda", None)
-    impegni, arrivi = impegni_e_arrivi(azienda) if azienda and alla is None else ({}, {})
+    impegni, arrivi = impegni_e_arrivi(azienda, con_richieste=False) if azienda and alla is None else ({}, {})
     scorte = {}
     # le soglie sono regole dei magazzini che si vedono, non dati riservati: valgono anche per chi non può aprire la
     # pagina delle scorte (il livello «Lavoro»), altrimenti vedrebbe meno prodotti sotto scorta del responsabile

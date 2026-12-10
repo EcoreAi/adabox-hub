@@ -80,11 +80,16 @@ def test_oltre_l_orizzonte():
     assert r["riordino"] is None and r["esaurimento"] is None
 
 
-def test_senza_soglia_solo_esaurimento():
+def test_senza_soglia_solo_esaurimento_e_non_in_ordine():
+    """Senza soglia non c'è data di riordino: un articolo che finisce dentro l'orizzonte, anche tra pochi giorni, non è
+    «In ordine» ma «Senza soglia di riordino»."""
     for soglia in (None, 0):
         r = proietta(sotto=soglia)
         assert r["riordino"] is None and r["quantita_suggerita"] is None
-        assert r["esaurimento"] == date(2027, 3, 25) and r["stato"] == "ok"
+        assert r["esaurimento"] == date(2027, 3, 25) and r["stato"] == "senza_soglia"
+        r = proietta(partenza=3, sotto=soglia)                    # finisce in tre giorni
+        assert r["esaurimento"] == date(2026, 11, 27) and r["stato"] == "senza_soglia"
+    assert proietta(futuro=[(0, 1, 2)] * 12, sotto=None)["stato"] == "oltre"    # basta oltre l'orizzonte
 
 
 def test_settimane():
@@ -231,6 +236,20 @@ def test_partenze(s):
     assert p[(s["monitor"].pk, s["magazzino"].pk)] == 16
     assert p[(s["monitor"].pk, s["negozio"].pk)] == 5
     assert p[(s["monitor"].pk, None)] == 21
+
+
+@serve_magazzino
+@pytest.mark.skipif(not apps.is_installed("acquisti"), reason="serve Acquisti")
+def test_partenze_senza_ordini_in_bozza_o_da_approvare(s):
+    """Un ordine al fornitore mai inviato (richiesta in bozza, o da approvare) non è merce in arrivo: non alza la
+    giacenza prevista e non sposta il riordino. Quello inviato sì, nel magazzino predefinito."""
+    from acquisti.models import OrdineAcquisto, RigaAcquisto
+    _mov(s, Movimento.CARICO, 20, date(2026, 10, 1))
+    for stato, quantita in (("bozza", 100), ("da_approvare", 50), ("inviato", 7)):
+        ordine = OrdineAcquisto.objects.create(azienda=s["azienda"], fornitore=s["fornitore"], stato=stato)
+        RigaAcquisto.objects.create(ordine=ordine, prodotto=s["monitor"], quantita=quantita)
+    p = pm.partenze(s["azienda"])
+    assert p[(s["monitor"].pk, s["magazzino"].pk)] == 27 and p[(s["monitor"].pk, None)] == 27
 
 
 @serve_magazzino

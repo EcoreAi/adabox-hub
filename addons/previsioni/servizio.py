@@ -31,7 +31,11 @@ class ErrorePrevisione(Exception):
 
 class StoriaInsufficiente(ErrorePrevisione):
     """La serie è vuota o troppo corta per prevedere: nella previsione per gruppo quel gruppo si esclude (gli altri
-    errori, per esempio un campo sbagliato, fermano tutto)."""
+    errori, per esempio un campo sbagliato, fermano tutto). `periodi`: quanti periodi di storia ci sono, se è corta."""
+
+    def __init__(self, messaggio, periodi=None):
+        super().__init__(messaggio)
+        self.periodi = periodi
 
 
 class ErroreServizio(ErrorePrevisione):
@@ -119,8 +123,11 @@ def chiama(percorso, dati):
         with urllib.request.urlopen(richiesta, timeout=timeout()) as risposta:
             return json.load(risposta)
     except urllib.error.HTTPError as e:
-        dettaglio = e.read().decode(errors="replace")[:300]
-        raise ErroreServizio(f"Il servizio di previsione ha rifiutato la richiesta: {dettaglio}") from e
+        # il corpo della risposta può dire cose interne del servizio: va solo nel registro, il motivo resta generico
+        log.warning("il servizio di previsione ha rifiutato la richiesta (codice %s): %s", e.code,
+                    e.read().decode(errors="replace")[:300])
+        raise ErroreServizio(f"Il servizio di previsione ha rifiutato la richiesta (codice {e.code}): i dettagli sono "
+                             "nel registro del server.") from e
     except Exception as e:
         log.warning("servizio di previsione non raggiungibile: %s", e)
         raise ErroreServizio("Il servizio di previsione non risponde: riprova tra poco.") from e

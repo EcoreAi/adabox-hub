@@ -11,9 +11,10 @@ riordinarli. Ogni previsione ha una fascia di incertezza e un giudizio di affida
 - [Previsioni](url:previsioni:pagina): una pagina a schede. **Vendite** ha tre previsioni dei prossimi 3 mesi:
   «Fatturato previsto per mese» (senza la Fatturazione diventa «Ordinato previsto per mese»), «Prodotti: quantità
   prevista, primi 10» e «Clienti: vendite previste, primi 10». **Magazzino** mostra i primi 10 «Articoli in
-  esaurimento», in ordine di data di riordino, con «Vedi tutti» per la lista intera. **Le mie previsioni** raccoglie
-  quelle che hai fatto tu con Ada o in Analisi. Vedi solo le schede che ti riguardano, e la barra delle schede compare
-  solo se ne hai più di una. «Nuova previsione», in alto, c'è solo con Analisi e il permesso di creare grafici.
+  esaurimento», prima quelli da riordinare o che finiscono prima, con «Vedi tutti» per la lista intera. **Le mie
+  previsioni** raccoglie quelle che hai fatto tu con Ada o in Analisi. Vedi solo le schede che ti riguardano, e la
+  barra delle schede compare solo se ne hai più di una. «Nuova previsione», in alto, c'è solo con Analisi, il permesso
+  di creare grafici e il servizio di previsione configurato: quando non c'è, una nota sotto il titolo dice perché.
 - [Articoli in esaurimento](url:previsioni:esaurimenti_lista): tutte le previsioni del magazzino, una riga per
   articolo, con «Giacenza prevista», «Consumo previsto al mese», «Riordino», «Esaurimento» (con la fascia, per esempio
   «12/03/2027 (08/03/2027 – 18/04/2027)»), «Stato» e «Affidabilità». In alto c'è la data dell'ultimo calcolo. Accanto
@@ -23,8 +24,8 @@ riordinarli. Ogni previsione ha una fascia di incertezza e un giudizio di affida
 Fuori da queste pagine:
 
 - nella scheda di un prodotto, la sezione «Previsioni» dice le «Vendite previste nei prossimi 3 mesi» (oppure «non
-  tra i 10 più venduti») e, magazzino per magazzino, la giacenza prevista, il consumo previsto al mese e quando
-  l'articolo finisce o va riordinato;
+  tra i 10 più venduti», o che il prodotto è tra i 10 ma con meno di 6 mesi di storia) e, magazzino per magazzino, la
+  giacenza prevista, il consumo previsto al mese e quando l'articolo finisce o va riordinato;
 - nella [Dashboard](url:core:dashboard) puoi mettere come widget le tre previsioni delle Vendite.
 
 ## Da dove vengono i numeri
@@ -82,11 +83,13 @@ cambia rispetto al passato, la previsione non se ne accorge.
 Le previsioni salvate restano quelle dell'ultimo calcolo riuscito, e la scheda «Vendite» o «Magazzino» (per il
 magazzino anche la lista e la scheda del prodotto) mostra l'avviso «Previsioni non aggiornate dal …: l'ultimo calcolo,
 il …, non è riuscito.» con il motivo («Previsioni non calcolate» se non ce n'è ancora nessuna). Si riprova la notte
-dopo, o con «Aggiorna». Una previsione da calcolare al momento dice invece «Il servizio di previsione non risponde:
-riprova tra poco.».
+dopo, o con «Aggiorna». Se il servizio ha rifiutato la richiesta (per esempio per una chiave sbagliata), il motivo
+dice il codice dell'errore e che i dettagli sono nel registro del server. Una previsione da calcolare al momento dice
+invece «Il servizio di previsione non risponde: riprova tra poco.».
 
 Se il servizio non è configurato, la pagina avvisa «Il servizio di previsione non è configurato: si vedono le ultime
-previsioni salvate.»: «Aggiorna» non c'è, Ada non fa previsioni e Analisi non propone la forma «Previsione».
+previsioni salvate.»: «Aggiorna» e «Nuova previsione» non ci sono, Ada non fa previsioni e Analisi non propone la
+forma «Previsione».
 
 ## Come si fa
 
@@ -102,19 +105,21 @@ previsioni salvate.»: «Aggiorna» non c'è, Ada non fa previsioni e Analisi no
 4. Prima di usare un numero guarda l'affidabilità e il suo motivo, sotto il grafico o nell'ultima colonna.
 
 Al posto dei numeri può esserci un messaggio: «Previsione non ancora calcolata: si calcola stanotte, o subito con
-«Aggiorna».» vuol dire che il calcolo non c'è ancora stato; «Servono almeno 6 periodi di storia…» o «Nessun gruppo ha
-abbastanza storia…» che i dati sono troppo pochi.
+«Aggiorna».» vuol dire che il calcolo non c'è ancora stato; «Servono almeno 6 mesi di storia…» o «Nessun gruppo ha
+abbastanza storia…» che i dati sono troppo pochi: la previsione compare da sola quando bastano.
 
 ### Capire quali articoli finiscono e quando riordinare
 
-1. Apri [Articoli in esaurimento](url:previsioni:esaurimenti_lista). In cima ci sono gli articoli con la data di
-   riordino più vicina; in fondo quelli senza data, anche se finiscono presto: guarda anche «Esaurimento».
+1. Apri [Articoli in esaurimento](url:previsioni:esaurimenti_lista). In cima ci sono gli articoli da riordinare o
+   che finiscono prima: conta la data di «Riordino» o, per chi non ha una soglia, quella di «Esaurimento». In fondo
+   quelli senza nessuna delle due.
 2. Premi «entro 7 giorni» (o 30, o 90) per tenere solo quelli da riordinare entro quella data. Puoi anche filtrare per
    «Magazzino» o «Stato» e cercare per nome o codice.
 3. Leggi lo «Stato»: **Riordina ora** (la giacenza prevista è già sotto la soglia di riordino), **Finito** (è a zero o
-   meno), **In ordine** (oggi non serve riordinare: «Riordino» ed «Esaurimento» dicono quando servirà),
-   **Oltre l'orizzonte** (con il consumo previsto la merce basta oltre la fine della previsione) o **Nessun consumo
-   previsto**.
+   meno), **In ordine** (oggi non serve riordinare: «Riordino» ed «Esaurimento» dicono quando servirà), **Senza soglia
+   di riordino** (finisce prima della fine della previsione, ma senza una soglia non c'è una data di riordino: guarda
+   «Esaurimento»), **Oltre l'orizzonte** (con il consumo previsto la merce basta oltre la fine della previsione) o
+   **Nessun consumo previsto**.
 4. Per sapere quanto ordinare apri il prodotto: la sezione «Previsioni» dice «Riordina entro il …» oppure
    «Riordina ora», con la quantità suggerita.
 
@@ -123,7 +128,8 @@ abbastanza storia…» che i dati sono troppo pochi.
 > mesi, la data di «Esaurimento».
 
 La «Giacenza prevista» è la giacenza al momento del calcolo, più la merce in arrivo (ricevimenti da ricevere e, con gli
-Acquisti, ordini ai fornitori non ancora ricevuti, anche quelli in bozza) meno quella impegnata nelle consegne aperte.
+Acquisti, ordini ai fornitori inviati e non ancora ricevuti, non quelli da inviare o da approvare) meno quella impegnata
+nelle consegne aperte.
 La data di riordino è il giorno in cui la giacenza prevista scende sotto «Riordina sotto» delle
 [Scorte per magazzino](url:magazzino:scorte_lista); per un articolo senza scorte per magazzino vale la regola di
 [Regole di riordino](url:acquisti:regole-riordino_lista) o, senza, la «Scorta minima» del prodotto. Senza una soglia
@@ -148,8 +154,8 @@ righe di quei magazzini e i totali degli articoli che si muovono soltanto lì.
 4. Guarda l'anteprima, scrivi il «Titolo», scegli la «Pagina» e premi «Salva il grafico». La previsione compare anche
    in «Le mie previsioni».
 
-Se il servizio di previsione non è configurato, «Nuova previsione» c'è lo stesso, ma tra le forme manca «Previsione» e
-l'anteprima dice «Il servizio di previsione non è configurato.».
+Se il servizio di previsione non è configurato, «Nuova previsione» non c'è e la nota sotto il titolo lo dice: senza il
+servizio Analisi non propone la forma «Previsione».
 
 ### Ritrovare le tue previsioni
 
@@ -227,7 +233,8 @@ l'azienda ha movimenti). Se un'azienda non riesce, le altre vanno avanti. «Fall
 lo ferma, e le previsioni salvate restano quelle dell'ultimo calcolo.
 
 Per vedere tutta l'azienda il calcolo usa il primo utente attivo con l'accesso tecnico completo (Global Admin): se non
-ce n'è nessuno non si calcola nulla, e l'avviso dice «nessun utente con cui calcolare».
+ce n'è nessuno non si calcola nulla, e l'avviso dice «Serve un Global Admin attivo: il calcolo usa il suo accesso per
+vedere tutta l'azienda.».
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 

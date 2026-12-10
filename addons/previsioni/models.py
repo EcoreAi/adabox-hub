@@ -56,7 +56,8 @@ class PrevisioneArticolo(AziendaMixin):
     Il modulo non dipende da Magazzino né da Prodotti, che possono arrivare dopo: niente chiavi esterne verso di loro,
     ma i loro id e i nomi copiati al momento del calcolo. Le righe si creano solo con Magazzino installato."""
     STATI = [("ok", "In ordine"), ("riordina_ora", "Riordina ora"), ("finito", "Finito"),
-             ("nessun_consumo", "Nessun consumo previsto"), ("oltre", "Oltre l'orizzonte")]
+             ("senza_soglia", "Senza soglia di riordino"), ("nessun_consumo", "Nessun consumo previsto"),
+             ("oltre", "Oltre l'orizzonte")]
     PER = [("mese", "mese"), ("settimana", "settimana")]
 
     prodotto_pk = models.PositiveBigIntegerField("id del prodotto", db_index=True)
