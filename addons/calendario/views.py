@@ -3,14 +3,11 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import redirect
-
-from core import lavori
 from django.urls import reverse
 
-from core.viste import Inline, ModelView, register
+from core.viste import Inline, ModelView, azioni, register
 
-from . import prenotazioni
-
+from . import lavori, prenotazioni
 from .ics import ics
 from .models import Evento, OrarioAppuntamento, Prenotazione, TipoAppuntamento
 
@@ -25,10 +22,12 @@ class EventoView(ModelView):
     ordering = ["-inizio"]
     form_layout = [
         ("Evento", ["titolo", ("inizio", "fine"), ("tutto_il_giorno", "privato"), "luogo", "descrizione"]),
-        ("Persone", ["partecipanti", "contatti", "promemoria"]),
+        ("Persone", ["organizzatore", "partecipanti", "contatti", "promemoria"]),
     ]
+    readonly_fields = ["organizzatore"]                     # chi crea l'evento (o l'operatore di una prenotazione)
     company_field = "azienda"
     calendar_date = "inizio"
+    calendar_end = "fine"                                   # un evento di più giorni compare in tutti i suoi giorni
     list_group_by = ["organizzatore", "inizio:mese"]
     graph = {"tipi": ["barre", "linee"], "misure": ["count"], "per": ["inizio:mese", "organizzatore"]}
     chatter = True
@@ -81,6 +80,24 @@ class EventoView(ModelView):
         return (f"Questo evento è l'appuntamento «{p.tipo.nome}» prenotato da {p.nome}: non si elimina dal Calendario. "
                 "Per toglierlo annulla la prenotazione, in Prenotazioni, con «Annulla e avvisa il cliente».")
 
+    def _suo(self, request, obj):
+        """Un evento lo cambiano e lo eliminano chi l'organizza, i partecipanti e il livello «Responsabile» (chi
+        prepara i tipi di appuntamento), non i colleghi che lo vedono soltanto."""
+        u = request.user
+        return (obj is None or u.is_superuser or u.has_perm("calendario.change_tipoappuntamento")
+                or obj.organizzatore_id == u.pk or obj.partecipanti.filter(pk=u.pk).exists())
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and self._suo(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj) and self._suo(request, obj)
+
+    def get_buttons(self, request, obj):
+        """«Invia di nuovo l'invito» solo per chi può cambiare l'evento."""
+        bottoni = super().get_buttons(request, obj)
+        return bottoni if self._suo(request, obj) else [(n, e) for n, e in bottoni if n != "invia_invito"]
+
     def get_queryset(self, request):
         """Gli eventi privati li vedono solo organizzatore e partecipanti."""
         qs = super().get_queryset(request)
@@ -91,15 +108,17 @@ class EventoView(ModelView):
         return qs.filter(pk__in=visibili)
 
     def save_model(self, request, obj, form, change):
+        """Nuovo, l'evento manda l'invito ai partecipanti; cambiato, avvisa chi serve (lavori.avvisa_cambi)."""
         if not change and obj.organizzatore_id is None:
             obj.organizzatore = request.user
-        if change and obj.pk:
-            precedente = Evento.objects.filter(pk=obj.pk).values_list("inizio", flat=True).first()
-            if precedente != obj.inizio:
-                obj.promemoria_inviato = False                  # spostato: il promemoria riparte
+        prima = lavori.prima_del_cambio(obj) if change else None
+        if prima and prima["orario"] and prima["orario"][0] != obj.inizio:
+            obj.promemoria_inviato = False                      # spostato: il promemoria riparte
         super().save_model(request, obj, form, change)
-        if not change:
-            lavori.accoda("calendario.lavori.invia_inviti", evento_id=obj.pk)
+        if change:
+            lavori.avvisa_cambi(obj, prima)
+        else:
+            lavori.accoda_inviti(obj)
 
     def scarica_ics(self, request, obj):
         risposta = HttpResponse(ics(obj), content_type="text/calendar; charset=utf-8")
@@ -110,8 +129,15 @@ class EventoView(ModelView):
     scarica_ics.permission = "view"
 
     def invia_invito(self, request, obj):
-        lavori.accoda("calendario.lavori.invia_inviti", evento_id=obj.pk)
-        return "Inviti inviati ai partecipanti."
+        """L'invito di nuovo a tutti i partecipanti, con la SEQUENCE più alta: i calendari prendono i dati di adesso."""
+        n = lavori.invitati(obj).count()
+        if not n:
+            raise azioni.NonRiuscito("Nessun invito inviato: l'evento non ha partecipanti con un'email. "
+                                     "Aggiungili in «Partecipanti» con «Modifica».")
+        obj.sequenza += 1
+        Evento.objects.filter(pk=obj.pk).update(sequenza=obj.sequenza)
+        lavori.accoda_inviti(obj)
+        return f"Invito inviato a {n} partecipant{'e' if n == 1 else 'i'}."
     invia_invito.short_description = "Invia di nuovo l'invito"
     invia_invito.rischio = "irreversibile"
 
@@ -161,7 +187,8 @@ class PrenotazioneView(ModelView):
         return False
 
     def get_form_class(self, request=None):
-        """«Operatore» non resta vuoto: senza, l'appuntamento non occuperebbe il calendario di nessuno."""
+        """«Operatore» non resta vuoto: senza, l'appuntamento non occuperebbe il calendario di nessuno. Il nuovo
+        operatore deve essere libero nell'orario della prenotazione."""
         base = super().get_form_class(request)
 
         class ConOperatore(base):
@@ -169,10 +196,26 @@ class PrenotazioneView(ModelView):
                 super().__init__(*args, **kwargs)
                 if "operatore" in self.fields:
                     self.fields["operatore"].required = True
+
+            def clean_operatore(self):
+                nuovo, p = self.cleaned_data.get("operatore"), self.instance
+                if (nuovo is not None and p.pk and nuovo.pk != p.operatore_id and p.stato == Prenotazione.CONFERMATA
+                        and not prenotazioni.libero(nuovo, p)):
+                    raise ValidationError(f"{nuovo.get_full_name() or nuovo.username} ha già un impegno in calendario "
+                                          "in quell'orario: scegli un altro operatore.")
+                return nuovo
         return ConOperatore
 
+    def motivo_non_eliminabile(self, request, obj):
+        """Una prenotazione confermata non si elimina: il cliente non saprebbe nulla e l'appuntamento resterebbe."""
+        if obj.stato != Prenotazione.CONFERMATA:
+            return None
+        return ("Una prenotazione confermata non si elimina: prima annullala con «Annulla e avvisa il cliente», che "
+                "toglie l'evento dal calendario e avvisa il cliente e l'operatore.")
+
     def save_model(self, request, obj, form, change):
-        """Il cambio di «Operatore» arriva all'evento (prenotazioni.allinea_evento)."""
+        """Il cambio di «Operatore» arriva all'evento (prenotazioni.allinea_evento): il nuovo operatore riceve
+        l'invito, quello di prima la cancellazione; il cliente non è avvisato."""
         with transaction.atomic():
             super().save_model(request, obj, form, change)
             prenotazioni.allinea_evento(obj)
@@ -181,7 +224,8 @@ class PrenotazioneView(ModelView):
         return super().get_buttons(request, obj) if obj and obj.stato == Prenotazione.CONFERMATA else []
 
     def annulla(self, request, obj):
-        prenotazioni.annulla(obj, da_cliente=False)
+        prenotazioni.annulla(obj, da_cliente=False, motivo=azioni.testo(request))
         return "Prenotazione annullata: il cliente riceve l'avviso."
     annulla.short_description = "Annulla e avvisa il cliente"
     annulla.rischio = "irreversibile"
+    annulla.chiede_testo = "Motivo, che il cliente legge nell'email (facoltativo)"   # e la finestra chiede conferma

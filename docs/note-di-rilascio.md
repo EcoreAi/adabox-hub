@@ -5,6 +5,34 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Calendario: gli inviti seguono l'evento, le prenotazioni si annullano con conferma e motivo, gli eventi li
+  cambiano solo organizzatore, partecipanti e Responsabile** — Calendario 1.3.0, con la migrazione
+  `calendario.0003_testi_e_sequenza` (un campo nuovo e testi di aiuto), Posta e calendario 1.0.1, nessuna migrazione.
+  `modulo aggiorna --tutti`, poi ricaricare gunicorn (worker e stream ripartono da soli: cambiano i manifest). Dopo
+  l'aggiornamento non serve altro.
+  - **Inviti**: spostando un evento («Inizio», «Fine», «Tutto il giorno») i partecipanti ricevono «Invito aggiornato:
+    …», che lo sposta nel loro calendario; chi viene aggiunto tra i «Partecipanti» riceve l'invito, chi viene tolto
+    «Non sei più invitato: …», ed eliminando l'evento tutti ricevono «Annullato: …», con il file che lo toglie dal
+    calendario. Per gli eventi già finiti non parte nulla. «Invia di nuovo l'invito» dice a quanti partecipanti è
+    partito, o «Nessun invito inviato: …» se nessuno ha un'email. Inviti, cancellazioni e promemoria ai colleghi
+    partono dal mittente dell'azienda dell'evento, con il suo nome del prodotto nell'oggetto; il promemoria non va
+    più all'organizzatore disattivato. L'aiuto di «Contatti» dice che i contatti non ricevono l'invito.
+  - **Eventi**: li cambiano e li eliminano l'organizzatore, i partecipanti e il livello «Responsabile»; gli altri
+    colleghi li vedono senza «Modifica», «Elimina» e «Invia di nuovo l'invito», anche da Ada e dalla API.
+    L'«Organizzatore» compare nella scheda, in sola lettura. Nel Calendario un evento di più giorni compare in tutti
+    i suoi giorni.
+  - **Prenotazioni**: «Annulla e avvisa il cliente» apre una finestra con il motivo facoltativo, che il cliente legge
+    nell'email. Una prenotazione «Confermata» non si elimina più: va annullata prima; eliminando una «Annullata» se ne
+    va anche il suo evento, se era rimasto. Cambiando «Operatore», il nuovo deve essere libero in quell'orario e
+    riceve l'invito, quello di prima la cancellazione; il cliente non è avvisato. La pagina pubblica accetta al
+    massimo 10 prenotazioni l'ora da uno stesso indirizzo internet («Troppe prenotazioni da questo indirizzo: riprova
+    tra un'ora.»).
+  - **Tipi di appuntamento**: se l'«Indirizzo» è già usato, anche da un'altra azienda, l'errore lo dice; l'aiuto di
+    «Operatori» dice che tra i liberi l'appuntamento va a chi quel giorno ha meno prenotazioni confermate.
+  - **Posta e calendario**: l'appuntamento di una prenotazione spostato nel calendario Google o Microsoft non cambia
+    orario in AdaBox; l'esito del giro, nella pagina «Posta e calendario», lo conta tra gli appuntamenti prenotati
+    dai clienti non spostati.
+
 - **Automazioni: «Prova» su un record per cui le condizioni valgono, «Riprova» solo delle azioni non riuscite, regole
   che valgono subito in tutti i processi, record che non vedi nascosti nello Storico** — Automazioni 1.3.0, migrazione
   `automazioni.0003_chiavi_che_ripartono` (solo dati: le righe già nello Storico di «Un ticket è ancora aperto» e «Un

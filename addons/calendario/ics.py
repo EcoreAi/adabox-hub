@@ -28,8 +28,11 @@ def _utc(dt):
     return dt.astimezone(tz.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
-def _vevent(evento):
-    righe = ["BEGIN:VEVENT", f"UID:{evento.uid}@{settings.SITO_URL.split('//')[-1]}", f"DTSTAMP:{_utc(timezone.now())}"]
+def _vevent(evento, persone=None):
+    """L'evento in righe iCalendar; `persone` sono gli ATTENDEE, di partenza i partecipanti con un'email. SEQUENCE
+    sale a ogni cambio (Evento.sequenza): con lo stesso UID, i calendari tengono la versione più alta."""
+    righe = ["BEGIN:VEVENT", f"UID:{evento.uid}@{settings.SITO_URL.split('//')[-1]}", f"DTSTAMP:{_utc(timezone.now())}",
+             f"SEQUENCE:{evento.sequenza}"]
     if evento.tutto_il_giorno:
         inizio = timezone.localtime(evento.inizio).date()
         fine = timezone.localtime(evento.fine).date() + timedelta(days=1)
@@ -44,7 +47,7 @@ def _vevent(evento):
     if evento.organizzatore and evento.organizzatore.email:
         nome = evento.organizzatore.get_full_name() or evento.organizzatore.username
         righe.append(f"ORGANIZER;CN={_testo(nome)}:mailto:{evento.organizzatore.email}")
-    for u in evento.partecipanti.exclude(email=""):
+    for u in (evento.partecipanti.exclude(email="") if persone is None else persone):
         righe.append(f"ATTENDEE;CN={_testo(u.get_full_name() or u.username)};RSVP=TRUE:mailto:{u.email}")
     return righe + ["END:VEVENT"]
 
@@ -57,8 +60,13 @@ def _vcalendar(blocchi, metodo, intestazione=()):
     return "\r\n".join(_piega(r) for r in righe) + "\r\n"
 
 
-def ics(evento, metodo="PUBLISH"):
-    return _vcalendar([_vevent(evento)], metodo)
+def ics(evento, metodo="PUBLISH", persone=None):
+    """Il file di un evento. Con CANCEL l'evento è annullato (STATUS:CANCELLED) per `persone`, gli ATTENDEE del file:
+    di partenza tutti i partecipanti, oppure solo quelli tolti dall'evento."""
+    blocco = _vevent(evento, persone)
+    if metodo == "CANCEL":
+        blocco.insert(-1, "STATUS:CANCELLED")
+    return _vcalendar([blocco], metodo)
 
 
 def calendario(eventi, nome):

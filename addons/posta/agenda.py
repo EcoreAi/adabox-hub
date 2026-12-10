@@ -60,8 +60,18 @@ def _contatti(casella, indirizzi):
     return list(Contatto.objects.filter(azienda=casella.azienda).annotate(e=Lower("email")).filter(e__in=indirizzi))
 
 
+def _prenotato(evento, e):
+    """L'evento è l'appuntamento di una prenotazione confermata e arriva con un altro orario: non si sposta da qui,
+    l'orario lo decide la prenotazione (calendario.prenotazioni.di_evento), che altrimenti resterebbe a quello di prima."""
+    from calendario import prenotazioni
+    if (e["inizio"], e["fine"], e["tutto_il_giorno"]) == (evento.inizio, evento.fine, evento.tutto_il_giorno):
+        return False
+    return prenotazioni.di_evento(evento) is not None
+
+
 def importa(casella, e):
-    """Un evento del calendario esterno: 'creato', 'aggiornato', 'uguale' o 'saltato'."""
+    """Un evento del calendario esterno: 'creato', 'aggiornato', 'uguale', 'saltato' o 'prenotazione' (l'appuntamento
+    di una prenotazione spostato fuori: resta com'è)."""
     from calendario.models import Evento
     if e["saltare"] or e["fine"] < e["inizio"]:
         return "saltato"
@@ -69,6 +79,8 @@ def importa(casella, e):
     legame = EventoCollegato.objects.filter(casella=casella, id_esterno=e["id"]).select_related("evento").first()
     if legame is not None and legame.impronta == nuova:
         return "uguale"
+    if legame is not None and _prenotato(legame.evento, e):
+        return "prenotazione"
     campi = {k: e[k] for k in ("titolo", "inizio", "fine", "tutto_il_giorno", "luogo", "descrizione")}
     with senza_eventi():
         if legame is None:

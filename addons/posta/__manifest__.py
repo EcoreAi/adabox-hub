@@ -1,7 +1,7 @@
 {
     "name": "Posta e calendario",
     "summary": "La casella e il calendario di Google o Microsoft di ogni utente: le email con i clienti nel loro storico, gli appuntamenti nei due versi e un feed del calendario da abbonare",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Integrazioni",
     "depends": ["contatti", "calendario"],

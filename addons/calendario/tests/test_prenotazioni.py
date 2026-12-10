@@ -1,5 +1,6 @@
 import datetime
 import re
+import uuid
 from pathlib import Path
 
 import pytest
@@ -132,6 +133,11 @@ def test_annullata_da_noi_avvisa_il_cliente(tipo):
     assert "ivo@example.com" in destinatari
     cliente = next(m for m in mail.outbox if m.to == ["ivo@example.com"])
     assert "operatore malato" in cliente.body and cliente.attachments[0][0] == "annullato.ics"
+    # l'operatore riceve un'email sola, l'avviso con il file che toglie l'appuntamento dal suo calendario
+    assert sorted(destinatari) == sorted(["ivo@example.com", p.operatore.email])
+    operatore = next(m for m in mail.outbox if m.to == [p.operatore.email])
+    nome, allegato, _ = operatore.attachments[0]
+    assert nome == "annullato.ics" and "METHOD:CANCEL" in allegato and allegato.count("STATUS:CANCELLED") == 1
 
 
 # ---------- l'evento di una prenotazione segue la prenotazione ----------
@@ -168,6 +174,7 @@ def test_l_evento_di_una_prenotazione_non_si_elimina_dal_calendario(client, tipo
     lun = _lunedi_prossimo()
     p = prenotazioni.prenota(tipo, _alle(lun, 9), "Mario Rossi", "mario@example.com")
     lavoro = _con_gruppo("carla", "Calendario / Utente")
+    p.evento.partecipanti.add(lavoro)                   # tra i partecipanti: l'evento lo potrebbe eliminare
     client.force_login(lavoro)
     url = f"/calendario/eventi/{p.evento_id}/elimina/"
     finestra = client.get(url, HTTP_HX_REQUEST="true").content.decode()
@@ -197,6 +204,7 @@ def test_l_orario_dell_evento_di_una_prenotazione_non_si_cambia_dal_calendario(c
     lun = _lunedi_prossimo()
     p = prenotazioni.prenota(tipo, _alle(lun, 9), "Mario Rossi", "mario@example.com")
     lavoro = _con_gruppo("carla", "Calendario / Utente")
+    p.evento.partecipanti.add(lavoro)                   # tra i partecipanti: l'evento lo potrebbe cambiare
     client.force_login(lavoro)
     url = f"/calendario/eventi/{p.evento_id}/modifica/"
     pagina = client.get(url).content.decode()
@@ -204,7 +212,8 @@ def test_l_orario_dell_evento_di_una_prenotazione_non_si_cambia_dal_calendario(c
     for nome in ("inizio", "fine", "tutto_il_giorno"):
         campo = re.search(rf'<input[^>]*name="{nome}"[^>]*>', pagina).group(0)
         assert "disabled" in campo, nome
-    dati = {"titolo": "Consulenza: Mario Rossi", "luogo": "Sala 2", "promemoria": "15", "partecipanti": [p.operatore_id]}
+    dati = {"titolo": "Consulenza: Mario Rossi", "luogo": "Sala 2", "promemoria": "15",
+            "partecipanti": [p.operatore_id, lavoro.pk]}
     altra_ora = {"inizio": _alle(lun, 10).strftime("%Y-%m-%d %H:%M"), "fine": _alle(lun, 10, 30).strftime("%Y-%m-%d %H:%M")}
     risposta = client.post(url, {**dati, **altra_ora})                      # anche se qualcuno manda l'orario
     assert risposta.status_code == 200 and "si gestisce dalla prenotazione" in risposta.content.decode()
@@ -236,8 +245,12 @@ def test_cambiare_operatore_alla_prenotazione_cambia_l_evento(client, tipo, grup
     client.force_login(_con_gruppo("carla", "Calendario / Utente"))
     url = f"/calendario/prenotazioni/{p.pk}/modifica/"
     assert client.post(url, {"operatore": "", "telefono": "333"}).status_code == 200
+    mail.outbox.clear()
     risposta = client.post(url, {"operatore": nuovo.pk, "telefono": "333"})
     assert risposta.status_code == 302
+    # il nuovo operatore riceve l'invito, quello di prima la cancellazione, il cliente nulla
+    assert sorted((m.to[0], m.subject.split("] ")[1].split(":")[0]) for m in mail.outbox) == sorted(
+        [(nuovo.email, "Invito"), (vecchio.email, "Non sei più invitato")])
     p.refresh_from_db()
     evento = Evento.objects.get(pk=p.evento_id)
     assert p.operatore == nuovo and p.telefono == "333"
@@ -285,3 +298,98 @@ def test_un_evento_tutto_il_giorno_occupa_le_giornate_intere(tipo):
         prenotazioni.prenota(tipo, _alle(lun, 9), "Ugo", "ugo@example.com")
     martedi = lun + datetime.timedelta(days=1)                              # il giorno dopo è libero
     assert liberi(martedi) == {"09:00": ["anna", "bruno"], "09:30": ["anna", "bruno"]}
+
+
+def test_indirizzo_gia_usato_anche_da_un_altra_azienda(tipo):
+    """L'«Indirizzo» è unico per tutte le aziende (sta nel link pubblico): l'errore lo dice, invece di far credere che
+    il tipo esista nell'azienda in cui si lavora. L'aiuto di «Operatori» dice come si sceglie davvero l'operatore."""
+    from django.core.exceptions import ValidationError
+    altra = Azienda.objects.create(nome="Altra srl")
+    with pytest.raises(ValidationError, match="di questa o di un'altra azienda"):
+        TipoAppuntamento(azienda=altra, nome="Consulenza", codice="consulenza").validate_unique()
+    aiuto = TipoAppuntamento._meta.get_field("operatori").help_text
+    assert "meno prenotazioni confermate" in aiuto and "primo libero" not in aiuto
+
+
+def test_il_nuovo_operatore_deve_essere_libero(client, tipo, gruppi):
+    """Cambiando «Operatore» non si guardava il suo calendario: gli si dava un appuntamento sopra un altro impegno."""
+    lun = _lunedi_prossimo()
+    p = prenotazioni.prenota(tipo, _alle(lun, 9), "Mario Rossi", "mario@example.com")
+    nuovo = tipo.operatori.exclude(pk=p.operatore_id).get()
+    Evento.objects.create(azienda=tipo.azienda, titolo="Dal dentista", inizio=_alle(lun, 9, 15), fine=_alle(lun, 10),
+                          organizzatore=nuovo)
+    client.force_login(_con_gruppo("carla", "Calendario / Utente"))
+    url = f"/calendario/prenotazioni/{p.pk}/modifica/"
+    mail.outbox.clear()
+    risposta = client.post(url, {"operatore": nuovo.pk})
+    assert risposta.status_code == 200 and "ha già un impegno in calendario in quell" in risposta.content.decode()
+    p.refresh_from_db()
+    assert p.operatore != nuovo and mail.outbox == []
+    assert client.post(url, {"operatore": p.operatore_id, "telefono": "333"}).status_code == 302   # lo stesso va bene
+
+
+def test_annulla_e_avvisa_il_cliente_chiede_conferma_e_motivo(client, tipo, gruppi):
+    """«Annulla e avvisa il cliente» partiva al primo clic, senza motivo: ora apre una finestra con il motivo
+    facoltativo, che arriva nell'email al cliente."""
+    p = prenotazioni.prenota(tipo, _alle(_lunedi_prossimo(), 10), "Ivo", "ivo@example.com")
+    client.force_login(_con_gruppo("carla", "Calendario / Utente"))
+    assert client.get(f"/calendario/prenotazioni/{p.pk}/").context["bottoni_con_testo"] == {"annulla"}
+    url = f"/calendario/prenotazioni/{p.pk}/bottone/annulla/"
+    finestra = client.get(url, HTTP_HX_REQUEST="true").content.decode()
+    assert "che il cliente legge nell" in finestra and "Annulla e avvisa il cliente" in finestra
+    p.refresh_from_db()
+    assert p.stato == Prenotazione.CONFERMATA
+    mail.outbox.clear()
+    client.post(url, {"testo": "operatore malato"})
+    p.refresh_from_db()
+    assert p.stato == Prenotazione.ANNULLATA
+    cliente = next(m for m in mail.outbox if m.to == ["ivo@example.com"])
+    assert "Motivo: operatore malato" in cliente.body
+
+
+def test_una_prenotazione_confermata_non_si_elimina(client, tipo, gruppi):
+    """Eliminata, la prenotazione confermata lasciava l'evento in calendario senza avvisare nessuno: ora si annulla
+    prima; eliminando una prenotazione annullata se ne va anche il suo evento, se è rimasto."""
+    from ai.strumenti import ErroreStrumento, scritture
+    p = prenotazioni.prenota(tipo, _alle(_lunedi_prossimo(), 10), "Ivo", "ivo@example.com")
+    responsabile = _con_gruppo("rita", "Calendario / Responsabile")
+    client.force_login(responsabile)
+    url = f"/calendario/prenotazioni/{p.pk}/elimina/"
+    assert "«Annulla e avvisa il cliente»" in client.get(url, HTTP_HX_REQUEST="true").content.decode()
+    risposta = client.post(url, follow=True)
+    assert [m.level_tag for m in risposta.context["messages"]] == ["error"]
+    with pytest.raises(ErroreStrumento, match="Annulla e avvisa il cliente"):
+        scritture.anteprima_elimina(_ada(responsabile, tipo.azienda), "calendario.prenotazioni", p.pk)
+    assert Prenotazione.objects.filter(pk=p.pk).exists() and Evento.objects.filter(pk=p.evento_id).exists()
+    rimasto = p.evento
+    prenotazioni.annulla(p, da_cliente=False)
+    rimasto.pk = None                                                   # un evento rimasto da prima
+    rimasto.uid = uuid.uuid4()
+    rimasto.save()
+    Prenotazione.objects.filter(pk=p.pk).update(evento=rimasto)
+    assert client.post(url).status_code == 302
+    assert not Prenotazione.objects.filter(pk=p.pk).exists() and not Evento.objects.filter(pk=rimasto.pk).exists()
+
+
+def test_pagina_pubblica_con_limite_di_frequenza(client, tipo, monkeypatch):
+    """La pagina pubblica creava prenotazioni, eventi e contatti senza limite: un robot che lascia vuoto il campo
+    trappola occupava tutti gli orari. Ora al massimo PRENOTAZIONI_ORA tentativi l'ora per indirizzo."""
+    from django.core.cache import cache
+
+    from calendario import pagine
+    cache.clear()
+    monkeypatch.setattr(pagine, "PRENOTAZIONI_ORA", 2)
+    lun = _lunedi_prossimo()
+    url = reverse("calendario:prenota", args=["consulenza"])
+
+    def prenota(minuti, ip="203.0.113.7"):
+        inizio = timezone.localtime(_alle(lun, 9, minuti)).isoformat()
+        return client.post(url, {"giorno": lun.isoformat(), "inizio": inizio, "nome": f"Robot {minuti}",
+                                 "email": f"r{minuti}@example.com"}, REMOTE_ADDR=ip)
+    assert "Prenotazione confermata" in prenota(0).content.decode()
+    assert "Prenotazione confermata" in prenota(30).content.decode()
+    risposta = prenota(30, ip="203.0.113.7")
+    assert risposta.status_code == 429 and pagine.TROPPE.replace("'", "&#x27;") in risposta.content.decode()
+    assert Prenotazione.objects.count() == 2
+    assert "Prenotazione confermata" in prenota(0, ip="198.51.100.4").content.decode()    # un altro indirizzo sì
+    cache.clear()

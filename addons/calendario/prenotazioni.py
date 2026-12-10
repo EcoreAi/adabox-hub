@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from core import lavori
 
+from . import lavori as inviti
 from .ics import ics
 from .models import Evento, Prenotazione, TipoAppuntamento
 
@@ -36,14 +37,14 @@ def _occupa(evento):
     return _mezzanotte(primo), _mezzanotte(ultimo + datetime.timedelta(days=1))
 
 
-def _occupati(operatori, dal, al):
-    """{operatore_id: [(inizio, fine), ...]} degli eventi che toccano l'intervallo. Gli eventi «Tutto il giorno» si
-    cercano con un margine, perché occupano più dei loro orari (_occupa)."""
+def _occupati(operatori, dal, al, escludi=None):
+    """{operatore_id: [(inizio, fine), ...]} degli eventi che toccano l'intervallo, tranne l'evento `escludi`. Gli
+    eventi «Tutto il giorno» si cercano con un margine, perché occupano più dei loro orari (_occupa)."""
     ids = [o.pk for o in operatori]
     occupati = {i: [] for i in ids}
     eventi = (Evento.objects.filter(Q(inizio__lt=al, fine__gt=dal)
                                     | Q(tutto_il_giorno=True, inizio__lt=al + DUE_GIORNI, fine__gt=dal - DUE_GIORNI))
-              .filter(Q(organizzatore_id__in=ids) | Q(partecipanti__in=ids))
+              .filter(Q(organizzatore_id__in=ids) | Q(partecipanti__in=ids)).exclude(pk=escludi)
               .prefetch_related("partecipanti").distinct())
     for e in eventi:
         persone = {p.pk for p in e.partecipanti.all()} | {e.organizzatore_id}
@@ -55,6 +56,11 @@ def _occupati(operatori, dal, al):
 
 def _libero(occupati, inizio, fine):
     return all(fine <= a or inizio >= b for a, b in occupati)
+
+
+def libero(operatore, p):
+    """Se l'operatore non ha altri eventi nell'orario della prenotazione `p` (il suo evento non conta)."""
+    return _libero(_occupati([operatore], p.inizio, p.fine, escludi=p.evento_id)[operatore.pk], p.inizio, p.fine)
 
 
 def fasce(tipo, dal=None, giorni=None, adesso=None):
@@ -178,13 +184,15 @@ def di_evento(evento):
 
 def allinea_evento(p):
     """L'evento segue la prenotazione: orario, organizzatore e operatore tra i partecipanti (gli altri partecipanti
-    restano). Così il calendario del nuovo operatore risulta occupato e quello del vecchio libero."""
+    restano). Così il calendario del nuovo operatore risulta occupato e quello del vecchio libero; il nuovo riceve
+    l'invito e il vecchio la cancellazione (lavori.avvisa_cambi)."""
     evento = p.evento
     if evento is None or p.stato != Prenotazione.CONFERMATA:
         return
     vecchio = evento.organizzatore_id
     if (evento.inizio, evento.fine, vecchio) == (p.inizio, p.fine, p.operatore_id):
         return
+    prima = inviti.prima_del_cambio(evento)
     if evento.inizio != p.inizio or vecchio != p.operatore_id:
         evento.promemoria_inviato = False                   # il promemoria va a chi riceve il cliente, all'ora giusta
     evento.inizio, evento.fine, evento.organizzatore_id = p.inizio, p.fine, p.operatore_id
@@ -194,6 +202,7 @@ def allinea_evento(p):
             evento.partecipanti.remove(vecchio)
         if p.operatore_id:
             evento.partecipanti.add(p.operatore_id)
+    inviti.avvisa_cambi(evento, prima)
 
 
 def _quando(p):
@@ -233,16 +242,23 @@ def annulla(p, da_cliente=True, motivo=""):
     evento = p.evento
     p.stato, p.annullata_il, p.evento = Prenotazione.ANNULLATA, timezone.now(), None
     p.save(update_fields=["stato", "annullata_il", "evento"])
+    cancellazione = None
     if evento:
-        cancellazione = ics(evento, "CANCEL").replace("END:VEVENT", "STATUS:CANCELLED\r\nEND:VEVENT")
-        evento.delete()
-    else:
-        cancellazione = None
+        evento.sequenza += 1
+        cancellazione = ics(evento, "CANCEL")
+        # l'operatore trova la cancellazione nell'avviso qui sotto; gli altri partecipanti la ricevono a parte
+        altri = inviti.cancellazione(evento, inviti.invitati(evento).exclude(pk=p.operatore_id))
+        evento.delete(avvisa=False)
+        if altri:
+            inviti.accoda_cancellazione(altri)
     chi = "dal cliente" if da_cliente else "da noi"
     if p.operatore and p.operatore.email:
-        EmailMessage(f"[{_brand(p)}] Appuntamento annullato: {p.tipo.nome} ({_quando(p)})",
-                     f"{p.nome} <{p.email}>: l'appuntamento del {_quando(p)} è stato annullato {chi}."
-                     + (f"\nMotivo: {motivo}" if motivo else ""), to=[p.operatore.email]).send()
+        email = EmailMessage(f"[{_brand(p)}] Appuntamento annullato: {p.tipo.nome} ({_quando(p)})",
+                             f"{p.nome} <{p.email}>: l'appuntamento del {_quando(p)} è stato annullato {chi}."
+                             + (f"\nMotivo: {motivo}" if motivo else ""), _mittente(p), to=[p.operatore.email])
+        if cancellazione:
+            email.attach("annullato.ics", cancellazione, "text/calendar; method=CANCEL; charset=utf-8")
+        email.send()
     if not da_cliente:
         email = EmailMessage(f"[{_brand(p)}] Appuntamento annullato: {p.tipo.nome} ({_quando(p)})",
                              f"Gentile {p.nome},\n\nil suo appuntamento del {_quando(p)} è stato annullato."

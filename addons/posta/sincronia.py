@@ -47,7 +47,8 @@ def _posta(casella, f):
 
 def _calendario(casella, f):
     da = (casella.cursore_calendario - MARGINE) if casella.cursore_calendario else timezone.now() - PRIMO_CALENDARIO
-    conti, ultimo, dopo = {"creato": 0, "aggiornato": 0, "uguale": 0, "saltato": 0}, casella.cursore_calendario, None
+    conti = {"creato": 0, "aggiornato": 0, "uguale": 0, "saltato": 0, "prenotazione": 0}
+    ultimo, dopo = casella.cursore_calendario, None
     for _ in range(MASSIMO_PAGINE):
         voci, dopo = f.eventi(da, dopo)
         with transaction.atomic():
@@ -69,6 +70,9 @@ def riassunto(posta, calendario):
         parti.append(f"email con i clienti: {posta['scritta']} nuove" + (f", {posta['gia']} già presenti" if posta["gia"] else ""))
     if calendario is not None:
         parti.append(f"appuntamenti: {calendario['creato']} nuovi, {calendario['aggiornato']} aggiornati")
+        if calendario.get("prenotazione"):
+            parti.append(f"appuntamenti prenotati dai clienti non spostati: {calendario['prenotazione']} (l'orario "
+                         "resta quello della prenotazione)")
     return "; ".join(parti).capitalize() or "Niente da sincronizzare: posta e calendario sono spenti."
 
 
