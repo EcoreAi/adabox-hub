@@ -87,10 +87,12 @@ ruolo; i responsabili dei Documenti vedono e modificano tutti gli spazi condivis
    «Legge e scrive» o «Gestisce (anche i membri)». Premi «Salva».
 
 Chi crea uno spazio condiviso ne è il primo membro, con «Gestisce (anche i membri)». Uno spazio personale non ha membri:
-lo vede solo il proprietario, e quando lo modifichi la sezione dei membri non c'è. La «Quota (MB)» di uno spazio la
-decide un responsabile: gli altri la vedono senza poterla cambiare. Se cambi il nome di uno spazio in
-[Spazi](url:documenti:spazi_lista), cambia anche quello della sua cartella nell'albero. Gli spazi della Wiki sono
-un'altra cosa, con i loro membri (vedi [la guida della Wiki](guida:wiki#creare-uno-spazio-e-sceglierne-i-membri)).
+lo vede solo il proprietario, e quando lo modifichi la sezione dei membri non c'è. La «Quota (MB)» di uno spazio
+condiviso la decide un responsabile: gli altri la vedono senza poterla cambiare. In uno spazio personale non la cambia
+nessuno, nemmeno un responsabile: vale la quota della persona, in [Quote](url:documenti:quote_lista). Se cambi il nome
+di uno spazio in [Spazi](url:documenti:spazi_lista), cambia anche quello della sua cartella nell'albero. Gli spazi
+della Wiki sono un'altra cosa, con i loro membri (vedi
+[la guida della Wiki](guida:wiki#creare-uno-spazio-e-sceglierne-i-membri)).
 
 > **Esempio.** Lo spazio condiviso «Gara Comune di Sassari» ha Marta con «Gestisce (anche i membri)», Luca con
 > «Legge e scrive» e il commercialista interno con «Legge»: Luca carica le offerte, il commercialista le scarica
