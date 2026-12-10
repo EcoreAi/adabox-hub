@@ -129,6 +129,26 @@ def test_modifica_del_link_proprio_tiene_cio_che_non_si_vede_piu(client, s):
     assert list(suo.documenti.all()) == [s["listino"]]
 
 
+def test_modifica_della_richiesta_tiene_la_cartella_che_non_si_vede_piu(client, s):
+    """Chi non vede più la cartella di arrivo della sua richiesta la ritrova tra le scelte di «Dove va archiviato»:
+    salva la data nuova senza perderla. Una richiesta nuova offre solo le cartelle che si vedono."""
+    entro = OGGI + datetime.timedelta(days=7)
+    sua = Richiesta.objects.create(azienda=s["azienda"], titolo="Offerta firmata", cartella=s["comune"],
+                                   destinatario=s["anna"], richiesta_da=s["luca"], scadenza=entro)
+    s["comune"].gruppi_lettura.set(Group.objects.filter(name="Documenti / Responsabile"))   # luca non la vede più
+    client.force_login(s["luca"])
+    html = client.get(f"/documenti/richieste/{sua.pk}/modifica/").content.decode()
+    assert ">Comune</option>" in html and "Buste paga" not in html
+    nuova = entro + datetime.timedelta(days=7)
+    r = client.post(f"/documenti/richieste/{sua.pk}/modifica/", {
+        "titolo": "Offerta firmata", "destinatario": s["anna"].pk, "scadenza": nuova.isoformat(),
+        "cartella": s["comune"].pk, "descrizione": ""})
+    sua.refresh_from_db()
+    assert r.status_code == 302 and sua.scadenza == nuova and sua.cartella == s["comune"]
+    html = client.get("/documenti/richieste/nuovo/").content.decode()
+    assert ">Comune</option>" not in html and ">Archivio storico</option>" in html
+
+
 def test_cartella_del_documento_solo_dove_si_scrive_e_con_le_quote(client, s):
     """«Modifica» del documento (e Ada, che usa lo stesso form): la «Cartella» è tra quelle in cui si carica, e lo
     spostamento in un altro spazio passa dalle quote come «Sposta»."""

@@ -110,7 +110,8 @@ della Wiki sono un'altra cosa, con i loro membri (vedi
 Finché è «Aperta», la richiesta la modificano chi l'ha fatta e i responsabili dei Documenti; «Annulla la richiesta»
 la chiude e toglie l'attività al collega. La annullano chi l'ha fatta, chi la deve consegnare o un responsabile dei
 Documenti. Se cambi la persona o la data con «Modifica», l'attività passa alla persona e alla data nuove, e la
-persona nuova segue la richiesta.
+persona nuova segue la richiesta. In «Dove va archiviato» resta la cartella scelta, anche se nel frattempo non la vedi
+più.
 
 ### Consegnare un documento che ti hanno chiesto
 

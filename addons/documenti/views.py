@@ -262,6 +262,8 @@ class RichiestaView(ModelView):
         return schede.scheda(esito, sottotitolo=str(obj.cartella), persona=schede.persona(obj.destinatario))
 
     def get_form_class(self, request=None):
+        """«Dove va archiviato» offre le cartelle che si vedono, più quella che la richiesta ha già: chi non la vede più
+        (gruppi cambiati, tolto da uno spazio) salva la richiesta senza doverla cambiare, come per le condivisioni."""
         base = super().get_form_class(request)
         if request is None:
             return base
@@ -270,7 +272,8 @@ class RichiestaView(ModelView):
         class Form(base):
             def __init__(self, *args, **kwargs):
                 super().__init__(*args, **kwargs)
-                self.fields["cartella"].queryset = Cartella.objects.filter(pk__in=visibili)
+                attuale = [self.instance.cartella_id] if self.instance.pk and self.instance.cartella_id else []
+                self.fields["cartella"].queryset = Cartella.objects.filter(pk__in=visibili + attuale)
                 if not self.instance.pk:
                     self.initial.setdefault("scadenza", timezone.localdate() + datetime.timedelta(days=7))
         return Form
