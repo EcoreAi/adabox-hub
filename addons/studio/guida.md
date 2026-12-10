@@ -8,11 +8,12 @@ ai contatti, ai prodotti e agli altri elementi che li accettano. Una vista adatt
 
 ## Le pagine
 
-- [Viste](url:studio:indice): la pagina «Studio», con tutte le viste di AdaBox divise per app (con il nome tecnico
-  dell'app). Una vista è una lista con le sue schede, per esempio «Contatti» o «Preventivi e ordini». Quelle già
-  adattate hanno «personalizzata», con la data e chi le ha cambiate per ultimo. Il nome della vista apre l'editor. In
-  alto c'è «Esporta» e, per chi può cambiare le viste, «Importa…» (vedi
-  [Per chi amministra](guida:studio#per-chi-amministra)).
+- [Viste](url:studio:indice): la pagina «Studio», con tutte le viste di AdaBox divise per app, con il nome dell'app
+  come nel menu; le viste di base (aziende, catene di approvazione, modelli di stampa…) stanno sotto «AdaBox». Una
+  vista è una lista con le sue schede, per esempio «Contatti» o «Preventivi e ordini». Quelle già adattate hanno
+  «personalizzata», con la data e chi le ha cambiate per ultimo, e «campi nuovi» se un aggiornamento dell'app ha
+  portato campi da collocare nel form. Il nome della vista apre l'editor. In alto c'è «Esporta» e, per chi può
+  cambiare le viste, «Importa…» (vedi [Per chi amministra](guida:studio#per-chi-amministra)).
 - [Campi personalizzati](url:core:campi_lista): i campi aggiunti, con «Etichetta», «Nome tecnico», «Modello», «Tipo»,
   «Azienda», «Mostra nella lista» e «Filtrabile». Si filtrano per modello, tipo e azienda. Chi non ha l'accesso
   tecnico completo (Global Admin) vede solo i campi validi per tutte le aziende e quelli delle aziende in cui lavora,
@@ -49,9 +50,10 @@ spiega [la guida di base](guida:adabox#le-liste). Chi apre le Viste trova tra i 
 
 La lista deve avere almeno una colonna («La lista deve avere almeno una colonna.»). Nei «Filtri» e nei
 «Raggruppamenti» si scelgono i campi Sì/No, le date, i campi con un elenco di scelte e quelli collegati a un altro
-elemento; nella «Ricerca nei campi» i campi di testo; nei «Totali» i numeri. Le colonne decidono anche che cosa esce
-con l'esportazione in CSV o Excel della lista: i campi delle colonne, ma non le colonne calcolate né i campi
-personalizzati.
+elemento; nella «Ricerca nei campi» i campi di testo; nei «Totali» i numeri. Un campo che in un riquadro non si può
+usare ferma il salvataggio: il messaggio nomina il riquadro e i campi come li vedi, per esempio «Colonne» e «questi
+campi qui non si possono usare: …». Le colonne decidono anche che cosa esce con l'esportazione in CSV o Excel della
+lista: i campi delle colonne, compresi i campi personalizzati, ma non le colonne calcolate.
 
 ### Disporre i campi della scheda {permesso: studio.change_personalizzazione}
 
@@ -81,12 +83,12 @@ non si personalizza.».
 ### Cambiare il nome di un campo {permesso: studio.change_personalizzazione}
 
 1. Apri la vista e passa alla scheda «Etichette».
-2. Nella riga del campo, accanto all'«Etichetta originale», scrivi il nome nuovo in «Etichetta». Vuota vuol dire il nome
-   originale.
+2. Nella riga del campo, che in «Campo» ha il nome che gli dà l'app, scrivi il nome nuovo in «Etichetta». Vuota vuol
+   dire il nome dell'app.
 3. Premi «Salva».
 
-Il nome nuovo compare nelle colonne della lista, nel form, nella scheda e nell'esportazione. Nei filtri, in «Raggruppa
-per» e per Ada il campo tiene il nome originale. Il nome dei campi personalizzati si cambia in
+Il nome nuovo compare nelle colonne della lista, nel form, nella scheda, nell'esportazione, nei filtri e in «Raggruppa
+per», e Ada chiama il campo così. Il nome dei campi personalizzati si cambia in
 [Campi personalizzati](url:core:campi_lista), con «Etichetta».
 
 ### Tornare indietro {permesso: studio.change_personalizzazione}
@@ -101,8 +103,12 @@ Ogni salvataggio, anche un ripristino, mette nello «Storico» la versione di pr
 riprendi la personalizzazione che avevi. Si tengono le ultime 20 versioni.
 
 Ogni parte che cambi (le colonne, i filtri, il form, le etichette…) resta come l'hai salvata, mentre quelle che non
-tocchi seguono gli aggiornamenti dell'app. Così, se hai cambiato il form, un campo nuovo che arriva con un
-aggiornamento compare solo quando lo collochi; un campo che l'app toglie sparisce da solo.
+tocchi seguono gli aggiornamenti dell'app; un campo che l'app toglie sparisce da solo. Se hai cambiato il form, un
+campo nuovo che arriva con un aggiornamento compare in fondo, nella sezione «Campi nuovi»: in
+[Viste](url:studio:indice) la vista ha «campi nuovi» e nella scheda «Form» dell'editor si legge «Campi nuovi arrivati
+con un aggiornamento dell'app, messi in fondo nella sezione «Campi nuovi»: …». Spostali dove vuoi, o toglili, e premi
+«Salva»: un campo tolto così resta fuori anche dopo. Un campo obbligatorio nuovo invece c'è sempre, perché senza non
+si salverebbero gli elementi.
 
 ### Aggiungere un campo personalizzato {permesso: core.add_campopersonalizzato}
 
@@ -125,10 +131,11 @@ Il campo compare subito, per chi lavora nell'azienda giusta:
 - nella lista, come ultima colonna, se è spuntato «Mostra nella lista»; per metterlo in un altro punto aggiungilo alle
   «Colonne» della vista. Su questa colonna non si ordina;
 - tra i filtri della lista, se è «Filtrabile»;
-- per Ada, che lo legge e lo compila.
+- per Ada, che lo legge, lo compila e lo usa per filtrare, raggruppare e contare.
 
-Non esce nell'esportazione in CSV o Excel, ma si importa da file: in «Importa da CSV o Excel…», nel menu «Dati» della
-lista, il campo è tra quelli da associare alle colonne, con la sua etichetta, ed è già scelto se la colonna si chiama
+Esce nell'esportazione in CSV o Excel quando è una colonna della lista (con «Mostra nella lista» o messo tra le
+«Colonne»), e si importa da file: in «Importa da CSV o Excel…», nel menu «Dati» della lista, il campo è tra quelli da
+associare alle colonne, con la sua etichetta, ed è già scelto se la colonna si chiama
 come l'etichetta o come il nome tecnico. Se aggiorni elementi già esistenti, i campi personalizzati che non associ a
 una colonna restano come sono. Per importare elementi nuovi un campo «Obbligatorio» va associato a una colonna con i
 valori: altrimenti la «Prova a secco» dà, per ogni riga, «Questo campo è obbligatorio.» con il nome del campo.
@@ -139,13 +146,12 @@ stesso nome tecnico ricompaiono.
 ## Chiedilo ad Ada {app: ai}
 
 Ada usa le viste come le hai adattate: quando elenca gli elementi di una vista mostra, di partenza, le colonne della
-lista e cerca nei campi di «Ricerca nei campi». I campi tolti dal form non li compila. Le etichette cambiate non le
-conosce: per lei i campi hanno il nome originale. Legge i campi personalizzati degli elementi che ti mostra, ma non li
-usa per filtrare, raggruppare o contare: per questo usa i filtri della lista. Le viste non le cambia: Studio si usa
-solo da qui.
+lista e cerca nei campi di «Ricerca nei campi». I campi tolti dal form non li compila, e chiama i campi con le
+etichette che hai dato. Legge i campi personalizzati che vedi e li usa anche per filtrare, raggruppare e contare; le
+somme e le medie le fa sui campi dell'app. Le viste non le cambia: Studio si usa solo da qui.
 
-> **Esempio.** «Quali campi personalizzati ci sono sui contatti?» · «Che settore ha Rossi Srl?» · «Mostrami gli ultimi
-> dieci prodotti con i loro campi personalizzati»
+> **Esempio.** «Quali campi personalizzati ci sono sui contatti?» · «Che settore ha Rossi Srl?» · «Quanti contatti
+> ci sono per settore?» · «Mostrami gli ultimi dieci prodotti con i loro campi personalizzati»
 
 ### Farle compilare i campi personalizzati {funzione: ai.scritture}
 
@@ -158,14 +164,17 @@ quell'elemento.
 ### Portare le personalizzazioni in un'altra installazione
 
 1. In [Viste](url:studio:indice) premi «Esporta»: si scarica il file «studio-personalizzazioni.json», con le viste
-   personalizzate e i campi personalizzati validi per tutte le aziende.
+   personalizzate e i campi personalizzati che vedi in [Campi personalizzati](url:core:campi_lista), anche quelli di
+   una sola azienda.
 2. Nell'altra installazione, nella stessa pagina, premi «Importa…» e scegli il file: l'importazione parte subito.
-3. AdaBox dice «Importati: …» con il numero e, se ci sono, «Saltati: …» con le viste o i campi che lì non esistono.
+3. AdaBox dice «Importati: …» con il numero e, se ci sono, «Saltati: …» con le viste e i campi che lì non vanno,
+   ognuno con il motivo.
 
 L'importazione aggiorna i campi con lo stesso nome tecnico e sostituisce le personalizzazioni delle stesse viste (quella
-di prima va nello «Storico»). Nel file non ci sono i campi di una sola azienda, e i campi «Collegamento a un record»
-perdono il tipo di record: dopo l'importazione funzionano come testo finché non scegli di nuovo «Collega a». Un file
-che non è di Studio dà «Importazione non riuscita: …».
+di prima va nello «Storico»). Un campo «Collegamento a un record» porta con sé il tipo di record. Un campo di una sola
+azienda va nell'azienda con la stessa partita IVA o, senza partita IVA, con lo stesso nome; chi non è Global Admin lo
+importa solo in un'azienda in cui lavora. Se il tipo di record o l'azienda lì non ci sono, il campo è tra i «Saltati».
+Un file che non è di Studio dà «Importazione non riuscita: …».
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 

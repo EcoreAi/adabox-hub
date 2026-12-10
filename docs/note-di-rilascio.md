@@ -5,6 +5,34 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Kernel, Studio e Assistente AI: correzioni minori su campi personalizzati, etichette, importazione, guide, KPI e
+  scritture di Ada** — kernel 1.27.5, Studio 1.1.2, Assistente AI 1.77.7, Analisi 1.18.1 (solo la guida), senza
+  migrazioni. `modulo aggiorna --tutti`, `collectstatic` (cambia `studio/studio.js`), poi ricaricare gunicorn. Dopo
+  l'aggiornamento non serve altro.
+  - **Campi personalizzati**: escono nell'esportazione in CSV ed Excel quando sono colonne della lista (anche nei
+    report pianificati e nelle esportazioni in background); Ada li usa per filtrare, raggruppare e contare.
+  - **Etichette di Studio**: valgono anche nei filtri, in «Raggruppa per» e per Ada.
+  - **Studio**: l'elenco delle viste ha il nome delle app come nel menu (le viste di base sotto «AdaBox») e la scheda
+    «Etichette» non mostra più i nomi tecnici; i messaggi dell'editor nominano riquadri e campi come si vedono. Un
+    campo che un aggiornamento aggiunge al form compare in fondo ai form personalizzati, nella sezione «Campi nuovi»,
+    con «campi nuovi» nell'elenco delle viste; un campo obbligatorio nuovo c'è sempre.
+  - **Esporta e importa di Studio**: il file porta anche i campi di una sola azienda (con nome e partita IVA
+    dell'azienda) e il tipo di record dei collegamenti; l'importazione li ritrova o dice perché li salta.
+  - **Importazione da file**: le colonne e gli errori delle righe hanno l'etichetta del campo («Riga · Quantità»);
+    «Importa da CSV o Excel…» compare anche a chi può solo aggiornare gli elementi, dove l'importazione li aggiorna.
+  - **Guide**: la guida di un'app si vede, nella pagina Guida e con Ada, anche a chi usa l'app senza vederne il menu,
+    per esempio con il pulsante «Chiedi ad Ada» o con «I miei account esterni».
+  - **KPI**: la variazione confronta il periodo in corso con lo stesso tratto del periodo prima (il 9 del mese, dal 1°
+    al 9 del mese scorso) e la card lo dice («stessi giorni del mese scorso»).
+  - **Form**: i campi collegati propongono anche i record comuni a tutte le aziende (per esempio uno sportello di
+    Discuss senza azienda) e tengono sempre il valore già scelto, così quei record si salvano ancora.
+  - **Ada**: non imposta password, token e altri segreti (si scrivono a mano nella scheda); i codici di recupero dei
+    due fattori stanno con i segreti; se uno specialista locale rifiuta una richiesta, Ada riceve il codice e i
+    dettagli restano nel registro del server.
+  - **Utenti e ruoli**: per chi non ha un ruolo, il gruppo «Commesse / Lettura» da solo vale «Sola lettura».
+  - **Per chi sviluppa i moduli**: `ModelView.righe_della_scheda(request, obj)` sceglie le sezioni di righe che la
+    scheda di un elemento mostra e che Ada legge (di base tutte).
+
 - **Connettore AI (Chat AI esterne): correzioni minori su consenso, credenziali per Gemini Enterprise, impostazioni
   di tutta l'istanza e chiamate** — Connettore AI 1.3.0 (kernel 1.26 o successivo), migrazione
   `connettore_ai.0002_credenziali_revocate` (un campo nuovo, «Revocata il» delle chat conosciute).
