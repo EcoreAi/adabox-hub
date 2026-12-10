@@ -3,7 +3,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
-from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from . import accessi, motore
 from core.decoratori import post_con_accesso
@@ -11,15 +11,17 @@ from core.decoratori import post_con_accesso
 PERMESSO = "riepilogo.view_preferenza"
 
 
-def _contesto(request):
+def _contesto(request, apertura=False):
+    """Con `apertura` (icona, finestra che si apre da sola, pagina) si annota l'apertura; «Aggiorna» e la scelta di
+    «Da quando» arrivano con `da` e non scrivono nulla."""
     p = accessi.di(request.user)
     scelta = request.GET.get("da", "accesso")
     if scelta not in dict(motore.SCELTE):
         scelta = "accesso"
+    if apertura:
+        accessi.apri(request, p)
     dal, testo = motore.da_quando(p, scelta)
     dati = motore.calcola(request, dal, silenziate=p.silenziate)
-    p.aperto_il = timezone.now()
-    p.save(update_fields=["aperto_il"])
     return {"preferenza": p, "scelta": scelta, "scelte": motore.SCELTE, "dal_testo": testo, "saluto": motore.saluto(request.user),
             "silenziate": len(p.silenziate), **dati}
 
@@ -27,22 +29,20 @@ def _contesto(request):
 @login_required
 @permission_required(PERMESSO, raise_exception=True)
 def pannello(request):
-    if request.GET.get("apertura") == "login":
-        request.session.pop(accessi.CHIAVE_SESSIONE, None)
-    return render(request, "riepilogo/_pannello.html", {**_contesto(request), "in_pannello": True})
+    return render(request, "riepilogo/_pannello.html",
+                  {**_contesto(request, apertura="da" not in request.GET), "in_pannello": True})
 
 
 @login_required
 @permission_required(PERMESSO, raise_exception=True)
 def pagina(request):
-    request.session.pop(accessi.CHIAVE_SESSIONE, None)
-    return render(request, "riepilogo/pagina.html", _contesto(request))
+    return render(request, "riepilogo/pagina.html", _contesto(request, apertura="da" not in request.GET))
 
 
 @post_con_accesso
 @permission_required(PERMESSO, raise_exception=True)
 def preferenza(request):
-    """Solo la propria: «apri da solo quando accedo»."""
+    """Solo la propria: «Apri da solo ogni giorno»."""
     p = accessi.di(request.user)
     p.mostra_al_login = request.POST.get("mostra") == "1"
     p.save(update_fields=["mostra_al_login"])
@@ -98,4 +98,7 @@ def silenzia(request):
     p.save(update_fields=["silenziate"])
     if request.headers.get("HX-Request"):
         return render(request, "riepilogo/_pannello.html", {**_contesto(request), "in_pannello": True})
-    return redirect(request.POST.get("ritorno") or "riepilogo:pagina")
+    ritorno = request.POST.get("ritorno", "")
+    if not url_has_allowed_host_and_scheme(ritorno, {request.get_host()}, request.is_secure()):
+        ritorno = "riepilogo:pagina"                 # solo pagine di AdaBox, mai un indirizzo di fuori
+    return redirect(ritorno)

@@ -6,7 +6,7 @@
       <a class="rp-voce-testo" href="{{ v.url|default:'#' }}">{% if v.conteggio %}<b>{{ v.numero }}</b> {{ v.etichetta }}{% else %}{{ v.testo }}{% endif %}</a>
       {% if v.nota %}<div class="rp-nota">{{ v.nota }}</div>{% endif %}
       {% if v.dettagli %}<ul class="rp-dettagli">{% for testo, url in v.dettagli %}<li>{% if url %}<a href="{{ url }}">{{ testo }}</a>{% else %}{{ testo }}{% endif %}</li>{% endfor %}
-        {% if v.numero > v.dettagli|length %}<li class="rp-altri"><a href="{{ v.url|default:'#' }}">e altr{{ v.numero|add:0|yesno:"i,i" }} {{ v.numero|add:"-"|add:v.dettagli|length|default:"" }}…</a></li>{% endif %}</ul>{% endif %}
+        {% if v.altri %}<li class="rp-altri"><a href="{{ v.url|default:'#' }}">e altri {{ v.altri }}…</a></li>{% endif %}</ul>{% endif %}
     </li>{% endfor %}
   </ul>
 </section>{% endfor %}

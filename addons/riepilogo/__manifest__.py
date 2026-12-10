@@ -1,7 +1,7 @@
 {
     "name": "Riepilogo giornaliero",
-    "summary": "All'accesso, che cosa è successo mentre non c'eri e che cosa aspetta te oggi: vendite, messaggi, appuntamenti, scadenze, approvazioni",
-    "version": "1.1.2",
+    "summary": "Ogni giorno, alla prima pagina, che cosa è successo mentre non c'eri e che cosa aspetta te oggi: vendite, messaggi, appuntamenti, scadenze, approvazioni",
+    "version": "1.2.0",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Produttività",
     "depends": [],
@@ -19,6 +19,6 @@
     "hooks": "riepilogo.hooks",
     "settings": [
         {"chiave": "giorni_massimi", "label": "Guarda indietro al massimo (giorni)", "tipo": "intero", "default": 30,
-         "help": "Dopo un'assenza più lunga il riepilogo parte da qui, non dall'ultimo accesso"},
+         "help": "Dopo un'assenza più lunga il riepilogo parte da qui (dalla mezzanotte), non dall'ultima apertura"},
     ],
 }

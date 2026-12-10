@@ -2,6 +2,7 @@
 import datetime
 import logging
 
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -15,7 +16,7 @@ from core.registry import modules
 from core.riepilogo import ATTENZIONE, NOVITA, OGGI, voce
 
 log = logging.getLogger(__name__)
-SCELTE = [("accesso", "dall'ultimo accesso"), ("ieri", "da ieri"), ("settimana", "dagli ultimi 7 giorni"), ("mese", "dagli ultimi 30 giorni")]
+SCELTE = [("accesso", "dall'ultima apertura"), ("ieri", "da ieri"), ("settimana", "dagli ultimi 7 giorni"), ("mese", "dagli ultimi 30 giorni")]
 
 
 def saluto(utente, adesso=None):
@@ -25,26 +26,32 @@ def saluto(utente, adesso=None):
 
 
 def da_quando(preferenza, scelta="accesso", adesso=None):
-    """(istante, descrizione). Mai oltre i giorni massimi: dopo le ferie il riepilogo non elenca mesi interi."""
+    """(istante, descrizione). «accesso» parte dall'ultima volta che l'utente ha aperto il riepilogo in un giorno
+    precedente (riepilogo.accessi.apri): durante il giorno resta lo stesso. Mai oltre i giorni massimi, contati dalla
+    mezzanotte come le scelte (con il valore di partenza «Dagli ultimi 30 giorni» non si taglia): dopo le ferie il
+    riepilogo non elenca mesi interi."""
     adesso = adesso or timezone.now()
     mezzanotte = timezone.localtime(adesso).replace(hour=0, minute=0, second=0, microsecond=0)
     giorni = {"ieri": 1, "settimana": 7, "mese": 30}
     if scelta in giorni:
         dal, testo = mezzanotte - datetime.timedelta(days=giorni[scelta]), dict(SCELTE)[scelta]
-    elif preferenza.accesso_precedente is None:
-        dal, testo = mezzanotte - datetime.timedelta(days=1), "da ieri: è il tuo primo accesso"
+    elif preferenza.apertura_precedente is None:
+        dal, testo = mezzanotte - datetime.timedelta(days=1), "da ieri: è la prima volta che apri il riepilogo"
     else:
-        locale = timezone.localtime(preferenza.accesso_precedente)
-        dal, testo = preferenza.accesso_precedente, f"dal tuo ultimo accesso, {date_format(locale, 'l j F')} alle {locale:%H:%M}"
+        locale = timezone.localtime(preferenza.apertura_precedente)
+        dal, testo = preferenza.apertura_precedente, f"dall'ultima apertura, {date_format(locale, 'l j F')} alle {locale:%H:%M}"
     massimo = int(parametri.leggi("riepilogo.giorni_massimi") or 30)
-    limite = adesso - datetime.timedelta(days=massimo)
+    limite = mezzanotte - datetime.timedelta(days=massimo)
     if dal < limite:
         dal, testo = limite, f"{testo} (al massimo {massimo} giorni)"
     return dal, testo
 
 
 def _kernel(request, dal, oggi):
-    mie = attivita.mie(request.user)
+    """Le attività pianificate dell'utente nell'azienda in cui lavora, come le voci dei moduli, più quelle sui record
+    senza azienda («Le mie attività» invece le mostra di tutte le aziende)."""
+    azienda_id = getattr(getattr(request, "azienda", None), "pk", None)
+    mie = attivita.mie(request.user).filter(Q(azienda_id=azienda_id) | Q(azienda__isnull=True))
     url = reverse("core:attivita")
 
     def righe(qs):
@@ -86,6 +93,7 @@ def calcola(request, dal, oggi=None, rigoroso=False, silenziate=(), tutte=False)
     for slug, modulo, v in raccolte:
         v["chiave"], v["modulo"] = chiave(slug, v), modulo
         v["silenziata"], v["vuota"] = v["chiave"] in silenziate, not v["numero"]
+        v["altri"] = max(v["numero"] - len(v["dettagli"]), 0) if v["dettagli"] else 0       # «e altri N…»
         if tutte or (v["numero"] and not v["silenziata"]):
             voci.append(v)
     mostrate = [v for v in voci if v["numero"] and not v["silenziata"]]

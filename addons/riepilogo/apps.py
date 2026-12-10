@@ -7,10 +7,6 @@ class RiepilogoConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self):
-        from django.contrib.auth.signals import user_logged_in
-
         from core.registry import hooks
-
-        from . import accessi
+        # l'icona nella barra in alto; la finestra si apre da sola alla prima pagina del giorno (riepilogo.accessi)
         hooks.voce_testata("riepilogo/_icona.html", order=5, permission="riepilogo.view_preferenza")
-        user_logged_in.connect(accessi.registra, dispatch_uid="riepilogo.accesso")

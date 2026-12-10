@@ -124,6 +124,39 @@ def test_annulla_cambia_solo_le_aperte_e_in_corso(client, membro):
         "Attività annullate: 0. Resta com'è quella già fatta o annullata."]
 
 
+@pytest.mark.parametrize("stato, offerto", [(Attivita.APERTA, True), (Attivita.IN_CORSO, True),
+                                            (Attivita.FATTA, False), (Attivita.ANNULLATA, False)])
+def test_segna_fatta_solo_sulle_aperte_e_in_corso(client, membro, stato, offerto):
+    """«Segna fatta» compariva anche sulle attività già fatte o annullate, e un'annullata tornava «Fatta»."""
+    a = Attivita.objects.create(azienda=membro.profilo.azienda_predefinita, titolo="Prova", stato=stato, creato_da=membro)
+    url = f"/todo/attivita/{a.pk}/bottone/segna_fatta/"
+    assert (url in client.get(f"/todo/attivita/{a.pk}/").content.decode()) is offerto
+    r = client.post(url)
+    a.refresh_from_db()
+    if offerto:
+        assert r.status_code == 302 and a.stato == Attivita.FATTA
+    else:
+        assert r.status_code == 403 and a.stato == stato
+
+
+def test_lista_per_scadenza_dalla_piu_vicina(client, membro):
+    """In alto le scadenze più vicine (prima le scadute), in fondo quelle senza scadenza: prima era il contrario."""
+    import datetime
+    oggi = datetime.date.today()
+    azienda = membro.profilo.azienda_predefinita
+    for titolo, giorni in [("Voce senza data", None), ("Voce tra un mese", 30), ("Voce scaduta", -3), ("Voce domani", 1)]:
+        Attivita.objects.create(azienda=azienda, titolo=titolo, creato_da=membro,
+                                scadenza=None if giorni is None else oggi + datetime.timedelta(days=giorni))
+    ordine = ["Voce scaduta", "Voce domani", "Voce tra un mese", "Voce senza data"]
+    html = client.get("/todo/attivita/").content.decode()
+    posizioni = [html.index(t) for t in ordine]
+    assert posizioni == sorted(posizioni)
+    assert [a.titolo for a in Attivita.objects.all()] == ordine          # anche l'ordine del modello (Ada, API)
+    raggruppata = client.get("/todo/attivita/", {"g": "stato"}).content.decode()   # nel gruppo, lo stesso ordine
+    assert [raggruppata.index(t) for t in ordine] == sorted(raggruppata.index(t) for t in ordine)
+    assert client.get("/todo/attivita/pivot/").status_code == 200
+
+
 def test_launcher_e_nav(client, membro):
     r = client.get("/app/")
     assert "To-Do" in r.content.decode() and "todo/icon.svg" in r.content.decode()
@@ -183,6 +216,26 @@ def test_promemoria_scadenze_con_parametro(membro, aziende):
     assert lavori.promemoria_scadenze() == 1
     (email,) = mail.outbox
     assert "Tra tre giorni" in email.body and "Già fatta" not in email.body
+
+
+def test_promemoria_solo_agli_attivi_e_per_le_loro_aziende(membro, aziende):
+    """Il promemoria andava anche agli assegnatari disattivati e comprendeva le attività delle aziende a cui la persona
+    non ha più accesso."""
+    from django.core import mail
+    from django.utils import timezone
+
+    from todo import lavori
+    prima, seconda, _ = aziende
+    oggi = timezone.localdate()
+    tolta = Azienda.objects.create(nome="Tolta Srl")                 # membro non ci lavora (più)
+    Attivita.objects.create(azienda=prima, titolo="Della mia azienda", assegnatario=membro, scadenza=oggi)
+    Attivita.objects.create(azienda=tolta, titolo="Di un'azienda tolta", assegnatario=membro, scadenza=oggi)
+    spento = User.objects.create_user("spento", "spento@example.com", "x", is_active=False)
+    spento.profilo.aziende.add(prima)
+    Attivita.objects.create(azienda=prima, titolo="Di un disattivato", assegnatario=spento, scadenza=oggi)
+    assert lavori.promemoria_scadenze() == 1
+    (email,) = mail.outbox
+    assert email.to == [membro.email] and "Della mia azienda" in email.body and "azienda tolta" not in email.body
 
 
 def test_manifest():
@@ -272,7 +325,7 @@ def test_attivita_riservate(client, membro, aziende):
     creata = Attivita.objects.create(azienda=azienda, titolo="Creata da me", creato_da=membro)
     altrui = Attivita.objects.create(azienda=azienda, titolo="Riservata del collega", assegnatario=collega, creato_da=collega)
     lista = client.get("/todo/attivita/").content.decode()
-    assert mia.titolo in lista and creata.titolo in lista and "Mia attività" in lista      # senza titolare: di squadra
+    assert mia.titolo in lista and creata.titolo in lista and "Mia attività" in lista      # senza titolare (vecchie)
     assert altrui.titolo not in lista
     assert client.get(f"/todo/attivita/{altrui.pk}/").status_code == 404
     assert altrui.pk not in [r["id"] for r in client.get("/api/v1/todo/attivita/", HTTP_X_AZIENDA=str(azienda.pk)).json().get("items", [])]
@@ -281,3 +334,154 @@ def test_attivita_riservate(client, membro, aziende):
     responsabile.groups.add(Group.objects.get(name="To-Do / Responsabile"))
     client.force_login(User.objects.get(pk=responsabile.pk))
     assert client.get(f"/todo/attivita/{altrui.pk}/").status_code == 200
+
+
+# --- 1.4.0: assegnazioni, tag per azienda ---
+
+@pytest.fixture
+def collega(gruppi, membro):
+    """Marco, nel gruppo Utente e nella stessa azienda di Lucia."""
+    u = User.objects.create_user("marco", "marco@example.com", "pass12345!")
+    u.groups.add(Group.objects.get(name="To-Do / Utente"))
+    u.profilo.aziende.add(membro.profilo.azienda_predefinita)
+    u.profilo.azienda_predefinita = membro.profilo.azienda_predefinita
+    u.profilo.save()
+    return User.objects.get(pk=u.pk)
+
+
+def _modifica(client, a, **campi):
+    dati = {"titolo": a.titolo, "stato": a.stato, "assegnatario": a.assegnatario_id or "", **campi}
+    return client.post(f"/todo/attivita/{a.pk}/modifica/", dati)
+
+
+def _voci_riepilogo(utente, dal):
+    from django.test import RequestFactory
+    from django.utils import timezone
+
+    from todo import riepilogo
+    richiesta = RequestFactory().get("/")
+    richiesta.user, richiesta.azienda = utente, utente.profilo.azienda_predefinita
+    return {v["nome"]: v for v in riepilogo.voci(richiesta, dal, timezone.localdate())}
+
+
+def test_riepilogo_nuove_dalla_data_dell_assegnazione(client, membro, collega):
+    """«attività nuove assegnate a te» guardava la data di creazione: un'attività che esisteva già e che un collega ti
+    passava dopo il tuo ultimo accesso non compariva. Le attività che ti assegni da solo restano fuori."""
+    import datetime
+
+    from django.utils import timezone
+    azienda = membro.profilo.azienda_predefinita
+    tre_giorni_fa = timezone.now() - datetime.timedelta(days=3)
+    vecchia = Attivita.objects.create(azienda=azienda, titolo="Vecchia di Marco", assegnatario=collega, creato_da=collega)
+    Attivita.objects.filter(pk=vecchia.pk).update(creato=tre_giorni_fa, assegnata_il=tre_giorni_fa)
+    dal = timezone.now() - datetime.timedelta(hours=1)
+    assert client.post("/todo/attivita/nuovo/", {"titolo": "Mia per me", "stato": "aperta",
+                                                 "assegnatario": membro.pk}).status_code == 302
+    client.force_login(collega)
+    assert _modifica(client, Attivita.objects.get(pk=vecchia.pk), assegnatario=membro.pk).status_code == 302
+    vecchia.refresh_from_db()
+    assert vecchia.assegnata_da == collega and vecchia.assegnata_il >= dal
+    nuove = _voci_riepilogo(membro, dal)["attività nuove assegnate a te"]
+    assert nuove["numero"] == 1 and [t for t, _ in nuove["dettagli"]] == ["Vecchia di Marco"]
+    # la stessa attività, salvata di nuovo senza cambiare l'assegnatario, non cambia la data dell'assegnazione
+    quando = vecchia.assegnata_il
+    assert _modifica(client, vecchia, titolo="Vecchia di Marco, rivista").status_code == 302
+    vecchia.refresh_from_db()
+    assert vecchia.assegnata_il == quando
+    # assegnata da codice, come fa una regola delle Automazioni (solo l'assegnatario tra i campi da salvare)
+    vecchia.assegnatario = collega
+    vecchia.save(update_fields=["assegnatario"])
+    vecchia.refresh_from_db()
+    assert vecchia.assegnata_il > quando and vecchia.assegnata_da is None
+
+
+@pytest.mark.parametrize("da_nuova", [True, False])
+def test_assegnare_a_un_collega_lo_rende_follower_e_lo_avvisa(client, membro, collega, da_nuova):
+    """Assegnare un'attività a un collega non lo avvisava e non lo rendeva follower: nemmeno i «Messaggio» della scheda
+    gli arrivavano."""
+    from django.apps import apps
+
+    from core import chatter
+    if da_nuova:
+        client.post("/todo/attivita/nuovo/", {"titolo": "Per Marco", "stato": "aperta", "assegnatario": collega.pk})
+        a = Attivita.objects.get(titolo="Per Marco")
+    else:
+        a = Attivita.objects.create(azienda=membro.profilo.azienda_predefinita, titolo="Per Marco", creato_da=membro)
+        assert _modifica(client, a, assegnatario=collega.pk).status_code == 302
+    assert chatter.segue(a, collega)
+    (nota,) = chatter.messaggi_di(a).filter(tipo="nota")
+    assert nota.autore == membro and chatter.menzionati(nota.corpo) == [collega]
+    if apps.is_installed("discuss"):                     # la menzione arriva nella posta in arrivo di Discuss
+        Notifica = apps.get_model("discuss", "Notifica")
+        assert Notifica.objects.filter(utente=collega, messaggio_chatter=nota).count() == 1
+    # salvare di nuovo senza cambiare l'assegnatario non lo avvisa un'altra volta; chi si assegna da sé non si avvisa
+    assert _modifica(client, a, titolo="Per Marco, rivista").status_code == 302
+    assert client.post("/todo/attivita/nuovo/", {"titolo": "Per me", "stato": "aperta",
+                                                 "assegnatario": membro.pk}).status_code == 302
+    assert chatter.messaggi_di(a).filter(tipo="nota").count() == 1
+    assert not chatter.messaggi_di(Attivita.objects.get(titolo="Per me")).filter(tipo="nota").exists()
+
+
+@pytest.fixture
+def responsabile(gruppi, aziende, client):
+    """Un Responsabile del To-Do che lavora nelle due aziende di Lucia."""
+    prima, seconda, _ = aziende
+    u = User.objects.create_user("capo", "capo@example.com", "pass12345!")
+    u.groups.add(Group.objects.get(name="To-Do / Responsabile"))
+    u.profilo.aziende.add(prima, seconda)
+    u.profilo.azienda_predefinita = prima
+    u.profilo.save()
+    u = User.objects.get(pk=u.pk)
+    client.force_login(u)
+    return u
+
+
+def _in_azienda(client, azienda):
+    sessione = client.session
+    sessione["azienda_id"] = azienda.pk
+    sessione.save()
+
+
+def test_tag_per_azienda(client, aziende, responsabile):
+    """I tag erano di tutta l'istanza, con il nome unico ovunque: il Responsabile di un'azienda rinominava o eliminava
+    quelli usati dalle altre. Ora i tag nuovi sono dell'azienda in cui si lavora; quelli comuni li vedono tutte."""
+    prima, seconda, _ = aziende
+    comune = Tag.objects.create(nome="Urgente")
+    r = client.post("/todo/tag/nuovo/", {"nome": "Fiera", "colore": "#123456"}, follow=True)   # legge la conferma
+    assert r.redirect_chain
+    fiera = Tag.objects.get(nome="Fiera")
+    assert fiera.solo_azienda == prima
+    _in_azienda(client, seconda)
+    lista = client.get("/todo/tag/").content.decode()
+    assert "Urgente" in lista and "Tutte (comune)" in lista and "Fiera" not in lista
+    assert client.get(f"/todo/tag/{fiera.pk}/").status_code == 404
+    scelte = client.get("/todo/attivita/nuovo/").context["form"].fields["tag"].queryset
+    assert list(scelte) == [comune]
+    # lo stesso nome in un'altra azienda va bene; due volte nella stessa, o come un tag comune, no
+    assert client.post("/todo/tag/nuovo/", {"nome": "Fiera", "colore": "#654321"}).status_code == 302
+    assert Tag.objects.filter(nome="Fiera").count() == 2
+    for nome in ("Fiera", "urgente"):
+        r = client.post("/todo/tag/nuovo/", {"nome": nome, "colore": "#000000"})
+        assert r.status_code == 200 and r.context["form"].errors["__all__" if nome == "Fiera" else "nome"]
+    assert Tag.objects.count() == 3
+    _in_azienda(client, prima)
+    scelte = client.get("/todo/attivita/nuovo/").context["form"].fields["tag"].queryset
+    assert set(scelte) == {comune, fiera}
+
+
+def test_tag_comuni_solo_dal_global_admin(client, aziende, responsabile):
+    """I tag comuni a tutte le aziende (quelli di partenza e quelli di prima) li cambia o li elimina solo il Global
+    Admin; modificandoli restano comuni."""
+    comune = Tag.objects.create(nome="Cliente")
+    assert client.get(f"/todo/tag/{comune.pk}/modifica/").status_code == 403
+    assert client.post(f"/todo/tag/{comune.pk}/modifica/", {"nome": "Cliente rinominato", "colore": "#000000"}).status_code == 403
+    assert client.post(f"/todo/tag/{comune.pk}/elimina/").status_code == 403
+    assert client.patch(f"/api/v1/todo/tag/{comune.pk}/", '{"nome": "Da API"}', content_type="application/json").status_code in (403, 404)
+    comune.refresh_from_db()
+    assert comune.nome == "Cliente"
+    admin = User.objects.create_superuser("admin", "admin@example.com", "pass12345!")
+    admin.profilo.aziende.add(aziende[0])
+    client.force_login(User.objects.get(pk=admin.pk))
+    assert client.post(f"/todo/tag/{comune.pk}/modifica/", {"nome": "Clienti", "colore": "#1e3a8a"}).status_code == 302
+    comune.refresh_from_db()
+    assert comune.nome == "Clienti" and comune.solo_azienda is None
