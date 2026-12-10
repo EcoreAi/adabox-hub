@@ -118,7 +118,6 @@ CAMPI_INTERNI_DECISI = {
     "banca.movimenti": {"codice_studio", "regola"},
     "banca.aggregatori": {"creato"},
     "grafici.salvati": {"creato", "modificato"},
-    "rivendita.istanze": {"moduli_presenti"},
     "rivendita.richieste": {"id_remoto"},
     "rivendita.moduli": {"icona"},
     "connettori.webhook": {"creato"},

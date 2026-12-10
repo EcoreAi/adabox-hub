@@ -35,8 +35,8 @@ class IstanzeView(ModelView):
                    ("Licenza", [("piano", "scadenza"), ("utenti", "grazia_giorni"), "suite", "moduli_extra", "funzioni_extra", "attiva"]),
                    ("Assistente AI (vuoto = come il piano)", [("ai_formula", "ai_ricarico"), ("ai_quota_utente", "ai_quota_istanza"),
                                                               "ai_quota_voce"]),
-                   ("Stato", [("ultimo_contatto", "utenti_attivi"), "codice"]), ("Note", ["note"])]
-    readonly_fields = ["ultimo_contatto", "utenti_attivi", "codice"]
+                   ("Stato", [("ultimo_contatto", "utenti_attivi"), "moduli_presenti", "codice"]), ("Note", ["note"])]
+    readonly_fields = ["ultimo_contatto", "utenti_attivi", "moduli_presenti", "codice"]
     list_group_by = ["piano", "ospitata", "scadenza:mese"]
     chatter = True
     tracked_fields = ["piano", "scadenza", "utenti", "attiva", "ai_formula"]
@@ -46,6 +46,12 @@ class IstanzeView(ModelView):
         return f"{obj.canone_mese():.2f} €"
     col_canone.short_description = "Canone al mese"
 
+    def col_moduli_presenti(self, obj):
+        """I moduli installati sull'istanza con la loro versione, come li ha riferiti all'ultimo contatto."""
+        moduli = obj.moduli_presenti if isinstance(obj.moduli_presenti, dict) else {}
+        return ", ".join(f"{slug} {versione}" for slug, versione in sorted(moduli.items())) or "—"
+    col_moduli_presenti.short_description = "Moduli presenti"
+
     def genera_token(self, request, obj):
         """Prima di partire la pagina chiede conferma (con `chiede_testo` il kernel apre la sua finestra): il token di
         prima smette subito di valere. Nei messaggi della scheda resta chi l'ha generato e perché, mai il token."""
@@ -54,8 +60,8 @@ class IstanzeView(ModelView):
             token = obj.nuovo_token()
             chatter.scrivi(obj, request.user, "Generato un token nuovo: quello di prima non vale più."
                            + (f" Perché: {perche}" if perche else ""), tipo=Messaggio.NOTA)
-        return (f"Token di {obj.cliente}: {token} (si vede solo adesso: va in LICENZA_TOKEN sull'istanza; "
-                f"quello di prima non vale più).")
+        return (f"Token di {obj.cliente}: {token} (si vede solo adesso: consegnalo a chi configura l'istanza del "
+                "cliente; quello di prima non vale più).")
     genera_token.short_description = "Genera il token"
     genera_token.chiede_testo = ("Se l'istanza ha già un token, quello smette subito di funzionare e l'istanza del "
                                  "cliente va riconfigurata con il token nuovo: fino ad allora resta scollegata dal "
@@ -94,41 +100,68 @@ class RichiesteView(ModelView):
     def has_add_permission(self, request):
         return False
 
+    def has_change_permission(self, request, obj=None):
+        """Niente «Modifica»: i campi arrivano dal cliente e la richiesta si decide con i pulsanti (che chiedono il
+        permesso di modifica, come sempre)."""
+        return False if obj is not None else super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        """Le richieste non si eliminano, si rifiutano: l'istanza del cliente chiude la sua solo con l'esito."""
+        return False
+
     def get_buttons(self, request, obj):
         if obj.stato != Richiesta.NUOVA:
             return []
         fuori = "approva" if obj.tipo == Richiesta.DEMO else "gestita"     # una demo non entra in licenza
         return [(n, e) for n, e in super().get_buttons(request, obj) if n != fuori]
 
-    def _decidi(self, request, obj, stato):
+    def _decidi(self, request, obj, stato, esito):
+        """Segna la decisione; la nota scritta nella finestra del pulsante resta tra i messaggi della richiesta."""
         obj.stato, obj.decisa_il, obj.decisa_da = stato, timezone.now(), request.user
         obj.save(update_fields=["stato", "decisa_il", "decisa_da"])
+        if nota := testo(request):
+            chatter.scrivi(obj, request.user, f"{esito}. Nota: {nota}", tipo=Messaggio.NOTA)
 
     def gestita(self, request, obj):
-        self._decidi(request, obj, Richiesta.APPROVATA)
-        return f"Demo di {obj.nome} per {obj.istanza} segnata come gestita."
+        with transaction.atomic():
+            self._decidi(request, obj, Richiesta.APPROVATA, "Demo gestita")
+        return (f"Demo di {obj.nome} per {obj.istanza} segnata come gestita: alla prossima sincronizzazione il cliente "
+                "può chiederne un'altra.")
     gestita.short_description = "Demo gestita"
+    gestita.chiede_testo = ("La richiesta di demo si chiude e, alla prossima sincronizzazione, il cliente può chiederne "
+                            "un'altra. La licenza non cambia. Una nota per i messaggi della richiesta? (facoltativa)")
 
     def approva(self, request, obj):
         if obj.tipo == Richiesta.SUITE:
             suite = Suite.objects.filter(slug=obj.slug).first()
             if suite is None:
                 raise NonRiuscito(f"La suite {obj.slug} non è più in vendita.")
-            obj.istanza.suite.add(suite)
-            self._decidi(request, obj, Richiesta.APPROVATA)
+            with transaction.atomic():
+                obj.istanza.suite.add(suite)
+                self._decidi(request, obj, Richiesta.APPROVATA, "Approvata")
             return f"Suite {suite} aggiunta a {obj.istanza}: alla prossima sincronizzazione arrivano le sue app e il dipartimento."
         modulo = ModuloVendibile.objects.filter(slug=obj.slug).first()
         if modulo is None:
             raise NonRiuscito(f"Il modulo {obj.slug} non è più in vendita.")
-        obj.istanza.moduli_extra.add(modulo)
-        self._decidi(request, obj, Richiesta.APPROVATA)
+        if modulo.ultimo() is None:
+            raise NonRiuscito(f"{modulo} non ha un pacchetto pubblicato: l'istanza non avrebbe niente da installare. "
+                              "Carica il suo pacchetto, o accendi «Pubblicato» su uno dei suoi Pacchetti, poi approva.")
+        with transaction.atomic():
+            obj.istanza.moduli_extra.add(modulo)
+            self._decidi(request, obj, Richiesta.APPROVATA, "Approvata")
         return f"{modulo} aggiunto a {obj.istanza}: l'istanza lo installa alla prossima sincronizzazione."
     approva.short_description = "Approva e attiva"
+    approva.chiede_testo = ("Il modulo (o la suite) entra subito nella licenza dell'istanza e il canone sale del suo "
+                            "prezzo al mese; l'istanza lo riceve alla prossima sincronizzazione. Per tornare indietro "
+                            "va tolto dalla scheda dell'istanza. Una nota per i messaggi della richiesta? (facoltativa)")
 
     def rifiuta(self, request, obj):
-        self._decidi(request, obj, Richiesta.RIFIUTATA)
+        with transaction.atomic():
+            self._decidi(request, obj, Richiesta.RIFIUTATA, "Rifiutata")
         return f"Richiesta di {obj.nome} rifiutata."
     rifiuta.short_description = "Rifiuta"
+    rifiuta.chiede_testo = ("La richiesta si chiude come rifiutata: il cliente lo vede alla prossima sincronizzazione e "
+                            "può chiedere di nuovo. Il motivo, per i messaggi della richiesta? (facoltativo)")
 
 
 @register

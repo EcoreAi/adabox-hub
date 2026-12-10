@@ -146,7 +146,7 @@ class LicenzaScadutaMiddleware:
 
             from . import licenza
             if licenza.bloccata():
-                return render(request, "core/licenza_scaduta.html", status=403)
+                return render(request, "core/licenza_scaduta.html", {"fornitore": licenza.fornitore()}, status=403)
         return self.get_response(request)
 
 

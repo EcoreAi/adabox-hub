@@ -4,9 +4,9 @@ nel suo server. Qui arrivano anche le richieste dei clienti e i consumi dell'ass
 
 > **Esempio.** Rossi Srl ha il piano Base. Il suo amministratore, nella sua pagina «Applicazioni», preme «Richiedi
 > l'installazione» sul Magazzino. In [Richieste](url:rivendita:richieste_lista) compare la richiesta del Magazzino per
-> Rossi Srl, «Nuova». Premi «Approva e attiva»: il Magazzino entra nei «Moduli in più» dell'istanza e il canone sale del
-> suo prezzo al mese. Alla sincronizzazione successiva l'istanza di Rossi scarica il Magazzino e lo installa;
-> l'amministratore lo accende quando vuole, decidendo chi lo usa.
+> Rossi Srl, «Nuova». Premi «Approva e attiva» e, nella finestra, di nuovo «Approva e attiva»: il Magazzino entra nei
+> «Moduli in più» dell'istanza e il canone sale del suo prezzo al mese. Alla sincronizzazione successiva l'istanza di
+> Rossi scarica il Magazzino e lo installa; l'amministratore lo accende quando vuole, decidendo chi lo usa.
 
 Come si legano le cose: un **modulo in vendita** nasce quando ne carichi il primo **pacchetto** (il file firmato di
 una sua versione). Un **piano** è il prezzo base con le sue app; una **suite** è un gruppo di app per un reparto
@@ -18,14 +18,17 @@ moduli in più: la sua licenza comprende tutte queste app, più quelle di cui ha
 
 - [Istanze](url:rivendita:istanze_lista): un'istanza per cliente, con «Cliente», «Piano», «Canone al mese»,
   «Scadenza della licenza», «Ultimo contatto», «Utenti attivi», «Ospitata da noi» e «Attiva». Il canone è il prezzo
-  del piano, più il prezzo per utente moltiplicato per gli utenti, più le suite e i moduli in più; l'assistente a
-  consumo è a parte. «Ultimo contatto» è l'ultima volta che l'istanza si è collegata al portale, «Utenti attivi»
-  quanti utenti attivi ha riferito. Si cerca per cliente, email e indirizzo; «Raggruppa per» le divide per piano, per
-  «Ospitata da noi» o per mese di scadenza. Nella scheda, tra messaggi e attività, restano i cambi di piano, scadenza,
+  del piano, più il prezzo per utente moltiplicato per gli utenti, più le suite e i moduli in più (un modulo in più
+  che l'istanza ha già dal piano o da una suite comprata non si conta due volte); l'assistente a consumo è a parte.
+  «Ultimo contatto» è l'ultima volta che l'istanza si è collegata al portale, «Utenti attivi» quanti utenti attivi ha
+  riferito. Si cerca per cliente, email e indirizzo; «Raggruppa per» le divide per piano, per «Ospitata da noi» o per
+  mese di scadenza. Nella scheda, in «Stato», «Moduli presenti» elenca i moduli installati sull'istanza con la loro
+  versione, come li ha riferiti all'ultimo contatto. Tra messaggi e attività restano i cambi di piano, scadenza,
   utenti, «Attiva» e formula dell'assistente.
 - [Richieste](url:rivendita:richieste_lista): le richieste arrivate dalle istanze, dalla più recente, con «Chiesta
   il», «Istanza», «Nome», «Tipo» («Installazione», «Demo» o «Suite»), «Chiesta da» e «Stato» («Nuova», «Approvata» o
-  «Rifiutata»). Non si creano e non si cambiano da qui: arrivano dai clienti e si decidono con i pulsanti.
+  «Rifiutata»). Non si creano, non si cambiano e non si eliminano da qui: arrivano dai clienti e si decidono con i
+  pulsanti.
 - [Consumi AI](url:rivendita:consumi_ai_lista): l'assistente AI di ogni istanza, una riga per mese, come la riferisce
   l'istanza: «Formula», «Costo dei modelli ($)», «Di cui sul piano ($)», «Sulla quota», «Da fatturare (€)», «Di cui
   voce cloud ($)», «Voce oltre la quota, da fatturare (€)», «Persone in chat» e «Turni». In fondo c'è il «Totale».
@@ -41,9 +44,9 @@ moduli in più: la sua licenza comprende tutte queste app, più quelle di cui ha
 - [Carica un pacchetto](url:rivendita:carica): la pagina per caricare il file .zip firmato di un modulo.
 
 Tra i widget della [Dashboard](url:core:dashboard) ci sono «istanze attive», «canoni al mese», «assistente a consumo,
-mese in corso» (la somma di «Da fatturare (€)», senza la voce oltre la quota), «richieste nuove», «licenze in scadenza
-entro 60 giorni» (che conta anche quelle già scadute) e il grafico «Istanze per piano». Tutti tranne «richieste
-nuove» contano solo le istanze attive.
+mese in corso» (la somma di «Da fatturare (€)» e di «Voce oltre la quota, da fatturare (€)»), «richieste nuove»,
+«licenze in scadenza entro 60 giorni» (da oggi, senza quelle già scadute) e il grafico «Istanze per piano». Tutti
+tranne «richieste nuove» contano solo le istanze attive.
 
 ## Come si fa
 
@@ -58,7 +61,8 @@ Un cambio al piano vale per tutte le sue istanze alla loro sincronizzazione succ
 disinstalla dalle istanze che non la hanno anche in altro modo (i dati restano, e tornano se il cliente la ricompra).
 Un piano
 con delle istanze non si elimina: AdaBox risponde «Impossibile eliminare «…»: altri dati vi fanno riferimento.».
-Spegnere «Attivo» non toglie il piano a chi lo ha, e il piano si può ancora scegliere nella scheda di un'istanza.
+Spegnere «Attivo» non toglie il piano a chi lo ha, ma non si può più scegliere nella scheda di un'istanza: chi lo ha
+già lo tiene, anche salvando la scheda.
 
 #### L'assistente AI
 
@@ -135,15 +139,20 @@ Attenzione a tre cose:
 2. Per un'«Installazione» premi «Approva e attiva»: il modulo entra nei «Moduli in più» dell'istanza («… aggiunto a
    …: l'istanza lo installa alla prossima sincronizzazione.»). Per una «Suite» lo stesso pulsante la aggiunge alle
    «Suite comprate». In tutti e due i casi il canone sale del prezzo al mese del modulo o della suite.
-3. Per una «Demo» organizza la demo con il cliente, poi premi «Demo gestita»: la licenza non cambia.
+3. Per una «Demo» organizza la demo con il cliente, poi premi «Demo gestita»: la licenza non cambia, e la richiesta
+   si chiude anche sull'istanza del cliente, che può chiederne un'altra.
 4. Se non la accogli premi «Rifiuta».
 
-I pulsanti ci sono solo sulle richieste «Nuova», partono senza conferma e non si annullano: per tornare indietro
-togli il modulo o la suite dalla scheda dell'istanza. Se intanto il modulo o la suite non sono più in vendita, AdaBox
-risponde per esempio «Il modulo … non è più in vendita.». Il cliente vede l'esito alla sincronizzazione successiva:
-un modulo rifiutato torna da richiedere, una suite rifiutata è segnata «Non accolta». Della demo invece non gli arriva
-niente: resta «Demo richiesta». Non eliminare una richiesta: il cliente la vedrebbe ancora in attesa, senza poterla
-rifare. Le richieste nuove si contano nella Dashboard, in «richieste nuove».
+I pulsanti ci sono solo sulle richieste «Nuova». Ognuno apre una finestra che dice che cosa succede, dove puoi
+scrivere una nota facoltativa che resta tra i messaggi della richiesta: la decisione parte solo quando premi di nuovo
+il pulsante nella finestra, e non si annulla. Per tornare indietro togli il modulo o la suite dalla scheda
+dell'istanza. Se intanto il modulo o la suite non sono più in vendita, AdaBox risponde per esempio «Il modulo … non è
+più in vendita.»; se il modulo non ha un pacchetto pubblicato risponde «… non ha un pacchetto pubblicato: …», perché
+l'istanza non avrebbe niente da installare. Il cliente vede l'esito alla sincronizzazione successiva: un modulo
+rifiutato torna da richiedere, una suite rifiutata è segnata «Non accolta», e una demo gestita o rifiutata non è più
+«Demo richiesta»: torna «Richiedi una demo». La richiesta di una suite che non è nel catalogo dei clienti arriva già
+«Rifiutata», con il messaggio «Rifiutata dal portale: la suite non è nel catalogo dei clienti.», e il cliente la vede
+«Non accolta». Le richieste nuove si contano nella Dashboard, in «richieste nuove».
 
 ### Mettere in vendita un modulo {permesso: rivendita.change_pacchetto}
 
@@ -163,11 +172,12 @@ su misura, se non li ha. Un modulo «Su misura» è di un cliente: lo riceve sol
 un piano o da una suite, e non si può chiedere.
 
 Per una versione nuova carica il suo pacchetto: le istanze che hanno il modulo si aggiornano alla sincronizzazione.
-Ricaricare la stessa versione sostituisce il file, ma chi ha già quella versione non la scarica di nuovo. Ogni
-pacchetto riscrive nome, riassunto, categoria ed «È un'app» con quelli del modulo; prezzo, catalogo, su misura e
-scheda restano i tuoi. In [Pacchetti](url:rivendita:pacchetti_lista), spegnere «Pubblicato» ritira una versione: le
-istanze ricevono l'ultima versione ancora pubblicata (se non ce n'è nessuna, il modulo non arriva più a chi non l'ha)
-e chi ha già quella ritirata la tiene.
+Una versione già caricata non si carica di nuovo, perché chi la ha già non la scaricherebbe: AdaBox risponde
+«Pacchetto rifiutato: la versione … è già sul portale: …». Per delle modifiche serve un pacchetto con una versione
+più alta. I pacchetti dopo il primo cambiano solo l'icona del modulo: nome, riassunto, categoria, «È un'app», prezzo,
+catalogo, su misura e scheda restano i tuoi. In [Pacchetti](url:rivendita:pacchetti_lista), spegnere «Pubblicato»
+ritira una versione: le istanze ricevono l'ultima versione ancora pubblicata (se non ce n'è nessuna, il modulo non
+arriva più a chi non l'ha) e chi ha già quella ritirata la tiene. «Elimina» toglie il pacchetto e il suo file.
 
 Un modulo in vendita che è in un piano, in una suite o nei «Moduli in più» di un'istanza (anche spenta), o di cui ha
 bisogno l'ultima versione pubblicata di un altro modulo, non si elimina: AdaBox risponde «Questo modulo non si
@@ -199,9 +209,9 @@ emette fatture: le fai tu, con questi numeri.
 
 ## Chiedilo ad Ada {app: ai}
 
-Ada legge le istanze (cliente, piano, scadenza, giorni di grazia, utenti, utenti attivi, ultimo contatto, suite,
-moduli e funzioni in più, condizioni dell'assistente, note), le richieste, i consumi AI, i piani, le suite, i moduli
-in vendita e i pacchetti. Il token no.
+Ada legge le istanze (cliente, piano, scadenza, giorni di grazia, utenti, utenti attivi, ultimo contatto, moduli
+presenti, suite, moduli e funzioni in più, condizioni dell'assistente, note), le richieste, i consumi AI, i piani, le
+suite, i moduli in vendita e i pacchetti. Il token no.
 
 > **Esempio.** «Quali licenze scadono entro marzo?» · «Quali istanze non si collegano da più di una settimana?» ·
 > «Quanto c'è da fatturare per l'assistente a consumo a novembre, per cliente?» · «Quali richieste sono ancora nuove?»
@@ -220,6 +230,9 @@ Dal menu con il tuo nome, «Impostazioni», scheda «Rivendita»:
   dollari, gli importi ai clienti in euro. Di partenza è 1.00: va tenuto aggiornato a mano. Vale per tutte le
   aziende e cambia «Da fatturare (€)» e «Voce oltre la quota, da fatturare (€)» del mese in corso dal successivo
   invio delle istanze: i mesi chiusi tengono il cambio fissato alla loro chiusura.
+- **Chi vende, nell'avviso della licenza scaduta**: il nome che le istanze dei clienti mostrano quando la licenza è
+  scaduta e sono in sola lettura, in «Contatta … per rinnovarla.». Arriva con la licenza, alla sincronizzazione
+  successiva. Vuoto, l'avviso dice «il tuo fornitore».
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 

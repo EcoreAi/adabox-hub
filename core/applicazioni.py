@@ -72,7 +72,7 @@ def voci():
     fuori = licenza.fuori_licenza()
     aperte = RichiestaModulo.objects.filter(stato=RichiestaModulo.INVIATA)
     chieste = set(aperte.filter(tipo=RichiestaModulo.INSTALLAZIONE).values_list("slug", flat=True))
-    demo = set(RichiestaModulo.objects.filter(tipo=RichiestaModulo.DEMO).values_list("slug", flat=True))
+    demo = set(aperte.filter(tipo=RichiestaModulo.DEMO).values_list("slug", flat=True))    # chiusa dal portale: si richiede
     for slug, v in trovate.items():
         if slug in installati and slug not in fuori:
             v["stato"] = NON_ATTIVA if slug in spente else ATTIVA

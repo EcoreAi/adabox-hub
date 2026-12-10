@@ -4,7 +4,7 @@ import uuid
 
 from django.conf import settings
 from django.core.validators import MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
 from core.storage import StoragePrivato
@@ -26,7 +26,7 @@ class ModuloVendibile(models.Model):
     su_misura = models.BooleanField("su misura", default=False, help_text="di un cliente: mai nel catalogo degli altri né in un piano; lo ricevono solo le istanze che lo hanno tra i moduli in più")
     descrizione = models.TextField("che cosa fa", blank=True, help_text="il testo della finestra «Informazioni» nel catalogo del cliente")
     funzioni = models.TextField("funzioni", blank=True, help_text="una per riga")
-    url_demo = models.URLField("link alla demo", blank=True, help_text="vuoto = quello generale, RIVENDITA_URL_DEMO")
+    url_demo = models.URLField("link alla demo", blank=True, help_text="vuoto = il link generale alla demo del portale, se c'è")
 
     class Meta:
         verbose_name = "modulo in vendita"
@@ -85,8 +85,17 @@ class Pacchetto(models.Model):
         return self.nome_file
 
 
+def togli_file(sender, instance, **_):
+    """Eliminato un pacchetto, il suo file se ne va dall'archivio privato: a transazione chiusa, così se l'eliminazione
+    torna indietro il file resta (collegato in apps.py)."""
+    if instance.file:
+        nome, archivio = instance.file.name, instance.file.storage
+        transaction.on_commit(lambda: archivio.delete(nome))
+
+
 class Piano(models.Model):
     """Il prezzo base con le sue app."""
+    SCELTA_SOLO_ATTIVI = "attivo"           # nella scheda di un'istanza si scelgono i piani attivi; un'istanza tiene il suo
     nome = models.CharField("nome", max_length=80, unique=True)
     descrizione = models.TextField("descrizione", blank=True)
     moduli = models.ManyToManyField(ModuloVendibile, blank=True, limit_choices_to={"su_misura": False}, related_name="piani", verbose_name="moduli inclusi")
@@ -213,9 +222,13 @@ class Istanza(models.Model):
         return utenti or self.utenti_attivi or 0
 
     def canone_mese(self):
-        """Il canone in euro senza l'utilizzo dell'AI: piano, prezzo per utente, suite e moduli in più."""
+        """Il canone in euro senza l'utilizzo dell'AI: piano, prezzo per utente, suite e moduli in più. Un modulo in più
+        che l'istanza ha già dal piano o da una suite comprata non si conta due volte (come in rivendita.servizi.moduli_di)."""
+        gia = (set(self.piano.moduli.filter(su_misura=False).values_list("pk", flat=True))
+               | set(ModuloVendibile.objects.filter(suite__istanze=self, su_misura=False).values_list("pk", flat=True)))
         return (self.piano.prezzo_mese + self.piano.prezzo_utente_mese * self.posti()
-                + sum(su.prezzo_mese for su in self.suite.all()) + sum(m.prezzo_mese for m in self.moduli_extra.all()))
+                + sum(su.prezzo_mese for su in self.suite.all())
+                + sum(m.prezzo_mese for m in self.moduli_extra.all() if m.pk not in gia))
 
     def quota_voce(self):
         """La quota mensile della voce cloud in dollari: quella dell'istanza, se c'è, altrimenti del piano."""

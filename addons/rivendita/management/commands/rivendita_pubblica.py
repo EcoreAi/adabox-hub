@@ -35,13 +35,22 @@ class Command(BaseCommand):
         if not scelti:
             raise CommandError("Indica i moduli o --tutti.")
         privata = servizi.chiave_privata()
+        pubblicati = 0
         for slug in scelti:
             if slug not in info or info[slug].manifest is None:
                 raise CommandError(f"{slug} non è un modulo valido in {settings.ADDONS_DIR}")
             with tempfile.TemporaryDirectory() as uscita:
-                p = servizi.pubblica(pacchetti.impacchetta(info[slug].cartella, uscita, privata))
-            self.stdout.write(f"{slug} {p.versione}: pubblicato" + (" su misura" if p.modulo.su_misura else ""))
+                try:
+                    p = servizi.pubblica(pacchetti.impacchetta(info[slug].cartella, uscita, privata))
+                except servizi.GiaCaricata as e:      # rilanciare il comando non sostituisce le versioni già caricate
+                    p = e.pacchetto
+                    self.stdout.write(f"{slug} {p.versione}: già sul portale, non ricaricato (per delle modifiche alza "
+                                      "la versione nel manifest)")
+                else:
+                    pubblicati += 1
+                    self.stdout.write(f"{slug} {p.versione}: pubblicato" + (" su misura" if p.modulo.su_misura else ""))
             if destinataria:
                 destinataria.moduli_extra.add(p.modulo)
                 self.stdout.write(f"{slug}: assegnato a {destinataria.cliente}")
-        self.stdout.write(self.style.SUCCESS(f"Pubblicati {len(scelti)} moduli."))
+        gia = len(scelti) - pubblicati
+        self.stdout.write(self.style.SUCCESS(f"Pubblicati {pubblicati} moduli" + (f", {gia} già sul portale." if gia else ".")))

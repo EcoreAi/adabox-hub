@@ -16,7 +16,8 @@ from django.core.files import File
 from django.urls import reverse
 from django.utils import timezone
 
-from core import licenza
+from core import chatter, licenza
+from core.models import Messaggio
 from core.registry import pacchetti
 
 from .models import AI_CONSUMO, AI_INCLUSA, AI_PROPRIA, ConsumoAI, FunzioneVendibile, Istanza, ModuloVendibile, Pacchetto, Richiesta, Suite
@@ -46,13 +47,27 @@ def _icona(percorso_zip, slug, m):
     return "data:image/svg+xml;base64," + base64.b64encode(dati).decode() if len(dati) <= 20000 else ""
 
 
+class GiaCaricata(pacchetti.PacchettoNonValido):
+    """La versione è già sul portale: le istanze che la hanno non la riscaricherebbero, e due clienti con la «stessa»
+    versione avrebbero codice diverso. `pacchetto` è quello che c'è già."""
+
+    def __init__(self, pacchetto):
+        self.pacchetto = pacchetto
+        super().__init__(f"la versione {pacchetto.versione} di {pacchetto.modulo} è già sul portale: per pubblicare "
+                         "delle modifiche alza la versione nel manifest del modulo e prepara un pacchetto nuovo")
+
+
 def pubblica(percorso_zip, nome_file=""):
-    """Controlla un pacchetto firmato e lo mette in vendita; la stessa versione si sostituisce. Restituisce il Pacchetto."""
+    """Controlla un pacchetto firmato e lo mette in vendita. Una versione già caricata non si sostituisce (GiaCaricata).
+    Nome, riassunto, categoria ed «È un'app» vengono dal manifest solo al primo pacchetto: dopo restano quelli del
+    portale; l'icona segue il manifest. Restituisce il Pacchetto."""
     percorso_zip = Path(percorso_zip)
     esito = pacchetti.controlla(percorso_zip)
     shutil.rmtree(esito.cartella.parent, ignore_errors=True)
     if not esito.firmato_da:
         raise pacchetti.PacchettoNonValido("sul portale vanno solo pacchetti firmati: le istanze rifiuterebbero gli altri")
+    if gia := Pacchetto.objects.filter(modulo__slug=esito.slug, versione=esito.versione).select_related("modulo").first():
+        raise GiaCaricata(gia)
     with zipfile.ZipFile(percorso_zip) as z:
         m = ast.literal_eval(z.read(f"{esito.slug}/__manifest__.py").decode("utf-8"))
     su_misura = m.get("su_misura") is True
@@ -60,15 +75,11 @@ def pubblica(percorso_zip, nome_file=""):
     modulo, _ = ModuloVendibile.objects.update_or_create(slug=esito.slug, create_defaults={
         "su_misura": su_misura, "in_catalogo": not su_misura, "nome": m.get("nav_label") or m.get("name", esito.slug),
         "riassunto": (m.get("summary") or "")[:300], "categoria": m.get("category", "")[:60], "application": bool(m.get("application")),
-        "icona": _icona(percorso_zip, esito.slug, m)}, defaults={
-        "nome": m.get("nav_label") or m.get("name", esito.slug), "riassunto": (m.get("summary") or "")[:300], "categoria": m.get("category", ""),
-        "application": bool(m.get("application")), "icona": _icona(percorso_zip, esito.slug, m)})
+        "icona": _icona(percorso_zip, esito.slug, m)}, defaults={"icona": _icona(percorso_zip, esito.slug, m)})
     applica_scheda(modulo)
     allinea_funzioni(modulo, m.get("funzioni") or [])
     nome = nome_file or percorso_zip.name
-    p = Pacchetto.objects.filter(modulo=modulo, versione=esito.versione).first() or Pacchetto(modulo=modulo, versione=esito.versione)
-    if p.pk and p.file:
-        p.file.delete(save=False)
+    p = Pacchetto(modulo=modulo, versione=esito.versione)
     p.min_core, p.dipendenze, p.nome_file = m.get("min_core", ""), m.get("depends", []), nome
     p.sha256 = hashlib.sha256(percorso_zip.read_bytes()).hexdigest()
     p.dimensione, p.pubblicato = percorso_zip.stat().st_size, True
@@ -147,7 +158,15 @@ def licenza_di(istanza):
         dati["funzioni"] = funzioni
     if ai := ai_di(istanza):                               # come sopra: con la chiave del cliente la chiave non c'è
         dati["ai"] = ai
+    if chi := fornitore():                                  # come sopra; l'istanza lo nomina a licenza scaduta
+        dati["fornitore"] = chi
     return licenza.firma(dati, chiave_privata())
+
+
+def fornitore():
+    """Chi vende, come lo scrive l'impostazione del portale: l'istanza lo nomina a licenza scaduta. Vuoto: non si dice."""
+    from core import parametri
+    return str(parametri.leggi("rivendita.fornitore") or "").strip()[:120]
 
 
 def ai_di(istanza):
@@ -278,10 +297,18 @@ def ricevi_richieste(istanza, voci):
             continue
         if v.get("tipo") == Richiesta.SUITE:
             suite = Suite.objects.filter(slug=slug).first()
-            if suite is not None and (suite.in_catalogo or istanza.suite.filter(pk=suite.pk).exists()) \
-                    and not Richiesta.objects.filter(istanza=istanza, slug=slug, tipo=Richiesta.SUITE, stato=Richiesta.NUOVA).exists():
-                Richiesta.objects.create(istanza=istanza, slug=slug, nome=suite.nome, nota=str(v.get("nota") or "")[:2000], tipo=Richiesta.SUITE,
-                                         utente=str(v.get("utente") or "")[:150], id_remoto=v.get("id") if isinstance(v.get("id"), int) else None)
+            in_vendita = suite is not None and (suite.in_catalogo or istanza.suite.filter(pk=suite.pk).exists())
+            if not Richiesta.objects.filter(istanza=istanza, slug=slug, tipo=Richiesta.SUITE, stato=Richiesta.NUOVA).exists():
+                # una suite non più nel catalogo si segna rifiutata: tra le suite_rifiutate della risposta, l'istanza
+                # chiude la sua richiesta invece di lasciarla in attesa
+                richiesta = Richiesta.objects.create(
+                    istanza=istanza, slug=slug, nome=suite.nome if suite else str(v.get("nome") or slug)[:120],
+                    nota=str(v.get("nota") or "")[:2000], tipo=Richiesta.SUITE, utente=str(v.get("utente") or "")[:150],
+                    id_remoto=v.get("id") if isinstance(v.get("id"), int) else None,
+                    **({} if in_vendita else {"stato": Richiesta.RIFIUTATA, "decisa_il": timezone.now()}))
+                if not in_vendita:
+                    chatter.scrivi(richiesta, None, "Rifiutata dal portale: la suite non è nel catalogo dei clienti.",
+                                   tipo=Messaggio.SISTEMA)
             if isinstance(v.get("id"), int):
                 ricevute.append(v["id"])
             continue
@@ -296,11 +323,17 @@ def ricevi_richieste(istanza, voci):
     return ricevute
 
 
+def decise(istanza, tipo, stato):
+    """I moduli (o le suite) di questo tipo di richiesta con una richiesta decisa in `stato` e nessuna ancora aperta:
+    vanno nella risposta della sincronizzazione, e l'istanza chiude le sue richieste aperte."""
+    richieste = Richiesta.objects.filter(istanza=istanza, tipo=tipo)
+    aperte = set(richieste.filter(stato=Richiesta.NUOVA).values_list("slug", flat=True))
+    return sorted(set(richieste.filter(stato=stato).values_list("slug", flat=True)) - aperte)
+
+
 def rifiutate(istanza, tipo=Richiesta.INSTALLAZIONE):
     """I moduli (o le suite) la cui ultima richiesta è stata rifiutata: l'istanza lo mostra all'amministratore."""
-    installazioni = Richiesta.objects.filter(istanza=istanza, tipo=tipo)
-    aperte = set(installazioni.filter(stato=Richiesta.NUOVA).values_list("slug", flat=True))
-    return sorted(set(installazioni.filter(stato=Richiesta.RIFIUTATA).values_list("slug", flat=True)) - aperte)
+    return decise(istanza, tipo, Richiesta.RIFIUTATA)
 
 
 def istanze_attive():
