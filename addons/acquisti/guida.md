@@ -117,8 +117,8 @@ chi ha il permesso «Può approvare qualunque ordine al fornitore».
 Se nella regola di riordino accendi «Crea da sola le richieste», la richiesta in bozza nasce da sola ogni mattina: tu
 la controlli e la invii.
 
-Qui le richieste ancora da inviare e gli ordini «Da approvare» contano già come merce chiesta: un prodotto con una
-richiesta da inviare non torna in «Da riordinare» (e il mattino dopo non ne nasce un'altra), mentre nelle
+In «Da riordinare» le richieste ancora da inviare e gli ordini «Da approvare» contano già come merce chiesta: un
+prodotto con una richiesta da inviare non ci torna (e il mattino dopo non ne nasce un'altra), mentre nelle
 [Giacenze](url:magazzino:giacenze) del Magazzino resta «sotto scorta» finché la richiesta non è inviata.
 
 ### Ricevere la merce {app: magazzino} {permesso: magazzino.change_ricevimento}
