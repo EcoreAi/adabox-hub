@@ -36,7 +36,8 @@ periodo prima?» e «Quale grafico merita attenzione?».
 
 Con la domanda Ada riceve l'indirizzo e il titolo della pagina, il testo che vedi e, nella Dashboard, in Analisi e
 nei grafici, anche i numeri e i grafici. Può anche cercare nei dati di AdaBox, sempre e solo in quelli che puoi vedere
-tu. Se la domanda non riguarda la pagina, te lo dice.
+tu, e sul web se l'azienda lo ha acceso: allora il piede della finestra dice «Le risposte usano ciò che è sulla
+pagina, ciò che puoi vedere e, se serve, la ricerca sul web.». Se la domanda non riguarda la pagina, te lo dice.
 
 > **Esempio.** In una lista di ordini chiedi «Quale di questi ordini è il più vecchio?»: Ada legge le righe che vedi
 > e ti risponde.
@@ -89,13 +90,13 @@ quale pagina e che cosa ha chiesto. Non legge le risposte, né il testo delle do
 Dal menu con il tuo nome, «Impostazioni», scheda «Chiedi ad Ada»:
 
 - **Testo della pagina passato all'assistente (caratteri)**: quanti caratteri del testo che si vede sulla pagina
-  arrivano ad Ada con la domanda; il resto si taglia. Di partenza è 6000; il pulsante ne manda al massimo 12.000, e
-  un numero più alto non cambia nulla. Vale per tutte le aziende. I numeri e i grafici della pagina passano a parte e
-  non contano in questo limite, ma su una pagina con moltissimi numeri e grafici (oltre 8000 caratteri) non passano
-  affatto, e Ada risponde dal solo testo.
+  arrivano ad Ada con la domanda; il resto si taglia. Di partenza è 6000. Vale per tutte le aziende. I numeri e i
+  grafici della pagina passano a parte e non contano in questo limite. Su una pagina con moltissimi numeri e grafici
+  (oltre 8000 caratteri) passano lo stesso, senza gli ultimi elementi delle liste più lunghe (righe, grafici o KPI),
+  e Ada sa che non sono tutti.
 - **Chiedi ad Ada può cercare sul web**: di partenza è spenta, e Ada risponde con la pagina e i dati di AdaBox.
   Accesa, Ada può cercare anche sul web, ma solo se l'azienda ha acceso la ricerca sul web anche nelle impostazioni
-  dell'Assistente AI («Ada può cercare sul web»). Vale per l'azienda in cui lavori.
+  dell'Assistente AI («Ada può cercare sul web»), e la finestra lo dice in fondo. Vale per l'azienda in cui lavori.
 
 ### Chi può fare che cosa {permesso: auth.change_user}
 
@@ -103,7 +104,8 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per Chiedi ad
 All'installazione tutti gli utenti attivi possono fare domande. Per vedere il pulsante serve anche poter scrivere
 nella Chat, cioè almeno il livello «Lavoro» nell'Assistente AI.
 
-- **Sola lettura**: in Chiedi ad Ada vale come «Nessun accesso»: niente pulsante e niente «Domande fatte».
+- **Sola lettura**: fa domande con il pulsante, come con «Lavoro», perché fare una domanda non cambia dati. Non vede
+  «Domande fatte».
 - **Lavoro**: fa domande con il pulsante, su tutte le pagine.
 - **Responsabile**: in più vede «Domande fatte», con le domande di tutti nell'azienda in cui lavora, e le elimina.
   Solo chi ha questo livello vede l'app Chiedi ad Ada nel menu e questa guida.

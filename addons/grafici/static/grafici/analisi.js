@@ -54,7 +54,7 @@
     document.body.append(a); a.click(); a.remove();
   }
 
-  // askAda, se c'è, apre la sua finestra: la domanda viene scritta appena il modulo è caricato
+  // askAda, se c'è, apre la sua finestra: la domanda va nel suo campo (textarea[name=testo]) appena la finestra arriva
   function chiediAdAda(bottone) {
     const etichetta = document.getElementById('ak-etichetta');
     if (!etichetta) { if (window.uiToast) window.uiToast('«Chiedi ad Ada» non è attivo'); return; }
@@ -63,7 +63,7 @@
     etichetta.click();
     let tentativi = 0;
     const attesa = setInterval(() => {
-      const campo = document.querySelector('#ak-modale [data-testo]');
+      const campo = document.querySelector('#ak-modale textarea[name=testo]');
       if (campo || ++tentativi > 60) {
         clearInterval(attesa);
         if (campo) { campo.value = bottone.dataset.anAda; campo.focus(); campo.dispatchEvent(new Event('input', { bubbles: true })); }

@@ -61,12 +61,13 @@ def _torna(request, p):
 def _rendi(request, p, info=None, area=None):
     visibili, nascosti = motore.catalogo(p, request)
     mio = p.utente_id == request.user.id or area is not None           # l'area la dispongono tutti i membri
+    dispone = mio and request.user.has_perm(MODIFICA)                     # «Sola lettura» la guarda, non la cambia
     if area is not None:
         url_layout = reverse("grafici:layout_area", args=[area.pk])
     else:
         url_layout = reverse("grafici:layout_app", args=[p.app]) if p.app else reverse("grafici:layout", args=[p.pk])
     return render(request, "grafici/pagina.html", {
-        "pagina": p, "info_app": info, "area": area, "widget": visibili, "nascosti": nascosti, "mio": mio,
+        "pagina": p, "info_app": info, "area": area, "widget": visibili, "nascosti": nascosti, "mio": mio, "dispone": dispone,
         "personalizzata": bool(p.layout), "icone": motore.ICONE, "url_layout": url_layout,
         "contesto_ada": motore.contesto_ada(p, visibili), "scheda_attiva": p.chiave,
         "sorelle": [x for x in Pagina.objects.filter(utente=request.user, app="", area__isnull=True) if x.pk != p.pk]
@@ -134,25 +135,25 @@ def _layout(request, p):
 
 
 @post_con_accesso
-@permission_required(MODIFICA)
+@permission_required(MODIFICA, raise_exception=True)
 def layout(request, pk):
     return _layout(request, _mia(request, pk))
 
 
 @post_con_accesso
-@permission_required(MODIFICA)
+@permission_required(MODIFICA, raise_exception=True)
 def layout_area(request, area):
     return _layout(request, _di_area(request, area)[0])
 
 
 @post_con_accesso
-@permission_required(MODIFICA)
+@permission_required(MODIFICA, raise_exception=True)
 def layout_app(request, app):
     return _layout(request, _app(request, app)[0])
 
 
 @post_con_accesso
-@permission_required("grafici.add_pagina")
+@permission_required("grafici.add_pagina", raise_exception=True)
 def nuova(request):
     p = motore.nuova_pagina(request.user, request.POST.get("titolo", ""), request.POST.get("icona", "bar-chart"))
     messages.success(request, f"Pagina «{p.titolo}» creata: aggiungi i grafici da Ada, dalle viste Grafico o dalla libreria.")
@@ -160,7 +161,7 @@ def nuova(request):
 
 
 @post_con_accesso
-@permission_required(MODIFICA)
+@permission_required(MODIFICA, raise_exception=True)
 def modifica(request, pk):
     p = _mia(request, pk)
     titolo = request.POST.get("titolo", "").strip()[:100]
@@ -174,7 +175,7 @@ def modifica(request, pk):
 
 
 @post_con_accesso
-@permission_required("grafici.delete_pagina")
+@permission_required("grafici.delete_pagina", raise_exception=True)
 def elimina(request, pk):
     p = _mia(request, pk)
     if p.app:
@@ -185,7 +186,7 @@ def elimina(request, pk):
 
 
 @post_con_accesso
-@permission_required(CONDIVIDI)
+@permission_required(CONDIVIDI, raise_exception=True)
 def condividi(request, pk):
     p = _mia(request, pk)
     if p.app:
@@ -208,7 +209,7 @@ def condividi(request, pk):
 
 
 @post_con_accesso
-@permission_required(MODIFICA)
+@permission_required(MODIFICA, raise_exception=True)
 def sposta(request, pk):
     p = _mia(request, pk)
     direzione = -1 if request.POST.get("direzione") == "-1" else 1
@@ -226,7 +227,7 @@ def sposta(request, pk):
 
 
 @post_con_accesso
-@permission_required(MODIFICA)
+@permission_required(MODIFICA, raise_exception=True)
 def ripristina(request, pk):
     """La scheda di un'app torna ai widget dell'app. Una pagina libera non ha una disposizione di partenza: svuotarla
     toglierebbe tutti i suoi grafici."""
@@ -240,7 +241,7 @@ def ripristina(request, pk):
 
 
 @post_con_accesso
-@permission_required(VISTA)
+@permission_required(VISTA, raise_exception=True)
 def aggiorna_pagina(request, pk):
     area = Pagina.objects.filter(pk=pk, area__isnull=False).values_list("area", flat=True).first()
     p = _di_area(request, area)[0] if area else _visibile(request, pk)
@@ -252,13 +253,14 @@ def aggiorna_pagina(request, pk):
 
 
 @post_con_accesso
-@permission_required(MODIFICA)
+@permission_required(MODIFICA, raise_exception=True)
 def nascondi_app(request, app):
     p, info = _app(request, app)
     p.nascosta = not p.nascosta
     p.save(update_fields=["nascosta", "aggiornata"])
     if p.nascosta:
-        messages.success(request, f"Scheda «{info['label']}» nascosta: la ritrovi in Analisi → Pagine.")
+        messages.success(request, f"Scheda «{info['label']}» nascosta: per rimetterla, in Statistiche, «Schede delle "
+                                  "app», premi «Mostra».")
         return redirect("core:dashboard")
     return redirect("grafici:pagina_app", app=app)
 
@@ -274,6 +276,12 @@ def _grafico_visibile(request, pk):
 
 def _mio_grafico(request, pk):
     return get_object_or_404(Grafico, pk=pk, utente=request.user)
+
+
+def _puo_mettere(g, request):
+    """Chi dispone le pagine mette nelle sue un grafico della sua libreria (suo o condiviso con lui): una sua pagina
+    mostra solo quelli, e un grafico visto in una pagina condivisa lì non comparirebbe."""
+    return request.user.has_perm(MODIFICA) and motore.in_libreria(g, request.user)
 
 
 def _scelte_pagine(g, request):
@@ -293,10 +301,12 @@ def _persone(g, request):
 
 
 @post_con_accesso
-@permission_required("grafici.view_grafico")
+@permission_required(MODIFICA, raise_exception=True)
 def grafico_pagine(request, pk):
     """In quali delle mie pagine sta questo grafico: anche in più d'una, anche quello ricevuto da un collega."""
     g = _grafico_visibile(request, pk)
+    if not _puo_mettere(g, request):
+        raise PermissionDenied("Nelle tue pagine vanno i grafici della tua libreria.")
     scelte = set(request.POST.getlist("pagine"))
     for p in Pagina.objects.filter(utente=request.user):
         if str(p.pk) in scelte:
@@ -309,7 +319,7 @@ def grafico_pagine(request, pk):
 
 
 @post_con_accesso
-@permission_required("grafici.change_grafico")
+@permission_required("grafici.change_grafico", raise_exception=True)
 def grafico_condividi(request, pk):
     """Con chi condividere un mio grafico. Chi lo riceve lo trova nella libreria e lo calcola con i propri permessi."""
     g = _mio_grafico(request, pk)
@@ -331,14 +341,15 @@ def grafico(request, pk):
     g = _grafico_visibile(request, pk)
     w = motore.widget_salvato(g, request, forza=bool(request.GET.get("aggiorna")))
     return render(request, "grafici/grafico.html", {
-        "g": g, "w": w, "mio": w["mio"], "tipi": motore.TIPI_SCAMBIABILI, "scelte_pagine": _scelte_pagine(g, request), "persone": _persone(g, request),
+        "g": g, "w": w, "mio": w["mio"], "tipi": motore.TIPI_SCAMBIABILI, "scelte_pagine": _scelte_pagine(g, request) if _puo_mettere(g, request) else [],
+        "persone": _persone(g, request),
         "contesto_ada": {"pagina": f"Grafico: {g.titolo}", "query": w["sotto"], "tipo": w["serie"]["tipo"], "dati": w["serie"]["righe"],
                          **({"previsione": w["serie"]["futuro"]} if w["serie"].get("futuro") else {})},
         "scheda_attiva": "", "ai": motore._ai_disponibile(), "aggiornamenti": motore.AGGIORNAMENTI})
 
 
 @post_con_accesso
-@permission_required("grafici.view_grafico")
+@permission_required("grafici.view_grafico", raise_exception=True)
 def grafico_aggiorna(request, pk):
     g = _grafico_visibile(request, pk)
     w = motore.widget_salvato(g, request, forza=True)
@@ -360,7 +371,7 @@ def grafico_filtri(request, pk):
 
 
 @post_con_accesso
-@permission_required("grafici.change_grafico")
+@permission_required("grafici.change_grafico", raise_exception=True)
 def grafico_filtro(request, pk):
     """Il filtro scelto (o tolto) sopra il grafico: si salva nella specifica e la card si ricalcola lì dov'è."""
     from core import misure
@@ -380,7 +391,7 @@ def grafico_filtro(request, pk):
 
 
 @post_con_accesso
-@permission_required("grafici.change_grafico")
+@permission_required("grafici.change_grafico", raise_exception=True)
 def grafico_periodo(request, pk):
     """Il periodo scelto con i pulsanti sopra il grafico: si salva nella specifica e la card si ricalcola lì dov'è."""
     from core import misure
@@ -400,7 +411,7 @@ def grafico_periodo(request, pk):
 
 
 @post_con_accesso
-@permission_required("grafici.change_grafico")
+@permission_required("grafici.change_grafico", raise_exception=True)
 def grafico_tipo(request, pk):
     g = _mio_grafico(request, pk)
     tipo = request.POST.get("tipo", "")
@@ -422,7 +433,7 @@ def _metti(request, grafico, valore, titolo_nuova=""):
 
 
 @post_con_accesso
-@permission_required("grafici.change_grafico")
+@permission_required("grafici.change_grafico", raise_exception=True)
 def grafico_modifica(request, pk):
     g = _mio_grafico(request, pk)
     titolo = request.POST.get("titolo", "").strip()[:200]
@@ -432,23 +443,18 @@ def grafico_modifica(request, pk):
         _metti(request, g, request.POST["destinazione"], request.POST.get("titolo_nuova"))
     ogni = request.POST.get("aggiorna_ogni", "")
     if ogni.isdigit():
-        g.aggiorna_ogni = min(int(ogni), 24 * 30)
+        g.aggiorna_ogni = min(int(ogni), Grafico.MAX_ORE)
     g.save()
     messages.success(request, "Grafico aggiornato.")
     return redirect("grafici:grafico", pk=pk)
 
 
 @post_con_accesso
-@permission_required("grafici.delete_grafico")
+@permission_required("grafici.delete_grafico", raise_exception=True)
 def grafico_elimina(request, pk):
     g = _mio_grafico(request, pk)
-    id_widget = g.id_widget
     titolo = g.titolo
-    g.delete()
-    for p in Pagina.objects.filter(utente=request.user):
-        if id_widget in p.id_widget:
-            p.layout = motore._senza(p.layout, id_widget)
-            p.save(update_fields=["layout", "aggiornata"])
+    g.delete()                                       # esce anche dalle pagine del proprietario (Grafico.delete)
     messages.success(request, f"Grafico «{titolo}» eliminato.")
     return redirect("grafici:pagine")
 
@@ -468,7 +474,7 @@ def grafico_csv(request, pk):
 # ---------- salvare da altrove ----------
 
 @post_con_accesso
-@permission_required("grafici.add_grafico")
+@permission_required("grafici.add_grafico", raise_exception=True)
 def salva_da_artifact(request):
     """Un grafico dell'assistente diventa un grafico salvato: stessa specifica, ricalcolabile da qui in avanti."""
     if not motore._ai_disponibile():
@@ -496,7 +502,7 @@ def salva_da_artifact(request):
 
 
 @post_con_accesso
-@permission_required("grafici.add_grafico")
+@permission_required("grafici.add_grafico", raise_exception=True)
 def salva_da_vista(request):
     """La vista Grafico di un modulo, con i filtri del momento, diventa un grafico salvato."""
     nome = request.POST.get("vista", "")

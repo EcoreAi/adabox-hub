@@ -271,7 +271,7 @@ def _salva(request, grafico=None):
     grafico.titolo, grafico.tipo, grafico.spec, grafico.dati, grafico.aggiornato = titolo, tipo, spec, dati, timezone.now()
     grafico.azienda_dati = getattr(request, "azienda", None)          # i dati appena calcolati sono di quest'azienda
     if str(p.get("aggiorna_ogni", "")).isdigit():
-        grafico.aggiorna_ogni = min(int(p["aggiorna_ogni"]), 24 * 30)
+        grafico.aggiorna_ogni = min(int(p["aggiorna_ogni"]), Grafico.MAX_ORE)
     obiettivo = obiettivo_di(p)
     grafico.opzioni = {**{k: v for k, v in (grafico.opzioni or {}).items() if k != "obiettivo"}, **({"obiettivo": obiettivo} if obiettivo else {})}
     nuovo = grafico.pk is None
@@ -289,6 +289,10 @@ def costruttore(request, pk=None):
         messages.info(request, "La query di questo grafico non si apre nel costruttore: è una misura aziendale o "
                                "una tabella salvata dalla chat. Tipo, periodo e filtri, dove ci sono, si cambiano "
                                "dalla card.")
+        return redirect("grafici:grafico", pk=grafico.pk)
+    if grafico is not None and not motore.query_modificabile(grafico, request):   # previsione senza il servizio
+        messages.info(request, "La query di questa previsione si riapre nel costruttore solo con il servizio di "
+                               "previsione.")
         return redirect("grafici:grafico", pk=grafico.pk)
     if request.method == "POST":
         salvato = _salva(request, grafico)

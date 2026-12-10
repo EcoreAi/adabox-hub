@@ -1,7 +1,7 @@
 {
     "name": "Chiedi ad Ada",
     "summary": "Su ogni pagina un'etichetta «Chiedi ad Ada»: l'assistente risponde su ciò che quella pagina mostra, KPI e grafici compresi",
-    "version": "1.1.3",
+    "version": "1.2.0",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Assistente",
     "depends": ["ai"],
@@ -14,6 +14,8 @@
     ],
     "groups": {
         "Chiedi ad Ada / Utente": ["askada.add_domanda"],
+        # dichiarato: fare una domanda sulla pagina non cambia dati, e anche «Sola lettura» usa il pulsante
+        "Chiedi ad Ada / Lettura": ["askada.add_domanda"],
         "Chiedi ad Ada / Responsabile": ["askada.*"],
     },
     "hooks": "askada.hooks",

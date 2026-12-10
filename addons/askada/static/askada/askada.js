@@ -1,6 +1,7 @@
 // Chiedi ad Ada: l'etichetta e la finestra escono dalla barra in alto (il suo backdrop-filter le terrebbe dentro) e vanno
-// nel body. Alla domanda si allega ciò che c'è sulla pagina: indirizzo, titolo, i dati strutturati (#ada-contesto) e il
-// testo visibile. La risposta arriva in diretta con lo stesso flusso della chat.
+// nel body. Alla domanda si allega ciò che c'è sulla pagina: indirizzo, titolo, i dati strutturati (#ada-contesto), interi:
+// se sono troppi li accorcia il server senza romperli, e il testo visibile, tagliato ai caratteri dell'impostazione
+// (data-caratteri del form). La risposta arriva in diretta con lo stesso flusso della chat.
 (function () {
   const etichetta = document.getElementById('ak-etichetta');
   const modale = document.getElementById('ak-modale');
@@ -15,7 +16,7 @@
     let dati = {};
     try { dati = contesto ? JSON.parse(contesto) : {}; } catch (e) { contesto = ''; }
     return { url: location.pathname + location.search, titolo: document.title.replace(/\s·\s.*$/, '').trim(), contesto,
-      pagina: (main.innerText || main.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 12000),
+      pagina: (main.innerText || main.textContent || '').replace(/\s+/g, ' ').trim(),
       grafici: Array.isArray(dati.grafici) && dati.grafici.length ? '1' : '', kpi: Array.isArray(dati.kpi) && dati.kpi.length ? '1' : '',
       grafico: Array.isArray(dati.dati) ? '1' : '', analisi: typeof dati.pagina === 'string' && dati.pagina.startsWith('Analisi') ? '1' : '' };
   };
@@ -73,8 +74,8 @@
     if (!r.ok) return;
     modale.innerHTML = await r.text();
     const form = modale.querySelector('#ak-form');
-    form.querySelector('[name=contesto]').value = p.contesto.slice(0, 8000);
-    form.querySelector('[name=pagina]').value = p.pagina;
+    form.querySelector('[name=contesto]').value = p.contesto;
+    form.querySelector('[name=pagina]').value = p.pagina.slice(0, Number(form.dataset.caratteri) || 6000);
     if (window.htmx) htmx.process(modale);
     const campo = modale.querySelector('textarea');
     campo.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (campo.value.trim() && window.htmx) htmx.trigger(form, 'submit'); } });

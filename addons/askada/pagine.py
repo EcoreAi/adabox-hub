@@ -11,13 +11,70 @@ from django.utils.html import format_html
 from ai import aree, motore
 from ai.models import Conversazione
 from ai.pagine import app_selezionabili
+from ai.strumenti import web as ricerca_web
 from core.decoratori import post_con_accesso
 from core import parametri
 
 from .models import Domanda
 
 PERMESSO = "askada.add_domanda"
-MAX_JSON = 8000
+MAX_JSON = 8000                     # caratteri dei dati strutturati (KPI, grafici) che vanno ad Ada
+TAGLIATO = "Per la lunghezza mancano alcuni elementi in fondo alle liste: i numeri qui non sono tutti quelli della pagina."
+
+
+def caratteri_max():
+    """Quanti caratteri del testo visibile della pagina vanno ad Ada (impostazione «caratteri_max»)."""
+    return int(parametri.leggi("askada.caratteri_max") or 6000)
+
+
+def _con_web(request):
+    """Vero se l'azienda ha acceso «Chiedi ad Ada può cercare sul web»."""
+    try:
+        return bool(parametri.leggi("askada.ricerca_web", getattr(request, "azienda", None)))
+    except KeyError:
+        return False
+
+
+def _lunghezza(dati):
+    return len(json.dumps(dati, ensure_ascii=False))
+
+
+def _liste(dati):
+    """Le liste dentro i dati, a ogni livello."""
+    if isinstance(dati, list):
+        yield dati
+    for v in (dati.values() if isinstance(dati, dict) else dati if isinstance(dati, list) else ()):
+        yield from _liste(v)
+
+
+def _da_accorciare(dati):
+    """La lista da cui togliere: la più lunga tra quelle di elementi interi (KPI, grafici, righe di un grafico), così
+    una riga come ["Gennaio", 12] non resta a metà; se non ce ne sono, la più lunga. None se sono tutte vuote."""
+    liste = [x for x in _liste(dati) if x]
+    di_elementi = [x for x in liste if any(isinstance(v, (dict, list)) for v in x)]
+    return max(di_elementi or liste, key=len, default=None)
+
+
+def contesto_ridotto(testo, massimo=MAX_JSON):
+    """I dati strutturati della pagina in al più `massimo` caratteri, ancora JSON valido: se sono troppi si tolgono
+    elementi interi dalla fine della lista più lunga, finché ci stanno, e una nota lo dice ad Ada. "" se non sono
+    JSON, o se nemmeno così ci stanno."""
+    try:
+        dati = json.loads(testo) if testo else None
+    except ValueError:
+        return ""
+    if dati is None:
+        return ""
+    if _lunghezza(dati) > massimo and isinstance(dati, dict):
+        dati["tagliato"] = TAGLIATO
+    while (lunghezza := _lunghezza(dati)) > massimo:
+        lista = _da_accorciare(dati)
+        if lista is None:
+            return ""
+        # in proporzione a quanto si sfora, almeno uno: pochi giri anche con liste lunghe
+        via = max(1, len(lista) - len(lista) * massimo // lunghezza)
+        del lista[len(lista) - via:]
+    return json.dumps(dati, ensure_ascii=False)
 
 
 def _app(url, user):
@@ -78,7 +135,8 @@ def apri(request):
                .select_related("conversazione")[:3])
     return render(request, "askada/_modale.html", {"url": url, "titolo": titolo or "questa pagina", "suggerimenti": suggerimenti(request),
                                                    "recenti": recenti, "riservata": riservata,
-                                                   "testo_riservata": Domanda.TESTO_RISERVATA})
+                                                   "testo_riservata": Domanda.TESTO_RISERVATA, "caratteri": caratteri_max(),
+                                                   "web": _con_web(request) and ricerca_web.abilitata(getattr(request, "azienda", None))})
 
 
 @post_con_accesso
@@ -90,12 +148,8 @@ def chiedi(request):
     if not testo:
         return HttpResponseBadRequest("Scrivi una domanda.")
     url, titolo = request.POST.get("url", "")[:300], request.POST.get("titolo", "")[:200]
-    contesto = request.POST.get("contesto", "")[:MAX_JSON]
-    try:
-        json.loads(contesto) if contesto else None
-    except ValueError:
-        contesto = ""
-    pagina = request.POST.get("pagina", "")[:int(parametri.leggi("askada.caratteri_max") or 6000)]
+    contesto = contesto_ridotto(request.POST.get("contesto", ""))
+    pagina = request.POST.get("pagina", "")[:caratteri_max()]
     pk = request.POST.get("conversazione", "")
     conversazione = (Conversazione.objects.filter(pk=pk, utente=request.user).select_related("progetto__azienda").first()
                      if pk.isdigit() else None)
@@ -113,10 +167,7 @@ def chiedi(request):
     if (riservata := _riservata(request, url)):                              # la pagina va nel messaggio
         riservatezza.segna(conversazione, riservata)
     primo = conversazione.messaggi.order_by("-pk").values_list("pk", flat=True).first() or 0
-    try:                                             # il web solo dove l'azienda l'ha acceso per «Chiedi ad Ada»
-        web = bool(parametri.leggi("askada.ricerca_web", getattr(request, "azienda", None)))
-    except KeyError:
-        web = False
+    web = _con_web(request)                          # il web solo dove l'azienda l'ha acceso per «Chiedi ad Ada»
     turno = motore.avvia(conversazione, testo, request.user, getattr(request, "azienda", None),
                          nota=_nota(url), materiale=_materiale(titolo, contesto, pagina), web=web)
     conversazione.save(update_fields=["aggiornata"])

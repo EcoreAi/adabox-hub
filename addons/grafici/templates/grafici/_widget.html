@@ -13,18 +13,18 @@
   <div class="ui-card wd-card{{ visibile }}">
     <div class="ui-card-head"><div><div class="ui-card-title">{{ w.titolo }}</div><div class="ui-card-sub" title="{{ w.sotto }}">{{ w.sotto }}</div></div><div class="spacer"></div>
       {% if not w.serie.vuoto and w.serie.tipo != "kpi" and w.serie.tipo != "tabella" %}<button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" data-tabella aria-pressed="false" aria-controls="{{ w.dom }}-tab">Tabella</button>{% endif %}
-      <span class="an-ora" title="Dati calcolati il {{ w.aggiornato|date:'d/m/Y H:i' }}">dati delle {{ w.aggiornato|date:"H:i" }}</span>
+      {% if w.aggiornato %}<span class="an-ora" title="Dati calcolati il {{ w.aggiornato|date:'d/m/Y H:i' }}">dati delle {{ w.aggiornato|date:"H:i" }}</span>{% endif %}
       <form method="post" class="an-aggiorna" action="{% url 'grafici:grafico_aggiorna' w.grafico.pk %}" hx-post="{% url 'grafici:grafico_aggiorna' w.grafico.pk %}" hx-target="#an-widget-{{ w.grafico.pk }}" hx-swap="outerHTML" hx-disabled-elt="find button">{% csrf_token %}<button type="submit" class="ui-btn ui-btn-ghost ui-btn-sm" title="Aggiorna con i dati di oggi" aria-label="Aggiorna {{ w.titolo }}"><svg><use href="#icon-refresh"/></svg></button></form>
       <details class="an-menu"><summary class="ui-btn ui-btn-ghost ui-btn-sm" aria-label="Azioni su {{ w.titolo }}"><svg><use href="#icon-more"/></svg></summary>
         <div class="an-menu-pannello">
           <form method="post" action="{% url 'grafici:grafico_aggiorna' w.grafico.pk %}" hx-post="{% url 'grafici:grafico_aggiorna' w.grafico.pk %}" hx-target="#an-widget-{{ w.grafico.pk }}" hx-swap="outerHTML">{% csrf_token %}<button type="submit"><svg><use href="#icon-refresh"/></svg> Aggiorna ora</button></form>
           {% if w.mio and w.tipi %}<div class="an-menu-titolo">Tipo</div>
           <div class="an-menu-tipi" data-tipi="{{ w.dom }}" data-salva="{% url 'grafici:grafico_tipo' w.grafico.pk %}">{% for t, e in w.tipi %}<button type="button" data-tipo="{{ t }}" aria-pressed="{% if t == w.grafico.tipo %}true{% else %}false{% endif %}">{{ e }}</button>{% endfor %}</div>{% endif %}
-          {% if w.mio and w.grafico.modificabile and w.grafico.tipo != "previsione" %}<a href="{% url 'grafici:grafico_costruttore' w.grafico.pk %}"><svg><use href="#icon-edit"/></svg> Modifica la query</a>{% endif %}
+          {% if w.modifica_query %}<a href="{% url 'grafici:grafico_costruttore' w.grafico.pk %}"><svg><use href="#icon-edit"/></svg> Modifica la query</a>{% endif %}
           <div class="an-menu-sep"></div>
           <button type="button" data-an-ada="Spiegami «{{ w.titolo }}»: cosa dice e cosa mi conviene guardare."><svg><use href="#icon-zap"/></svg> Chiedi ad Ada</button>
           <a href="{% url 'grafici:grafico' w.grafico.pk %}"><svg><use href="#icon-layout"/></svg> Apri in grande</a>
-          <a href="{% url 'grafici:grafico' w.grafico.pk %}#dove"><svg><use href="#icon-plus"/></svg> Aggiungi ad altre pagine</a>
+          {% if w.nelle_pagine %}<a href="{% url 'grafici:grafico' w.grafico.pk %}#dove"><svg><use href="#icon-plus"/></svg> Aggiungi ad altre pagine</a>{% endif %}
           {% if w.mio %}<a href="{% url 'grafici:grafico' w.grafico.pk %}#condividi"><svg><use href="#icon-share"/></svg> Condividi</a>{% endif %}
           <a href="{% url 'grafici:grafico_csv' w.grafico.pk %}"><svg><use href="#icon-download"/></svg> Scarica CSV</a>
           {% if not w.serie.vuoto %}<button type="button" data-an-png="{{ w.dom }}" data-nome="{{ w.titolo|slugify }}"><svg><use href="#icon-download"/></svg> Scarica PNG</button>{% endif %}

@@ -7,12 +7,12 @@
       {% if recenti %}<p class="ak-recenti">Hai già chiesto qui: {% for d in recenti %}<a class="ui-link" href="{% url 'ai:conversazione' d.conversazione_id %}">{% if d.testo == testo_riservata %}{{ d.conversazione.titolo|truncatechars:40 }}{% else %}{{ d.testo|truncatechars:40 }}{% endif %}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
       <div class="ak-suggerimenti">{% for s in suggerimenti %}<button type="button" class="ak-chip" data-ak-sugg>{{ s }}</button>{% endfor %}</div>
     </div>
-    <form id="ak-form" class="ak-form" method="post" action="{% url 'askada:chiedi' %}" hx-post="{% url 'askada:chiedi' %}" hx-target="#ak-thread" hx-swap="beforeend">{% csrf_token %}
+    <form id="ak-form" class="ak-form" data-caratteri="{{ caratteri|stringformat:"d" }}" method="post" action="{% url 'askada:chiedi' %}" hx-post="{% url 'askada:chiedi' %}" hx-target="#ak-thread" hx-swap="beforeend">{% csrf_token %}
       <input type="hidden" name="url" value="{{ url }}"><input type="hidden" name="titolo" value="{{ titolo }}"><input type="hidden" name="contesto" value=""><input type="hidden" name="pagina" value="">
       <textarea class="ui-input" name="testo" rows="2" required placeholder="Chiedi qualcosa su questa pagina…" aria-label="La tua domanda"></textarea>
       <button class="ui-btn ui-btn-primary" type="submit" data-ak-invia>Chiedi</button>
     </form>
-    <footer class="ak-piede"><span>Le risposte usano solo ciò che è sulla pagina e ciò che puoi vedere.<br>
+    <footer class="ak-piede"><span>{% if web %}Le risposte usano ciò che è sulla pagina, ciò che puoi vedere e, se serve, la ricerca sul web.{% else %}Le risposte usano solo ciò che è sulla pagina e ciò che puoi vedere.{% endif %}<br>
       {% if riservata %}Questa pagina è riservata: della domanda restano salvate solo la pagina e la data, non il testo.{% else %}La domanda resta salvata, con la pagina da cui la fai: chi è responsabile di Chiedi ad Ada la può leggere.{% endif %}</span><span id="ak-link-chat"></span></footer>
   </div>
 </div>
