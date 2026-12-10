@@ -355,13 +355,14 @@ def test_tutte_le_ricette_sono_valide_e_si_aprono(client, superuser, scena):
     assert Regola.objects.filter(attiva=True).count() == 0
     for r in Regola.objects.all():
         assert controlli.descrivi_azioni(r), r
+        d, evento = motore.catalogo.dominio_di(r.evento), motore.catalogo.evento(r.evento)
         for a in r.azioni:
             if a["tipo"] == "email":
                 m = ModelloEmail.objects.get(codice=a["modello"])
-                d = motore.catalogo.dominio_di(r.evento)
-                assert modelli_email.errori(m.oggetto, m.corpo, {**modelli_email.CAMPI_SEMPRE, **d.campi}) == [], m
+                campi = {**modelli_email.CAMPI_SEMPRE, **motore.catalogo.campi(d, r.evento)}
+                assert modelli_email.errori(m.oggetto, m.corpo, campi) == [], m
             elif "testo" in a:
-                assert controlli._testo_campi(a["testo"], motore.catalogo.dominio_di(r.evento)) == set(), a
+                assert controlli._testo_campi(a["testo"], d, evento) == set(), a
     assert client.get("/automazioni/").status_code == 200
     assert client.get("/automazioni/storico/").status_code == 200
     html = client.get("/automazioni/modelli/").content.decode()

@@ -1,6 +1,4 @@
 """Regole pronte: un clic le crea spente, con i loro modelli di email, da guardare e accendere."""
-import uuid
-
 from core.models import ModelloEmail, TipoAttivita
 
 from . import catalogo, permessi
@@ -64,15 +62,26 @@ def per_codice(codice, richiesta=None):
     return next((r for r in disponibili(richiesta) if r["codice"] == codice), None)
 
 
+def _modello(ricetta, i, azienda, dominio, utente):
+    """Il codice del modello di email `i` della ricetta: quello già creato da una «Usa questa» precedente, anche se poi
+    l'azienda l'ha cambiato, altrimenti uno nuovo. Le prime regole pronte davano codici a caso: per quelle si riconosce
+    il modello dal nome e dal tipo di record."""
+    m, codice = ricetta["modelli"][i], f"personale.pronta.{ricetta['codice']}.{i}"
+    if ModelloEmail.objects.filter(azienda=azienda, codice=codice).exists():
+        return codice
+    di_prima = (ModelloEmail.objects.filter(azienda=azienda, dominio=dominio, nome=m["nome"], codice__startswith="personale.")
+                .order_by("pk").first())
+    if di_prima is not None:
+        return di_prima.codice
+    ModelloEmail.objects.create(azienda=azienda, codice=codice, nome=m["nome"], dominio=dominio, oggetto=m["oggetto"],
+                                corpo=m["corpo"], aggiornato_da=utente)
+    return codice
+
+
 def crea(ricetta, azienda, utente):
-    """La regola, spenta, con i modelli di email che le servono."""
+    """La regola, spenta, con i modelli di email che le servono (riusati, se la ricetta li ha già creati)."""
     evento = catalogo.evento(ricetta["evento"])
-    codici = []
-    for m in ricetta.get("modelli", []):
-        codice = f"personale.{uuid.uuid4().hex[:12]}"
-        ModelloEmail.objects.create(azienda=azienda, codice=codice, nome=m["nome"], dominio=evento.dominio, oggetto=m["oggetto"],
-                                    corpo=m["corpo"], aggiornato_da=utente)
-        codici.append(codice)
+    codici = [_modello(ricetta, i, azienda, evento.dominio, utente) for i in range(len(ricetta.get("modelli", [])))]
     tipo = TipoAttivita.objects.first()
     azioni = []
     for a in ricetta["azioni"]:

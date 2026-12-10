@@ -1,4 +1,7 @@
 <div class="au-prova">{% if fuori_vista %}<p class="au-tenue">La regola è su record che non vedi: la prova chi li vede.</p>
+{% elif record and not valgono %}<p>Le condizioni non valgono per nessuno degli ultimi {{ quanti }} record: adesso la regola non farebbe nulla.</p>
+<p>Su <strong>{{ record }}</strong>, l'ultimo, le condizioni non valgono. Se valessero, farebbe:</p>
+<ul>{% for p in passi %}<li class="au-storico-passo is-{{ p.esito }}">{{ p.testo }}{% if p.corpo %}<pre class="au-corpo">{{ p.corpo }}</pre>{% endif %}</li>{% endfor %}</ul>
 {% elif record %}<p>Su <strong>{{ record }}</strong> farebbe:</p>
 <ul>{% for p in passi %}<li class="au-storico-passo is-{{ p.esito }}">{{ p.testo }}{% if p.corpo %}<pre class="au-corpo">{{ p.corpo }}</pre>{% endif %}</li>{% endfor %}</ul>
 {% else %}<p class="au-tenue">Al momento non c'è nessun record su cui provarla.</p>{% endif %}</div>

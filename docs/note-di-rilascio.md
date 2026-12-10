@@ -5,6 +5,38 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Automazioni: «Prova» su un record per cui le condizioni valgono, «Riprova» solo delle azioni non riuscite, regole
+  che valgono subito in tutti i processi, record che non vedi nascosti nello Storico** — Automazioni 1.3.0, migrazione
+  `automazioni.0003_chiavi_che_ripartono` (solo dati: le righe già nello Storico di «Un ticket è ancora aperto» e «Un
+  preventivo inviato resta senza risposta» prendono la chiave nuova, così le regole non agiscono una seconda volta sugli
+  stessi record). `modulo aggiorna --tutti`, `collectstatic` (cambia `automazioni/costruttore.js`), poi ricaricare
+  gunicorn (worker e stream ripartono da soli: cambia il manifest). Dopo l'aggiornamento non serve altro.
+  - **«Prova»** prova sul record più recente per cui le condizioni valgono, tra gli ultimi 200 del tipo e tra quelli
+    che vedi; se non valgono per nessuno lo dice («Le condizioni non valgono per nessuno degli ultimi 200 record:
+    adesso la regola non farebbe nulla.») e mostra che cosa farebbe sull'ultimo record se valessero.
+  - **«Riprova»** rifà solo le azioni che non erano riuscite (un'email già partita non riparte) e scrive il risultato
+    nella stessa riga dello Storico. Se le condizioni non valgono più, o se il «Quando» della regola è passato a un
+    altro tipo di record, lo dice e la riga resta.
+  - **Storico, «Ultime esecuzioni» e i record in attesa** prima di accendere una regola: dei record che non vedi c'è
+    solo «un record che non puoi vedere», senza link e senza il dettaglio delle azioni, e niente «Riprova».
+  - Una regola salvata o accesa agisce sui salvataggi al più tardi dopo 10 secondi, qualunque worker del server li
+    riceva (prima fino a 5 minuti). Nel controllo delle regole a tempo un record che dà errore lascia la sua riga «Con
+    errori» e non annulla le righe degli altri: chi ha già ricevuto un'email non la riceve di nuovo al controllo dopo.
+  - Nei testi di attività, note e «Cambia un campo» si riempiono anche `{{ azienda }}`, `{{ marchio }}` e `{{ sito }}`.
+    «Data della scadenza», «Importo della scadenza» e «Giorni di ritardo» della fattura ci sono, e si accettano, solo
+    con «Una scadenza non è stata pagata» e «Una scadenza si avvicina», anche nei modelli delle email mandati dalla
+    regola; l'editor del modello lo ricorda.
+  - **«Un ticket è ancora aperto»** riparte quando il ticket viene riaperto (i giorni si contano dalla riapertura) e
+    **«Un preventivo inviato resta senza risposta»** quando il preventivo cambia data.
+  - Il «Quando» non offre più gli elenchi tecnici o che scrive il sistema (webhook e consegne dei Connettori, chiamate
+    e collegamenti del Connettore AI, quote degli utenti, file e collegamenti di SharePoint, importazioni e servizi di
+    lettura della Banca, indice e memoria di Ada, caselle di posta, fornitori di pagamento) né il secondo gruppo
+    «Contratti» dell'assistenza. Le regole già salvate su questi elenchi continuano ad agire e si possono modificare.
+  - «Premi un bottone» non offre i pulsanti che chiedono di scrivere qualcosa prima di partire, come «Rifiuta» con il
+    motivo. «Usa questa» di una regola pronta riusa i modelli di email che quella regola pronta ha già creato.
+  - «Nuova regola» compare a chi può creare e cambiare le regole, «Regole pronte» a chi può crearle; in testa alla
+    pagina «1 regola accesa».
+
 - **Discuss: correzioni minori su permessi, gruppi, Posta in arrivo, sportelli e modelli WhatsApp** — Discuss 1.18.0,
   migrazione `discuss.0020_canale_gruppo` (un campo nuovo; segna come gruppi i messaggi diretti che hanno tre o più
   persone). `modulo aggiorna --tutti`, `collectstatic` (cambia `discuss/chiamata.js`), poi ricaricare gunicorn

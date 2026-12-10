@@ -4,11 +4,16 @@ Tre garanzie: una regola non ne fa scattare altre (niente catene infinite), un e
 record (Esecuzione.chiave), e un giro non manda più di MAX_PER_GIRO esecuzioni per regola: le altre aspettano il prossimo.
 Le azioni sul record (email, attività, nota, assegna, campo, bottone) usano i permessi di chi ha salvato la regola per
 ultimo, come se le facesse lui dalla scheda: se non può, l'azione salta e lo Storico dice perché."""
+import hashlib
+import json
 import logging
 from contextvars import ContextVar
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
+from time import monotonic
 
+from django.apps import apps
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.db import IntegrityError, transaction
@@ -34,21 +39,24 @@ class Saltata(Exception):
 
 # ---------- eventi al salvataggio
 
+DURATA_CACHE = 10                   # secondi: una regola salvata vale in tutti i processi al più tardi dopo questo tempo
+_attivi = {}                        # {azienda_id: (scade, codici)}, per processo
+
+
 def _codici_attivi(azienda_id):
     """Gli eventi con almeno una regola accesa nell'azienda, in cache: gli eventi generici osservano molti modelli e un
-    salvataggio qualsiasi non deve costare una query."""
-    from django.core.cache import cache
-    chiave = f"automazioni:attive:{azienda_id}"
-    codici = cache.get(chiave)
-    if codici is None:
+    salvataggio qualsiasi non deve costare una query. La cache è del processo: chi salva una regola svuota la sua
+    (dimentica_cache), gli altri processi (i worker del server) la rileggono dopo DURATA_CACHE secondi."""
+    adesso = monotonic()
+    voce = _attivi.get(azienda_id)
+    if voce is None or voce[0] <= adesso:
         codici = set(Regola.objects.filter(azienda_id=azienda_id, attiva=True).values_list("evento", flat=True))
-        cache.set(chiave, codici, 300)
-    return codici
+        _attivi[azienda_id] = voce = (adesso + DURATA_CACHE, codici)
+    return voce[1]
 
 
 def dimentica_cache(sender, instance, **kwargs):
-    from django.core.cache import cache
-    cache.delete(f"automazioni:attive:{instance.azienda_id}")
+    _attivi.pop(instance.azienda_id, None)
 
 
 def _regole_attive(azienda_id, codici):
@@ -155,6 +163,14 @@ def _chi_risponde(regola, record, modificare=False):
     return finta, vista
 
 
+def _riempi(testo, valori, regola):
+    """Il testo con i {{ campi }} del record e quelli di ogni testo ({{ azienda }}, {{ marchio }}, {{ sito }}), come
+    nelle email (modelli_email.componi)."""
+    import theme
+    sempre = {"azienda": str(regola.azienda), "marchio": theme.marchio(regola.azienda), "sito": settings.SITO_URL}
+    return modelli_email.riempi(testo, {**sempre, **valori})
+
+
 def _persona(azione, dominio, record):
     if azione.get("a") == "utente":
         return get_user_model().objects.filter(pk=azione.get("utente"), is_active=True).first()
@@ -196,7 +212,7 @@ def _attivita(azione, regola, dominio, record, valori, simula):
     tipo = TipoAttivita.objects.filter(pk=azione.get("tipo_attivita")).first() or TipoAttivita.objects.first()
     if tipo is None:
         raise Saltata("non esistono tipi di attività")
-    riepilogo = modelli_email.riempi(azione.get("testo", ""), valori)[:200]
+    riepilogo = _riempi(azione.get("testo", ""), valori, regola)[:200]
     testo = f"Attività per {catalogo._nome(persona)}: «{riepilogo}»"
     if not simula:
         scadenza = timezone.localdate() + timedelta(days=int(azione.get("giorni") or 0))
@@ -206,7 +222,7 @@ def _attivita(azione, regola, dominio, record, valori, simula):
 
 def _nota(azione, regola, dominio, record, valori, simula):
     _chi_risponde(regola, record)
-    testo = modelli_email.riempi(azione.get("testo", ""), valori)
+    testo = _riempi(azione.get("testo", ""), valori, regola)
     if not simula:
         chatter.scrivi(record, None, testo, tipo=Messaggio.SISTEMA)
     return f"Nota: «{testo[:120]}»"
@@ -239,7 +255,7 @@ def _campo(azione, regola, dominio, record, valori, simula):
     if nome in permessi.campi_fermi(vista, finta):
         raise Saltata(f"per {catalogo._nome(finta.user)} «{voce[1]}» è in sola lettura")
     f = record._meta.get_field(nome)
-    testo = modelli_email.riempi(str(azione.get("valore", "")), valori)
+    testo = _riempi(str(azione.get("valore", "")), valori, regola)
     try:
         valore = f.to_python(testo if voce[2] != "sino" else testo in ("1", "si", "sì", "true", "True"))
     except ValidationError as e:
@@ -321,27 +337,51 @@ AZIONI = {"email": _email, "attivita": _attivita, "nota": _nota, "assegna": _ass
           "webhook": _webhook}
 
 
-def _fai(regola, record, extra, simula):
-    """[(testo, esito)] di tutte le azioni: se una non riesce, le altre si fanno lo stesso."""
+def _impronta(azione):
+    """Riconosce l'azione nel dettaglio di un'esecuzione anche se poi la regola cambia l'ordine delle azioni."""
+    return hashlib.sha256(json.dumps(azione, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def _fai(regola, record, extra, simula, gia_fatte=None):
+    """[(testo, esito)] di tutte le azioni: se una non riesce, le altre si fanno lo stesso. `gia_fatte`: {indice: passo}
+    delle azioni riuscite in un giro precedente (riprova), che non si rifanno."""
     dominio = catalogo.dominio_di(regola.evento)
     valori = {**dominio.valori(record), **extra}
     risultato = []
     gettone = _in_azione.set(True)
     try:
-        for azione in regola.azioni:
+        for i, azione in enumerate(regola.azioni):
+            impronta = {"impronta": _impronta(azione)}
+            if gia_fatte and i in gia_fatte:
+                risultato.append({**gia_fatte[i], **impronta})
+                continue
             try:
                 with transaction.atomic():
                     fatto = AZIONI[azione["tipo"]](azione, regola, dominio, record, valori, simula)
-                risultato.append({"esito": Esecuzione.FATTA, **(fatto if isinstance(fatto, dict) else {"testo": fatto})})
+                fatto = fatto if isinstance(fatto, dict) else {"testo": fatto}
+                risultato.append({"esito": Esecuzione.FATTA, **fatto, **impronta})
             except Saltata as e:
                 testo = str(e)
-                risultato.append({"esito": Esecuzione.SALTATA, "testo": testo[:1].upper() + testo[1:]})
+                risultato.append({"esito": Esecuzione.SALTATA, "testo": testo[:1].upper() + testo[1:], **impronta})
             except Exception as e:
                 log.exception("automazioni: regola %s su %s", regola.pk, record)
-                risultato.append({"esito": Esecuzione.ERRORE, "testo": f"Errore: {e}"[:300]})
+                risultato.append({"esito": Esecuzione.ERRORE, "testo": f"Errore: {e}"[:300], **impronta})
     finally:
         _in_azione.reset(gettone)
     return risultato
+
+
+def _fai_e_scrivi(esecuzione, regola, record, extra, gia_fatte=None):
+    """Fa le azioni e scrive com'è andata nella riga dello Storico. Un guasto fuori dalle singole azioni (per esempio
+    nel leggere i dati del record) resta nella riga come errore: la riga c'è, e la regola non riparte da sola."""
+    try:
+        passi = _fai(regola, record, extra, simula=False, gia_fatte=gia_fatte)
+    except Exception as e:
+        log.exception("automazioni: regola %s su %s", regola.pk, record)
+        passi = [{"esito": Esecuzione.ERRORE, "testo": f"Errore: {e}"[:300]}]
+    esecuzione.dettaglio, esecuzione.esito = passi, _esito(passi)
+    esecuzione.save(update_fields=["dettaglio", "esito"])
+    return esecuzione
 
 
 def _esito(passi):
@@ -361,10 +401,7 @@ def applica(regola, record, chiave=None, extra=None):
                                                    nome_record=str(record)[:200], chiave=chiave, extra=extra)
     except IntegrityError:
         return None
-    passi = _fai(regola, record, extra, simula=False)
-    esecuzione.dettaglio, esecuzione.esito = passi, _esito(passi)
-    esecuzione.save(update_fields=["dettaglio", "esito"])
-    return esecuzione
+    return _fai_e_scrivi(esecuzione, regola, record, extra)
 
 
 def simula(regola, record, extra=None):
@@ -389,7 +426,8 @@ def in_attesa(regola):
 
 
 def controlla_tempo():
-    """Ogni ora. Una regola che fallisce non ferma le altre."""
+    """Ogni ora. Una regola che fallisce non ferma le altre, e un record che fallisce non ferma gli altri: ogni
+    esecuzione si scrive subito, così un guasto non cancella quelle del giro (e al giro dopo non ripartono le email)."""
     adesso = timezone.localtime()
     fatte = 0
     for regola in Regola.objects.filter(attiva=True).select_related("azienda"):
@@ -397,12 +435,16 @@ def controlla_tempo():
         if evento is None or not evento.a_tempo or (adesso.hour < ORA_INIZIO and not evento.urgente):
             continue
         try:
-            with transaction.atomic():
-                for record, chiave, extra in in_attesa(regola)[:MAX_PER_GIRO]:
-                    if applica(regola, record, chiave, extra):
-                        fatte += 1
+            attese = in_attesa(regola)[:MAX_PER_GIRO]
         except Exception:
             log.exception("automazioni: regola a tempo %s", regola.pk)
+            continue
+        for record, chiave, extra in attese:
+            try:
+                if applica(regola, record, chiave, extra):
+                    fatte += 1
+            except Exception:
+                log.exception("automazioni: regola a tempo %s su %s", regola.pk, record)
     return f"{fatte} esecuzioni"
 
 
@@ -419,9 +461,29 @@ def accendi(regola, anche_esistenti=False):
 
 
 def riprova(esecuzione):
-    """Rifà le azioni di un'esecuzione non riuscita o saltata."""
-    regola, record, chiave, extra = esecuzione.regola, esecuzione.record, esecuzione.chiave, esecuzione.extra
+    """Rifà le azioni non riuscite di un'esecuzione, nella stessa riga dello Storico: quelle già fatte (un'email già
+    partita) non si rifanno. Saltata, con il motivo, se il record non c'è più, se la regola ora scatta su un altro tipo di
+    record o se le condizioni non valgono più: allora la riga resta com'era."""
+    regola, record = esecuzione.regola, esecuzione.record
     if record is None:
-        return None
-    esecuzione.delete()
-    return applica(regola, record, chiave, extra)
+        raise Saltata("Il record non c'è più: nessuna azione.")
+    dominio = catalogo.dominio_di(regola.evento)
+    if dominio is None:
+        raise Saltata("Questa regola usa un modulo che non è più attivo: nessuna azione.")
+    etichetta = dominio.modello or dominio.vista
+    if etichetta and apps.get_model(etichetta)._meta.concrete_model is not record._meta.concrete_model:
+        raise Saltata("La regola ora scatta su un altro tipo di record: nessuna azione.")   # il «Quando» cambiato dopo
+    if not tutte_vere(regola, dominio, record):
+        raise Saltata("Le condizioni della regola non valgono più per questo record: nessuna azione.")
+    riuscite = [p for p in esecuzione.dettaglio if p.get("esito") == Esecuzione.FATTA]
+    gia_fatte = {}
+    for i, azione in enumerate(regola.azioni):
+        impronta = _impronta(azione)
+        passo = next((p for p in riuscite if p.get("impronta") == impronta), None)
+        if passo is None and i < len(esecuzione.dettaglio) and not esecuzione.dettaglio[i].get("impronta"):
+            vecchio = esecuzione.dettaglio[i]       # righe scritte prima delle impronte: si va per posizione
+            passo = vecchio if vecchio.get("esito") == Esecuzione.FATTA else None
+        if passo is not None:
+            riuscite.remove(passo)
+            gia_fatte[i] = passo
+    return _fai_e_scrivi(esecuzione, regola, record, esecuzione.extra, gia_fatte)

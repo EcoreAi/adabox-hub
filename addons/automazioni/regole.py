@@ -59,15 +59,22 @@ def _utente_valido(valore, azienda):
     return str(valore).isdigit() and utenti_di(azienda).filter(pk=int(valore)).exists()
 
 
-def _testo_campi(testo, dominio):
-    return modelli_email.segnaposto_in(testo) - set(dominio.campi) - set(modelli_email.CAMPI_SEMPRE)
+def _testo_campi(testo, dominio, evento):
+    """I {{ campi }} del testo che con quell'evento non si riempiono: sconosciuti o di altri eventi del tipo."""
+    return modelli_email.segnaposto_in(testo) - set(catalogo.campi(dominio, evento.codice)) - set(modelli_email.CAMPI_SEMPRE)
 
 
-def _azione(a, dominio, richiesta, errori):
+def _azione(a, dominio, evento, richiesta, errori):
     tipo, azienda = a.get("tipo"), richiesta.azienda
     if tipo == "email":
-        if not ModelloEmail.objects.filter(azienda=azienda, codice=a.get("modello"), dominio=dominio.codice).exists():
+        modello = ModelloEmail.objects.filter(azienda=azienda, codice=a.get("modello"), dominio=dominio.codice).first()
+        if modello is None:
             errori.append("Scegli il modello dell'email da mandare.")
+            return None
+        di_altri = set(dominio.campi) - set(catalogo.campi(dominio, evento.codice))
+        if vuoti := (modelli_email.segnaposto_in(modello.oggetto) | modelli_email.segnaposto_in(modello.corpo)) & di_altri:
+            errori.append(f"Il modello «{modello.nome}» usa {{{{ {sorted(vuoti)[0]} }}}}, che con «{evento.nome}» resta vuoto: "
+                          f"scegli un altro modello.")
             return None
         dest = a.get("a")
         pulita = {"tipo": tipo, "modello": a["modello"], "a": dest}
@@ -129,7 +136,7 @@ def _azione(a, dominio, richiesta, errori):
         if voce[2] == "scelta" and valore not in {k for k, _ in voce[3]}:
             errori.append(f"Scegli il valore per {voce[1].lower()}.")
             return None
-        return {"tipo": tipo, "campo": voce[0], "valore": valore}
+        pulita = {"tipo": tipo, "campo": voce[0], "valore": valore}
     elif tipo == "bottone":
         if a.get("bottone") not in {n for n, _ in permessi.bottoni(dominio, richiesta)}:
             errori.append("Scegli il bottone da premere.")
@@ -147,21 +154,26 @@ def _azione(a, dominio, richiesta, errori):
     else:
         errori.append("Azione sconosciuta.")
         return None
-    if sconosciuti := _testo_campi(pulita["testo"], dominio):
-        errori.append(f"Il campo {{{{ {sorted(sconosciuti)[0]} }}}} non esiste per questo tipo di record.")
+    if sconosciuti := _testo_campi(pulita.get("testo", pulita.get("valore")), dominio, evento):
+        nome = sorted(sconosciuti)[0]
+        if nome in dominio.campi:
+            errori.append(f"Il campo {{{{ {nome} }}}} con «{evento.nome}» resta vuoto.")
+        else:
+            errori.append(f"Il campo {{{{ {nome} }}}} non esiste per questo tipo di record.")
         return None
     return pulita
 
 
-def pulisci(dati, richiesta):
+def pulisci(dati, richiesta, prima=""):
     """I valori puliti della regola scritta da chi fa la richiesta (utente e azienda), oppure ValidationError con tutti
-    i problemi in parole. Si accettano solo i tipi di record che lui vede e i campi e i pulsanti che lui può usare."""
+    i problemi in parole. Si accettano solo i tipi di record che lui vede e i campi e i pulsanti che lui può usare.
+    `prima`: l'evento della regola già salvata, che resta valido anche se ora è di un tipo nascosto."""
     errori = []
     nome = (dati.get("nome") or "").strip()[:120]
     if not nome:
         errori.append("Dai un nome alla regola.")
     evento = catalogo.evento(dati.get("evento"))
-    if evento is None:
+    if evento is None or (catalogo.domini()[evento.dominio].nascosto and evento.codice != prima):
         raise ValidationError(errori + ["Scegli quando deve scattare la regola."])
     dominio = catalogo.domini()[evento.dominio]
     if not permessi.vede_tipo(dominio, richiesta):
@@ -175,7 +187,7 @@ def pulisci(dati, richiesta):
             giorni = int(testo)
     grezze = [_lista(dati.get("condizioni"), "Condizioni"), _lista(dati.get("azioni"), "Azioni")]
     condizioni = [c for c in (_condizione(c, dominio, errori) for c in grezze[0]) if c]
-    azioni = [a for a in (_azione(a, dominio, richiesta, errori) for a in grezze[1]) if a]
+    azioni = [a for a in (_azione(a, dominio, evento, richiesta, errori) for a in grezze[1]) if a]
     if not azioni and not grezze[1]:
         errori.append("Aggiungi almeno un'azione: che cosa deve succedere?")
     if errori:

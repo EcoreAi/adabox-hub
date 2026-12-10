@@ -11,6 +11,7 @@
     <div class="ui-form-group"><label for="me-corpo">Testo</label><textarea class="ui-input au-testo" id="me-corpo" name="corpo" rows="12" required data-editor-campo>{{ voce.corpo }}</textarea></div>
     <div class="au-chip-titolo">Clicca per inserire nel testo</div>
     <div class="au-chips">{% for nome, c in voce.campi.items %}<button type="button" class="au-chip" data-inserisci="{{ nome }}" title="{{ c.1 }}">{{ c.0 }}</button>{% endfor %}</div>
+    {% for campi, eventi in voce.solo_con %}<p class="au-tenue">{% for c in campi %}«{{ c }}»{% if not forloop.last %}, {% endif %}{% endfor %} si riempiono solo con {% for e in eventi %}«{{ e }}»{% if not forloop.last %} o {% endif %}{% endfor %}: una regola con un altro «Quando» non accetta un modello che li usa.</p>{% endfor %}
     <p class="au-errore" data-editor-errore hidden></p>
     <div class="au-azioni-testa">{% if nuovo or puo_cambiare %}<button class="ui-btn ui-btn-primary" type="submit"><svg><use href="#icon-save"/></svg> Salva</button>{% endif %}
       {% if not nuovo and puo_cambiare %}<button class="ui-btn ui-btn-secondary" type="button" data-editor-prova><svg><use href="#icon-inbox"/></svg> Manda a me una prova</button>{% endif %}</div>

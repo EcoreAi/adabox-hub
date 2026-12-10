@@ -1,7 +1,6 @@
 """Le pagine delle automazioni: regole, regole pronte, storico e modelli delle email."""
 import uuid
 
-from django.apps import apps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -18,8 +17,10 @@ from core.models import ModelloEmail, TipoAttivita
 from . import catalogo, motore, permessi, regole as controlli, ricette
 from .models import Esecuzione, Regola
 
-VEDI, CAMBIA = "automazioni.view_regola", "automazioni.change_regola"
+VEDI, CAMBIA, CREA = "automazioni.view_regola", "automazioni.change_regola", "automazioni.add_regola"
 VEDI_MODELLI, CAMBIA_MODELLI = "core.view_modelloemail", "core.change_modelloemail"
+NASCOSTO = "un record che non puoi vedere"
+PROVA_SU = 200                      # «Prova» cerca tra gli ultimi record del tipo uno su cui le condizioni valgono
 
 
 def _regola(request, pk):
@@ -38,6 +39,21 @@ def _scheda(regola):
             "allora": controlli.descrivi_azioni(regola), "disponibile": catalogo.evento(regola.evento) is not None}
 
 
+def _voci_esecuzioni(request, esecuzioni):
+    """Le righe dello Storico per chi chiede: nome, link e che cosa è successo solo sui record che vede; sugli altri un
+    testo neutro e il solo esito. Un record che non c'è più ha il nome salvato, se chi chiede ne vede il tipo."""
+    vede = permessi.chi_vede(request)
+    voci = []
+    for e in esecuzioni:
+        record = e.record
+        if vede(record, e.content_type.model_class()):
+            voci.append({"e": e, "nome": e.nome_record, "url": url_record(record) if record is not None else None,
+                         "passi": e.dettaglio})
+        else:
+            voci.append({"e": e, "nome": NASCOSTO, "url": None, "passi": [], "nascosto": True})
+    return voci
+
+
 # ---------- regole
 
 @login_required
@@ -49,17 +65,18 @@ def regole(request):
     schede = [{**_scheda(r), "volte": r.volte, "errori": r.errori, "ultima": r.ultima} for r in tutte]
     return render(request, "automazioni/regole.html", {
         "schede": schede, "attive": sum(1 for r in tutte if r.attiva), "ricette": ricette.disponibili(request),
-        "puo_cambiare": request.user.has_perm(CAMBIA)})
+        "puo_creare": request.user.has_perms([CREA, CAMBIA]), "puo_usare_pronte": request.user.has_perm(CREA)})
 
 
-def _dati_costruttore(request):
+def _dati_costruttore(request, tieni=""):
     """Il catalogo per il costruttore, solo con i tipi di record che chi scrive vede e con i campi da cambiare, le
-    assegnazioni e i pulsanti che lui stesso può usare: il resto non si offre (e pulisci non lo accetta)."""
+    assegnazioni e i pulsanti che lui stesso può usare: il resto non si offre (e pulisci non lo accetta). I tipi
+    nascosti (elenchi tecnici, doppioni) non ci sono, salvo l'evento `tieni` della regola che si sta cambiando."""
     azienda, visibili = request.azienda, permessi.domini_visibili(request)
     gruppi = {}
     for e in catalogo.eventi().values():
         d = visibili.get(e.dominio)
-        if d is None:
+        if d is None or (d.nascosto and e.codice != tieni):
             continue
         gruppi.setdefault(d.nome, []).append({"codice": e.codice, "nome": e.nome, "dominio": e.dominio, "giorni": e.giorni,
                                               "giorni_default": e.giorni_default})
@@ -70,7 +87,7 @@ def _dati_costruttore(request):
     for d in visibili.values():
         domini[d.codice] = {
             "nome": d.nome, "assegna": permessi.assegnabile(d, request), "modelli": modelli.get(d.codice, []),
-            "campi": [{"nome": n, "etichetta": v[0]} for n, v in d.campi.items()],
+            "campi": [{"nome": n, "etichetta": v[0], "eventi": list(d.campi_evento.get(n, []))} for n, v in d.campi.items()],
             "esterni": [{"ruolo": r, "etichetta": v[0]} for r, v in d.esterni.items()],
             "interni": [{"ruolo": r, "etichetta": v[0]} for r, v in d.interni.items()],
             "condizioni": [{"nome": n, "etichetta": v[0], "tipo": v[1],
@@ -95,7 +112,7 @@ def regola_form(request, pk=None):
                 "azioni": regola.azioni} if regola else {"nome": "", "evento": "", "giorni": "", "condizioni": [], "azioni": []}
     if request.method == "POST":
         try:
-            valori = controlli.pulisci(request.POST, request)
+            valori = controlli.pulisci(request.POST, request, prima=regola.evento if regola else "")
         except ValidationError as e:
             for testo in e.messages:
                 messages.error(request, testo)
@@ -114,8 +131,8 @@ def regola_form(request, pk=None):
             regola.save()
             messages.success(request, f"Regola «{regola}» salvata.")
             return redirect("automazioni:regola", pk=regola.pk)
-    return render(request, "automazioni/regola_form.html", {"regola": regola, "iniziale": iniziale,
-                                                            "dati": _dati_costruttore(request)})
+    return render(request, "automazioni/regola_form.html", {
+        "regola": regola, "iniziale": iniziale, "dati": _dati_costruttore(request, tieni=regola.evento if regola else "")})
 
 
 def _json_sicuro(testo):
@@ -125,15 +142,23 @@ def _json_sicuro(testo):
         return []
 
 
-def _esempio(regola):
-    """(record, extra) su cui provare: il primo in attesa, altrimenti l'ultimo record del tipo osservato."""
-    evento = catalogo.evento(regola.evento)
-    if evento is None:
-        return None, {}
+def _esempio(request, regola):
+    """(record, extra, valgono) su cui provare, tra i record che chi chiede vede. A tempo: il primo in attesa (le
+    condizioni valgono già). Le altre: l'ultimo dei PROVA_SU record più recenti del tipo su cui le condizioni valgono;
+    se non valgono su nessuno, l'ultimo record, con valgono False."""
+    evento, dominio = catalogo.evento(regola.evento), catalogo.dominio_di(regola.evento)
+    vista = catalogo.vista_di(dominio) if dominio else None
+    if evento is None or vista is None:
+        return None, {}, False
     if evento.a_tempo:
-        attese = motore.in_attesa(regola)
-        return (attese[0][0], attese[0][2]) if attese else (None, {})
-    return apps.get_model(evento.modello).objects.filter(azienda=regola.azienda).order_by("-pk").first(), {}
+        vede = permessi.chi_vede(request)
+        attesa = next((a for a in motore.in_attesa(regola) if vede(a[0])), None)
+        return (attesa[0], attesa[2], True) if attesa else (None, {}, False)
+    ultimi = [r for r in vista.get_queryset(request).order_by("-pk")[:PROVA_SU] if vista.has_view_permission(request, r)]
+    record = next((r for r in ultimi if motore.tutte_vere(regola, dominio, r)), None)
+    if record is not None:
+        return record, {}, True
+    return (ultimi[0] if ultimi else None), {}, False
 
 
 @login_required
@@ -141,11 +166,12 @@ def _esempio(regola):
 def regola(request, pk):
     r = _regola(request, pk)
     attese = motore.in_attesa(r) if not r.attiva else []
+    vede = permessi.chi_vede(request)
     return render(request, "automazioni/regola.html", {
-        **_scheda(r), "attese": [{"record": a[0], "url": url_record(a[0])} for a in attese[:20]], "numero_attese": len(attese),
+        **_scheda(r), "numero_attese": len(attese),
+        "attese": [{"nome": str(a[0]), "url": url_record(a[0])} if vede(a[0]) else {"nome": NASCOSTO} for a in attese[:20]],
         "a_tempo": bool(catalogo.evento(r.evento) and catalogo.evento(r.evento).a_tempo),
-        "esecuzioni": [{"e": e, "url": url_record(e.record) if e.record else None}
-                       for e in r.esecuzioni.select_related("content_type")[:30]],
+        "esecuzioni": _voci_esecuzioni(request, r.esecuzioni.select_related("content_type")[:30]),
         "agisce_come": catalogo._nome(r.salvata_da) if r.salvata_da and r.salvata_da.is_active else "",
         "puo_cambiare": request.user.has_perm(CAMBIA)})
 
@@ -157,8 +183,9 @@ def regola_prova(request, pk):
     r = _regola(request, pk)
     if _fuori_vista(request, r):                # la prova mostra i dati di un record vero
         return render(request, "automazioni/_prova.html", {"fuori_vista": True})
-    record, extra = _esempio(r)
-    return render(request, "automazioni/_prova.html", {"record": record, "passi": motore.simula(r, record, extra) if record else []})
+    record, extra, valgono = _esempio(request, r)
+    return render(request, "automazioni/_prova.html", {"record": record, "valgono": valgono, "quanti": PROVA_SU,
+                                                       "passi": motore.simula(r, record, extra) if record else []})
 
 
 @post_con_accesso
@@ -217,7 +244,7 @@ def storico(request):
     if esito in dict(Esecuzione.ESITI):
         qs = qs.filter(esito=esito)
     pagina = Paginator(qs, 50).get_page(request.GET.get("pagina"))
-    voci = [{"e": e, "url": url_record(e.record) if e.record else None} for e in pagina]
+    voci = _voci_esecuzioni(request, pagina)
     return render(request, "automazioni/storico.html", {"pagina": pagina, "voci": voci, "esito": esito, "esiti": Esecuzione.ESITI,
                                                         "puo_cambiare": request.user.has_perm(CAMBIA)})
 
@@ -232,11 +259,15 @@ def riprova(request, pk):
     if dominio := _fuori_vista(request, esecuzione.regola):
         messages.error(request, f"Questa regola è su «{dominio.nome}», record che non vedi: la riprova solo chi li vede.")
         return redirect("automazioni:storico")
-    nuova = motore.riprova(esecuzione)
-    if nuova is None:
-        messages.warning(request, "Le condizioni non valgono più oppure il record non c'è più: nessuna azione.")
+    if esecuzione.record is not None and not permessi.chi_vede(request)(esecuzione.record):
+        messages.error(request, "Questa riga è su un record che non puoi vedere: la riprova chi lo vede.")
+        return redirect("automazioni:storico")
+    try:
+        esecuzione = motore.riprova(esecuzione)
+    except motore.Saltata as e:
+        messages.warning(request, str(e))
     else:
-        messages.success(request, f"Fatto: {nuova.get_esito_display().lower()}.")
+        messages.success(request, f"Rifatte le azioni non riuscite: {esecuzione.get_esito_display().lower()}.")
     return redirect("automazioni:storico")
 
 
@@ -255,7 +286,8 @@ def _voce_modello(request, codice):
     if dominio is None:
         raise Http404
     return {"codice": codice, "nome": proprio.nome, "gruppo": dominio.nome, "campi": _campi_dominio(dominio), "obbligatori": [],
-            "oggetto": proprio.oggetto, "corpo": proprio.corpo, "proprio": proprio, "del_modulo": False}
+            "oggetto": proprio.oggetto, "corpo": proprio.corpo, "proprio": proprio, "del_modulo": False,
+            "solo_con": catalogo.solo_con(dominio)}
 
 
 def _campi_dominio(dominio):
@@ -290,7 +322,8 @@ def modelli(request):
                    for m in propri.values() if m.dominio in catalogo.domini()]
     return render(request, "automazioni/modelli.html", {
         "gruppi": sorted(gruppi.items()), "automazioni": sorted(automazioni, key=lambda v: v["nome"]),
-        "domini": catalogo.domini().values(), "puo_cambiare": request.user.has_perm(CAMBIA_MODELLI)})
+        "domini": [d for d in catalogo.domini().values() if not d.nascosto],
+        "puo_cambiare": request.user.has_perm(CAMBIA_MODELLI)})
 
 
 def _salva(request, voce, dominio=""):
@@ -318,7 +351,8 @@ def modello_nuovo(request):
         messages.error(request, "Scegli su che tipo di record si usa il modello.")
         return redirect("automazioni:modelli")
     voce = {"codice": f"personale.{uuid.uuid4().hex[:12]}", "nome": "", "gruppo": dominio.nome, "campi": _campi_dominio(dominio),
-            "obbligatori": [], "oggetto": "", "corpo": "", "proprio": None, "del_modulo": False}
+            "obbligatori": [], "oggetto": "", "corpo": "", "proprio": None, "del_modulo": False,
+            "solo_con": catalogo.solo_con(dominio)}
     if request.method == "POST" and _salva(request, voce, dominio.codice):
         return redirect("automazioni:modelli")
     return render(request, "automazioni/modello.html", {"voce": voce, "dominio": dominio.codice, "nuovo": True})

@@ -11,6 +11,7 @@ from typing import Callable
 
 from django.apps import apps
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 
 from core.generici import url_record
@@ -31,6 +32,9 @@ class Dominio:
     modello: str = ""                               # app_label.Model dei record (per cambiare campi e premere bottoni)
     vista: str = ""                                 # app_label.Model della vista che decide chi vede i record, se
                                                     # manca `modello` (i tipi con i soli eventi a tempo)
+    campi_evento: dict = field(default_factory=dict)  # {campo: (eventi)}: i campi che riempiono solo quegli eventi
+    nascosto: bool = False                          # fuori dal «Quando» (elenchi tecnici, doppioni di un tipo proprio):
+                                                    # le regole già salvate su questi tipi continuano a funzionare
 
 
 @dataclass
@@ -104,6 +108,7 @@ def _fatture():
          "link_interno": ("Link interno alla fattura", "https://hub.example.it/fatturazione/fatture/1/")},
         valori,
         esterni={"cliente": ("Il cliente", lambda f: f.cliente.email)},
+        campi_evento={c: ("fattura.scaduta", "fattura.in_scadenza") for c in ("scadenza", "importo_scadenza", "giorni_ritardo")},
         condizioni={"totale": ("Totale", "numero", lambda f: f.totale),
                     "residuo": ("Ancora da incassare", "numero", lambda f: f.residuo),
                     "pa": ("Il cliente è una PA", "sino", lambda f: f.cliente.pubblica_amministrazione),
@@ -131,9 +136,11 @@ def _ticket():
         return [(t, f"sla{t.scadenza_sla:%Y%m%d%H%M}", {}) for t in qs]
 
     def senza_risposta(azienda, giorni):
+        """Aperto da `giorni` giorni, contati dall'ultima riapertura: un ticket riaperto riparte, con una chiave nuova."""
         limite = timezone.now() - timedelta(days=giorni)
-        qs = Ticket.objects.filter(azienda=azienda, fase__chiusa=False, creato__lte=limite).select_related("contatto", "assegnatario")
-        return [(t, "aperto", {}) for t in qs]
+        qs = Ticket.objects.filter(Q(riaperto_il__isnull=True, creato__lte=limite) | Q(riaperto_il__lte=limite),
+                                   azienda=azienda, fase__chiusa=False).select_related("contatto", "assegnatario")
+        return [(t, chiave_aperto(t.riaperto_il), {}) for t in qs]
 
     return Dominio(
         "ticket", "Ticket", "helpdesk",
@@ -174,7 +181,9 @@ def _vendite():
         return [(o, f"v{o.validita:%Y%m%d}", {}) for o in aperti(azienda).filter(validita__gte=oggi, validita__lte=oggi + timedelta(days=giorni))]
 
     def senza_risposta(azienda, giorni):
-        return [(o, "risposta", {}) for o in aperti(azienda).filter(data__lte=timezone.localdate() - timedelta(days=giorni))]
+        """La chiave ha la data del documento: rimandato con una data nuova, il preventivo riparte."""
+        qs = aperti(azienda).filter(data__lte=timezone.localdate() - timedelta(days=giorni))
+        return [(o, chiave_risposta(o.data), {}) for o in qs]
 
     return Dominio(
         "ordine", "Preventivo o ordine", "vendite",
@@ -290,14 +299,49 @@ def _compiti():
     ]
 
 
+def chiave_aperto(riaperto_il):
+    """La chiave di «Un ticket è ancora aperto»: "aperto" per la prima apertura (com'era prima), poi una per riapertura."""
+    return f"aperto{riaperto_il:%Y%m%d%H%M}" if riaperto_il else "aperto"
+
+
+def chiave_risposta(data):
+    """La chiave di «Un preventivo inviato resta senza risposta»: una per data del documento."""
+    return f"r{data:%Y%m%d}"
+
+
 FONTI = {"fatturazione": _fatture, "helpdesk": _ticket, "vendite": _vendite, "crm": _crm, "todo": _attivita,
          "assistenza": _contratti, "progetti": _compiti}
 _cache = None
 
+# Elenchi tecnici o scritti dal sistema: nel «Quando» sarebbero solo rumore, perché nessuno li compila nel lavoro di
+# tutti i giorni, e alcuni sono configurazioni con chiavi e token. Non si offrono per le regole nuove; quelle già
+# salvate su questi tipi continuano a funzionare (Dominio.nascosto).
+TECNICI = {
+    "connettori.webhook": "configurazione delle integrazioni: indirizzo e chiave",
+    "connettori.consegnawebhook": "registro delle consegne, scritto a ogni avviso spedito",
+    "connettori.collegamentoesterno": "configurazione del legame con un sistema esterno, con il token",
+    "connettori.riferimentoesterno": "corrispondenze tra i record, scritte dalle sincronizzazioni",
+    "connettore_ai.chiamata": "registro delle chiamate delle chat esterne",
+    "connettore_ai.chatcollegata": "permessi dati alle chat esterne",
+    "documenti.quotautente": "impostazione tecnica dello spazio per utente",
+    "sharepoint.collegamentosharepoint": "configurazione dell'allineamento con SharePoint",
+    "sharepoint.filesharepoint": "stato dell'allineamento dei file, scritto a ogni giro",
+    "banca.aggregatore": "configurazione del servizio che legge i conti, con le chiavi",
+    "banca.importazione": "registro dei file dei movimenti importati",
+    "ai.indicedocumento": "indicizzazione dei documenti per Ada, scritta dal sistema",
+    "ai.obliodocumento": "registro di «Fai dimenticare ad Ada»",
+    "ai.memoriautente": "memoria personale di Ada di ogni persona",
+    "ai.servermcp": "configurazione dei sistemi esterni di Ada",
+    "posta.casella": "configurazione delle caselle di posta, con le credenziali",
+    "pagamenti.fornitorepagamento": "configurazione degli incassi online, con le chiavi",
+}
 
-def _generici(gia):
+
+def _generici(gia, coperti=()):
     """Un dominio per ogni ModelView con l'azienda che non ha già un dominio proprio: eventi «creato», «modificato» e,
-    se c'è un campo stato con scelte, «stato cambiato». Le condizioni sono i campi con scelte e i sì/no."""
+    se c'è un campo stato con scelte, «stato cambiato». Le condizioni sono i campi con scelte e i sì/no. Gli elenchi
+    TECNICI e quelli di un tipo proprio senza `modello` (`coperti`, come il contratto di assistenza, che ha solo un
+    evento a tempo) restano nascosti: non si offrono, ma le regole già salvate su di loro funzionano."""
     from core.viste import registry
     risultato = []
     for vv in registry._viste.values():
@@ -321,7 +365,8 @@ def _generici(gia):
             dominio = Dominio(codice, nome, v.modulo, {"record": ("Il record", "…"), "link_interno": ("Link interno", "https://…")},
                               lambda o: {"record": str(o), "link_interno": _link(o)},
                               interni={u: (str(v.opts.get_field(u).verbose_name).capitalize(), (lambda n: lambda o: getattr(o, n))(u)) for u in utenti},
-                              condizioni=condizioni, assegna=utenti[0] if utenti else "", modello=label)
+                              condizioni=condizioni, assegna=utenti[0] if utenti else "", modello=label,
+                              nascosto=label.lower() in TECNICI or label.lower() in coperti)
             voci = [Evento(f"{codice}.creato", codice, f"Nasce un record: {str(v.opts.verbose_name)}", label, (), lambda p, o, n: n),
                     Evento(f"{codice}.modificato", codice, f"Cambia un record: {str(v.opts.verbose_name)}", label, (), lambda p, o, n: not n)]
             stato = next((f for f in v.opts.concrete_fields if f.name == "stato" and f.choices), None)
@@ -345,7 +390,8 @@ def _carica():
                 eventi.update({e.codice: e for e in voci})
         try:
             gia = {d.modello.lower() for d in domini.values() if d.modello}
-            for dominio, voci in _generici(gia):
+            coperti = {d.vista.lower() for d in domini.values() if d.vista}
+            for dominio, voci in _generici(gia, coperti):
                 domini[dominio.codice] = dominio
                 eventi.update({e.codice: e for e in voci})
         except Exception:                           # noqa: BLE001 (le viste non ancora pronte: solo i domini propri)
@@ -371,6 +417,20 @@ def _campi_del_form(vista):
     nomi = set(vista.campi_form()) - set(vista.readonly_fields)
     base = getattr(vista.form_class, "base_fields", None)
     return nomi & set(base) if base is not None else nomi
+
+
+def campi(dominio, codice_evento):
+    """{nome: (etichetta, esempio)} dei campi che i testi di una regola con quell'evento possono usare: senza quelli
+    che riempiono solo altri eventi (le scadenze della fattura, per esempio, con «Una fattura viene emessa»)."""
+    return {n: v for n, v in dominio.campi.items() if codice_evento in dominio.campi_evento.get(n, (codice_evento,))}
+
+
+def solo_con(dominio):
+    """[(etichette dei campi, nomi degli eventi)] dei campi che solo alcuni eventi riempiono: per l'editor dei modelli."""
+    gruppi = {}
+    for nome, codici in dominio.campi_evento.items():
+        gruppi.setdefault(tuple(codici), []).append(dominio.campi[nome][0])
+    return [(etichette, [evento(c).nome for c in codici if evento(c)]) for codici, etichette in gruppi.items()]
 
 
 def modificabili(dominio):

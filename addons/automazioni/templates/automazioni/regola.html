@@ -18,7 +18,7 @@
 {% if regola.attiva %}<form method="post" action="{% url 'automazioni:regola_disattiva' regola.pk %}">{% csrf_token %}<button class="ui-btn ui-btn-secondary" type="submit">Spegni la regola</button></form>
 {% else %}<form method="post" action="{% url 'automazioni:regola_attiva' regola.pk %}">{% csrf_token %}
   {% if numero_attese %}<div class="au-avviso"><svg><use href="#icon-alert-triangle"/></svg> In questo momento la regola riguarda già <strong>{{ numero_attese }}</strong> record.</div>
-  <ul class="au-attese">{% for a in attese %}<li>{% if a.url %}<a class="ui-link" href="{{ a.url }}">{{ a.record }}</a>{% else %}{{ a.record }}{% endif %}</li>{% endfor %}{% if numero_attese > 20 %}<li class="au-tenue">e altri {{ numero_attese|add:"-20" }}</li>{% endif %}</ul>
+  <ul class="au-attese">{% for a in attese %}<li>{% if a.url %}<a class="ui-link" href="{{ a.url }}">{{ a.nome }}</a>{% else %}{{ a.nome }}{% endif %}</li>{% endfor %}{% if numero_attese > 20 %}<li class="au-tenue">e altri {{ numero_attese|add:"-20" }}</li>{% endif %}</ul>
   <label class="au-scelta"><input type="radio" name="esistenti" value="no" checked> <span><strong>Solo da ora in poi</strong> · questi record restano fuori</span></label>
   <label class="au-scelta"><input type="radio" name="esistenti" value="si"> <span><strong>Anche su questi</strong> · partono al prossimo controllo, entro un'ora (non prima delle 8, salvo gli SLA), al massimo 100 per volta</span></label>{% endif %}
   <button class="ui-btn ui-btn-primary" type="submit"><svg><use href="#icon-zap"/></svg> Accendi la regola</button></form>{% endif %}

@@ -126,7 +126,9 @@
     const d = dominio();
     q('[data-c-sempre]').hidden = listaCondizioni.children.length > 0;
     q('[data-c-aggiungi-condizione]').hidden = !d || !d.condizioni.length;
-    q('[data-c-campi]').textContent = d ? `Nei testi puoi usare: ${d.campi.map((c) => `{{ ${c.nome} }}`).join('  ')}` : '';
+    // i campi che solo alcuni eventi riempiono (le scadenze della fattura) ci sono solo con quegli eventi
+    const campi = d ? d.campi.filter((c) => !c.eventi.length || c.eventi.includes(evento.value)) : [];
+    q('[data-c-campi]').textContent = d ? `Nei testi puoi usare: ${campi.map((c) => `{{ ${c.nome} }}`).join('  ')}` : '';
   };
   const quandoCambia = (primo) => {
     const e = eventoDi(evento.value);
