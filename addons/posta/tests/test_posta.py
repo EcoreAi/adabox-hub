@@ -253,10 +253,11 @@ def test_gli_eventi_organizzati_qui_partono_e_non_tornano_indietro(azienda, anna
 
 def test_calendario_microsoft_nei_due_versi(azienda, anna, servizi, microsoft, django_capture_on_commit_callbacks):
     c = _casella(azienda, anna, tipo="microsoft", posta=False)
+    ieri = (timezone.now() - datetime.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")      # dentro il mese della prima sincronia
     microsoft.eventi["AAM9"] = {"id": "AAM9", "subject": "Call", "type": "singleInstance", "isCancelled": False, "isAllDay": False,
                                 "start": {"dateTime": "2026-11-20T09:00:00.0000000", "timeZone": "UTC"},
                                 "end": {"dateTime": "2026-11-20T09:30:00.0000000", "timeZone": "UTC"},
-                                "lastModifiedDateTime": "2026-11-10T10:00:00Z", "body": {"contentType": "text", "content": "Ordine del giorno"}}
+                                "lastModifiedDateTime": ieri, "body": {"contentType": "text", "content": "Ordine del giorno"}}
     microsoft.eventi["AAM8"] = {**microsoft.eventi["AAM9"], "id": "AAM8", "type": "seriesMaster"}
     sincronia.giro(c.pk)
     call = Evento.objects.get()
