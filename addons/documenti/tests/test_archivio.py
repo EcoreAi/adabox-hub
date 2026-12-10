@@ -134,9 +134,11 @@ def test_modifica_e_blocco(client, scena):
     client.post(f"/documenti/{d.pk}/aggiorna/", {"nome": "Contratto.txt", "descrizione": "firmato", "tag": [tag.pk]})
     d.refresh_from_db()
     assert d.nome == "Contratto.txt" and d.descrizione == "firmato" and list(d.tag.all()) == [tag]
-    client.post(f"/documenti/documenti/{d.pk}/bottone/blocca/")
+    r = client.post(f"/documenti/documenti/{d.pk}/bottone/blocca/", follow=True)
     d.refresh_from_db()
     assert d.bloccato_da == scena["mario"]
+    # il messaggio dice chi lo modifica ancora: anche i responsabili dei Documenti (accesso.puo_modificare)
+    assert "«Contratto.txt» bloccato: ora lo modificano solo tu e i responsabili dei Documenti." in r.content.decode()
     altro = User.objects.create_user("luigi", password="x")
     altro.groups.set(scena["mario"].groups.all())
     client.force_login(altro)

@@ -149,10 +149,10 @@ il link, anche con il livello «Lavoro», e i responsabili dei Documenti su tutt
   «Versioni precedenti», nell'anteprima, con «Scarica» e «Ripristina». «Ripristina» rimette quel contenuto come
   versione nuova, senza perdere nulla: ««…»: ripristinata la versione 2 (ora è la 4).». Si tengono le ultime 10
   versioni, o quante ne ha scelte l'azienda.
-- **Blocco**: nella scheda del documento premi «Blocca»: ««…» bloccato: solo tu puoi modificarlo.». Finché non premi
-  «Sblocca», gli altri non lo rinominano, non lo spostano, non lo cestinano e non ne caricano una versione nuova
-  (AdaBox risponde «… è bloccato da …: non si sovrascrive»); i responsabili dei Documenti sì. Nell'archivio il
-  documento ha il [[icona icon-lock|lucchetto]].
+- **Blocco**: nella scheda del documento premi «Blocca»: ««…» bloccato: ora lo modificano solo tu e i responsabili
+  dei Documenti.». Finché non premi «Sblocca», gli altri non lo rinominano, non lo spostano, non lo cestinano e non ne
+  caricano una versione nuova (AdaBox risponde «… è bloccato da …: non si sovrascrive»). Nell'archivio il documento
+  ha il [[icona icon-lock|lucchetto]].
 - **Cestino**: «Cestina» nella barra o «Sposta nel cestino» nella scheda lo mettono nel «Cestino». Da lì, spuntato,
   «Ripristina» lo rimette nella sua cartella ed «Elimina definitivamente» lo cancella con le sue versioni, dopo la
   conferma. Si elimina solo dal cestino.

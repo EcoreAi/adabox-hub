@@ -142,7 +142,7 @@ class DocumentoView(ModelView):
     def blocca(self, request, obj):
         obj.bloccato_da = request.user
         obj.save(update_fields=["bloccato_da"])
-        return f"«{obj}» bloccato: solo tu puoi modificarlo."
+        return f"«{obj}» bloccato: ora lo modificano solo tu e i responsabili dei Documenti."
     blocca.short_description = "Blocca"
 
     def sblocca(self, request, obj):
