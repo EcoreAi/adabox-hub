@@ -62,7 +62,21 @@ class ChatCollegata(AziendaMixin):
         ordering = ["-creato"]
 
     def __str__(self):
-        return f"{self.get_fornitore_display()} di {self.utente}"
+        """Per chi guarda i collegamenti degli altri: «Programma sul computer di mario», non «sul tuo computer»."""
+        chat = self.get_fornitore_display() if self.fornitore == "locale" else self.nome_chat
+        return f"{chat} di {self.utente}"
+
+    @property
+    def nome_chat(self):
+        """Come la chiamano i testi della persona: il fornitore; per un indirizzo di ritorno aggiunto a mano il nome che
+        il client dichiara o, senza, il dominio del suo ritorno; «Programma sul tuo computer» per i programmi locali.
+        Mai le voci «Altro» e «Programma sul computer» dell'elenco dei fornitori."""
+        if self.fornitore == "locale":
+            return "Programma sul tuo computer"
+        if self.fornitore == "altro":
+            from .clienti import dominio_del_ritorno
+            return self.client.nome or dominio_del_ritorno(self.client) or "Chat esterna"
+        return self.get_fornitore_display()
 
     @property
     def attivo(self):

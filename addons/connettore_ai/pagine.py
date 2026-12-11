@@ -41,7 +41,7 @@ def mie(request):
 def scollega(request, pk):
     collegamento = get_object_or_404(ChatCollegata, pk=pk, utente=request.user)
     collegamento.revoca(da=request.user)
-    messages.success(request, f"{collegamento.get_fornitore_display()} scollegata: da adesso non legge più niente. "
+    messages.success(request, f"Chat «{collegamento.nome_chat}» scollegata: da adesso non legge più niente. "
                               "Per pulizia toglila anche dall'elenco dei connettori della chat.")
     return redirect("connettore_ai:mie")
 
@@ -105,6 +105,13 @@ def ammessi(request):
         for chiave in clienti.DELL_ISTANZA:
             valore = form.cleaned_data[chiave]
             clienti.imposta(chiave, " ".join(valore.split()) if isinstance(valore, str) else valore)
-        messages.success(request, "Programmi e indirizzi ammessi salvati: valgono per tutte le aziende.")
+        # come «Le persone di questa azienda possono collegare…» spenta: ciò che non è più ammesso si scollega subito
+        scollegate = clienti.revoca_ritorni_non_ammessi(da=request.user)
+        messaggio = "Programmi e indirizzi ammessi salvati: valgono per tutte le aziende."
+        if scollegate == 1:
+            messaggio += " È scollegata 1 chat collegata con un programma o un indirizzo non più ammesso."
+        elif scollegate:
+            messaggio += f" Sono scollegate {scollegate} chat collegate con programmi o indirizzi non più ammessi."
+        messages.success(request, messaggio)
         return redirect("connettore_ai:ammessi")
     return render(request, "connettore_ai/ammessi.html", {"form": form})
