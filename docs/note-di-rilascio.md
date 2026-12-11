@@ -19,7 +19,7 @@ commit; qui solo ciò che si vede o che chiede un intervento.
   collegamenti esterni, vuoti in fondo ordinando per colonna** — kernel 1.29.0, Riepilogo giornaliero 1.2.1,
   Connettori 1.7.0 (migrazione `connettori.0014`: solo le scelte e l'aiuto del campo «Sistema», i dati non cambiano;
   Connettori vuole il kernel 1.29), solo la guida di To-Do 1.4.1, Discuss 1.18.1, Note spese 1.2.3, Documenti
-  1.3.8, Helpdesk 1.3.2 e Progetti 1.3.2. `modulo aggiorna --tutti` (applica la migrazione), poi ricaricare gunicorn.
+  1.3.9, Helpdesk 1.3.2 e Progetti 1.3.2. `modulo aggiorna --tutti` (applica la migrazione), poi ricaricare gunicorn.
   Cambia un template del kernel (`core/vista/_form_testo_bottone.html`, la finestra dei bottoni), nessun CSS o
   JavaScript: `collectstatic` non serve. Dopo l'aggiornamento non serve altro.
   - **Riepilogo**: la sezione delle novità si chiama «Dall'ultima apertura» (prima «Dall'ultimo accesso», ma contava
