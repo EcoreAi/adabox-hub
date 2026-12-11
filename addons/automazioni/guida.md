@@ -101,6 +101,8 @@ una regola non fanno scattare altre regole. Una regola appena salvata o accesa a
   [Le mie attività](url:core:attivita).
 - «Scrivi una nota»: il testo resta tra i messaggi della scheda del record.
 - «Assegna»: assegna il record alla persona scelta: il ticket, l'opportunità, il preventivo o l'attività diventa suo.
+  Succede quello che succede assegnando dalla scheda: un'attività, per esempio, la segue chi la riceve, che trova nei
+  messaggi la nota «Attività assegnata a @…» con la sua menzione.
 - «Cambia un campo»: mette al valore scelto o scritto uno dei campi che si cambiano dal form della scheda. Non ci
   sono i collegamenti ad altri record, lo stato (si cambia con i pulsanti, come «Emetti») e i campi in sola lettura.
   Su un record che dalla scheda non si modifica più, come una fattura emessa, l'azione salta.

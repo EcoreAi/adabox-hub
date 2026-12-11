@@ -1,11 +1,12 @@
 """Seguiti dei difetti minori delle Automazioni: «Un preventivo inviato resta senza risposta» conta solo i preventivi
 senza risposta e i giorni dall'ultimo invio («Inviato il» di Vendite); lo Storico legge i record con una query per
-tipo."""
+tipo; «Assegna» salva come l'assegnazione dalla scheda."""
 import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -17,11 +18,14 @@ from automazioni import catalogo, motore
 from automazioni.models import Esecuzione
 from automazioni.tests.test_automazioni import _autore, _regola
 from contatti.models import Contatto
+from core import chatter
 from core.generici import ct_di
-from core.models import Azienda
+from core.models import Azienda, Messaggio
 from core.viste import registry
 from fiscale.models import AliquotaIva
 from helpdesk.models import Ticket
+from personale.models import Dipendente, Timbratura
+from todo.models import Attivita
 from vendite.models import OrdineVendita, RigaVendita
 
 OGGI = timezone.localdate()
@@ -111,3 +115,35 @@ def test_lo_storico_non_fa_query_per_riga(client, superuser, scena, django_asser
     assert "Ticket 24" in html and "Nota su " in html and "/helpdesk/ticket/" in html and "/vendite/ordini/" in html
     html = client.get("/automazioni/storico/?pagina=2").content.decode()
     assert "Eliminato" in html and "un record che non puoi vedere" not in html
+
+
+# ---------- «Assegna» salva come l'assegnazione dalla scheda (save_model della vista)
+
+def test_assegna_un_attivita_come_dalla_scheda(scena):
+    """Chi riceve l'attività da una regola la segue e riceve la nota che lo menziona, come assegnandola dalla scheda;
+    la modifica è tracciata una volta sola."""
+    azienda, _ = scena
+    sara = User.objects.create_user("sara", "sara@x.it", "x")
+    regola = _regola(azienda, "attivita.creata", [{"tipo": "assegna", "utente": sara.pk}])
+    a = Attivita.objects.create(azienda=azienda, titolo="Richiamare Rossi")
+    assert regola.esecuzioni.get().esito == "fatta"
+    a.refresh_from_db()
+    assert a.assegnatario == sara and a.assegnata_il is not None
+    assert chatter.segue(a, sara)
+    assert chatter.messaggi_di(a).filter(tipo=Messaggio.NOTA, corpo="Attività assegnata a @sara").count() == 1
+    tracciati = [m for m in chatter.messaggi_di(a).filter(tipo=Messaggio.TRACCIAMENTO)
+                 if any(c["campo"] == "assegnatario" for c in m.modifiche)]
+    assert len(tracciati) == 1
+
+
+def test_assegna_su_un_campo_che_la_scheda_non_cambia_non_passa_dal_save_model(scena):
+    """«Inserita da» di una timbratura non si cambia dal form: il save_model della vista, che segna come «Inserita a
+    mano» ogni salvataggio dalla scheda, non si usa, e la timbratura del chiosco resta del chiosco."""
+    azienda, _ = scena
+    sara = User.objects.create_user("sara", "sara@x.it", "x")
+    regola = _regola(azienda, "v_personale_timbratura.creato", [{"tipo": "assegna", "utente": sara.pk}])
+    dipendente = Dipendente.objects.create(azienda=azienda, nome="Luca", cognome="Neri")
+    t = Timbratura.objects.create(azienda=azienda, dipendente=dipendente, verso=Timbratura.ENTRATA)
+    assert regola.esecuzioni.get().esito == "fatta"
+    t.refresh_from_db()
+    assert t.fonte == "chiosco"
