@@ -43,6 +43,8 @@ def test_cambia_la_chiave_chiede_conferma(client, root, azienda):
     assert f'href="{url}" hx-get="{url}"' in client.get(f"/connettori/webhook/{w.pk}/").content.decode()     # apre la finestra
     finestra = client.get(url, HTTP_HX_REQUEST="true").content.decode()
     assert "La chiave di adesso smette subito di valere" in finestra and "Cambia la chiave" in finestra
+    # chiede solo la conferma: niente campo da scrivere e niente avviso che non serve scrivere
+    assert "<textarea" not in finestra and "non serve scrivere" not in finestra and "Annulla" in finestra
     w.refresh_from_db()
     assert w.segreto_cifrato == prima                                   # aprire la finestra non cambia niente
     client.post(url)

@@ -160,6 +160,49 @@ def test_get_del_bottone_con_gli_stessi_controlli_del_post(client, beta, vista, 
     assert client.get(reverse("core:aziende_bottone", kwargs={"pk": beta.pk, "nome": "esplodi"})).status_code == 404
 
 
+# --- bottoni che chiedono solo una conferma ---
+
+def _con_conferma(ricevuti):
+    def attiva(request, obj):
+        ricevuti.append(azioni.testo(request))
+        return "Fatto."
+    attiva.short_description = "Attiva"
+    attiva.chiede_conferma = "L'azienda torna tra quelle attive."
+    return attiva
+
+
+@pytest.mark.django_db
+def test_bottone_che_chiede_solo_una_conferma_nella_pagina(client, beta, vista, monkeypatch):
+    """La finestra ha la domanda, «Annulla» e il bottone, senza un campo da scrivere; il bottone parte con il POST."""
+    ricevuti = []
+    monkeypatch.setattr(vista, "attiva", _con_conferma(ricevuti))
+    _utente(client, "view_azienda", "change_azienda")
+    url = reverse("core:aziende_bottone", kwargs={"pk": beta.pk, "nome": "attiva"})
+    dettaglio = client.get(reverse("core:aziende_dettaglio", kwargs={"pk": beta.pk}))
+    html = dettaglio.content.decode()
+    assert f'href="{url}" hx-get="{url}"' in html and f'<form method="post" action="{url}">' not in html
+    finestra = client.get(url, HTTP_HX_REQUEST="true").content.decode()
+    assert "<html" not in finestra and "L&#x27;azienda torna tra quelle attive." in finestra
+    assert "<textarea" not in finestra and 'name="testo"' not in finestra
+    assert f'action="{url}"' in finestra and "Annulla" in finestra and ">Attiva</button>" in finestra
+    assert "<html" in client.get(url).content.decode() and ricevuti == []          # senza JavaScript: una pagina
+    client.post(url)
+    assert ricevuti == [""]
+
+
+@pytest.mark.django_db
+def test_bottone_che_chiede_solo_una_conferma_dalla_api(client, beta, vista, monkeypatch):
+    """Dalla API parte come un bottone senza testo: un testo mandato non arriva al bottone."""
+    ricevuti = []
+    monkeypatch.setattr(vista, "attiva", _con_conferma(ricevuti))
+    u = _utente(client, "view_azienda", "change_azienda")
+    h = _bearer(u)
+    url = f"{API}{beta.pk}/azioni/attiva/"
+    assert client.post(url, **h).status_code == 200
+    assert client.post(url, json.dumps({"testo": "Ha pagato."}), content_type="application/json", **h).status_code == 200
+    assert ricevuti == ["", ""]
+
+
 # --- record che non si eliminano ---
 
 MOTIVO = "Beta ha delle fatture: per non usarla più togli la spunta ad «Attiva»."

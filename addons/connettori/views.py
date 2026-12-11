@@ -70,9 +70,8 @@ class WebhookView(ModelView):
         obj.save(update_fields=["segreto_cifrato"])
         return "Nuova chiave generata: aggiornala anche sul sistema che riceve."
     nuovo_segreto.short_description = "Cambia la chiave"
-    nuovo_segreto.chiede_testo = ("La chiave di adesso smette subito di valere: finché non metti quella nuova nel sistema che "
-                                  "riceve, i suoi controlli scartano gli avvisi. Per confermare premi «Cambia la chiave»; qui "
-                                  "non serve scrivere niente.")
+    nuovo_segreto.chiede_conferma = ("La chiave di adesso smette subito di valere: finché non metti quella nuova nel sistema "
+                                     "che riceve, i suoi controlli scartano gli avvisi.")
     nuovo_segreto.rischio = "irreversibile"
     nuovo_segreto.ai = False
 

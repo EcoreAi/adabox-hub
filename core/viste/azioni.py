@@ -40,6 +40,18 @@ def chiede_testo(metodo):
     return str(getattr(metodo, "chiede_testo", "") or "")
 
 
+def chiede_conferma(metodo):
+    """La frase che il bottone mostra prima di partire (attributo `chiede_conferma` del metodo), o "": la finestra ha
+    solo la frase, «Annulla» e il bottone, senza un campo da scrivere. Dalla API e da Ada il bottone parte come uno
+    senza testo (Ada lo propone e aspetta comunque la conferma di chi scrive)."""
+    return str(getattr(metodo, "chiede_conferma", "") or "")
+
+
+def apre_finestra(metodo):
+    """Il bottone apre la finestra del kernel prima di partire: chiede un testo o una conferma."""
+    return bool(chiede_testo(metodo) or chiede_conferma(metodo))
+
+
 def testo(request):
     """Il testo scritto per un bottone con `chiede_testo` (vuoto se non scritto): dalla pagina, dalla API e da Ada."""
     return (request.POST.get(CAMPO_TESTO) or "").strip()[:MASSIMO_TESTO]
@@ -96,8 +108,8 @@ class AzioneView(VistaBase):
 
 
 class BottoneView(VistaBase):
-    """Bottone nella testata del dettaglio: POST su un oggetto. Un bottone con `chiede_testo` risponde anche a GET con
-    la richiesta del testo (finestra o pagina), che poi arriva con il POST."""
+    """Bottone nella testata del dettaglio: POST su un oggetto. Un bottone con `chiede_testo` o `chiede_conferma`
+    risponde anche a GET con la finestra (o la pagina) che chiede il testo o la conferma; poi arriva il POST."""
     http_method_names = ["get", "post"]
 
     def _bottone(self, request, pk, nome):
@@ -114,11 +126,11 @@ class BottoneView(VistaBase):
 
     def get(self, request, pk, nome):
         vista, obj, metodo = self._bottone(request, pk, nome)
-        chiede = chiede_testo(metodo)
-        if not chiede:
+        if not apre_finestra(metodo):
             return redirect(vista.url("dettaglio", pk=obj.pk))
         ctx = {"vista": vista, "urls": urls_di(vista), "obj": obj, "etichetta": vista.etichetta_metodo(nome),
-               "chiede": chiede, "campo": CAMPO_TESTO, "massimo": MASSIMO_TESTO,
+               "chiede": chiede_testo(metodo), "conferma": chiede_conferma(metodo), "campo": CAMPO_TESTO,
+               "massimo": MASSIMO_TESTO,
                "url_bottone": vista.url("bottone", pk=obj.pk, nome=nome), "url_annulla": vista.url("dettaglio", pk=obj.pk)}
         return render(request, "core/vista/_testo_bottone.html" if parziale(request) else "core/vista/testo_bottone.html",
                       ctx)
