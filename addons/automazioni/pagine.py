@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Max, Q, prefetch_related_objects
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -41,8 +41,11 @@ def _scheda(regola):
 
 def _voci_esecuzioni(request, esecuzioni):
     """Le righe dello Storico per chi chiede: nome, link e che cosa è successo solo sui record che vede; sugli altri un
-    testo neutro e il solo esito. Un record che non c'è più ha il nome salvato, se chi chiede ne vede il tipo."""
-    vede = permessi.chi_vede(request)
+    testo neutro e il solo esito. Un record che non c'è più ha il nome salvato, se chi chiede ne vede il tipo. I record
+    delle righe, e chi li vede, si leggono con una query per tipo di record, non una o due per riga."""
+    esecuzioni = list(esecuzioni)
+    prefetch_related_objects(esecuzioni, "record")
+    vede = permessi.chi_vede(request, [e.record for e in esecuzioni])
     voci = []
     for e in esecuzioni:
         record = e.record

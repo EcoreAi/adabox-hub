@@ -38,12 +38,15 @@ def vede_record(vista, richiesta, record):
             and vista.has_view_permission(richiesta, record))
 
 
-def chi_vede(richiesta):
+def chi_vede(richiesta, elenco=()):
     """Per gli elenchi (Storico, «Ultime esecuzioni», record in attesa): una funzione che dice se chi chiede vede un
     record, come vede_record, oppure, per un record che non c'è più, il suo tipo (modello). Ogni vista si apre una
-    volta sola."""
+    volta sola; per i record di `elenco` (quelli della pagina) le regole sulle righe si leggono con una query per tipo
+    di record, non una per record."""
+    from collections import defaultdict
+
     from core.viste import registry
-    aperte = {}
+    aperte, letti = {}, {}
 
     def apre(modello):
         vista = registry.per_modello(modello) if modello is not None else None
@@ -51,12 +54,26 @@ def chi_vede(richiesta):
             aperte[modello] = apre_vista(vista, richiesta)
         return vista if vista is not None and aperte[modello] else None
 
+    per_tipo = defaultdict(set)
+    for record in elenco:
+        if record is not None:
+            per_tipo[type(record)].add(record.pk)
+    for modello, chiavi in per_tipo.items():
+        if (vista := apre(modello)) is not None:
+            righe = vista.get_queryset(richiesta).filter(pk__in=chiavi)
+            letti[modello] = chiavi, set(righe.values_list("pk", flat=True))
+
+    def nelle_righe(vista, record):
+        chiavi, viste = letti.get(type(record), ((), ()))
+        if record.pk in chiavi:
+            return record.pk in viste
+        return vista.get_queryset(richiesta).filter(pk=record.pk).exists()
+
     def vede(record, modello=None):
         if record is None:
             return apre(modello) is not None
         vista = apre(type(record))
-        return (vista is not None and vista.get_queryset(richiesta).filter(pk=record.pk).exists()
-                and vista.has_view_permission(richiesta, record))
+        return vista is not None and nelle_righe(vista, record) and vista.has_view_permission(richiesta, record)
     return vede
 
 
