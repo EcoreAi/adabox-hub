@@ -177,8 +177,11 @@ def _vendite():
         return OrdineVendita.objects.filter(azienda=azienda, stato=OrdineVendita.INVIATO).select_related("cliente", "commerciale")
 
     def in_scadenza(azienda, giorni):
+        """Solo i preventivi a cui il cliente non ha risposto online, come «resta senza risposta»: a chi ha già
+        rifiutato (o accettato con la conferma bloccata dal fido) non va il promemoria della scadenza."""
         oggi = timezone.localdate()
-        return [(o, f"v{o.validita:%Y%m%d}", {}) for o in aperti(azienda).filter(validita__gte=oggi, validita__lte=oggi + timedelta(days=giorni))]
+        qs = aperti(azienda).filter(risposta="", validita__gte=oggi, validita__lte=oggi + timedelta(days=giorni))
+        return [(o, f"v{o.validita:%Y%m%d}", {}) for o in qs]
 
     def senza_risposta(azienda, giorni):
         """Solo i preventivi a cui il cliente non ha risposto online: rifiutato (o accettato con la conferma bloccata

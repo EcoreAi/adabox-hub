@@ -57,6 +57,17 @@ def test_senza_risposta_lascia_fuori_i_preventivi_a_cui_il_cliente_ha_risposto(s
     assert [r.pk for r, _, _ in motore.in_attesa(regola)] == [aspetta.pk]
 
 
+@pytest.mark.parametrize("risposta", [OrdineVendita.RIFIUTATO, OrdineVendita.ACCETTATO])
+def test_sta_per_scadere_lascia_fuori_i_preventivi_a_cui_il_cliente_ha_risposto(scena, risposta):
+    """Come «resta senza risposta»: il promemoria della scadenza non va a chi ha già rifiutato (o accettato)."""
+    azienda, cliente = scena
+    fra_due_giorni = OGGI + datetime.timedelta(days=2)
+    aspetta = _inviato(azienda, cliente, validita=fra_due_giorni)
+    _inviato(azienda, cliente, validita=fra_due_giorni, risposta=risposta, risposta_il=timezone.now())
+    regola = _regola(azienda, "ordine.in_scadenza", [{"tipo": "nota", "testo": "Scade"}], giorni=3)
+    assert [r.pk for r, _, _ in motore.in_attesa(regola)] == [aspetta.pk]
+
+
 # ---------- «resta senza risposta» conta dall'ultimo invio e riparte a ogni invio
 
 def test_senza_risposta_conta_dall_ultimo_invio_e_riparte_a_ogni_invio(scena):

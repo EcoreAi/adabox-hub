@@ -15,7 +15,7 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-11
 
-- **Vendite e Automazioni: «Inviato il» dei preventivi, «resta senza risposta» solo sui preventivi senza risposta,
+- **Vendite e Automazioni: «Inviato il» dei preventivi, regole dei preventivi solo su quelli senza risposta,
   «Assegna» come dalla scheda, Storico più leggero** — Vendite 1.12.0, Automazioni 1.3.1, migrazione
   `vendite.0010_inviato_il` (un campo nuovo, «Inviato il» di preventivi e ordini). `modulo aggiorna --tutti`, poi
   ricaricare gunicorn (cambiano modelli, viste e manifest; niente `collectstatic`). Dopo l'aggiornamento non serve
@@ -27,6 +27,8 @@ commit; qui solo ciò che si vede o che chiede un intervento.
     rifiutato online: con la regola pronta «Richiamare dopo il preventivo» il commerciale non riceve più l'attività
     di richiamare chi ha già risposto. I giorni si contano da «Inviato il» e ogni nuovo invio fa ripartire la regola,
     anche se la data del documento resta la stessa.
+  - **«Un preventivo inviato sta per scadere»** non agisce più sui preventivi a cui il cliente ha già risposto online:
+    con la regola pronta «Preventivo in scadenza» il promemoria non va più a chi ha già rifiutato.
   - **«Assegna»** fa quello che fa l'assegnazione dalla scheda: chi riceve da una regola un'attività del To-Do la
     segue e riceve la nota «Attività assegnata a @…». Nei messaggi del record la modifica risulta di chi ha salvato la
     regola per ultimo, come per «Premi un bottone». Sui campi che il form della scheda non cambia l'azione scrive solo
