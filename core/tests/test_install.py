@@ -201,8 +201,7 @@ def test_carica_fixture(ambiente, monkeypatch):
     monkeypatch.setattr(applica, "call_command", lambda *a, **k: chiamate.append(a))
     applica.carica_fixture(m, demo=False)
     applica.carica_fixture(m, demo=True)
-    assert chiamate == [("loaddata", str(cartella / "data/base.json")),
-                        ("loaddata", str(cartella / "data/base.json"), str(cartella / "data/demo.json"))]
+    assert chiamate == [("loaddata", str(cartella / "data/demo.json"))]       # i `data` li carica carica_se_vuote
 
 
 def test_esegui_hook(ambiente):
