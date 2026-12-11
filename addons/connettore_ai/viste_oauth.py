@@ -118,14 +118,44 @@ def _ritorno(uri, **parametri):
     return risposta
 
 
-def _app_scelte(request):
-    """Gli slug da salvare: vuoto = tutte le app che la persona vede; altrimenti quelle spuntate, tra le sue."""
+def _chi_si_collega(fornitore, uri):
+    """Come la pagina del consenso chiama chi chiede di collegarsi: il fornitore; per un indirizzo di ritorno aggiunto
+    a mano il suo dominio, perché è lì che arriva il codice; per i programmi locali «un programma sul tuo computer»."""
+    if fornitore == "locale":
+        return "un programma sul tuo computer"
+    if fornitore == "altro":
+        return urlsplit(uri).hostname or "una chat esterna"
+    return dict(FORNITORI).get(fornitore) or "una chat esterna"
+
+
+def _app_delle_aziende(utente, aziende):
+    """{pk dell'azienda: {slug: nome}}: le app che la persona vede in ciascuna azienda che può collegare (un'app può
+    essere riservata ad alcune aziende), senza l'assistente e il connettore."""
     from core.registry import modules
-    visibili = [a for a in modules.app_visibili(request.user) if a["slug"] not in ("ai", "connettore_ai")]
+    return {a.pk: {x["slug"]: x["label"] for x in modules.app_visibili(utente, a) if x["slug"] not in ("ai", "connettore_ai")}
+            for a in aziende}
+
+
+def _app_da_spuntare(app_delle_aziende, aziende):
+    """Le app che la pagina propone: quelle di tutte le aziende, ciascuna con le aziende in cui la persona la vede
+    («solo_in»), se non sono tutte."""
+    elenco = {}
+    for a in aziende:
+        for slug, nome in app_delle_aziende[a.pk].items():
+            elenco.setdefault(slug, {"slug": slug, "label": nome, "aziende": []})["aziende"].append(str(a))
+    for voce in elenco.values():
+        voce["solo_in"] = ", ".join(voce["aziende"]) if len(voce["aziende"]) < len(aziende) else ""
+    return list(elenco.values())
+
+
+def _app_scelte(request, visibili, proposte):
+    """(slug da salvare, nomi delle app spuntate che nell'azienda scelta la persona non vede). Vuoto = tutte le app che
+    vede; altrimenti quelle spuntate, tra quelle che vede nell'azienda scelta (`visibili`)."""
     if request.POST.get("quali") != "alcune":
-        return visibili, []
+        return [], []
     spuntate = set(request.POST.getlist("app"))
-    return visibili, sorted(a["slug"] for a in visibili if a["slug"] in spuntate)
+    return (sorted(slug for slug in visibili if slug in spuntate),
+            [a["label"] for a in proposte if a["slug"] in spuntate and a["slug"] not in visibili])
 
 
 @never_cache
@@ -144,7 +174,7 @@ def autorizza(request):
     except oauth.ErroreOAuth as e:
         return _ritorno(e.richiesta.redirect_uri, error=e.codice, error_description=e.descrizione, state=e.richiesta.stato)
     fornitore = clienti.fornitore_di(richiesta.redirect_uri)
-    contesto = {"richiesta": richiesta, "fornitore": dict(FORNITORI).get(fornitore, "una chat esterna"),
+    contesto = {"richiesta": richiesta, "fornitore": _chi_si_collega(fornitore, richiesta.redirect_uri),
                 "nome_client": richiesta.client.nome, "nascosti": [(k, p[k]) for k in PARAMETRI if k in p],
                 "locale": fornitore == "locale"}
     aziende = stato.aziende_collegabili(request.user)
@@ -152,15 +182,21 @@ def autorizza(request):
         motivo = ("La tua azienda non ha acceso il collegamento alle chat AI esterne: chiedilo a un amministratore."
                   if stato.puo_collegare(request.user) else "Il tuo utente non può collegare adabox alle chat AI esterne.")
         return render(request, "connettore_ai/errore.html", {**contesto, "motivo": motivo, "negato": True}, status=403)
-    visibili, app = _app_scelte(request)
-    contesto.update(aziende=aziende, app_visibili=visibili, azienda_scelta=str(getattr(getattr(request, "azienda", None), "pk", "")))
+    app_delle_aziende = _app_delle_aziende(request.user, aziende)
+    proposte = _app_da_spuntare(app_delle_aziende, aziende)
+    contesto.update(aziende=aziende, app_visibili=proposte,
+                    azienda_scelta=request.POST.get("azienda") or str(getattr(getattr(request, "azienda", None), "pk", "")),
+                    alcune=request.POST.get("quali") == "alcune", spuntate=request.POST.getlist("app"))
     if request.method == "POST":
         if "consenti" not in request.POST:
             return _ritorno(richiesta.redirect_uri, error="access_denied",
                             error_description="la persona non ha dato il consenso", state=richiesta.stato)
         azienda = next((a for a in aziende if str(a.pk) == request.POST.get("azienda")), aziende[0] if len(aziende) == 1 else None)
+        app, fuori = _app_scelte(request, app_delle_aziende[azienda.pk], proposte) if azienda else ([], [])
         if azienda is None:
             contesto["errore"] = "Scegli l'azienda da collegare."
+        elif fuori:
+            contesto["errore"] = f"In {azienda} non vedi {', '.join(fuori)}: togli la spunta o scegli un'altra azienda."
         elif request.POST.get("quali") == "alcune" and not app:
             contesto["errore"] = "Scegli almeno un'app, oppure «tutte»."
         else:

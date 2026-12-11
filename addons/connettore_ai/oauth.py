@@ -114,6 +114,19 @@ def _pkce(verificatore, sfida):
     return secrets.compare_digest(calcolata, sfida)
 
 
+def _sostituisci(collegamento):
+    """Il consenso nuovo della persona per la stessa chat e la stessa azienda prende il posto di quello di prima, che
+    si revoca (con i suoi token): per cambiare le app si ricollega, senza doppioni né accessi più larghi che restano
+    aperti. La stessa chat è lo stesso client o, come la mostra «Le mie chat AI», lo stesso fornitore con lo stesso nome
+    dichiarato: una chat che si registra da sé a ogni collegamento ha ogni volta un client nuovo."""
+    from django.db.models import Q
+    stessa = Q(client_id=collegamento.client_id)
+    if collegamento.client.nome:
+        stessa |= Q(fornitore=collegamento.fornitore, client__nome=collegamento.client.nome)
+    stato.revoca_tutti(ChatCollegata.objects.filter(stessa, utente_id=collegamento.utente_id, azienda_id=collegamento.azienda_id)
+                       .exclude(pk=collegamento.pk), da=collegamento.utente)
+
+
 def _scambia_codice(p, client):
     """Il codice vale una volta. Riusato, si revoca il collegamento che aveva fatto nascere: chi lo ha usato per primo
     potrebbe non essere il client. La revoca sta fuori dalla transazione, così resta anche se la richiesta fallisce."""
@@ -138,6 +151,7 @@ def _scambia_codice(p, client):
             collegamento = ChatCollegata.objects.create(
                 utente=codice.utente, azienda=codice.azienda, client=client, app=codice.app,
                 fornitore=clienti.fornitore_di(codice.redirect_uri) or client.fornitore)
+            _sostituisci(collegamento)
             codice.usato, codice.collegamento = timezone.now(), collegamento
             codice.save(update_fields=["usato", "collegamento"])
             type(client).objects.filter(pk=client.pk).update(ultimo_uso=timezone.now())

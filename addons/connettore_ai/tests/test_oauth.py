@@ -3,10 +3,11 @@ import json
 from datetime import timedelta
 
 import pytest
+from django.apps import apps
 from django.contrib.auth.models import Permission
 from django.utils import timezone
 
-from connettore_ai import oauth, stato
+from connettore_ai import clienti, oauth, stato
 from connettore_ai.models import ChatCollegata, ClientOAuth, Codice, Token
 from core import parametri
 
@@ -109,9 +110,18 @@ def test_le_chat_si_registra_con_il_suo_ritorno(client, mario):
     assert ChatCollegata.objects.get().fornitore == "mistral"
 
 
+def _global_admin(azienda):
+    from django.contrib.auth.models import User
+    admin = User.objects.create_superuser("globale", "globale@example.com", "pass12345!")
+    admin.profilo.aziende.set([azienda])
+    admin.profilo.azienda_predefinita = azienda
+    admin.profilo.save()
+    return admin
+
+
 def test_gemini_enterprise_con_le_credenziali_create_a_mano(client, mario, azienda):
-    """Un amministratore crea identificativo e segreto; Google li presenta con Basic e non manda `resource`."""
-    admin = persona("admin", azienda, "add_clientoauth")
+    """Il Global Admin crea identificativo e segreto; Google li presenta con Basic e non manda `resource`."""
+    admin = _global_admin(azienda)
     client.force_login(mario)
     assert client.get("/connettore_ai/credenziali/").status_code == 403
     client.force_login(admin)
@@ -135,6 +145,80 @@ def test_gemini_enterprise_con_le_credenziali_create_a_mano(client, mario, azien
     assert giusto.status_code == 200 and ChatCollegata.objects.get().fornitore == "gemini"
 
 
+def test_credenziali_per_gemini_enterprise_revocate(client, mario, azienda):
+    """Le credenziali create a mano si revocano dalla loro pagina: Gemini Enterprise non le può più presentare né per
+    collegarsi né per i token, e le chat collegate con queste si scollegano."""
+    admin = _global_admin(azienda)
+    client.force_login(admin)
+    html = client.post("/connettore_ai/credenziali/").content.decode()
+    creato = ClientOAuth.objects.get()
+    segreto = "cai_s_" + html.split('value="cai_s_')[1].split('"')[0]
+    basic = {"HTTP_AUTHORIZATION": "Basic " + base64.b64encode(f"{creato.client_id}:{segreto}".encode()).decode()}
+    codice = consenti(client, mario, creato.client_id, GEMINI_ENTERPRISE)
+    corpo = f"grant_type=authorization_code&code={codice}&redirect_uri={GEMINI_ENTERPRISE}&code_verifier={'v' * 64}"
+    token = client.post("/connettore_ai/oauth/token", corpo, content_type="application/x-www-form-urlencoded", **basic).json()
+    client.force_login(admin)
+    pagina = client.get("/connettore_ai/credenziali/").content.decode()
+    assert "Credenziali già create" in pagina and creato.client_id in pagina and "chat collegate: 1" in pagina
+    assert client.get(f"/connettore_ai/credenziali/{creato.pk}/revoca/").status_code == 405
+    client.post(f"/connettore_ai/credenziali/{creato.pk}/revoca/")
+    creato.refresh_from_db()
+    collegamento = ChatCollegata.objects.get()
+    assert creato.revocato is not None and collegamento.revocato is not None and collegamento.revocato_da == admin
+    assert not Token.objects.exists() and rpc(client, token["access_token"], "tools/list").status_code == 401
+    assert "revocate il" in client.get("/connettore_ai/credenziali/").content.decode()
+    rinnovo = client.post("/connettore_ai/oauth/token", f"grant_type=refresh_token&refresh_token={token['refresh_token']}",
+                          content_type="application/x-www-form-urlencoded", **basic)
+    assert rinnovo.status_code == 401 and rinnovo.json()["error"] == "invalid_client"
+    client.force_login(mario)
+    r = client.get("/connettore_ai/oauth/authorize", richiesta(creato.client_id, GEMINI_ENTERPRISE))
+    assert r.status_code == 400 and "credenziali revocate" in r.content.decode() and not Codice.objects.filter(usato__isnull=True).exists()
+
+
+def test_cio_che_vale_per_tutta_l_istanza_solo_al_global_admin(client, azienda):
+    """Programmi e indirizzi ammessi e credenziali per Gemini Enterprise valgono per tutte le aziende: non li cambia il
+    Responsabile del modulo né l'Admin di un'azienda, e non stanno nelle impostazioni del modulo."""
+    from django.urls import reverse
+
+    from core.registry import modules
+    responsabile = persona("resp", azienda)
+    responsabile.user_permissions.add(*Permission.objects.filter(content_type__app_label="connettore_ai"),
+                                      *Permission.objects.filter(codename="change_parametro"))
+    client.force_login(responsabile)
+    for percorso in ("/connettore_ai/credenziali/", "/connettore_ai/ammessi/"):
+        assert client.get(percorso).status_code == 403 and client.post(percorso).status_code == 403, percorso
+    assert client.post(f"/connettore_ai/credenziali/{ClientOAuth.objects.create(client_id='cai_c_x', tipo=ClientOAuth.A_MANO).pk}/revoca/").status_code == 403
+    assert not ClientOAuth.objects.filter(revocato__isnull=False).exists()
+    impostazioni = client.get(reverse("core:impostazioni")).content.decode()
+    assert "Proteggi i dati personali" in impostazioni and "Ammetti i programmi" not in impostazioni
+    assert "Altri indirizzi di ritorno" not in impostazioni
+    voci = lambda utente: {v["label"] for a in modules.app_visibili(utente, azienda) if a["slug"] == "connettore_ai" for v in a["menu"]}  # noqa: E731
+    assert "Chiamate" in voci(responsabile) and not {"Credenziali per Gemini Enterprise", "Programmi e indirizzi ammessi"} & voci(responsabile)
+    admin = _global_admin(azienda)
+    assert {"Credenziali per Gemini Enterprise", "Programmi e indirizzi ammessi"} <= voci(admin)
+    client.force_login(admin)
+    assert clienti.fornitore_di("http://127.0.0.1:5000/cb") == "" and clienti.fornitore_di("https://chat.cliente.it/cb") == ""
+    r = client.post("/connettore_ai/ammessi/", {"client_locali": "on", "ritorni_extra": "https://chat.cliente.it/cb"})
+    assert r.status_code == 302
+    assert clienti.fornitore_di("http://127.0.0.1:5000/cb") == "locale" and clienti.fornitore_di("https://chat.cliente.it/cb") == "altro"
+    assert "https://chat.cliente.it/cb" in client.get("/connettore_ai/ammessi/").content.decode()
+    client.post("/connettore_ai/ammessi/", {"ritorni_extra": ""})
+    assert clienti.fornitore_di("http://127.0.0.1:5000/cb") == "" and not parametri_salvati()
+
+
+def parametri_salvati():
+    from core.models import Parametro
+    return list(Parametro.objects.filter(chiave__in=["connettore_ai.client_locali", "connettore_ai.ritorni_extra"]))
+
+
+def test_programmi_e_indirizzi_salvati_prima_valgono_ancora(azienda):
+    """I valori salvati quando stavano nelle impostazioni del modulo (parametri senza azienda) restano validi."""
+    from core.models import Parametro
+    Parametro.objects.create(chiave="connettore_ai.client_locali", azienda=None, valore=True)
+    Parametro.objects.create(chiave="connettore_ai.ritorni_extra", azienda=None, valore="https://chat.cliente.it/cb")
+    assert clienti.fornitore_di("http://localhost:8000/cb") == "locale" and clienti.fornitore_di("https://chat.cliente.it/cb") == "altro"
+
+
 # ---------- che cosa non passa ----------
 
 def test_registrazione_rifiuta_i_ritorni_fuori_elenco(client, azienda):
@@ -152,12 +236,26 @@ def test_registrazione_rifiuta_i_ritorni_fuori_elenco(client, azienda):
 def test_ritorni_aggiunti_a_mano_e_programmi_locali(client, azienda):
     assert registra(client, redirect_uris=["http://127.0.0.1:47823/callback"]).status_code == 400
     assert registra(client, redirect_uris=["https://chat.cliente.it/oauth/cb"]).status_code == 400
-    parametri.scrivi("connettore_ai.client_locali", True)
-    parametri.scrivi("connettore_ai.ritorni_extra", "https://chat.cliente.it/oauth/cb https://altra.example/x/*")
+    clienti.imposta("client_locali", True)
+    clienti.imposta("ritorni_extra", "https://chat.cliente.it/oauth/cb https://altra.example/x/*")
     assert registra(client, redirect_uris=["http://127.0.0.1:47823/callback"]).status_code == 201
     assert registra(client, redirect_uris=["https://chat.cliente.it/oauth/cb"]).status_code == 201
     assert registra(client, redirect_uris=["https://altra.example/x/abc"]).status_code == 201
     assert registra(client, redirect_uris=["https://chat.cliente.it/oauth/altro"]).status_code == 400
+
+
+def test_consenso_per_i_ritorni_aggiunti_a_mano_e_i_programmi_locali(client, mario):
+    """Il titolo e l'avviso del consenso nominano il dominio del ritorno aggiunto a mano, dove arriva il codice, o
+    «un programma sul tuo computer»: mai le voci «Altro» e «Programma sul computer» dell'elenco dei fornitori."""
+    clienti.imposta("client_locali", True)
+    clienti.imposta("ritorni_extra", "https://chat.cliente.it/oauth/cb")
+    client.force_login(mario)
+    for ritorno, chi in (("https://chat.cliente.it/oauth/cb", "chat.cliente.it"),
+                         ("http://127.0.0.1:47823/callback", "un programma sul tuo computer")):
+        dati = registra(client, client_name="Prova", redirect_uris=[ritorno]).json()
+        html = client.get("/connettore_ai/oauth/authorize", richiesta(dati["client_id"], ritorno)).content.decode()
+        assert f"Collegare {chi} ad adabox?" in html and f"avviato tu il collegamento da {chi}, adesso" in html, chi
+        assert "Altro" not in html and "Programma sul computer" not in html
 
 
 def test_programma_locale_la_porta_cambia(client, mario, documenti):
@@ -168,7 +266,7 @@ def test_programma_locale_la_porta_cambia(client, mario, documenti):
     client.force_login(mario)
     spento = client.get("/connettore_ai/oauth/authorize", richiesta(codice_claude, "http://localhost:51234/callback"))
     assert spento.status_code == 400 and "non riuscito" in spento.content.decode()
-    parametri.scrivi("connettore_ai.client_locali", True)
+    clienti.imposta("client_locali", True)
     pagina = client.get("/connettore_ai/oauth/authorize", richiesta(codice_claude, "http://localhost:51234/callback"))
     assert pagina.status_code == 200 and "programma sul tuo computer" in pagina.content.decode()
     assert client.get("/connettore_ai/oauth/authorize", richiesta(codice_claude, "http://localhost:51234/altro")).status_code == 400
@@ -255,6 +353,33 @@ def test_scelta_dell_azienda_e_delle_app(client, mario, documenti, azienda):
     assert collegamento.azienda == altra and collegamento.app == ["contatti"]
 
 
+@serve_contatti
+@pytest.mark.skipif(not apps.is_installed("crm"), reason="serve crm")
+def test_le_app_da_spuntare_sono_quelle_dell_azienda_scelta(client, mario, documenti, azienda):
+    """Con un'app riservata ad alcune aziende, «Solo queste app» vale per l'azienda scelta nel consenso, non per quella
+    in cui la persona sta lavorando: la pagina dice dove vede ogni app e non salva quelle che lì non vede."""
+    from core.models import Azienda, Modulo
+    altra = Azienda.objects.create(nome="Beta Srl")
+    mario.profilo.aziende.add(altra)
+    parametri.scrivi("connettore_ai.attivo", True, altra)
+    mario.user_permissions.add(*Permission.objects.filter(codename__in=["view_opportunita"]))
+    Modulo.objects.update_or_create(slug="contatti", defaults={"nome": "Contatti"})[0].aziende.set([altra])
+    Modulo.objects.update_or_create(slug="crm", defaults={"nome": "CRM"})[0].aziende.set([azienda])
+    client.force_login(mario)                                           # lavora in «azienda», dove Contatti non c'è
+    html = client.get("/connettore_ai/oauth/authorize", richiesta(DOCUMENTO_CLAUDE, CLAUDE)).content.decode()
+    assert 'value="contatti"' in html and "(solo in Beta Srl)" in html and f"(solo in {azienda})" in html
+    base = {**richiesta(DOCUMENTO_CLAUDE, CLAUDE), "consenti": "1", "quali": "alcune"}
+    for scelta, fuori, app in ((azienda, altra, "contatti"), (altra, azienda, "crm")):
+        r = client.post("/connettore_ai/oauth/authorize", {**base, "azienda": scelta.pk, "app": [app]})
+        assert r.status_code == 200 and f"In {scelta} non vedi" in r.content.decode(), app
+        assert f'value="{app}" checked' in r.content.decode()          # la scelta resta, da correggere
+    assert not Codice.objects.exists()
+    _, p = ritorno_di(client.post("/connettore_ai/oauth/authorize", {**base, "azienda": altra.pk, "app": ["contatti"]}))
+    assert scambia(client, DOCUMENTO_CLAUDE, CLAUDE, p["code"]).status_code == 200
+    collegamento = ChatCollegata.objects.get()
+    assert collegamento.azienda == altra and collegamento.app == ["contatti"]
+
+
 # ---------- codice e token ----------
 
 def test_il_codice_vale_una_volta_e_riusato_revoca(client, mario, documenti):
@@ -288,6 +413,32 @@ def test_codice_di_un_altro_client_scaduto_o_di_chi_non_puo_piu(client, mario, d
     assert scambia(client, DOCUMENTO_CLAUDE, CLAUDE, codice).json()["error"] == "invalid_grant"
     assert not ChatCollegata.objects.exists()
     assert client.post("/connettore_ai/oauth/token", {"grant_type": "password", "client_id": DOCUMENTO_CLAUDE}).json()["error"] == "unsupported_grant_type"
+
+
+def test_il_consenso_nuovo_sostituisce_quello_di_prima(client, collegata, mario, documenti, azienda):
+    """Ricollegare la stessa chat per la stessa azienda (per cambiare le app) revoca il collegamento di prima e i suoi
+    token; restano quelli di un'altra chat e quelli della stessa chat in un'altra azienda."""
+    from core.models import Azienda
+    primo = ChatCollegata.objects.get()
+    chatgpt = scambia(client, DOCUMENTO_CHATGPT, CHATGPT, consenti(client, mario, DOCUMENTO_CHATGPT, CHATGPT)).json()
+    altra = Azienda.objects.create(nome="Beta Srl")
+    mario.profilo.aziende.add(altra)
+    parametri.scrivi("connettore_ai.attivo", True, altra)
+    in_altra = scambia(client, DOCUMENTO_CLAUDE, CLAUDE, consenti(client, mario, DOCUMENTO_CLAUDE, CLAUDE, azienda=altra.pk)).json()
+    nuovo = scambia(client, DOCUMENTO_CLAUDE, CLAUDE, consenti(client, mario, DOCUMENTO_CLAUDE, CLAUDE, azienda=azienda.pk)).json()
+    primo.refresh_from_db()
+    assert primo.revocato is not None and primo.revocato_da == mario and not primo.token.exists()
+    assert rpc(client, collegata["access_token"], "tools/list").status_code == 401
+    assert rinnova(client, DOCUMENTO_CLAUDE, collegata["refresh_token"]).status_code == 400
+    for token in (nuovo, chatgpt, in_altra):
+        assert rpc(client, token["access_token"], "tools/list").status_code == 200
+    assert ChatCollegata.objects.filter(revocato__isnull=True).count() == 3
+    # una chat che si registra da sé a ogni collegamento ha un client nuovo: conta lo stesso nome dello stesso fornitore
+    for _ in range(2):
+        dati = registra(client, client_name="Le Chat", redirect_uris=[MISTRAL]).json()
+        scambia(client, dati["client_id"], MISTRAL, consenti(client, mario, dati["client_id"], MISTRAL, azienda=azienda.pk))
+    assert ChatCollegata.objects.filter(fornitore="mistral").count() == 2
+    assert ChatCollegata.objects.filter(fornitore="mistral", revocato__isnull=True).count() == 1
 
 
 def test_rinnovo_ruota_e_il_riuso_revoca(client, collegata):

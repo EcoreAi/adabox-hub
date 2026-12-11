@@ -2,6 +2,7 @@ import base64
 import json
 
 import pytest
+from django.apps import apps
 from django.contrib.auth.models import Permission
 
 from connettore_ai import mcp, protezione
@@ -223,6 +224,22 @@ def test_solo_le_app_del_consenso(client, mario, documenti, contatti):
     assert Chiamata.objects.filter(esito=Chiamata.RIFIUTATA, motivo="app fuori dal collegamento").count() == 2
 
 
+@pytest.mark.skipif(not apps.is_installed("documenti"), reason="serve documenti")
+def test_strumenti_delle_app_riservate_ad_altre_aziende(client, token, mario, azienda):
+    """L'elenco degli strumenti segue l'azienda del collegamento: le letture di un'app riservata ad altre aziende non ci
+    sono, come nella chat di Ada in quell'azienda."""
+    from core.models import Modulo
+    mario.user_permissions.add(*Permission.objects.filter(codename__in=["view_documento"]))
+    nomi = lambda: {t["name"] for t in rpc(client, token, "tools/list").json()["result"]["tools"]}  # noqa: E731
+    assert "leggi_documento" in nomi()
+    altra = Azienda.objects.create(nome="Beta Srl")
+    Modulo.objects.update_or_create(slug="documenti", defaults={"nome": "Documenti"})[0].aziende.set([altra])
+    assert "leggi_documento" not in nomi() and "cerca_record" in nomi()
+    assert rpc(client, token, "tools/call", {"name": "leggi_documento", "arguments": {"id": 1}}).json()["error"]["code"] == -32602
+    Modulo.objects.get(slug="documenti").aziende.add(azienda)
+    assert "leggi_documento" in nomi()
+
+
 def test_troppe_chiamate(client, token, monkeypatch):
     monkeypatch.setattr(mcp, "CHIAMATE_AL_MINUTO", 2)
     esiti = [rpc(client, token, "tools/list").status_code for _ in range(3)]
@@ -281,6 +298,21 @@ def test_senza_servizio_di_protezione_non_esce_niente(client, token, contatti, a
     parametri.scrivi("connettore_ai.maschera", False, azienda)
     assert "Rossi Srl" in chiama(client, token, "cerca_record", {"vista": "contatti.contatti"})["content"][0]["text"]
     assert protezione.maschera(ChatCollegata.objects.get(), "Rossi Srl") == ("Rossi Srl", 0)
+
+
+@serve_contatti
+def test_protezione_accesa_senza_servizio_configurato(client, token, contatti, azienda, servizio_pii):
+    """Con la protezione accesa e l'indirizzo del servizio vuoto l'errore dice che il servizio non è configurato (non
+    che non risponde) e quale impostazione manca; l'aiuto dell'impostazione lo dice già nella pagina delle impostazioni."""
+    from core import parametri as definiti
+    parametri.scrivi("connettore_ai.maschera", True, azienda)
+    servizio_pii.update(url="")
+    testo = chiama(client, token, "cerca_record", {"vista": "contatti.contatti"})["content"][0]["text"]
+    etichetta = definiti.definizioni()["ai.url_pii"]["label"]
+    assert "non è configurato" in testo and "non risponde" not in testo and f"«{etichetta}»" in testo and "Rossi" not in testo
+    assert Chiamata.objects.get().motivo == "protezione dei dati personali non configurata"
+    aiuto = definiti.definizioni()["connettore_ai.maschera"]["help"]
+    assert f"«{etichetta}» nella scheda «Assistente AI»" in aiuto and "finché è vuoto" in aiuto
 
 
 def test_misure_aziendali_anche_nelle_chat_esterne(client, token):

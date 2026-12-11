@@ -60,6 +60,11 @@ class ChiamateView(_SolaLettura, ModelView):
     readonly_fields = ["creato", "utente", "collegamento", "strumento", "vista", "esito", "motivo", "durata_ms", "mascherati"]
     list_group_by = ["utente", "strumento", "esito", "creato:mese"]
 
+    def col_strumento(self, obj):
+        """Il titolo che la chat mostra per lo strumento («Cerca nei dati»), non il suo nome tecnico."""
+        from .catalogo import TITOLI
+        return TITOLI.get(obj.strumento, obj.strumento)
+
 
 @register
 class ClientView(_SolaLettura, ModelView):
@@ -67,9 +72,10 @@ class ClientView(_SolaLettura, ModelView):
     model = ClientOAuth
     slug = "client"
     tra_aziende = True
-    list_display = ["nome", "fornitore", "tipo", "creato", "ultimo_uso"]
+    list_display = ["nome", "fornitore", "tipo", "creato", "ultimo_uso", "revocato"]
     list_filter = ["fornitore", "tipo"]
     search_fields = ["nome", "client_id"]
     form_layout = [("Chat", [("nome", "fornitore"), ("tipo", "autenticazione"), "client_id", "redirect_uris",
-                             ("creato", "letto"), "ultimo_uso"])]
-    readonly_fields = ["nome", "fornitore", "tipo", "autenticazione", "client_id", "redirect_uris", "creato", "letto", "ultimo_uso"]
+                             ("creato", "letto"), ("ultimo_uso", "revocato")])]
+    readonly_fields = ["nome", "fornitore", "tipo", "autenticazione", "client_id", "redirect_uris", "creato", "letto", "ultimo_uso",
+                       "revocato"]

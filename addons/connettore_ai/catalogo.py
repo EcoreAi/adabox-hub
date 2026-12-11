@@ -56,12 +56,16 @@ class Esito:
 
 
 def per(collegamento):
-    """{nome: Strumento} che questo collegamento può chiamare adesso."""
+    """{nome: Strumento} che questo collegamento può chiamare adesso. Gli strumenti di un'app riservata ad alcune
+    aziende valgono solo se l'azienda del collegamento è tra quelle, come nella chat di Ada in quell'azienda (qui senza
+    passare l'azienda a `disponibili`, che aggiungerebbe gli strumenti dei sistemi esterni)."""
     from ai import elenco_strumenti
     from ai.strumenti import disponibili
+    from core.registry.modules import per_azienda
     spenti = elenco_strumenti.spenti(collegamento.azienda)
     return {s.nome: s for s in disponibili(collegamento.utente)
             if s.nome in TITOLI and s.rischio == "lettura" and s.nome not in spenti
+            and (not s.app or per_azienda(s.app, collegamento.azienda, collegamento.utente))
             and (not collegamento.app or not s.app or s.app in collegamento.app)}
 
 
@@ -127,6 +131,9 @@ def _solo_app(nome, risultato, app):
 
 
 RISERVATA = "Fonte riservata: si consulta solo dentro adabox, con modelli locali."
+NON_CONFIGURATA = ("Il servizio che protegge i dati personali non è configurato: per sicurezza non è uscito nessun dato. "
+                   "Chi amministra adabox deve impostare «URL del servizio di protezione dei dati personali» "
+                   "dell'Assistente AI, oppure spegnere la protezione.")
 
 
 def _senza_riservate(nome, risultato, azienda):
@@ -217,6 +224,9 @@ def chiama(collegamento, nome, argomenti):
         risultato = _link_assoluti(risultato, stato.base())
         testo, troncato = _testo(risultato)
         testo, mascherati = protezione.maschera(collegamento, testo)
+    except protezione.NonConfigurato:
+        registra(Chiamata.ERRORE, "protezione dei dati personali non configurata")
+        return Esito(NON_CONFIGURATA, errore=True)
     except protezione.NonDisponibile:
         registra(Chiamata.ERRORE, "protezione dei dati personali non disponibile")
         return Esito("Il servizio che protegge i dati personali non risponde: per sicurezza non è uscito nessun dato. "
@@ -236,8 +246,13 @@ def _strutturato(testo):
 
 
 def segna_uso(collegamento):
-    """Ultimo uso del collegamento, al più una scrittura al minuto."""
+    """Ultimo uso del collegamento e della sua chat («Chat conosciute»), al più una scrittura al minuto ciascuno."""
     from django.utils import timezone
+
+    from .models import ClientOAuth
     adesso = timezone.now()
     if collegamento.ultimo_uso is None or (adesso - collegamento.ultimo_uso).total_seconds() > 60:
         ChatCollegata.objects.filter(pk=collegamento.pk).update(ultimo_uso=adesso)
+    client = collegamento.client
+    if client.ultimo_uso is None or (adesso - client.ultimo_uso).total_seconds() > 60:
+        ClientOAuth.objects.filter(pk=client.pk).update(ultimo_uso=adesso)

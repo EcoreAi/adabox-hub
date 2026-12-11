@@ -1,0 +1,14 @@
+{% extends 'core/base_app.html' %}
+{% load vista %}
+{% block title %}Programmi e indirizzi ammessi · {{ theme.brand }}{% endblock %}
+{% block app_content %}
+<div class="ui-pagehead"><div><h1>Programmi e indirizzi ammessi</h1>
+  <div class="sub">Oltre alle chat di Claude, ChatGPT, Gemini e Le Chat. Vale per tutte le aziende: lo cambia solo il Global Admin.</div></div></div>
+<form class="ui-card is-revealed ui-section" method="post" novalidate>
+  {% csrf_token %}
+  <div class="ui-card-body">
+    {% for f in form %}{% campo f %}{% endfor %}
+    <button type="submit" class="ui-btn ui-btn-primary"><svg><use href="#icon-save"/></svg> Salva</button>
+  </div>
+</form>
+{% endblock %}

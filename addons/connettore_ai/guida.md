@@ -20,15 +20,20 @@ crea, non modifica e non elimina niente.
   «Solo queste app» (vuoto vuol dire tutte), «Scollegata da» e, se la chat è ancora collegata, il pulsante «Scollega».
   I collegamenti non si creano e non si modificano a mano: nascono dal consenso di chi collega la sua chat.
 - [Chiamate](url:connettore_ai:chiamate_lista): ogni lettura chiesta da una chat, con «Il», «Persona», «Collegamento»,
-  «Strumento» (la lettura chiesta, con il suo nome tecnico, per esempio cerca_record), «Vista» (la lista letta),
-  «Esito» («Fatta», «Errore» o «Rifiutata»), «Durata (ms)» e «Dati personali protetti». Nella scheda c'è il «Motivo»
-  di un rifiuto o di un errore. Non ci sono mai i valori chiesti né quelli restituiti.
+  «Strumento» (la lettura chiesta, con il titolo che mostra la chat, per esempio «Cerca nei dati»), «Vista» (la lista
+  letta), «Esito» («Fatta», «Errore» o «Rifiutata»), «Durata (ms)» e «Dati personali protetti». Nella scheda c'è il
+  «Motivo» di un rifiuto o di un errore. Non ci sono mai i valori chiesti né quelli restituiti.
 - [Chat conosciute](url:connettore_ai:client_lista): le chat che si sono presentate ad AdaBox, per tutte le aziende, con
   «Nome dichiarato», «Fornitore», «Tipo» («Documento pubblico», «Registrata da sé» o «Credenziali create a mano»),
-  «Vista la prima volta» e «Ultimo uso». Qui «Ultimo uso» è l'ultima volta che qualcuno l'ha collegata, non l'ultima
-  lettura. Nascono da sole quando una chat si presenta e non si modificano.
+  «Vista la prima volta», «Ultimo uso» e «Revocata il» (le credenziali create a mano e poi revocate). «Ultimo uso» è
+  l'ultima volta che qualcuno l'ha collegata o che una chat collegata ha chiesto qualcosa ad AdaBox. Nascono da sole
+  quando una chat si presenta e non si modificano.
 - [Credenziali per Gemini Enterprise](url:connettore_ai:credenziali): ciò che serve a chi amministra Gemini Enterprise
-  per aggiungere AdaBox (vedi [Collegare Gemini Enterprise](guida:connettore_ai#collegare-gemini-enterprise)).
+  per aggiungere AdaBox, e in «Credenziali già create» quelle create finora, da revocare (vedi
+  [Collegare Gemini Enterprise](guida:connettore_ai#collegare-gemini-enterprise)). La vede solo il Global Admin.
+- [Programmi e indirizzi ammessi](url:connettore_ai:ammessi): quali altre chat e programmi possono collegarsi, oltre a
+  Claude, ChatGPT, Gemini e Le Chat, per tutte le aziende (vedi
+  [Programmi e indirizzi ammessi](guida:connettore_ai#programmi-e-indirizzi-ammessi)). La vede solo il Global Admin.
 
 ## Che cosa legge la chat
 
@@ -75,7 +80,9 @@ come segnaposto, per esempio `[FULLNAME_1]`, e nella chat si leggono così. Puoi
 chiedendo le fatture di `[FULLNAME_1]`: AdaBox li riconosce anche giorni dopo, perché per quella chat collegata restano
 sempre gli stessi. È una protezione, non un anonimato: il resto del testo esce com'è. Se il servizio che protegge i
 dati non risponde non esce niente, e AdaBox risponde alla chat «Il servizio che protegge i dati personali non
-risponde: per sicurezza non è uscito nessun dato. Riprova tra poco.»
+risponde: per sicurezza non è uscito nessun dato. Riprova tra poco.» Se chi amministra ha acceso la protezione senza
+configurare il servizio, non esce niente finché non lo configura, e la chat riceve «Il servizio che protegge i dati
+personali non è configurato: per sicurezza non è uscito nessun dato.» con l'impostazione che manca.
 
 ## Come si fa
 
@@ -89,7 +96,8 @@ risponde: per sicurezza non è uscito nessun dato. Riprova tra poco.»
    «Collegare … ad adabox?». Consenti solo se il collegamento l'hai avviato tu, adesso: se la pagina si è aperta da un
    link ricevuto, premi «Annulla».
 4. Se lavori per più aziende scegli l'«Azienda». In «Che cosa può leggere» lascia «Tutte le app che vedo, anche
-   documenti e note», oppure scegli «Solo queste app» e spunta quelle che servono.
+   documenti e note», oppure scegli «Solo queste app» e spunta quelle che servono. Un'app che vedi solo in alcune
+   aziende ha accanto «(solo in …)» con i loro nomi: se la spunti per un'altra azienda, AdaBox te lo dice e non collega.
 5. Premi «Consenti la lettura»: torni alla chat, che da lì legge AdaBox. In AdaBox la trovi in «Chat collegate».
 
 Con «Annulla» non si collega niente. Se invece compare «Non puoi collegare questa chat», la pagina dice perché:
@@ -98,9 +106,9 @@ l'azienda non ha acceso il collegamento (lo accende chi amministra AdaBox) oppur
 partito niente: riprova dalla chat e, se si ripete, passa il messaggio a chi amministra AdaBox. Se sotto l'indirizzo
 compare l'avviso che non è https, le chat lo rifiutano: chiedi a chi ha installato AdaBox.
 
-Un collegamento vale per te, per una chat e per l'azienda scelta. Per cambiare le app o l'azienda collega di nuovo la
-chat: nasce un collegamento nuovo con il nuovo consenso, ma quello di prima resta in «Chat collegate» finché non lo
-scolleghi o non scade. Scollegalo tu.
+Un collegamento vale per te, per una chat e per l'azienda scelta. Per cambiare le app collega di nuovo la chat per la
+stessa azienda: il collegamento nuovo, con il nuovo consenso, prende il posto di quello di prima, che AdaBox scollega
+da solo. La stessa chat collegata per un'altra azienda invece si aggiunge in «Chat collegate» e non tocca le altre.
 
 ### Scollegare una chat {permesso: connettore_ai.add_chatcollegata}
 
@@ -128,14 +136,16 @@ lettura che chiedono o, al più tardi, entro un'ora. Se il permesso torna, le de
 ### Controllare che cosa leggono le chat {permesso: connettore_ai.view_chiamata}
 
 1. Apri [Chiamate](url:connettore_ai:chiamate_lista): le più recenti sono in alto.
-2. Filtra per «Esito», «Strumento», «Persona» o data, oppure raggruppa per persona, strumento, esito o mese.
+2. Filtra per «Esito», «Strumento», «Persona» o data, oppure raggruppa per persona, strumento, esito o mese. Nel
+   filtro e nei gruppi lo strumento ha il suo nome tecnico, per esempio cerca_record per «Cerca nei dati».
 3. Apri una chiamata per leggere il «Motivo» di un rifiuto o di un errore: «parametri non validi», «app fuori dal
-   collegamento», «fonte riservata», «errore dello strumento» o «protezione dei dati personali non disponibile».
+   collegamento», «fonte riservata», «errore dello strumento», «protezione dei dati personali non disponibile» (il
+   servizio non risponde) o «protezione dei dati personali non configurata».
 
 «Dati personali protetti» conta quanti dati sono usciti come segnaposto. Le chiamate restano un anno, poi si
 cancellano da sole.
 
-### Collegare Gemini Enterprise {permesso: connettore_ai.add_clientoauth}
+### Collegare Gemini Enterprise {se: connettore_ai.global_admin}
 
 Gemini Enterprise non si registra da solo: chi lo amministra inserisce a mano gli indirizzi e le credenziali di AdaBox.
 
@@ -144,12 +154,15 @@ Gemini Enterprise non si registra da solo: chi lo amministra inserisce a mano gl
 2. Premi «Crea le credenziali» e conferma.
 3. In «Credenziali create» copia «Client ID» e «Client secret» nella console di Gemini Enterprise, dove scegli
    l'autenticazione OAuth 2.0 con il supporto PKCE attivo. Il segreto si vede solo adesso: se lo perdi, crea
-   credenziali nuove.
+   credenziali nuove e revoca quelle di prima.
 4. Poi ogni persona collega la sua chat con il suo utente di AdaBox e dà il suo consenso, come in
    [Collegare la tua chat](guida:connettore_ai#collegare-la-tua-chat).
 
-Le credenziali valgono per tutte le aziende e compaiono in [Chat conosciute](url:connettore_ai:client_lista) come
-«Credenziali create a mano». Quelle create prima restano valide, e da qui non si tolgono.
+Le credenziali valgono per tutte le aziende, per questo le crea e le revoca solo il Global Admin, e compaiono in
+[Chat conosciute](url:connettore_ai:client_lista) come «Credenziali create a mano». Restano valide finché non le
+revochi: in «Credenziali già create» premi «Revoca» accanto al loro identificativo e conferma. Da quel momento Gemini
+Enterprise non le può più usare e le chat collegate con quelle credenziali si scollegano subito; la riga resta, con
+«revocate il» e la data.
 
 ## Chiedilo ad Ada {app: ai}
 
@@ -175,18 +188,24 @@ Dal menu con il tuo nome, «Impostazioni», scheda «Connettore AI»:
 - **Proteggi i dati personali verso le chat esterne**: spenta di partenza. Accesa, nomi, codici fiscali, IBAN ed email
   escono come segnaposto (vedi [I dati personali](guida:connettore_ai#i-dati-personali)). Serve il servizio di
   protezione dei dati personali dell'assistente, quello di «URL del servizio di protezione dei dati personali» nella
-  scheda «Assistente AI»: senza, ogni lettura finisce in errore e non esce niente. Vale per l'azienda in cui lavori.
-- **Ammetti i programmi sul computer dell'utente (Claude Code, Gemini CLI)**: spenta di partenza. Accesa, si collegano
-  anche i programmi che girano sul computer della persona, non solo le chat sul sito dei fornitori. Vale per tutte le
-  aziende.
-- **Altri indirizzi di ritorno ammessi**: vuoto di partenza. AdaBox ammette già le chat di Claude, ChatGPT, Gemini e
-  Le Chat; qui se ne aggiungono altre, con gli indirizzi che indica il loro fornitore. Un indirizzo di ritorno riceve
-  l'accesso ai dati: aggiungi solo fornitori di cui ti fidi. Vale per tutte le aziende.
+  scheda «Assistente AI»: senza, ogni lettura finisce in errore con il «Motivo» «protezione dei dati personali non
+  configurata» e non esce niente, e l'aiuto sotto l'impostazione lo ricorda. Vale per l'azienda in cui lavori.
 
 Le chat raggiungono AdaBox solo se è raggiungibile da internet in https: lo prepara chi installa AdaBox. Senza una
 licenza valida dell'assistente, o con l'Assistente AI o questa app spenti, il collegamento non risponde e «Le mie chat
 AI» dice «Il collegamento alle chat AI esterne non è attivo su questa istanza.» In questo caso le chat collegate non si
 scollegano: quando tutto torna attivo riprendono a leggere, se nel frattempo non sono scadute.
+
+### Programmi e indirizzi ammessi {se: connettore_ai.global_admin}
+
+Valgono per tutte le aziende, e per questo li cambia solo il Global Admin, in
+[Programmi e indirizzi ammessi](url:connettore_ai:ammessi):
+
+- **Ammetti i programmi sul computer dell'utente (Claude Code, Gemini CLI)**: spenta di partenza. Accesa, si collegano
+  anche i programmi che girano sul computer della persona, non solo le chat sul sito dei fornitori.
+- **Altri indirizzi di ritorno ammessi**: vuoto di partenza. AdaBox ammette già le chat di Claude, ChatGPT, Gemini e
+  Le Chat; qui se ne aggiungono altre, con gli indirizzi che indica il loro fornitore. Un indirizzo di ritorno riceve
+  l'accesso ai dati: aggiungi solo fornitori di cui ti fidi.
 
 ### Pulizia e limiti
 
@@ -203,8 +222,9 @@ Dal menu con il tuo nome, «Utenti e ruoli»: il livello del ruolo per le Chat A
 
 - **Sola lettura**: niente, l'app non compare.
 - **Lavoro**: collega e scollega le proprie chat da «Le mie chat AI», se l'azienda ha acceso il collegamento.
-- **Responsabile**: in più vede i collegamenti di tutti e li scollega, vede le chiamate e le chat conosciute e crea le
-  credenziali per Gemini Enterprise.
+- **Responsabile**: in più vede i collegamenti di tutti e li scollega, vede le chiamate e le chat conosciute.
 
 Chi ha un ruolo riceve il livello del ruolo: con «Lavoro» può collegare la sua chat appena l'azienda accende il
-collegamento. Le persone esterne, come i clienti del portale, non collegano chat qualunque sia il loro livello.
+collegamento. Le persone esterne, come i clienti del portale, non collegano chat qualunque sia il loro livello. Le
+credenziali per Gemini Enterprise e i programmi e gli indirizzi ammessi valgono per tutte le aziende: li cambia solo il
+Global Admin, qualunque sia il livello degli altri.

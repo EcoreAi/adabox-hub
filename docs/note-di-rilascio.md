@@ -5,6 +5,31 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Connettore AI (Chat AI esterne): correzioni minori su consenso, credenziali per Gemini Enterprise, impostazioni
+  di tutta l'istanza e chiamate** — Connettore AI 1.3.0 (kernel 1.26 o successivo), migrazione
+  `connettore_ai.0002_credenziali_revocate` (un campo nuovo, «Revocata il» delle chat conosciute).
+  `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano manifest, viste e template; niente `collectstatic`).
+  Dopo l'aggiornamento non serve altro: «Ammetti i programmi sul computer dell'utente» e «Altri indirizzi di ritorno
+  ammessi» già salvati restano validi, nella pagina nuova.
+  - **Solo il Global Admin** cambia ciò che vale per tutte le aziende: «Credenziali per Gemini Enterprise» e la pagina
+    nuova «Programmi e indirizzi ammessi», dove passano «Ammetti i programmi sul computer dell'utente (Claude Code,
+    Gemini CLI)» e «Altri indirizzi di ritorno ammessi», che escono dalla scheda «Connettore AI» delle impostazioni.
+  - **Credenziali per Gemini Enterprise**: in «Credenziali già create» ci sono quelle create, con «Revoca». Revocate,
+    Gemini Enterprise non le può più usare e le chat collegate con quelle si scollegano subito.
+  - **Ricollegare la stessa chat** per la stessa azienda (per esempio per cambiare le app) scollega da solo il
+    collegamento di prima: niente doppioni in «Chat collegate».
+  - **Pagina del consenso**: «Solo queste app» propone le app dell'azienda scelta, con «(solo in …)» accanto a quelle
+    che la persona non vede in tutte le sue aziende; per gli indirizzi di ritorno aggiunti a mano il titolo nomina il
+    loro dominio, per i programmi locali «un programma sul tuo computer».
+  - **«Le mie chat AI»**: in «Chat collegate» le app hanno il loro nome; senza collegamento acceso la pagina rimanda a
+    «Impostazioni», scheda «Connettore AI».
+  - **«Chiamate»**: «Strumento» mostra il titolo, per esempio «Cerca nei dati». Con la protezione dei dati personali
+    accesa e il servizio non configurato, la chat riceve «Il servizio che protegge i dati personali non è
+    configurato…» e il motivo è «protezione dei dati personali non configurata».
+  - **«Chat conosciute»**: «Ultimo uso» si aggiorna anche alle letture delle chat collegate.
+  - **Strumenti delle chat**: quelli di un'app riservata ad altre aziende non compaiono più nei collegamenti di
+    un'azienda che non la ha.
+
 - **Connettori e SharePoint: correzioni minori su conferme, eventi dei webhook, collegamenti a mano, passaggio dalla
   prova al vero, errori temporanei e documenti bloccati** — Connettori 1.6.0, migrazioni
   `connettori.0012_nato_in_adabox` e `connettori.0013_creato_in_adabox_nella_prova` (un campo nuovo ciascuna: chi è
