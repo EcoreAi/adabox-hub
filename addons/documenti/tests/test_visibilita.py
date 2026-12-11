@@ -189,6 +189,45 @@ def test_pagina_cartelle_solo_le_visibili(client, s):
     assert "Buste paga" in html and "Gara Sassari" in html and "Lettere al medico" not in html
 
 
+def test_pagina_spazi_e_spazi_personali_dei_colleghi(client, s):
+    """«Spazi», e con la stessa vista Ada e la API: con «I responsabili dei documenti vedono gli spazi personali»
+    spenta (la partenza) un responsabile non vede, non rinomina e non elimina gli spazi personali dei colleghi, come
+    per i loro documenti; i suoi e gli spazi condivisi sì. Accesa, vede anche quelli dei colleghi."""
+    from ai import strumenti
+    from ai.strumenti import viste
+    from ai.strumenti.registro import ErroreStrumento
+    from core import parametri
+    from core.models import TokenApi
+    azienda, resp = s["azienda"], s["resp"]
+    ricerche = crea_spazio(azienda, s["anna"], "Ricerche di Anna", Spazio.PERSONALE)       # vuoto: si eliminerebbe
+    suo = crea_spazio(azienda, resp, "Appunti del responsabile", Spazio.PERSONALE)
+    crea_spazio(azienda, resp, "Gara Sassari", Spazio.CONDIVISO)
+    client.force_login(resp)
+    html = client.get("/documenti/spazi/").content.decode()
+    assert "Appunti del responsabile" in html and "Gara Sassari" in html and "Ricerche di Anna" not in html
+    assert client.get(f"/documenti/spazi/{suo.pk}/").status_code == 200
+    for spazio in (ricerche, spazio_personale(s["anna"], azienda)):
+        assert client.get(f"/documenti/spazi/{spazio.pk}/").status_code == 404
+        r = client.post(f"/documenti/spazi/{spazio.pk}/modifica/", {"nome": "Rinominato", "descrizione": "",
+                                                                    "quota_mb": "0"})
+        assert r.status_code == 404
+        assert client.post(f"/documenti/spazi/{spazio.pk}/elimina/").status_code == 404
+    assert sorted(Spazio.objects.filter(proprietario=s["anna"]).values_list("nome", flat=True)) == [
+        "Il mio spazio", "Ricerche di Anna"]
+    contesto = strumenti.Contesto(utente=resp, azienda=azienda)
+    assert "Ricerche di Anna" not in str(viste.cerca_record(contesto, "documenti.spazi"))
+    with pytest.raises(ErroreStrumento):
+        viste.leggi_record(contesto, "documenti.spazi", ricerche.pk)
+    _, token = TokenApi.genera(resp, "t")
+    api = f"/api/v1/documenti/spazi/{ricerche.pk}/"
+    assert client.get(api, HTTP_AUTHORIZATION=f"Bearer {token}").status_code == 404
+    parametri.scrivi("documenti.responsabili_vedono_personali", True, azienda)       # se l'azienda lo decide
+    assert "Ricerche di Anna" in client.get("/documenti/spazi/").content.decode()
+    assert client.get(f"/documenti/spazi/{ricerche.pk}/").status_code == 200
+    assert viste.leggi_record(contesto, "documenti.spazi", ricerche.pk)["nome"] == "Ricerche di Anna"
+    assert client.get(api, HTTP_AUTHORIZATION=f"Bearer {token}").status_code == 200
+
+
 def test_richieste_chi_le_vede_e_chi_le_modifica(client, s):
     entro = OGGI + datetime.timedelta(days=7)
     a_hr = Richiesta.objects.create(azienda=s["azienda"], titolo="Certificato di malattia", cartella=s["riservata"],

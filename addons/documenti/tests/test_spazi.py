@@ -222,6 +222,7 @@ def test_quota_di_uno_spazio_personale_in_sola_lettura_anche_per_i_responsabili(
     """Per gli spazi personali vale la quota della persona, in «Quote»: la «Quota (MB)» dello spazio non si cambia,
     nemmeno da un responsabile. Su uno spazio condiviso il responsabile la cambia come prima."""
     azienda = scena["azienda"]
+    parametri.scrivi("documenti.responsabili_vedono_personali", True, azienda)      # vede lo spazio della collega
     personale = spazio_personale(scena["anna"], azienda)
     client.force_login(scena["resp"])
     url = f"/documenti/spazi/{personale.pk}/modifica/"
