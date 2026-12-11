@@ -16,7 +16,7 @@ from core.viste.interroga import ErroreInterrogazione
 
 from . import motore
 from .models import Grafico
-from .pagine import _metti
+from .pagine import _controlla_posto, _metti
 
 
 def _area_scelta(request, destinazione):
@@ -255,6 +255,8 @@ def _salva(request, grafico=None):
     if tipo not in dict(tipi_disponibili(request)):
         tipo = Grafico.BARRE
     p["tipo"] = tipo
+    if grafico is None:                                  # un grafico nuovo va nella «Pagina» scelta: se si può
+        _controlla_posto(request, p.get("destinazione"))
     spec, tolti = spec_modificata(grafico, p) if grafico is not None else (spec_di(p), [])
     vista = motore.vista_di(spec, request) if spec else None
     if vista is None:

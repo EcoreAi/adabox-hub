@@ -21,10 +21,19 @@ def _url(p):
 
 def _puo_creare_pagine(contesto):
     """Gli strumenti che creano una pagina (anche quelli che chiedono solo grafici.add_grafico) vogliono anche il
-    permesso di crearla, come analisi_crea_pagina."""
-    if not contesto.utente.has_perm("grafici.add_pagina"):
+    permesso di crearla, come analisi_crea_pagina e i form (motore.puo_mettere_in)."""
+    if not motore.puo_mettere_in(contesto.utente, "nuova"):
         raise ErroreStrumento("L'utente non ha il permesso di creare pagine di Analisi: i grafici vanno in una pagina "
                               "che ha già, nella scheda di un'app o in libreria.")
+
+
+def _puo_modificare_pagine(contesto, pagina):
+    """Un grafico in una pagina che c'è già (anche la scheda di un'app o la dashboard di un'area) vuole il permesso
+    di modificarla, come nei form (motore.puo_mettere_in)."""
+    if not motore.puo_mettere_in(contesto.utente, pagina):
+        raise ErroreStrumento("L'utente non ha il permesso di modificare le pagine di Analisi: i grafici vanno in "
+                              "libreria" + (" o in una pagina nuova." if motore.puo_mettere_in(contesto.utente, "nuova")
+                                            else "."))
 
 
 def _mie_e_condivise(contesto):
@@ -134,21 +143,24 @@ def _controlla(contesto, tipo, spec):
 
 
 def _dove(contesto, pagina):
-    """Che pagina sarà, a parole, senza crearla."""
+    """Che pagina sarà, a parole, senza crearla; ErroreStrumento se l'utente non può metterci il grafico."""
     testo = str(pagina or "").strip()
     if not testo:
         return "libreria (nessuna pagina)"
     if testo.startswith("app:"):
-        return f"scheda dell'app «{testo[4:]}»"
-    if testo.startswith("area:"):
+        dove = f"scheda dell'app «{testo[4:]}»"
+    elif testo.startswith("area:"):
         area = motore.area_visibile(contesto.utente, contesto.azienda, testo[5:])
         if area is None:
             raise ErroreStrumento("Area di lavoro inesistente o non tua.")
-        return f"dashboard dell'area «{area.nome}»"
-    if Pagina.objects.filter(utente=contesto.utente).filter(Q(titolo__iexact=testo) | (Q(pk=int(testo)) if testo.isdigit() else Q())).exists():
-        return f"pagina «{testo}»"
-    _puo_creare_pagine(contesto)
-    return f"pagina nuova «{testo}»"
+        dove = f"dashboard dell'area «{area.nome}»"
+    elif Pagina.objects.filter(utente=contesto.utente).filter(Q(titolo__iexact=testo) | (Q(pk=int(testo)) if testo.isdigit() else Q())).exists():
+        dove = f"pagina «{testo}»"
+    else:
+        _puo_creare_pagine(contesto)
+        return f"pagina nuova «{testo}»"
+    _puo_modificare_pagine(contesto, testo)
+    return dove
 
 
 def anteprima_salva(contesto, titolo="", vista="", tipo="barre", misura="count", per="", data="", periodo="mese",
@@ -178,6 +190,8 @@ def salva_grafico(contesto, titolo="", vista="", tipo="barre", misura="count", p
     testo_pagina = str(pagina or "").strip()
     if testo_pagina == "nuova":                                      # motore.destinazione la crea
         _puo_creare_pagine(contesto)
+    else:
+        _dove(contesto, testo_pagina)                                # i permessi della pagina, prima di scrivere
     try:
         p = motore.destinazione(contesto.utente, testo_pagina, azienda=contesto.azienda)
     except ValueError:

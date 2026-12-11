@@ -424,8 +424,17 @@ def grafico_tipo(request, pk):
     return redirect("grafici:grafico", pk=pk)
 
 
+def _controlla_posto(request, valore):
+    """Mettere un grafico in una pagina chiede i permessi della pagina, come con Ada: crearla per «Nuova pagina…»,
+    modificarla per una che c'è già. Si controlla prima di salvare il grafico, poi lo mette `_metti`."""
+    if not motore.puo_mettere_in(request.user, valore):
+        raise PermissionDenied("Non puoi creare pagine di Analisi." if (valore or "").strip() == "nuova"
+                               else "Non puoi modificare le pagine di Analisi.")
+
+
 def _metti(request, grafico, valore, titolo_nuova=""):
-    """(titolo, indirizzo) del posto in cui il form ha messo il grafico; (None, None) se resta solo in libreria."""
+    """(titolo, indirizzo) del posto in cui il form ha messo il grafico; (None, None) se resta solo in libreria.
+    I permessi del posto li ha già controllati `_controlla_posto`."""
     try:
         return motore.metti_in(request.user, valore, grafico, titolo_nuova, getattr(request, "azienda", None))
     except ValueError:
@@ -440,6 +449,7 @@ def grafico_modifica(request, pk):
     if titolo:
         g.titolo = titolo
     if request.POST.get("destinazione"):
+        _controlla_posto(request, request.POST["destinazione"])
         _metti(request, g, request.POST["destinazione"], request.POST.get("titolo_nuova"))
     ogni = request.POST.get("aggiorna_ogni", "")
     if ogni.isdigit():
@@ -481,6 +491,7 @@ def salva_da_artifact(request):
         raise Http404
     Artifact = apps.get_model("ai", "Artifact")
     a = get_object_or_404(Artifact, pk=request.POST.get("artifact"), utente=request.user, tipo__in=("grafico", "tabella"))
+    _controlla_posto(request, request.POST.get("destinazione"))
     dati = a.dati
     if a.spec.get("grafico") == Grafico.PREVISIONE:      # anche quella per gruppo (una tabella) resta una previsione
         tipo = Grafico.PREVISIONE
@@ -510,6 +521,7 @@ def salva_da_vista(request):
         vista = interroga.vista_per_nome(nome, request)
     except ErroreInterrogazione:
         raise Http404
+    _controlla_posto(request, request.POST.get("destinazione"))
     tipo = request.POST.get("tipo", Grafico.BARRE)
     parametri = QueryDict(request.POST.get("filtri", ""))
     lista = {k: v for k, v in parametri.items() if (k == "q" or k.startswith("f_")) and v != ""}

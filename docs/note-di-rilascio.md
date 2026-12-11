@@ -5,6 +5,22 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-11
 
+- **Analisi: mettere un grafico in una pagina chiede i permessi della pagina, la descrizione dei KPI dice «rispetto
+  agli stessi giorni del mese scorso»** — Analisi 1.18.2, nessuna migrazione. `modulo aggiorna --tutti`, poi
+  ricaricare gunicorn. Dopo l'aggiornamento non serve altro. Con i livelli di oggi non cambia nulla («Lavoro» e
+  «Responsabile» hanno tutti i permessi sulle pagine): conta per chi ha permessi su misura.
+  - **Salvare un grafico**: nella «Pagina» di «Salva il grafico» (costruttore) e di «Salva in Analisi» (da una lista e
+    dalla chat) «Nuova pagina…» c'è solo per chi può creare le pagine; le pagine che ci sono già, le schede delle app
+    e la dashboard di un'area di lavoro solo per chi può disporre le pagine. «Dashboard» e «Solo in libreria» restano
+    per tutti. Un salvataggio verso una pagina che non si può creare o cambiare risponde 403 e non salva il grafico.
+  - **Nuovo grafico** in una pagina c'è solo per chi può disporre le pagine, come «Aggiungi widget».
+  - **Con Ada**: Ada mette un grafico in una pagina che c'è già, in una scheda di un'app o nella dashboard di un'area
+    solo per chi può disporre le pagine, come nei form.
+  - **KPI**: sotto il titolo, che cosa calcola dice «rispetto a ieri», «rispetto agli stessi giorni della settimana
+    scorsa», «rispetto agli stessi giorni del mese scorso» e «rispetto allo stesso periodo dell'anno scorso» (prima
+    «rispetto a stessi giorni…»). Un titolo già salvato non cambia: se era quello scritto da AdaBox, si corregge in
+    «Impostazioni», nella pagina del grafico.
+
 - **Connettore AI, Rivendita e Previsioni: nomi delle chat aggiunte a mano, indirizzi tolti che scollegano subito,
   moduli su misura chiesti, filtro «entro … giorni»** — Connettore AI 1.3.1, Rivendita 1.8.1, Previsioni 1.3.1,
   nessuna migrazione. `modulo aggiorna --tutti`, poi ricaricare gunicorn. Dopo l'aggiornamento non serve altro; se

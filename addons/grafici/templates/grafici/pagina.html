@@ -6,7 +6,7 @@
   <div><h1>{{ pagina.titolo }}</h1>
     <div class="sub">{% if area %}Dashboard dell'area di lavoro <a class="ui-link" href="{% url 'ai:progetto' area.pk %}">{{ area.nome }}</a> · la vedono e la dispongono i suoi membri, ognuno con i dati che i suoi permessi consentono{% else %}{% if pagina.app %}Scheda dell'app {{ info_app.label }} · {% endif %}{% if mio %}{{ widget|length }} widget{% if a_chi %} · condivisa con {{ a_chi }}{% endif %}{% else %}condivisa da {{ pagina.utente.get_full_name|default:pagina.utente.username }} · vedi i dati che i tuoi permessi ti consentono{% endif %}{% endif %}</div></div>
   <div class="ui-pagehead-actions wd-azioni">
-    {% if mio and perms.grafici.add_grafico %}<a class="ui-btn ui-btn-primary" href="{% url 'grafici:costruttore' %}?destinazione={% if area %}area:{{ area.pk }}{% elif pagina.app %}app:{{ pagina.app }}{% else %}{{ pagina.pk }}{% endif %}"><svg><use href="#icon-plus"/></svg> Nuovo grafico</a>{% endif %}
+    {% if dispone and perms.grafici.add_grafico %}<a class="ui-btn ui-btn-primary" href="{% url 'grafici:costruttore' %}?destinazione={% if area %}area:{{ area.pk }}{% elif pagina.app %}app:{{ pagina.app }}{% else %}{{ pagina.pk }}{% endif %}"><svg><use href="#icon-plus"/></svg> Nuovo grafico</a>{% endif %}
     {% if dispone %}
     <button type="button" class="ui-btn ui-btn-secondary" id="wd-aggiungi"><svg><use href="#icon-plus"/></svg> Aggiungi widget <span class="ui-gruppo-n" id="wd-nascosti-n">{{ nascosti|length }}</span></button>
     <button type="button" class="ui-btn ui-btn-secondary" id="wd-modifica" aria-pressed="false"><svg><use href="#icon-edit"/></svg> Personalizza</button>

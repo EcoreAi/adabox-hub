@@ -51,8 +51,8 @@ c'è. Grafici e pagine si trovano anche con **Cerca ovunque**, nella barra in al
 
 ### Costruire un grafico o un KPI {permesso: grafici.add_grafico}
 
-1. In [Statistiche](url:grafici:pagine) premi «Nuovo grafico». Se lo premi in una pagina, nella «Pagina» trovi già
-   scelta quella.
+1. In [Statistiche](url:grafici:pagine) premi «Nuovo grafico». Se lo premi in una pagina (c'è se puoi disporre le
+   pagine), nella «Pagina» trovi già scelta quella.
 2. In «Vista» scegli i dati (le liste delle app che puoi vedere) e in «Misura» che cosa contare: «Numero di record», o
    la somma o la media di un importo o di una quantità.
 3. Scegli la forma: «Barre», «Barre orizzontali», «Linee», «Area», «Torta» o «KPI». Per un grafico scegli in
@@ -62,7 +62,8 @@ c'è. Grafici e pagine si trovano anche con **Cerca ovunque**, nella barra in al
    linea, sul KPI una barra con la percentuale raggiunta.
 5. L'«Anteprima» si ridisegna a ogni scelta. Scrivi il «Titolo» (vuoto, lo scrive AdaBox da che cosa calcola), scegli
    la «Pagina» («Dashboard», una tua pagina, la scheda di un'app, «Nuova pagina…» o «Solo in libreria») e il
-   «Ricalcolo automatico».
+   «Ricalcolo automatico». Le pagine che hai già, con le schede delle app e la dashboard di un'area di lavoro, ci sono
+   se puoi disporre le pagine, «Nuova pagina…» se puoi crearle; lo stesso vale per la «Pagina» di «Salva in Analisi».
 6. Premi «Salva il grafico». AdaBox apre la pagina scelta (con «Solo in libreria», il grafico) e conferma con
    «Grafico «…» salvato in «…».».
 
@@ -198,8 +199,8 @@ un'attività pianificata.
 
 - **Un grafico o un KPI**: dopo un grafico o una tabella della chat, oppure dicendo che cosa vuoi, chiedile di
   salvarlo in Analisi. Ada mostra il titolo, che cosa calcola, il tipo e dove andrà, e lo salva quando premi
-  «Conferma». Se la pagina che nomini non c'è, la crea, se puoi creare pagine; può usare anche la scheda di un'app o
-  la dashboard dell'area di lavoro.
+  «Conferma». Se la pagina che nomini non c'è, la crea, se puoi creare pagine; in una pagina che hai già, nella scheda
+  di un'app o nella dashboard dell'area di lavoro lo mette se puoi disporre le pagine.
 - **Una dashboard**: se puoi creare pagine, con «Fammi una dashboard delle vendite» Ada prepara una pagina nuova con
   2–8 pezzi, prima gli indicatori e poi i grafici, calcolati subito con i tuoi permessi; quelli senza dati li toglie e
   ti dice perché. Nella scheda di conferma ogni pezzo ha la sua spunta: togli quelli che non vuoi e premi «Conferma».
