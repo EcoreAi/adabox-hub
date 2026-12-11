@@ -4,6 +4,7 @@ import datetime
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import redirect, render
@@ -107,14 +108,15 @@ class ArticoliInEsaurimentoView(ModelView):
 
     def get_queryset(self, request):
         """Prima ciò che va riordinato o finisce prima: per data di riordino o, senza (articoli senza soglia), di
-        esaurimento; in fondo le righe senza nessuna delle due. `?entro=N` (7, 30, 90) tiene chi va riordinato entro N
-        giorni. Solo le righe che le regole sulle righe di Magazzino lasciano vedere (esaurimenti.visibili): da qui
-        passano lista, pagina, riquadro del prodotto e Ada."""
+        esaurimento; in fondo le righe senza nessuna delle due. `?entro=N` (7, 30, 90) tiene le righe la cui data,
+        la stessa dell'ordine, cade entro N giorni. Solo le righe che le regole sulle righe di Magazzino lasciano
+        vedere (esaurimenti.visibili): da qui passano lista, pagina, riquadro del prodotto e Ada."""
         qs = esaurimenti.visibili(request, super().get_queryset(request))
         qs = qs.order_by(Coalesce("riordino", "esaurimento").asc(nulls_last=True), "pk")
         entro = request.GET.get("entro", "")
         if entro in ENTRO:
-            qs = qs.filter(riordino__lte=timezone.localdate() + datetime.timedelta(days=int(entro)))
+            limite = timezone.localdate() + datetime.timedelta(days=int(entro))
+            qs = qs.filter(Q(riordino__lte=limite) | Q(riordino__isnull=True, esaurimento__lte=limite))
         return qs
 
     def has_view_permission(self, request, obj=None):

@@ -84,6 +84,26 @@ def test_senza_data_di_riordino_conta_l_esaurimento(client, capo):
 
 
 @serve_magazzino
+def test_entro_n_giorni_usa_la_data_dell_ordine(client, capo):
+    """«entro 7/30/90 giorni» guarda la stessa data con cui la lista è ordinata: il riordino o, senza, l'esaurimento.
+    Gli articoli senza soglia che finiscono presto restano nel filtro."""
+    azienda = Azienda.objects.get(pk=1)
+    _riga(azienda, "Finisce presto", None, esaurimento=_giorni(5), stato="senza_soglia")
+    _riga(azienda, "Finito senza soglia", None, esaurimento=_giorni(0), stato="finito")
+    _riga(azienda, "Finisce tardi", None, esaurimento=_giorni(50), stato="senza_soglia")
+    _riga(azienda, "Riordino lontano", _giorni(40), esaurimento=_giorni(70))
+    _riga(azienda, "Gamma", None, stato="oltre")
+    url = reverse("previsioni:esaurimenti_lista")
+    html = client.get(url, {"entro": "7"}).content.decode()
+    assert "Finisce presto" in html and "Finito senza soglia" in html
+    assert "Finisce tardi" not in html and "Riordino lontano" not in html and "Gamma" not in html
+    html = client.get(url, {"entro": "30"}).content.decode()
+    assert "Finisce presto" in html and "Finisce tardi" not in html and "Riordino lontano" not in html
+    html = client.get(url, {"entro": "90"}).content.decode()
+    assert "Finisce tardi" in html and "Riordino lontano" in html and "Gamma" not in html
+
+
+@serve_magazzino
 def test_un_azienda_non_vede_le_righe_di_un_altra(client, capo):
     altra = Azienda.objects.create(nome="Altra Srl")
     _riga(altra, "Gamma", _giorni(5), magazzino="Segreto")
