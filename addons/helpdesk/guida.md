@@ -37,8 +37,8 @@ articoli pubblicati che forse rispondono già, trovati con le parole dell'oggett
 ha votato compare «Giudizio del cliente». Con l'app Assistenza clienti c'è anche la sezione «Assistenza» (vedi
 [la guida dell'Assistenza clienti](guida:assistenza)), con le Commesse la sezione «Ore sul ticket».
 
-[Il mio riepilogo](url:riepilogo:pagina) ti dice, in «Dall'ultimo accesso», quanti ticket nuovi sono arrivati e, in «Da
-fare», i ticket aperti assegnati a te, quelli con lo SLA scaduto e quelli con lo SLA in scadenza entro 2 ore. Tra i
+[Il mio riepilogo](url:riepilogo:pagina) ti dice, in «Dall'ultima apertura», quanti ticket nuovi sono arrivati e, in
+«Da fare», i ticket aperti assegnati a te, quelli con lo SLA scaduto e quelli con lo SLA in scadenza entro 2 ore. Tra i
 widget della [Dashboard](url:core:dashboard) ci sono «ticket aperti», «SLA scaduti», «assegnati a me», «da assegnare»,
 «gradimento» e il grafico «Ticket aperti per priorità».
 

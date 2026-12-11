@@ -39,7 +39,7 @@ giorni o già passata, riceve l'email «Attività in scadenza: …» con l'elenc
 mattina finché l'attività non è fatta o annullata. I giorni di preavviso li sceglie chi amministra. Chi è disattivato
 non la riceve, e le attività di un'azienda in cui la persona non lavora più non entrano nell'elenco.
 
-In [Il mio riepilogo](url:riepilogo:pagina) trovi, in «Dall'ultimo accesso», le attività che da allora un collega
+In [Il mio riepilogo](url:riepilogo:pagina) trovi, in «Dall'ultima apertura», le attività che da allora un collega
 (o una regola delle Automazioni) ti ha assegnato, anche quelle che esistevano già; quelle che ti assegni da solo non
 contano. In «Oggi» ci sono le tue attività in scadenza oggi, in «Da fare» le tue attività scadute. Tra i widget della
 [Dashboard](url:core:dashboard) ci sono «da fare», «oggi», «scadute» e il grafico «Attività per stato»: contano

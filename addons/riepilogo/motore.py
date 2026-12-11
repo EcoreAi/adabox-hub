@@ -6,7 +6,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
-from django.utils.text import slugify
+from django.utils.text import capfirst, slugify
 
 from core import attivita, parametri
 from core import riepilogo as contratto
@@ -47,6 +47,14 @@ def da_quando(preferenza, scelta="accesso", adesso=None):
     return dal, testo
 
 
+def titolo_novita(preferenza, scelta="accesso"):
+    """Il titolo della sezione delle novità: il periodo, con le parole di «Da quando» («Dall'ultima apertura», «Da
+    ieri»…). La prima volta non c'è un'apertura precedente e le novità partono da ieri: «Da ieri»."""
+    if scelta == "accesso" and preferenza.apertura_precedente is None:
+        scelta = "ieri"
+    return capfirst(dict(SCELTE).get(scelta, SCELTE[0][1]))
+
+
 def _kernel(request, dal, oggi):
     """Le attività pianificate dell'utente nell'azienda in cui lavora, come le voci dei moduli, più quelle sui record
     senza azienda («Le mie attività» invece le mostra di tutte le aziende)."""
@@ -70,10 +78,11 @@ def chiave(slug, v):
     return f"{slug}:{v['sezione']}:{slugify(v['nome'])[:60]}"
 
 
-def calcola(request, dal, oggi=None, rigoroso=False, silenziate=(), tutte=False):
+def calcola(request, dal, oggi=None, rigoroso=False, silenziate=(), tutte=False, novita=""):
     """{sezioni: [{codice, titolo, sottotitolo, voci}], totale, urgenti, voci}. Un modulo con un errore non ferma gli altri
     (salvo `rigoroso`, nei test). `silenziate`: le chiavi che l'utente non vuole vedere. Con `tutte` restano anche le voci a
-    zero e quelle silenziate, segnate con `vuota` e `silenziata`: è il catalogo delle impostazioni."""
+    zero e quelle silenziate, segnate con `vuota` e `silenziata`: è il catalogo delle impostazioni. `novita`: il titolo
+    della sezione delle novità (titolo_novita), se non è quello del kernel."""
     oggi = oggi or timezone.localdate()
     raccolte = [("core", "Attività pianificate", v) for v in _kernel(request, dal, oggi)]
     spenti = modules.disattivati()
@@ -101,5 +110,6 @@ def calcola(request, dal, oggi=None, rigoroso=False, silenziate=(), tutte=False)
     for codice, titolo, sottotitolo in contratto.SEZIONI:
         mie = sorted((v for v in mostrate if v["sezione"] == codice), key=lambda v: (not v["urgente"], -v["numero"]))
         if mie:
+            titolo = (novita or titolo) if codice == NOVITA else titolo
             sezioni.append({"codice": codice, "titolo": titolo, "sottotitolo": sottotitolo, "voci": mie})
     return {"sezioni": sezioni, "totale": len(mostrate), "urgenti": sum(1 for v in mostrate if v["urgente"]), "voci": voci}

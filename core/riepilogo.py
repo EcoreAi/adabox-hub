@@ -1,13 +1,15 @@
-"""Il riepilogo giornaliero: che cosa è successo dall'ultimo accesso e che cosa aspetta l'utente oggi.
+"""Il riepilogo giornaliero: che cosa è successo dall'ultima apertura e che cosa aspetta l'utente oggi.
 
 Ogni modulo lo dichiara nel manifest con la chiave `riepilogo` ("modulo.riepilogo.voci"): una funzione
-`voci(request, dal, oggi)` che restituisce una lista di voci fatte con `voce`. `dal` è l'istante dell'accesso
-precedente (con fuso), `oggi` la data locale. Le voci parlano solo di ciò che l'utente vede: i conteggi si fanno con
+`voci(request, dal, oggi)` che restituisce una lista di voci fatte con `voce`. `dal` è l'inizio delle novità (con
+fuso): l'ultima apertura del riepilogo in un giorno precedente, o il periodo scelto in «Da quando»; `oggi` la data
+locale. Le voci parlano solo di ciò che l'utente vede: i conteggi si fanno con
 `core.dashboard.queryset`, che applica permessi, azienda e regole di visibilità della ModelView."""
 from .generici import url_record
 
 NOVITA, OGGI, ATTENZIONE = "novita", "oggi", "attenzione"
-SEZIONI = [(NOVITA, "Dall'ultimo accesso", "Che cosa è successo mentre non c'eri"),
+# il titolo delle novità è il periodo di partenza; il Riepilogo, se l'utente sceglie «Da ieri» o un altro, mette quello
+SEZIONI = [(NOVITA, "Dall'ultima apertura", "Che cosa è successo mentre non c'eri"),
            (OGGI, "Oggi", "Impegni e scadenze di oggi"),
            (ATTENZIONE, "Da fare", "Cose che aspettano te o che vanno tenute d'occhio")]
 MAX_DETTAGLI = 5

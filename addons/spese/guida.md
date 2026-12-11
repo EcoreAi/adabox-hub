@@ -35,7 +35,7 @@ rimborso.
 
 Nella [Dashboard](url:core:dashboard) ci sono «note spese da approvare», «da rimborsare» (in euro, sulle note che
 vedi) e «tue note in bozza». [Il mio riepilogo](url:riepilogo:pagina) mostra in «Da fare» le note da approvare e in
-«Dall'ultimo accesso» le tue note rimborsate: conta quando il rimborso è stato registrato, anche se «Rimborsata il» è
+«Dall'ultima apertura» le tue note rimborsate: conta quando il rimborso è stato registrato, anche se «Rimborsata il» è
 una data passata, come quella del movimento della banca. In
 [Il mio profilo](url:personale:profilo) la sezione «Note spese» mostra le tue ultime cinque note. Dal telefono, nella
 pagina «In tasca» (quella con cui di solito si apre l'app installata), «Nuova nota spese» apre subito una nota nuova:

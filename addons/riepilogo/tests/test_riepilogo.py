@@ -117,7 +117,7 @@ def test_le_voci_dei_moduli_nelle_tre_sezioni(scena, client):
     _dati(scena, scena["root"])
     client.force_login(scena["root"])
     html = client.get("/riepilogo/").content.decode()
-    for testo in ("ultimo accesso", "Oggi", "Da fare", "ordine confermato", "OV/1", "pagamento scaduto da incassare", "122,00 €",
+    for testo in ("<h3>Da ieri</h3>", "Oggi", "Da fare", "ordine confermato", "OV/1", "pagamento scaduto da incassare", "122,00 €",
                   "ticket con SLA scaduto", "Server giù", "ticket nuovo", "attività in scadenza oggi", "Chiama Rossi", "appuntamento oggi", "10:30 · Riunione di avvio"):
         assert testo in html, testo
     assert "is-urgente" in html and "Buongiorno, Anna" in html or "Buon pomeriggio, Anna" in html or "Buonasera, Anna" in html
@@ -311,3 +311,29 @@ def test_attivita_pianificate_dell_azienda_corrente(scena):
     voci = {v["etichetta"]: v for v in motore._kernel(_richiesta(scena["root"], scena["az"]), timezone.now(), oggi)}
     di_oggi = voci["attività pianificata per oggi"]
     assert di_oggi["numero"] == 1 and [t for t, _ in di_oggi["dettagli"]] == ["Chiamata · Chiamare Rossi qui"]
+
+
+def test_il_titolo_delle_novita_dice_il_periodo(scena, client):
+    """La sezione delle novità si chiamava «Dall'ultimo accesso», ma conta dall'ultima apertura del riepilogo o dal
+    periodo scelto in «Da quando». Ora il titolo è quel periodo, con le parole della scelta."""
+    import html as testo_html
+
+    from core import riepilogo
+    assert dict((c, t) for c, t, _ in riepilogo.SEZIONI)[riepilogo.NOVITA] == "Dall'ultima apertura"
+    _dati(scena, scena["root"])
+    client.force_login(scena["root"])
+    p = accessi.di(scena["root"])
+    ieri_sera = (timezone.localtime() - datetime.timedelta(days=1)).replace(hour=17, minute=30, second=0, microsecond=0)
+    Preferenza.objects.filter(pk=p.pk).update(aperto_il=ieri_sera, apertura_precedente=ieri_sera - datetime.timedelta(days=3))
+
+    def prima_sezione(url):
+        return testo_html.unescape(re.findall(r"<h3>(.*?)</h3>", client.get(url).content.decode())[0])
+    assert prima_sezione("/riepilogo/") == "Dall'ultima apertura"
+    assert prima_sezione("/riepilogo/?da=ieri") == "Da ieri"
+    assert prima_sezione("/riepilogo/pannello/?da=settimana") == "Dagli ultimi 7 giorni"
+    assert prima_sezione("/riepilogo/?da=mese") == "Dagli ultimi 30 giorni"
+    # la prima volta non c'è un'apertura precedente: le novità partono da ieri, e il titolo lo dice
+    Preferenza.objects.filter(pk=p.pk).update(aperto_il=None, apertura_precedente=None)
+    assert prima_sezione("/riepilogo/") == "Da ieri"
+    # in «Cosa mostrare» la sezione ha il nome del kernel
+    assert "Dall&#x27;ultima apertura" in client.get("/riepilogo/impostazioni/").content.decode()

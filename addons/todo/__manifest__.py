@@ -1,7 +1,7 @@
 {
     "name": "To-Do",
     "summary": "Attività con scadenza, per te o da assegnare ai colleghi",
-    "version": "1.4.0",
+    "version": "1.4.1",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Produttività",
     "depends": [],

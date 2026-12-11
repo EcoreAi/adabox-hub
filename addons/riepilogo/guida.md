@@ -4,14 +4,14 @@ vedere. Non arriva per email e non ha un orario: si apre da solo alla prima pagi
 quando vuoi.
 
 > **Esempio.** Lunedì alle 8:30 Sara entra in AdaBox e si apre la finestra «Buongiorno, Sara», con «Dall'ultima
-> apertura, venerdì 4 dicembre alle 18:10». In «Dall'ultimo accesso» c'è «2 ordini confermati», con i due ordini e il
+> apertura, venerdì 4 dicembre alle 18:10». In «Dall'ultima apertura» c'è «2 ordini confermati», con i due ordini e il
 > totale; in «Oggi» «3 appuntamenti oggi», con l'ora di ognuno; in «Da fare», in cima e in evidenza, «1 ticket con SLA
 > scaduto». Un clic sul ticket apre la sua scheda.
 
 ## Le pagine
 
 - [Il mio riepilogo](url:riepilogo:pagina): il riepilogo a tutta pagina. In alto il saluto, da quando contano le
-  novità e quante voci sono urgenti. Le voci sono divise in «Dall'ultimo accesso» (che cosa è successo mentre non
+  novità e quante voci sono urgenti. Le voci sono divise in «Dall'ultima apertura» (che cosa è successo mentre non
   c'eri), «Oggi» (impegni e scadenze di oggi) e «Da fare» (cose che aspettano te o che vanno tenute d'occhio). Ogni
   voce dice quanti sono e porta alla lista dell'app; sotto ci sono fino a 5 record, ognuno con il link alla sua
   scheda, e, se sono di più, «e altri» con quanti restano, per esempio «e altri 3…». In ogni sezione vengono prima
@@ -63,10 +63,10 @@ anche le voci: per esempio, le richieste di assenza da approvare arrivano a chi 
   veicoli, contratti da confermare, disdire o che cessano entro 30 giorni, progetti in ritardo sulla consegna
   promessa, collaudi di cui sei responsabile, decisioni dell'AI che aspettano la tua approvazione.
 
-Le voci di «Dall'ultimo accesso» contano ciò che è successo dall'ultima volta che hai aperto il riepilogo in un giorno
-precedente, per esempio ieri alle 18:10 («Dall'ultima apertura, …» in alto): riaprendolo durante il giorno trovi le
-stesse novità, più quelle arrivate dopo. La prima volta partono da ieri («Da ieri: è la prima volta che apri il
-riepilogo»). Le voci di «Oggi» e «Da fare» guardano ad adesso.
+Le voci di «Dall'ultima apertura» contano ciò che è successo dall'ultima volta che hai aperto il riepilogo in un
+giorno precedente, per esempio ieri alle 18:10 («Dall'ultima apertura, …» in alto): riaprendolo durante il giorno trovi
+le stesse novità, più quelle arrivate dopo. La prima volta partono da ieri e la sezione si chiama «Da ieri» (in alto
+«Da ieri: è la prima volta che apri il riepilogo»). Le voci di «Oggi» e «Da fare» guardano ad adesso.
 
 ## Come si fa
 
@@ -86,8 +86,8 @@ come un'apertura.
 ### Guardare più indietro {permesso: riepilogo.view_preferenza}
 
 1. In alto, al posto di «Dall'ultima apertura», scegli «Da ieri», «Dagli ultimi 7 giorni» o «Dagli ultimi 30 giorni».
-2. Cambia solo la sezione «Dall'ultimo accesso»: le novità si contano dall'inizio di ieri, o del giorno di 7 o di 30
-   giorni fa. «Oggi» e «Da fare» restano uguali.
+2. Cambia solo la sezione delle novità, che prende il nome del periodo scelto (per esempio «Da ieri»): le novità si
+   contano dall'inizio di ieri, o del giorno di 7 o di 30 giorni fa. «Oggi» e «Da fare» restano uguali.
 3. La scelta vale per quella volta: alla prossima apertura si riparte dall'ultima apertura.
 
 ### Scegliere che cosa vedere {permesso: riepilogo.view_preferenza}

@@ -41,8 +41,8 @@ cerca nei messaggi. Chi scrive in Discuss trova nella pagina di ogni record «Co
 [I record nelle conversazioni](guida:discuss#i-record-nelle-conversazioni)); con i Contatti, la scheda di un contatto ha
 la sezione «Chat con questo contatto», con le sue chat in cui ci sei anche tu. Tra i widget della
 [Dashboard](url:core:dashboard) ci sono «messaggi non letti» e «conversazioni». In
-[Il mio riepilogo](url:riepilogo:pagina) trovi le notifiche nuove in «Dall'ultimo accesso» e quelle ancora da leggere in
-«Da fare».
+[Il mio riepilogo](url:riepilogo:pagina) trovi le notifiche nuove in «Dall'ultima apertura» e quelle ancora da leggere
+in «Da fare».
 
 Le chiamate si aprono in una finestra nuova. In un messaggio diretto l'altra persona, su qualsiasi pagina di AdaBox,
 vede il tuo nome con «ti sta chiamando», «Rispondi» e «Rifiuta». In un canale compare «Chiamata in corso» con «Entra»;

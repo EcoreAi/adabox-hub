@@ -21,7 +21,7 @@ def _contesto(request, apertura=False):
     if apertura:
         accessi.apri(request, p)
     dal, testo = motore.da_quando(p, scelta)
-    dati = motore.calcola(request, dal, silenziate=p.silenziate)
+    dati = motore.calcola(request, dal, silenziate=p.silenziate, novita=motore.titolo_novita(p, scelta))
     return {"preferenza": p, "scelta": scelta, "scelte": motore.SCELTE, "dal_testo": testo, "saluto": motore.saluto(request.user),
             "silenziate": len(p.silenziate), **dati}
 
