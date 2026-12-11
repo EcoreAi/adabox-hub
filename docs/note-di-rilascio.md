@@ -15,6 +15,24 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-11
 
+- **Vendite e Automazioni: «Inviato il» dei preventivi, «resta senza risposta» solo sui preventivi senza risposta,
+  «Assegna» come dalla scheda, Storico più leggero** — Vendite 1.12.0, Automazioni 1.3.1, migrazione
+  `vendite.0010_inviato_il` (un campo nuovo, «Inviato il» di preventivi e ordini). `modulo aggiorna --tutti`, poi
+  ricaricare gunicorn (cambiano modelli, viste e manifest; niente `collectstatic`). Dopo l'aggiornamento non serve
+  altro: i preventivi inviati prima hanno «Inviato il» vuoto, e per loro «resta senza risposta» conta ancora dalla
+  data del documento.
+  - **Preventivi e ordini**: nella scheda, in «Altre informazioni», **Inviato il** ha data e ora dell'ultimo «Invia
+    per email»; rimandando il documento cambia.
+  - **«Un preventivo inviato resta senza risposta»** non agisce più sui preventivi che il cliente ha già accettato o
+    rifiutato online: con la regola pronta «Richiamare dopo il preventivo» il commerciale non riceve più l'attività
+    di richiamare chi ha già risposto. I giorni si contano da «Inviato il» e ogni nuovo invio fa ripartire la regola,
+    anche se la data del documento resta la stessa.
+  - **«Assegna»** fa quello che fa l'assegnazione dalla scheda: chi riceve da una regola un'attività del To-Do la
+    segue e riceve la nota «Attività assegnata a @…». Nei messaggi del record la modifica risulta di chi ha salvato la
+    regola per ultimo, come per «Premi un bottone». Sui campi che il form della scheda non cambia l'azione scrive solo
+    il campo, come prima.
+  - **Storico** e «Ultime esecuzioni» leggono i record delle righe insieme, per tipo, e si aprono prima.
+
 - **Analisi: mettere un grafico in una pagina chiede i permessi della pagina, la descrizione dei KPI dice «rispetto
   agli stessi giorni del mese scorso»** — Analisi 1.18.2, nessuna migrazione. `modulo aggiorna --tutti`, poi
   ricaricare gunicorn. Dopo l'aggiornamento non serve altro. Con i livelli di oggi non cambia nulla («Lavoro» e

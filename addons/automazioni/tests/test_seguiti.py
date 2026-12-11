@@ -133,7 +133,7 @@ def test_assegna_un_attivita_come_dalla_scheda(scena):
     assert chatter.messaggi_di(a).filter(tipo=Messaggio.NOTA, corpo="Attività assegnata a @sara").count() == 1
     tracciati = [m for m in chatter.messaggi_di(a).filter(tipo=Messaggio.TRACCIAMENTO)
                  if any(c["campo"] == "assegnatario" for c in m.modifiche)]
-    assert len(tracciati) == 1
+    assert len(tracciati) == 1 and tracciati[0].autore == _autore()          # come «Premi un bottone»
 
 
 def test_assegna_su_un_campo_che_la_scheda_non_cambia_non_passa_dal_save_model(scena):
