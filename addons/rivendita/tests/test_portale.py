@@ -175,7 +175,8 @@ def test_modulo_su_misura_non_passa_da_un_piano_o_da_una_richiesta(client, scena
     rossi.piano.moduli.add(modulo)                           # anche se finisse in un piano per errore
     assert "bolle_rossi" not in servizi.moduli_di(rossi)
     _post(client, token, {"richieste": [{"id": 1, "slug": "bolle_rossi", "nome": "Bolle", "tipo": "installazione"}]})
-    assert not Richiesta.objects.filter(slug="bolle_rossi").exists()
+    assert not Richiesta.objects.filter(slug="bolle_rossi").exclude(stato=Richiesta.RIFIUTATA).exists()  # si rifiuta da sola
+    assert not rossi.moduli_extra.exists() and "bolle_rossi" not in servizi.moduli_di(rossi)
     from django.forms import modelform_factory
     assert modulo not in modelform_factory(Piano, fields=["moduli"])().fields["moduli"].queryset     # nel form non si sceglie
 

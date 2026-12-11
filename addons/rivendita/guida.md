@@ -152,7 +152,9 @@ l'istanza non avrebbe niente da installare. Il cliente vede l'esito alla sincron
 rifiutato torna da richiedere, una suite rifiutata è segnata «Non accolta», e una demo gestita o rifiutata non è più
 «Demo richiesta»: torna «Richiedi una demo». La richiesta di una suite che non è nel catalogo dei clienti arriva già
 «Rifiutata», con il messaggio «Rifiutata dal portale: la suite non è nel catalogo dei clienti.», e il cliente la vede
-«Non accolta». Le richieste nuove si contano nella Dashboard, in «richieste nuove».
+«Non accolta». Allo stesso modo la richiesta di un modulo su misura arriva già «Rifiutata», con il messaggio
+«Rifiutata dal portale: il modulo è su misura e non è nel catalogo dei clienti.», e sull'istanza del cliente si
+chiude. Le richieste nuove si contano nella Dashboard, in «richieste nuove».
 
 ### Mettere in vendita un modulo {permesso: rivendita.change_pacchetto}
 

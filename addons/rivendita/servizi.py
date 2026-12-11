@@ -312,12 +312,18 @@ def ricevi_richieste(istanza, voci):
             if isinstance(v.get("id"), int):
                 ricevute.append(v["id"])
             continue
-        if ModuloVendibile.objects.filter(slug=slug, su_misura=True).exists():
-            continue                                   # un modulo su misura non si chiede: non è in nessun catalogo
         tipo = Richiesta.DEMO if v.get("tipo") == Richiesta.DEMO else Richiesta.INSTALLAZIONE
+        # un modulo su misura non si chiede, non è in nessun catalogo: la richiesta si segna rifiutata e, tra le
+        # rifiutate della risposta, l'istanza la chiude invece di rimandarla a ogni sincronizzazione
+        su_misura = ModuloVendibile.objects.filter(slug=slug, su_misura=True).exists()
         if not Richiesta.objects.filter(istanza=istanza, slug=slug, tipo=tipo, stato=Richiesta.NUOVA).exists():
-            Richiesta.objects.create(istanza=istanza, slug=slug, nome=str(v.get("nome") or slug)[:120], nota=str(v.get("nota") or "")[:2000],
-                                                 utente=str(v.get("utente") or "")[:150], id_remoto=v.get("id") if isinstance(v.get("id"), int) else None, tipo=tipo)
+            richiesta = Richiesta.objects.create(
+                istanza=istanza, slug=slug, nome=str(v.get("nome") or slug)[:120], nota=str(v.get("nota") or "")[:2000],
+                utente=str(v.get("utente") or "")[:150], id_remoto=v.get("id") if isinstance(v.get("id"), int) else None,
+                tipo=tipo, **({"stato": Richiesta.RIFIUTATA, "decisa_il": timezone.now()} if su_misura else {}))
+            if su_misura:
+                chatter.scrivi(richiesta, None, "Rifiutata dal portale: il modulo è su misura e non è nel catalogo dei clienti.",
+                               tipo=Messaggio.SISTEMA)
         if isinstance(v.get("id"), int):
             ricevute.append(v["id"])
     return ricevute
