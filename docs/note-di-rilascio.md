@@ -5,6 +5,20 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-11
 
+- **Privacy: anonimizzando, via il nome anche dagli eventi delle prenotazioni e dal registro delle modifiche di
+  consensi, prenotazioni e richieste** — Privacy 1.1.2, nessuna migrazione. `modulo aggiorna --tutti`, poi
+  ricaricare gunicorn (worker e stream ripartono da soli: cambia il manifest). Dopo l'aggiornamento non serve altro; i
+  contatti già anonimizzati restano come sono.
+  - **Eventi del calendario nati da una prenotazione**: titolo e descrizione si riscrivono come li scrive la
+    prenotazione, con il nome che resta al contatto e senza email, telefono e azienda; le note della prenotazione
+    restano. Prima restavano con il nome e i recapiti di prima.
+  - **Registro delle modifiche** dei consensi del contatto, delle prenotazioni e delle richieste degli interessati
+    che lo citano e di quegli eventi: il nome di prima diventa quello che resta al contatto; spariscono le voci dei
+    campi svuotati e quelle del contatto e dell'evento, che mostrano il nome di allora; le altre voci restano.
+  - **Consensi**: la guida dice che da «Nuovo», da Ada e dalla API si registrano anche le finalità con «Esecuzione di
+    un contratto» o «Obbligo di legge», per esempio come prova di un'informativa consegnata (come già prima).
+  - La pagina «Anonimizza …» e la guida dicono che cosa si toglie adesso.
+
 - **Posta e calendario: l'appuntamento di una prenotazione spostato nel calendario Google o Microsoft torna anche lì
   all'orario della prenotazione** — Posta e calendario 1.0.2, Calendario 1.3.1 (solo la guida), nessuna migrazione.
   `modulo aggiorna --tutti`, poi ricaricare gunicorn (worker e stream ripartono da soli: cambiano i manifest). Dopo

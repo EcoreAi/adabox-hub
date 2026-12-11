@@ -60,6 +60,9 @@ un rifiuto di chi non aveva mai risposto, usa invece «Nuovo» in [Consensi](url
 registrazione compare tra i messaggi del contatto. Conta la data in «Il», non l'ordine in cui le inserisci: una revoca
 registrata oggi con la data di ieri non vale su un consenso dato stamattina.
 
+Da «Nuovo», da Ada e dalla API si registrano anche le finalità con «Esecuzione di un contratto» o «Obbligo di legge»,
+che nella scheda non hanno «Registra»: per esempio come prova di un'informativa consegnata.
+
 ### Gestire la richiesta di una persona sui suoi dati {permesso: privacy.add_richiestainteressato}
 
 1. In [Richieste](url:privacy:richieste_lista) premi «Nuovo».
@@ -74,7 +77,8 @@ Il «Tipo» è solo un'etichetta: «Accesso ai dati», «Portabilità (esportazi
 «Limitazione» oppure «Opposizione». Per «Limitazione» e «Opposizione» AdaBox non ha un comando apposito. Le richieste
 ancora aperte sono quelle con «Evasa il» vuoto: stanno in cima alla lista, la prima è quella che scade prima, e con
 il filtro «Aperta» su «Sì» vedi solo loro. Se poi anonimizzi il contatto, «Chi la fa» prende il nome che resta al
-contatto, per esempio «Contatto anonimizzato» seguito da un numero.
+contatto, per esempio «Contatto anonimizzato» seguito da un numero, anche nel registro delle modifiche della
+richiesta.
 
 ### Esportare i dati di un contatto {permesso: privacy.esporta_dati}
 
@@ -169,7 +173,13 @@ In tutti e due i casi:
 - nelle opportunità e nei ticket che lo citano si svuotano email, telefono, cellulare e nome del contatto copiati lì;
 - nelle prenotazioni che lo citano si svuotano email, telefono e azienda, e il nome diventa quello che resta al
   contatto; nelle richieste degli interessati lo diventa «Chi la fa»;
-- nei suoi consensi si svuotano le note.
+- negli eventi del calendario nati da quelle prenotazioni titolo e descrizione si riscrivono come li scrive la
+  prenotazione, con il nome che resta al contatto e senza email, telefono e azienda; le note della prenotazione
+  restano anche lì;
+- nei suoi consensi si svuotano le note;
+- nel registro delle modifiche dei suoi consensi, di quelle prenotazioni, richieste ed eventi il nome di prima
+  diventa quello che resta al contatto; spariscono le voci dei campi svuotati e quelle del contatto e, nelle
+  prenotazioni, dell'evento, che mostrano il nome di allora; le altre voci restano.
 
 Le persone collegate a un'azienda, quelle che l'hanno in «Società», non si toccano: restano con i loro dati, comprese
 le domande all'assistente del portale, e collegate all'azienda anonimizzata. Fanno eccezione le domande di chi aveva
@@ -185,11 +195,10 @@ apri le loro schede (vedi [Collegare le persone a un'azienda](guida:contatti#col
   parte: preventivi e ordini, fatture in bozza, consegne non ancora spedite, resi, ordini e contratti dei fornitori,
   contratti di assistenza e ricorrenti, riparazioni, finanziamenti, mandati SDD.
 - Le persone collegate a un'azienda, con i loro dati.
-- Nelle prenotazioni restano le note; nei ticket oggetto e descrizione, nelle opportunità titolo e note, e in tutti e
-  due i messaggi; negli eventi del calendario nati da una prenotazione il titolo e la descrizione, con il nome e i
-  recapiti scritti lì; negli ordini ai fornitori che spediscono direttamente al contatto ciò che è scritto a mano
-  nelle «Note per il fornitore», e anche la frase «Spedire direttamente a …» se da allora sono cambiati il nome del
-  contatto o l'indirizzo dell'ordine.
+- Nelle prenotazioni restano le note, anche nella descrizione dei loro eventi; nei ticket oggetto e descrizione,
+  nelle opportunità titolo e note, e in tutti e due i messaggi; negli ordini ai fornitori che spediscono direttamente
+  al contatto ciò che è scritto a mano nelle «Note per il fornitore», e anche la frase «Spedire direttamente a …» se
+  da allora sono cambiati il nome del contatto o l'indirizzo dell'ordine.
 - Se l'anonimizzazione è in parte, le coordinate bancarie, le condizioni di vendita o d'acquisto e la posizione
   fiscale.
 - I messaggi e il registro delle modifiche degli altri record, per esempio negli ordini ai fornitori il messaggio

@@ -36,12 +36,14 @@ RESTANO_SEMPRE = {"azienda", "codice", "tipo", "nazione"}       # anche nell'ano
 PERSONALI_COLLEGATI = ("email", "telefono", "cellulare", "nome_contatto", "email_cliente", "nome_cliente")
 # Le copie del nome e dell'azienda della persona in record di altri moduli, decise modello per modello (non ogni campo
 # «nome» è il nome di una persona): si svuotano come i campi di PERSONALI_COLLEGATI, e quelle obbligatorie prendono il
-# nome che il contatto ha dopo l'anonimizzazione. I testi liberi restano: oggetto e descrizione dei ticket, titolo e
-# note delle opportunità, note delle prenotazioni, messaggi.
+# nome che il contatto ha dopo l'anonimizzazione. Il registro delle modifiche di questi record prende il loro nome di
+# adesso (_pulisci_registro). I testi liberi restano: oggetto e descrizione dei ticket, titolo e note delle
+# opportunità, note delle prenotazioni, messaggi. Gli eventi nati dalle prenotazioni si riscrivono (_riscrivi_eventi).
 COPIE_DEL_CONTATTO = {
     "calendario.Prenotazione": ("nome", "societa"),
     "privacy.RichiestaInteressato": ("richiedente",),     # «Chi la fa»
 }
+PRENOTAZIONI = "calendario.Prenotazione"
 SEGNAPOSTO = "Contatto anonimizzato"
 
 # I documenti che la legge chiede di conservare, tra i record legati al contatto con PROTECT, con il filtro di quelli
@@ -319,6 +321,38 @@ def _cancella(righe, contatto):
     return len(pk)
 
 
+def _pulisci_registro(modello, pk, campi):
+    """Il registro delle modifiche dei record `pk`, che restano: il nome del record (`oggetto`) diventa quello di adesso
+    e spariscono le voci dei `campi` (i campi puliti e quelli che mostrano il nome del contatto di allora), con i loro
+    valori di prima; le altre voci restano. Le voci hanno l'etichetta del campo (core.registro): se ne va anche quella
+    di un altro campo con la stessa etichetta, come «azienda» delle prenotazioni. Con update(), riga per riga."""
+    from core.generici import ct_di
+    from core.models import RegistroModifica
+    etichette = {str(modello._meta.get_field(c).verbose_name) for c in campi}
+    nomi = {o.pk: str(o)[:200] for o in modello._default_manager.filter(pk__in=list(pk))}
+    for riga in RegistroModifica.objects.filter(content_type=ct_di(modello), object_id__in=list(nomi)):
+        RegistroModifica.objects.filter(pk=riga.pk).update(
+            oggetto=nomi[riga.object_id], modifiche=[m for m in riga.modifiche if m.get("campo") not in etichette])
+
+
+def _riscrivi_eventi(prenotazioni, tolti):
+    """Gli eventi del calendario nati dalle prenotazioni: titolo e descrizione si riscrivono come li scrive
+    calendario.prenotazioni.prenota, con i valori che restano alla prenotazione dopo la pulizia (il nome che resta al
+    contatto, niente email, telefono e azienda) e le sue note, che restano come nella prenotazione. Il registro delle
+    modifiche dell'evento perde titolo e descrizione di prima. Con update(), come il resto della pulizia."""
+    from calendario.models import Evento
+    eventi = []
+    for p in prenotazioni.filter(evento__isnull=False).select_related("tipo"):
+        prenotato = (f"Prenotato da {p.nome}" + (f" <{p.email}>" if p.email else "")
+                     + (f", tel. {p.telefono}" if p.telefono else ""))
+        dettagli = "\n".join(r for r in [prenotato, f"Azienda: {p.societa}" if p.societa else "", p.note] if r)
+        Evento.objects.filter(pk=p.evento_id).update(titolo=f"{p.tipo.nome}: {p.nome}"[:200], descrizione=dettagli)
+        eventi.append(p.evento_id)
+    if eventi:
+        _pulisci_registro(Evento, eventi, ("titolo", "descrizione"))
+        tolti.append(f"titolo e descrizione in {len(eventi)} {Evento._meta.verbose_name_plural}")
+
+
 def _cancella_legati(modello, righe, contatto, tolti):
     """I record legati uno a uno al contatto (coordinate bancarie, condizioni…) si cancellano, con i loro valori di
     prima nel registro delle modifiche."""
@@ -357,10 +391,11 @@ def _pulisci_consegne_dirette(rel, contatto, tolti, parziale, nome):
 def _pulisci_collegati(contatto, tolti, parziale, nome, senza_accesso=()):
     """Nei record non fiscali che citano il contatto si tolgono email, telefoni e nomi copiati (opportunità, ticket,
     prenotazioni, richieste degli interessati: PERSONALI_COLLEGATI e COPIE_DEL_CONTATTO; da chiamare dopo aver salvato
-    il contatto, che dà il nome alle copie obbligatorie); nell'anonimizzazione completa si cancellano i record legati
-    uno a uno a lui. Le domande all'assistente del portale si cancellano sempre, con le domande senza risposta che ne
-    sono nate. Le persone collegate a un'azienda (quelle che l'hanno in «Società») non si toccano: sono altri
-    interessati, e restano collegate."""
+    il contatto, che dà il nome alle copie obbligatorie), e per COPIE_DEL_CONTATTO anche il nome di prima nel loro
+    registro delle modifiche e negli eventi nati dalle prenotazioni; nell'anonimizzazione completa si cancellano i
+    record legati uno a uno a lui. Le domande all'assistente del portale si cancellano sempre, con le domande senza
+    risposta che ne sono nate. Le persone collegate a un'azienda (quelle che l'hanno in «Società») non si toccano: sono
+    altri interessati, e restano collegate."""
     for rel in _relazioni(contatto):
         modello, chiave = rel.related_model, _chiave(rel)
         if modello in (Consenso, Anonimizzazione) or chiave in NASCOSTE_ESCLUSE or _persone_collegate(rel, contatto):
@@ -396,6 +431,11 @@ def _pulisci_collegati(contatto, tolti, parziale, nome, senza_accesso=()):
             n = righe.update(**campi)
             if n:
                 tolti.append(f"{', '.join(campi)} in {n} {modello._meta.verbose_name_plural}")
+        if copie:                           # il contatto e l'evento della prenotazione portano il nome di allora
+            nominano = [*campi, rel.field.name, *(["evento"] if modello._meta.label == PRENOTAZIONI else [])]
+            _pulisci_registro(modello, righe.values_list("pk", flat=True), nominano)
+        if modello._meta.label == PRENOTAZIONI:
+            _riscrivi_eventi(righe, tolti)
 
 
 def _anonimizza_utente_portale(utente_portale, tolti):
@@ -496,6 +536,8 @@ def anonimizza(contatto, utente=None):
         if ultimo is not None and ultimo.dato:
             Consenso.objects.create(azienda=contatto.azienda, contatto=contatto, finalita=finalita, dato=False,
                                     fonte="persona", note="revocato con l'anonimizzazione", registrato_da=utente)
+    _pulisci_registro(Consenso, Consenso.objects.filter(contatto=contatto).values_list("pk", flat=True),
+                      ("note", "contatto"))
     from core.generici import ct_di
     from core.models import RegistroModifica
     RegistroModifica.objects.filter(content_type=ct_di(contatto), object_id=contatto.pk).update(   # i valori vecchi
