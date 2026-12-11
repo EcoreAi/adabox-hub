@@ -1000,6 +1000,33 @@ def test_le_finalita_che_non_chiedono_il_consenso_non_si_registrano_dalla_scheda
     assert html.count(reverse("privacy:consenso", args=[s["mario"].pk])) == 3       # solo le tre con il consenso
 
 
+def test_le_finalita_che_non_chiedono_il_consenso_si_registrano_da_nuovo_da_ada_e_dalla_api(client, s):
+    """Scelta: da «Nuovo», da Ada e dalla API una registrazione per «Esecuzione di un contratto» o «Obbligo di legge» si
+    fa, come prova scritta (per esempio di un'informativa consegnata); solo la scheda non ha «Registra»."""
+    from django.apps import apps
+
+    from core.models import TokenApi
+    mario = s["mario"]
+    contratto = Finalita.objects.create(nome="Fatturazione", base_giuridica="contratto")
+    obbligo = Finalita.objects.create(nome="Conservazione delle fatture", base_giuridica="obbligo")
+    dati = {"contatto": mario.pk, "finalita": contratto.pk, "dato": "on", "fonte": "persona", "il": "2026-12-01T10:00",
+            "note": "informativa consegnata"}
+    assert client.post("/privacy/consensi/nuovo/", dati).status_code == 302
+    _, token = TokenApi.genera(s["io"], "t")
+    r = client.post("/api/v1/privacy/consensi/", json.dumps({**dati, "finalita": obbligo.pk, "dato": True}),
+                    content_type="application/json", HTTP_AUTHORIZATION=f"Bearer {token}")
+    assert r.status_code == 201, r.content
+    registrate = {contratto.pk, obbligo.pk}
+    if apps.is_installed("ai"):
+        from ai import strumenti
+        from ai.strumenti import scritture
+        contesto = strumenti.Contesto(utente=s["io"], azienda=s["az"])
+        scritture.crea_record(contesto, "privacy.consensi", {**dati, "dato": True, "note": "informativa letta ad Ada"})
+        assert Consenso.objects.filter(finalita=contratto, note="informativa letta ad Ada").exists()
+    assert set(Consenso.objects.filter(contatto=mario, dato=True).values_list("finalita", flat=True)) == registrate
+    assert chatter.messaggi_di(mario).filter(corpo="Consenso «Conservazione delle fatture» dato (di persona).").exists()
+
+
 # ---------- esportazione
 
 def test_l_esportazione_parte_solo_da_un_post(client, s):

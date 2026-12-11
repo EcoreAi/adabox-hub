@@ -60,6 +60,9 @@ un rifiuto di chi non aveva mai risposto, usa invece «Nuovo» in [Consensi](url
 registrazione compare tra i messaggi del contatto. Conta la data in «Il», non l'ordine in cui le inserisci: una revoca
 registrata oggi con la data di ieri non vale su un consenso dato stamattina.
 
+Da «Nuovo», da Ada e dalla API si registrano anche le finalità con «Esecuzione di un contratto» o «Obbligo di legge»,
+che nella scheda non hanno «Registra»: per esempio come prova di un'informativa consegnata.
+
 ### Gestire la richiesta di una persona sui suoi dati {permesso: privacy.add_richiestainteressato}
 
 1. In [Richieste](url:privacy:richieste_lista) premi «Nuovo».
