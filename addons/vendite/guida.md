@@ -64,7 +64,7 @@ provvigioni dei commerciali.
 
 1. Nella scheda del preventivo premi «Invia per email». Serve un cliente con l'indirizzo email e almeno una riga.
 2. Il cliente riceve il preventivo in PDF e un link per accettarlo o rifiutarlo online; lo stato diventa «Preventivo
-   inviato».
+   inviato». In «Altre informazioni», **Inviato il** dice data e ora dell'ultimo invio: se lo mandi di nuovo, cambia.
 3. Nel riquadro «Risposta del cliente» vedi com'è andata: «Accettato online», con il nome di chi ha accettato, oppure
    «Rifiutato online», con il motivo se l'ha scritto. Al commerciale del preventivo arriva anche un'email di avviso.
 4. Se il cliente accetta, l'ordine si conferma da solo, con le righe opzionali che ha spuntato, e il cliente riceve il

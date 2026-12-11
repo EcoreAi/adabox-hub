@@ -29,7 +29,7 @@ class OrdineView(ModelView):
                        ("riferimento_cliente", "indirizzo_consegna")]),
         ("Note", ["note", "@proprieta"]),
     ]
-    readonly_fields = ["numero", "numero_ordine", "stato", "confermato_il"]
+    readonly_fields = ["numero", "numero_ordine", "stato", "confermato_il", "inviato_il"]
     company_field = "azienda"
     sequence_field = ("numero", "vendite.preventivo")
     inlines = [Inline(RigaVendita, "ordine", ["prodotto", "descrizione", "quantita", "unita", "prezzo", "sconto", "aliquota", "opzionale", "diretta"],

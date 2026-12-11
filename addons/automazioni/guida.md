@@ -86,9 +86,11 @@ fatto, anche Ada. Gli eventi a tempo li controlla AdaBox ogni ora, dalle 8 di ma
 tempo di risposta» anche di notte. Su ogni record e scadenza una regola a tempo agisce una volta sola, al massimo 100
 volte a ogni controllo: le altre al controllo dopo. «Un ticket è ancora aperto» riparte se il ticket viene riaperto, e i
 giorni si contano dalla riapertura. «Un preventivo inviato resta senza risposta» non agisce sui preventivi che il
-cliente ha già accettato o rifiutato online, e riparte se il preventivo cambia data, per esempio quando lo rimandi con
-la data nuova. Le azioni di una regola non fanno scattare altre regole. Una regola appena salvata o accesa agisce sui
-salvataggi al più tardi dopo 10 secondi.
+cliente ha già accettato o rifiutato online; i giorni si contano dall'ultimo invio (**Inviato il** nella scheda del
+preventivo), e ogni volta che lo rimandi la regola riparte. Per i preventivi inviati prima che le Vendite segnassero
+l'invio, i giorni si contano dalla data del documento e la regola riparte se il preventivo cambia data. Le azioni di
+una regola non fanno scattare altre regole. Una regola appena salvata o accesa agisce sui salvataggi al più tardi dopo
+10 secondi.
 
 #### Che cosa può fare
 
