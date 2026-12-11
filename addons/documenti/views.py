@@ -338,10 +338,14 @@ class SpazioView(ModelView):
     inlines = [Inline(MembroSpazio, "spazio", ["utente", "ruolo"], titolo="Membri (solo per gli spazi condivisi)")]
 
     def get_queryset(self, request):
-        """I responsabili vedono tutti gli spazi; gli altri quelli che gestiscono."""
+        """I responsabili vedono tutti gli spazi, tranne gli spazi personali dei colleghi se l'impostazione «I
+        responsabili dei documenti vedono gli spazi personali» è spenta (come i loro documenti); gli altri vedono gli
+        spazi che gestiscono. Vale anche per Ada e la API, che usano questa vista."""
         qs = super().get_queryset(request)
         if accesso.gestore(request.user):
-            return qs
+            if accesso.responsabili_vedono_personali(getattr(request, "azienda", None)):
+                return qs
+            return qs.exclude(Q(tipo=Spazio.PERSONALE) & ~Q(proprietario=request.user))
         gestiti = [s.pk for s, (_, _, gestisce) in accesso.spazi(request.user, request.azienda).items() if gestisce]
         return qs.filter(pk__in=gestiti)
 
@@ -378,6 +382,10 @@ class SpazioView(ModelView):
         if obj is not None and obj.personale:
             return []
         return super().formsets(request, obj, data, files)
+
+    def righe_della_scheda(self, request, obj):
+        """Come il form, la scheda di uno spazio personale (e Ada) non mostra la sezione dei membri."""
+        return [] if obj.personale else super().righe_della_scheda(request, obj)
 
     def save_model(self, request, obj, form, change):
         prima = Spazio.objects.filter(pk=obj.pk).values("nome", "quota_mb").first() if change else None

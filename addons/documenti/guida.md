@@ -28,7 +28,8 @@ dall'azienda, con un link che scade.
   caricamento), quale documento e da quale indirizzo. L'indirizzo c'è solo se vedi la cartella e i documenti del
   link; altrimenti la sezione dice «L'indirizzo lo vede solo chi vede la cartella e i documenti condivisi.».
 - [Spazi](url:documenti:spazi_lista): gli spazi di lavoro che gestisci, con «Tipo» («Personale» o «Condiviso»),
-  «Proprietario» e «Spazio usato». Chi è responsabile dei Documenti li vede tutti.
+  «Proprietario» e «Spazio usato». Chi è responsabile dei Documenti vede tutti gli spazi condivisi e i suoi; gli spazi
+  personali dei colleghi solo se l'impostazione «I responsabili dei documenti vedono gli spazi personali» è accesa.
 - [Quote](url:documenti:quote_lista): le persone che hanno una quota diversa da quella di tutti per i loro spazi
   personali, con «Quota (MB)» e «Usati».
 - [Cartelle](url:documenti:cartelle_lista): le cartelle che vedi nell'archivio, con il loro percorso, per deciderne
@@ -87,11 +88,11 @@ ruolo; i responsabili dei Documenti vedono e modificano tutti gli spazi condivis
    «Legge e scrive» o «Gestisce (anche i membri)». Premi «Salva».
 
 Chi crea uno spazio condiviso ne è il primo membro, con «Gestisce (anche i membri)». Uno spazio personale non ha membri:
-lo vede solo il proprietario, e quando lo modifichi la sezione dei membri non c'è. La «Quota (MB)» di uno spazio
-condiviso la decide un responsabile: gli altri la vedono senza poterla cambiare. In uno spazio personale non la cambia
-nessuno, nemmeno un responsabile: vale la quota della persona, in [Quote](url:documenti:quote_lista). Se cambi il nome
-di uno spazio in [Spazi](url:documenti:spazi_lista), cambia anche quello della sua cartella nell'albero. Gli spazi
-della Wiki sono un'altra cosa, con i loro membri (vedi
+lo vede solo il proprietario, e la sezione dei membri non c'è, né nella scheda né quando lo modifichi. La «Quota (MB)»
+di uno spazio condiviso la decide un responsabile: gli altri la vedono senza poterla cambiare. In uno spazio personale
+non la cambia nessuno, nemmeno un responsabile: vale la quota della persona, in [Quote](url:documenti:quote_lista). Se
+cambi il nome di uno spazio in [Spazi](url:documenti:spazi_lista), cambia anche quello della sua cartella nell'albero.
+Gli spazi della Wiki sono un'altra cosa, con i loro membri (vedi
 [la guida della Wiki](guida:wiki#creare-uno-spazio-e-sceglierne-i-membri)).
 
 > **Esempio.** Lo spazio condiviso «Gara Comune di Sassari» ha Marta con «Gestisce (anche i membri)», Luca con
@@ -251,8 +252,8 @@ Dal menu con il tuo nome, «Impostazioni», scheda «Documenti». Valgono per l'
   stesso nome diventa un documento nuovo. Se abbassi il numero, le versioni in più di un documento si cancellano
   quando ne arriva una nuova.
 - **I responsabili dei documenti vedono gli spazi personali**: spenta di partenza. Spenta, gli spazi personali sono
-  privati del loro proprietario, anche nelle ricerche di Ada; accesa, i responsabili li trovano nell'albero in «Spazi
-  personali degli utenti».
+  privati del loro proprietario, anche in [Spazi](url:documenti:spazi_lista) e nelle ricerche di Ada; accesa, i
+  responsabili li trovano nell'albero in «Spazi personali degli utenti» e in [Spazi](url:documenti:spazi_lista).
 
 Non ci sono lavori pianificati: il cestino non si svuota da solo e i link scaduti restano nell'elenco.
 
@@ -305,8 +306,9 @@ cartella e ogni spazio decidono chi li vede e chi ci scrive.
   revoca o proroga i suoi, sceglie i membri degli spazi condivisi in cui ha «Gestisce (anche i membri)».
 - **Responsabile**: può fare tutto: vede e modifica tutte le cartelle dell'archivio aziendale e tutti gli spazi
   condivisi, crea cartelle in cima e spazi condivisi, decide permessi, quote e tag, vede e modifica tutte le
-  richieste e tutti i link, e revoca i link. Gli spazi personali dei colleghi li vede solo se l'impostazione lo
-  permette.
+  richieste e tutti i link, e revoca i link. Gli spazi personali dei colleghi, con i loro documenti, li vede (anche in
+  [Spazi](url:documenti:spazi_lista)) solo se l'impostazione «I responsabili dei documenti vedono gli spazi personali»
+  è accesa.
 
 All'installazione tutte le persone attive ricevono il livello «Lavoro», tranne chi ha un ruolo: per loro vale il
 livello del ruolo.
