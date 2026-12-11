@@ -40,7 +40,7 @@ class CollegamentiView(_SolaLettura, ModelView):
 
     def scollega(self, request, obj):
         obj.revoca(da=request.user)
-        return f"{obj} scollegata il {timezone.localtime(obj.revocato):%d/%m/%Y alle %H:%M}: i suoi token non valgono più."
+        return f"Chat «{obj}» scollegata il {timezone.localtime(obj.revocato):%d/%m/%Y alle %H:%M}: i suoi token non valgono più."
     scollega.short_description = "Scollega"
     scollega.permission = "delete"
     scollega.rischio = "irreversibile"

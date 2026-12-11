@@ -5,6 +5,25 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-11
 
+- **Connettore AI, Rivendita e Previsioni: nomi delle chat aggiunte a mano, indirizzi tolti che scollegano subito,
+  moduli su misura chiesti, filtro «entro … giorni»** — Connettore AI 1.3.1, Rivendita 1.8.1, Previsioni 1.3.1,
+  nessuna migrazione. `modulo aggiorna --tutti`, poi ricaricare gunicorn. Dopo l'aggiornamento non serve altro; se
+  il Global Admin aveva già tolto un indirizzo o spento i programmi sul computer, un «Salva» in «Programmi e indirizzi
+  ammessi» scollega anche le chat collegate prima con quel ritorno.
+  - **Chat AI esterne, nomi**: in «Chat collegate», nel messaggio di «Scollega» e in «Collegamenti» una chat con un
+    indirizzo di ritorno aggiunto a mano ha il nome che dichiara o, se non ne ha, il dominio del suo indirizzo (prima
+    «Altro»); un programma sul computer è «Programma sul tuo computer» nelle pagine della persona.
+  - **Chat AI esterne, «Programmi e indirizzi ammessi»**: togliendo un indirizzo da «Altri indirizzi di ritorno
+    ammessi» o spegnendo «Ammetti i programmi sul computer dell'utente», al «Salva» le chat collegate con quel ritorno
+    si scollegano subito, in tutte le aziende, con il Global Admin in «Scollegata da»; il messaggio dice quante. Prima
+    continuavano a leggere finché qualcuno non le scollegava o restavano 90 giorni senza uso.
+  - **Rivendita**: la richiesta di un modulo su misura arriva già «Rifiutata», con il messaggio «Rifiutata dal
+    portale: il modulo è su misura e non è nel catalogo dei clienti.», e l'istanza del cliente la chiude; prima il
+    portale la scartava e l'istanza la rimandava a ogni sincronizzazione.
+  - **Previsioni**: in «Articoli in esaurimento», «entro 7 giorni», «entro 30 giorni» ed «entro 90 giorni» guardano la
+    stessa data con cui la lista è ordinata: tengono anche gli articoli senza soglia di riordino che finiscono entro
+    quei giorni, che prima ne restavano fuori.
+
 - **Privacy: anonimizzando, via il nome anche dagli eventi delle prenotazioni e dal registro delle modifiche di
   consensi, prenotazioni e richieste** — Privacy 1.1.2, nessuna migrazione. `modulo aggiorna --tutti`, poi
   ricaricare gunicorn (worker e stream ripartono da soli: cambia il manifest). Dopo l'aggiornamento non serve altro; i

@@ -57,6 +57,41 @@ def test_chat_collegate_con_il_nome_delle_app(client, mario, documenti):
     assert "solo Rubrica" in html and "solo contatti" not in html
 
 
+def _collegamento(utente, azienda, fornitore, ritorno, nome=""):
+    chat = ClientOAuth.objects.create(client_id=f"cai_c_{ClientOAuth.objects.count()}", tipo=ClientOAuth.DCR, nome=nome,
+                                      fornitore=fornitore, redirect_uris=[ritorno])
+    return ChatCollegata.objects.create(azienda=azienda, utente=utente, client=chat, fornitore=fornitore)
+
+
+def test_chat_con_un_ritorno_aggiunto_a_mano_o_sul_computer_con_il_loro_nome(client, mario, azienda, superuser):
+    """«Chat collegate», il messaggio di «Scollega» e il nome del collegamento dicono il nome dichiarato dal client o, se
+    non c'è, il dominio del ritorno aggiunto a mano, e «Programma sul tuo computer» per i programmi locali: mai le voci
+    «Altro» e «Programma sul computer» dell'elenco dei fornitori. Per chi guarda i collegamenti degli altri il
+    programma locale resta «sul computer di …»."""
+    from django.contrib.messages import get_messages
+    dominio = _collegamento(mario, azienda, "altro", "https://chat.cliente.it/oauth/cb")
+    con_nome = _collegamento(mario, azienda, "altro", "https://altra.example/x/cb", nome="Chat del cliente")
+    locale = _collegamento(mario, azienda, "locale", "http://127.0.0.1/callback", nome="Claude Code")
+    client.force_login(mario)
+    html = client.get("/connettore_ai/").content.decode()
+    assert "<strong>chat.cliente.it</strong>" in html and "<strong>Chat del cliente</strong>" in html
+    assert "<strong>Programma sul tuo computer</strong> · Claude Code" in html
+    assert "<strong>Altro</strong>" not in html and "Programma sul computer" not in html
+    assert [str(c) for c in (dominio, con_nome, locale)] == ["chat.cliente.it di mario", "Chat del cliente di mario",
+                                                             "Programma sul computer di mario"]
+    for collegamento, nome in ((dominio, "chat.cliente.it"), (locale, "Programma sul tuo computer")):
+        r = client.post(f"/connettore_ai/scollega/{collegamento.pk}/")
+        assert [str(m) for m in get_messages(r.wsgi_request)][-1] == (
+            f"Chat «{nome}» scollegata: da adesso non legge più niente. Per pulizia toglila anche dall'elenco dei "
+            "connettori della chat.")
+    superuser.profilo.aziende.set([azienda])
+    superuser.profilo.azienda_predefinita = azienda
+    superuser.profilo.save()
+    client.force_login(superuser)
+    r = client.post(f"/connettore_ai/collegamenti/{con_nome.pk}/bottone/scollega/")
+    assert [str(m) for m in get_messages(r.wsgi_request)][-1].startswith("Chat «Chat del cliente di mario» scollegata il ")
+
+
 def test_pagina_quando_l_azienda_non_ha_acceso(client, mario, azienda):
     parametri.scrivi("connettore_ai.attivo", False, azienda)
     client.force_login(mario)

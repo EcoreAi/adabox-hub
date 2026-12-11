@@ -12,8 +12,9 @@ crea, non modifica e non elimina niente.
   «Indirizzo da incollare nella chat» c'è l'indirizzo di AdaBox da dare alla chat, lo stesso per tutti, con le
   indicazioni per Claude, ChatGPT, Le Chat e Gemini. In «Chat collegate» ci sono le tue: il fornitore, l'azienda, le app
   che può leggere («tutte le app che vedi» o solo quelle scelte), quando l'hai collegata, l'ultimo uso con il numero di
-  chiamate (o «mai usata») e il pulsante «Scollega». Vedi solo le tue, e solo nelle aziende che hanno acceso il
-  collegamento.
+  chiamate (o «mai usata») e il pulsante «Scollega». Al posto del fornitore, una chat con un indirizzo di ritorno
+  aggiunto a mano ha il nome che dichiara o, se non ne ha, il dominio del suo indirizzo; un programma sul tuo computer
+  è «Programma sul tuo computer». Vedi solo le tue, e solo nelle aziende che hanno acceso il collegamento.
 - [Collegamenti](url:connettore_ai:collegamenti_lista): le chat collegate da tutte le persone dell'azienda, anche quelle
   già scollegate, con «Persona», «Fornitore», «Chat», «Collegata il», «Ultimo uso» e «Scollegata il». Si filtrano per
   fornitore, persona e data di scollegamento e si raggruppano per persona o fornitore. Nella scheda ci sono anche
@@ -119,8 +120,9 @@ da solo. La stessa chat collegata per un'altra azienda invece si aggiunge in «C
 
 Ciò che la chat ha già letto resta nella sua cronologia. Una chat che non usi per 90 giorni si scollega da sola: per
 usarla di nuovo collegala da capo. AdaBox la scollega da sola anche quando vede usare due volte le stesse credenziali
-della chat, segno che qualcuno le ha copiate, e quando non potresti più collegarla (vedi
-[I limiti](guida:connettore_ai#i-limiti)).
+della chat, segno che qualcuno le ha copiate, quando non potresti più collegarla (vedi
+[I limiti](guida:connettore_ai#i-limiti)) e quando chi amministra AdaBox non ammette più il programma sul tuo computer o
+l'indirizzo con cui si è collegata.
 
 ### Scollegare la chat di un collega {permesso: connettore_ai.delete_chatcollegata}
 
@@ -206,6 +208,12 @@ Valgono per tutte le aziende, e per questo li cambia solo il Global Admin, in
 - **Altri indirizzi di ritorno ammessi**: vuoto di partenza. AdaBox ammette già le chat di Claude, ChatGPT, Gemini e
   Le Chat; qui se ne aggiungono altre, con gli indirizzi che indica il loro fornitore. Un indirizzo di ritorno riceve
   l'accesso ai dati: aggiungi solo fornitori di cui ti fidi.
+
+Quando premi «Salva», le chat già collegate con ciò che non è più ammesso si scollegano subito, in tutte le aziende:
+quelle dei programmi sul computer se hai spento la prima voce, e quelle con un indirizzo che hai tolto dalla seconda
+(AdaBox guarda tutti gli indirizzi che la chat ha dichiarato: basta che ne manchi uno). Il messaggio dice quante sono,
+e in [Collegamenti](url:connettore_ai:collegamenti_lista) hanno il tuo nome in «Scollegata da». Se poi li ammetti di
+nuovo, ognuno collega da capo la sua chat e dà un consenso nuovo.
 
 ### Pulizia e limiti
 

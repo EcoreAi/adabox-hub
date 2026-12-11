@@ -27,7 +27,7 @@
   <div class="ui-card-body">
     {% for c in collegamenti %}
     <div class="ui-pagehead" style="margin:0 0 10px;">
-      <div><strong>{{ c.get_fornitore_display }}</strong>{% if c.client.nome %} · {{ c.client.nome }}{% endif %}
+      <div><strong>{{ c.nome_chat }}</strong>{% if c.client.nome and c.client.nome != c.nome_chat %} · {{ c.client.nome }}{% endif %}
         <div class="sub">{{ c.azienda }} · {% if c.app %}solo {{ c.nomi_app|join:", " }}{% else %}tutte le app che vedi{% endif %} · collegata il {{ c.creato|date:"d/m/Y" }}
           · {% if c.ultimo_uso %}ultimo uso {{ c.ultimo_uso|date:"d/m/Y H:i" }}, {{ c.n_chiamate }} chiamate{% else %}mai usata{% endif %}</div></div>
       <form method="post" action="{% url 'connettore_ai:scollega' c.pk %}" onsubmit="return confirm('Scollegare questa chat? Da subito non leggerà più niente.')">{% csrf_token %}

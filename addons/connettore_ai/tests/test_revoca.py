@@ -108,3 +108,47 @@ def test_modulo_spento_o_licenza_scaduta_non_revocano(collegata, monkeypatch, az
     monkeypatch.setattr(stato, "spento", lambda: True)
     parametri.scrivi("connettore_ai.attivo", False, azienda)
     assert _revocato()
+
+
+def test_togliere_un_indirizzo_o_i_programmi_locali_scollega_subito(client, mario, azienda, documenti):
+    """Salvando «Programmi e indirizzi ammessi» si scollegano subito le chat collegate con un indirizzo tolto da «Altri
+    indirizzi di ritorno ammessi» o con un programma sul computer quando non sono più ammessi; il messaggio dice
+    quante. Le chat dei fornitori noti e quelle con un indirizzo ancora ammesso restano."""
+    from django.contrib.auth.models import User
+    from django.contrib.messages import get_messages
+
+    from connettore_ai import clienti
+    clienti.imposta("client_locali", True)
+    clienti.imposta("ritorni_extra", "https://chat.cliente.it/oauth/cb https://altra.example/x/*")
+    token = {}
+    for nome, ritorno in (("tolto", "https://chat.cliente.it/oauth/cb"), ("resta", "https://altra.example/x/abc"),
+                          ("locale", "http://127.0.0.1:47823/callback")):
+        chat, _ = clienti.registra({"client_name": nome, "redirect_uris": [ritorno]})
+        token[nome] = scambia(client, chat.client_id, ritorno, consenti(client, mario, chat.client_id, ritorno)).json()
+    token["claude"] = scambia(client, DOCUMENTO_CLAUDE, CLAUDE, consenti(client, mario, DOCUMENTO_CLAUDE, CLAUDE)).json()
+    admin = User.objects.create_superuser("globale", "globale@example.com", "pass12345!")
+    admin.profilo.aziende.set([azienda])
+    client.force_login(admin)
+
+    def salva(**dati):
+        r = client.post("/connettore_ai/ammessi/", dati)
+        assert r.status_code == 302
+        return [str(m) for m in get_messages(r.wsgi_request)][-1]
+
+    def attive():
+        return set(ChatCollegata.objects.filter(revocato__isnull=True).values_list("client__nome", flat=True))
+    assert salva(ritorni_extra="https://altra.example/x/*") == (
+        "Programmi e indirizzi ammessi salvati: valgono per tutte le aziende. Sono scollegate 2 chat collegate con "
+        "programmi o indirizzi non più ammessi.")
+    assert attive() == {"resta", "Claude"}
+    tolte = ChatCollegata.objects.filter(client__nome__in=["tolto", "locale"])
+    assert all(c.revocato_da == admin for c in tolte) and not Token.objects.filter(collegamento__in=tolte).exists()
+    for nome in ("tolto", "locale"):
+        assert rpc(client, token[nome]["access_token"], "tools/list").status_code == 401, nome
+    assert rpc(client, token["resta"]["access_token"], "tools/list").status_code == 200
+    assert salva(ritorni_extra="https://altra.example/x/*") == (
+        "Programmi e indirizzi ammessi salvati: valgono per tutte le aziende.")
+    assert salva(ritorni_extra="") == ("Programmi e indirizzi ammessi salvati: valgono per tutte le aziende. È scollegata"
+                                       " 1 chat collegata con un programma o un indirizzo non più ammesso.")
+    assert attive() == {"Claude"}
+    assert rpc(client, token["claude"]["access_token"], "tools/list").status_code == 200

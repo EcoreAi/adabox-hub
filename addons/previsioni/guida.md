@@ -19,7 +19,8 @@ riordinarli. Ogni previsione ha una fascia di incertezza e un giudizio di affida
   articolo, con «Giacenza prevista», «Consumo previsto al mese», «Riordino», «Esaurimento» (con la fascia, per esempio
   «12/03/2027 (08/03/2027 – 18/04/2027)»), «Stato» e «Affidabilità». In alto c'è la data dell'ultimo calcolo. Accanto
   a «Da riordinare:» i pulsanti «entro 7 giorni», «entro 30 giorni» ed «entro 90 giorni» tengono gli articoli da
-  riordinare entro quella data; «Tutti» li rimette tutti. La lista è solo da leggere: la ricalcola il modulo.
+  riordinare entro quella data e, tra quelli senza una soglia, quelli che finiscono entro quella data; «Tutti» li
+  rimette tutti. La lista è solo da leggere: la ricalcola il modulo.
 
 Fuori da queste pagine:
 
@@ -113,7 +114,8 @@ abbastanza storia…» che i dati sono troppo pochi: la previsione compare da so
 1. Apri [Articoli in esaurimento](url:previsioni:esaurimenti_lista). In cima ci sono gli articoli da riordinare o
    che finiscono prima: conta la data di «Riordino» o, per chi non ha una soglia, quella di «Esaurimento». In fondo
    quelli senza nessuna delle due.
-2. Premi «entro 7 giorni» (o 30, o 90) per tenere solo quelli da riordinare entro quella data. Puoi anche filtrare per
+2. Premi «entro 7 giorni» (o 30, o 90) per tenere solo quelli da riordinare entro quella data e, tra quelli senza
+   una soglia, quelli che finiscono entro quella data: conta la stessa data del punto 1. Puoi anche filtrare per
    «Magazzino» o «Stato» e cercare per nome o codice.
 3. Leggi lo «Stato»: **Riordina ora** (la giacenza prevista è già sotto la soglia di riordino), **Finito** (è a zero o
    meno), **In ordine** (oggi non serve riordinare: «Riordino» ed «Esaurimento» dicono quando servirà), **Senza soglia

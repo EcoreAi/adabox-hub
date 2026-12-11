@@ -1,5 +1,6 @@
 """Le richieste sul portale: non si modificano né si eliminano (si rifiutano), i pulsanti chiedono conferma, «Approva e
-attiva» vuole un pacchetto pubblicato e una suite non più nel catalogo si segna rifiutata, così l'istanza la chiude."""
+attiva» vuole un pacchetto pubblicato, e una suite non più nel catalogo o un modulo su misura si segnano rifiutati, così
+l'istanza chiude la richiesta."""
 import datetime
 
 import pytest
@@ -94,6 +95,28 @@ def test_una_suite_non_piu_nel_catalogo_si_segna_rifiutata_e_l_istanza_la_chiude
                                                                                                            "Sparita"]
     sincronia._aggiorna_richieste(licenza.leggi(sincronia._verifica(risposta)[0]), risposta)
     assert set(RichiestaModulo.objects.values_list("stato", flat=True)) == {RichiestaModulo.RIFIUTATA}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("tipo", [RichiestaModulo.INSTALLAZIONE, RichiestaModulo.DEMO])
+def test_un_modulo_su_misura_si_segna_rifiutato_e_l_istanza_lo_chiude(client, scena, portale, tmp_path, tipo):  # noqa: F811
+    """Un modulo su misura non si chiede: il portale conferma la richiesta come ricevuta, la segna rifiutata e l'istanza
+    la chiude, invece di rimandarla a ogni sincronizzazione."""
+    istanza, token = scena
+    _pubblica(tmp_path, portale, "bolle_rossi", su_misura=True)
+    chiesta = RichiestaModulo.objects.create(slug="bolle_rossi", nome="Bolle", tipo=tipo)
+    risposta = _post(client, token, sincronia._rapporto()).json()
+    assert risposta["ricevute"] == [chiesta.pk]
+    assert risposta["demo_rifiutate" if tipo == RichiestaModulo.DEMO else "rifiutate"] == ["bolle_rossi"]
+    richiesta = Richiesta.objects.get(slug="bolle_rossi")
+    assert richiesta.stato == Richiesta.RIFIUTATA and richiesta.decisa_il is not None and richiesta.tipo == tipo
+    assert Messaggio.objects.filter(object_id=richiesta.pk, content_type__model="richiesta", tipo=Messaggio.SISTEMA,
+                                    corpo__startswith="Rifiutata dal portale: il modulo è su misura").exists()
+    assert not istanza.moduli_extra.exists()
+    RichiestaModulo.objects.filter(pk__in=risposta["ricevute"]).update(consegnata=True)
+    sincronia._aggiorna_richieste(licenza.leggi(sincronia._verifica(risposta)[0]), risposta)
+    chiesta.refresh_from_db()
+    assert chiesta.stato == RichiestaModulo.RIFIUTATA and chiesta.consegnata
 
 
 def _sincronizza(client, token):

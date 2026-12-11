@@ -84,13 +84,47 @@ def fornitore_di(uri):
         return "locale" if impostazione("client_locali") else ""
     if parti.scheme != "https":
         return ""
-    for nome, f in FORNITORI.items():
-        if uri in f["ritorni"] or any(uri.startswith(p) and len(uri) > len(p) for p in f["prefissi"]):
-            return nome
+    if noto := _di_un_fornitore(uri):
+        return noto
     for voce in str(impostazione("ritorni_extra") or "").split():
         if voce.startswith("https://") and (uri == voce or (voce.endswith("*") and uri.startswith(voce[:-1]))):
             return "altro"
     return ""
+
+
+def _di_un_fornitore(uri):
+    """Il fornitore noto (FORNITORI) a cui appartiene l'indirizzo, "" se non è di nessuno."""
+    for nome, f in FORNITORI.items():
+        if uri in f["ritorni"] or any(uri.startswith(p) and len(uri) > len(p) for p in f["prefissi"]):
+            return nome
+    return ""
+
+
+def ritorni_aggiunti(client):
+    """Gli indirizzi di ritorno del client che non sono di un fornitore noto né dei programmi locali: quelli che valgono
+    solo se stanno in «Altri indirizzi di ritorno ammessi»."""
+    return [uri for uri in client.redirect_uris
+            if urlsplit(uri).scheme == "https" and not _di_un_fornitore(uri)]
+
+
+def dominio_del_ritorno(client):
+    """Il dominio dove arriva il codice di un client con un indirizzo di ritorno aggiunto a mano, "" se non ne ha: il nome
+    della chat collegata quando il client non ne dichiara uno (ChatCollegata.nome_chat)."""
+    return next((host for uri in ritorni_aggiunti(client) if (host := urlsplit(uri).hostname)), "")
+
+
+def revoca_ritorni_non_ammessi(da=None):
+    """Dopo un cambio di «Programmi e indirizzi ammessi»: si revocano i collegamenti nati con un ritorno che adesso non è
+    più ammesso, cioè quelli dei programmi locali se non sono più ammessi e quelli con un indirizzo aggiunto a mano il cui
+    client ne dichiara uno tolto dall'elenco. Il collegamento non tiene il ritorno usato: si guardano tutti quelli del
+    client, che alla registrazione dovevano essere tutti ammessi. Quanti ne ha revocati."""
+    from . import stato
+    from .models import ChatCollegata
+    attivi = ChatCollegata.objects.filter(revocato__isnull=True, fornitore__in=("locale", "altro")).select_related("client")
+    locali = bool(impostazione("client_locali"))
+    fuori = [c.pk for c in attivi
+             if (not locali if c.fornitore == "locale" else any(not fornitore_di(u) for u in ritorni_aggiunti(c.client)))]
+    return stato.revoca_tutti(ChatCollegata.objects.filter(pk__in=fuori), da=da) if fuori else 0
 
 
 def origine_valida(origine):
