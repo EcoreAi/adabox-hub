@@ -13,7 +13,7 @@
   <p><strong>Si tolgono</strong>:</p>
   <ul>
     <li>dalla scheda, {% if documenti %}email, telefono, cellulare, sito web, ruolo e note{% else %}tutti i dati personali: il nome diventa «Contatto anonimizzato» seguito da un numero e si svuotano email, PEC, telefono, cellulare, sito web, ruolo, indirizzo, CAP, città, provincia, partita IVA, codice fiscale, codice SDI e note{% endif %}; «Società», «Responsabile» e «Fido», i campi personalizzati e le categorie; gli indirizzi{% if documenti %} non di fatturazione{% endif %}, gli allegati e il testo dei messaggi; i valori di prima nel registro delle modifiche{% if not documenti %}; le coordinate bancarie, le condizioni di vendita e d'acquisto e la posizione fiscale{% endif %};</li>
-    <li>negli altri record, email, telefono, cellulare e nome del contatto copiati in opportunità e ticket; nome, email, telefono e azienda nelle prenotazioni e «Chi la fa» nelle richieste degli interessati, dove il nome diventa quello che resta al contatto; le note dei consensi;</li>
+    <li>negli altri record, email, telefono, cellulare e nome del contatto copiati in opportunità e ticket; nome, email, telefono e azienda nelle prenotazioni, anche nel titolo e nella descrizione degli eventi del calendario nati da loro, e «Chi la fa» nelle richieste degli interessati, dove il nome diventa quello che resta al contatto; le note dei consensi; nel registro delle modifiche dei consensi, delle prenotazioni, delle richieste e di quegli eventi, il nome di prima e i valori di prima dei campi svuotati;</li>
     <li>l'eventuale accesso al portale clienti, con le domande fatte al suo assistente e le risposte;</li>
     <li>l'indirizzo di consegna copiato negli ordini ai fornitori che spediscono direttamente al contatto, con la frase «Spedire direttamente a …» delle note per il fornitore{% if documenti %}, se non è la sede o un indirizzo di fatturazione{% endif %};</li>
     <li>il contatto dai segmenti, dagli eventi del calendario e dalle gare dei fornitori, che cambiano anche per gli altri.</li>
@@ -22,7 +22,7 @@
   <p><strong>Restano</strong> «Codice», «Tipo», la nazione e le spunte «Cliente», «Fornitore» e «Pubblica Amministrazione»;
     preventivi, ordini, contratti, riparazioni, finanziamenti e gli altri documenti che lo citano, con ciò che c'è
     dentro; i testi scritti negli altri record (oggetto e descrizione dei ticket, titolo e note delle opportunità, note
-    delle prenotazioni, titolo e descrizione degli eventi del calendario) e i loro messaggi; il registro delle
+    delle prenotazioni, che restano anche nella descrizione dei loro eventi) e i loro messaggi; il registro delle
     modifiche degli altri record.</p>
   {% if contatto.persone.exists %}<p>Le persone collegate, nella sezione «Persone» della scheda, restano come sono: con i loro dati, comprese le domande fatte all'assistente del portale, e collegate a questo contatto. Per anonimizzarle apri le loro schede.</p>{% endif %}
   <form method="post" class="ui-form">{% csrf_token %}

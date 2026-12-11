@@ -760,6 +760,82 @@ def test_l_anonimizzazione_toglie_le_copie_dell_identita_nei_record_collegati(s)
     assert ticket.email_cliente == "" and ticket.oggetto == "Problema di Mario Rossi" and ticket.descrizione == "Chiamare Mario"
 
 
+def _prenota(s):
+    """Una prenotazione dalla pagina pubblica, con l'email di Mario: l'evento lo scrive calendario.prenotazioni."""
+    from django.contrib.auth.models import User
+
+    from calendario import prenotazioni
+    from calendario.models import OrarioAppuntamento, TipoAppuntamento
+    tipo = TipoAppuntamento.objects.create(azienda=s["az"], nome="Consulenza", codice="consulenza-privacy", durata=30,
+                                           pausa=0, preavviso=0, giorni_avanti=14, luogo="Sede")
+    tipo.operatori.add(User.objects.create_user("anna.privacy", "anna@example.com", "x"))
+    OrarioAppuntamento.objects.create(tipo=tipo, giorno=0, dalle=datetime.time(9), alle=datetime.time(11))
+    oggi = timezone.localdate()
+    lunedi = oggi + datetime.timedelta(days=7 - oggi.weekday())
+    inizio = timezone.make_aware(datetime.datetime.combine(lunedi, datetime.time(9)))
+    p = prenotazioni.prenota(tipo, inizio, "Mario Rossi", "mario@rossi.it", "333 111", "Rossi Srl", "porta i documenti")
+    assert p.contatto == s["mario"]
+    return p
+
+
+@pytest.mark.parametrize("in_parte", [False, True])
+def test_l_evento_di_una_prenotazione_perde_nome_e_recapiti(s, in_parte):
+    """Titolo e descrizione dell'evento nato da una prenotazione si riscrivono come li scrive la prenotazione, con i
+    valori che le restano: il nome che resta al contatto, senza email, telefono e azienda; le note restano, come nella
+    prenotazione. Il registro delle modifiche dell'evento non tiene più titolo e descrizione di prima."""
+    _servono("calendario")
+    from core.generici import ct_di
+    evento = _prenota(s).evento
+    assert evento.descrizione == ("Prenotato da Mario Rossi <mario@rossi.it>, tel. 333 111\nAzienda: Rossi Srl\n"
+                                  "porta i documenti")
+    evento.titolo, evento.luogo = "Consulenza: Mario Rossi, richiamare al 333 111", "Sala 2"
+    evento.save()
+    if in_parte:
+        _fattura_emessa(s, s["mario"])
+    assert servizi.anonimizza(s["mario"], s["io"]).parziale == in_parte
+    s["mario"].refresh_from_db()
+    evento.refresh_from_db()
+    nome = s["mario"].nome
+    assert nome.startswith("Contatto anonimizzato") != in_parte
+    assert (evento.titolo, evento.descrizione) == (f"Consulenza: {nome}", f"Prenotato da {nome}\nporta i documenti")
+    registro = RegistroModifica.objects.filter(content_type=ct_di(evento), object_id=evento.pk)
+    assert registro.count() == 2 and {r.oggetto for r in registro} == {evento.titolo}
+    modifiche = json.dumps(list(registro.values_list("modifiche", flat=True)))
+    assert "333" not in modifiche and "richiamare" not in modifiche and "Sala 2" in modifiche
+
+
+def test_il_registro_dei_consensi_e_delle_copie_non_tiene_il_nome_di_prima(s):
+    """Nel registro delle modifiche dei consensi del contatto, delle prenotazioni e delle richieste che lo citano il
+    nome del record diventa quello di adesso, e spariscono i valori di prima dei campi puliti e dei campi che
+    mostrano il nome di allora (il contatto, l'evento di una prenotazione annullata); le altre voci restano."""
+    _servono("calendario")
+    from calendario import prenotazioni
+    from core.generici import ct_di
+    mario, az = s["mario"], s["az"]
+    prenotazione = _prenota(s)
+    prenotazione.telefono, prenotazione.note = "333 222", "porta i documenti e il contratto"
+    prenotazione.save()
+    prenotazioni.annulla(prenotazione)                    # nel registro «evento»: «Consulenza: Mario Rossi»
+    richiesta = RichiestaInteressato.objects.create(azienda=az, richiedente="Mario Rossi", tipo="accesso")
+    richiesta.richiedente, richiesta.contatto, richiesta.esito = "Mario Rossi, mario@rossi.it", mario, "dati inviati"
+    richiesta.save()
+    consenso = servizi.registra(mario, s["news"], True, "email", s["io"], note="email di Mario Rossi del 3 novembre")
+
+    def registro(obj):
+        return RegistroModifica.objects.filter(content_type=ct_di(obj), object_id=obj.pk)
+    assert all("Mario Rossi" in r.oggetto for obj in (prenotazione, richiesta, consenso) for r in registro(obj))
+    servizi.anonimizza(mario, s["io"])
+    for obj, restano in ((prenotazione, ("porta i documenti e il contratto", "Annullata")),
+                         (richiesta, ("dati inviati",)), (consenso, ())):
+        obj.refresh_from_db()
+        righe = registro(obj)
+        assert righe.exists() and {r.oggetto for r in righe} == {str(obj)}, obj
+        modifiche = json.dumps(list(righe.values_list("modifiche", flat=True)))
+        assert "Mario" not in modifiche and "rossi" not in modifiche and "333" not in modifiche, modifiche
+        assert all(resta in modifiche for resta in restano), modifiche
+    assert str(consenso).startswith("Contatto anonimizzato")
+
+
 def test_l_anonimizzazione_completa_tiene_codice_e_tipo(s):
     """«Codice» e «Tipo» non sono dati della persona: senza il tipo il contatto non sarebbe più né azienda né persona."""
     Contatto.objects.filter(pk=s["mario"].pk).update(codice="CLI-0042")
@@ -814,8 +890,11 @@ def test_la_pagina_dell_anonimizzazione_dice_che_cosa_resta_e_che_cosa_si_tocca(
     html = client.get(reverse("privacy:anonimizza", args=[s["mario"].pk])).content.decode()
     for frase in ("Restano</strong> «Codice», «Tipo»", "dalle gare dei fornitori, che cambiano anche per gli altri",
                   "«Chi la fa» nelle richieste degli interessati", "le note dei consensi",
-                  "preventivi, ordini, contratti, riparazioni, finanziamenti"):
+                  "preventivi, ordini, contratti, riparazioni, finanziamenti",
+                  "anche nel titolo e nella descrizione degli eventi del calendario nati da loro",
+                  "nel registro delle modifiche dei consensi, delle prenotazioni, delle richieste e di quegli eventi"):
         assert frase in html, frase
+    assert "titolo e descrizione degli eventi del calendario" not in html
 
 
 # ---------- richieste aperte, riepilogo, conservazione da «Evasa il»
