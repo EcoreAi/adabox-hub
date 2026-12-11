@@ -31,6 +31,9 @@ TIPI_SCAMBIABILI = [(t, e) for t, e in Grafico.TIPI if t in Grafico.INTERCAMBIAB
 AGGIORNAMENTI = [(0, "Mai: solo a mano"), (1, "Ogni ora"), (6, "Ogni 6 ore"), (24, "Ogni giorno"), (168, "Ogni settimana")]
 PANORAMICA = "panoramica"
 MAX_SCHEDE_APP = 3                                       # le app personalizzate in vista
+# «rispetto a» davanti al periodo di prima dei KPI (interroga.NOMI_PERIODO): «rispetto agli stessi giorni del mese
+# scorso», «rispetto allo stesso periodo dell'anno scorso», «rispetto a ieri»
+PREPOSIZIONI_PERIODO = {"giorno": "a", "settimana": "agli", "mese": "agli", "anno": "allo"}
 
 
 def minuti_cache():
@@ -261,8 +264,10 @@ def _descrizione(spec, request=None, vista=None, tipo=""):
     pezzi = []
     if tipo == Grafico.KPI or ("data" in spec and "per" not in spec and "orizzonte" not in spec):
         if spec.get("data"):
-            nomi = interroga.NOMI_PERIODO.get(spec.get("periodo", "mese"), ("nel periodo", "prima"))
-            pezzi.append(f"{testo_misura} {nomi[0]} (per {nome_campo(spec['data']).lower()}) rispetto a {nomi[1]}")
+            periodo = spec.get("periodo", "mese")
+            nomi = interroga.NOMI_PERIODO.get(periodo, ("nel periodo", "prima"))
+            pezzi.append(f"{testo_misura} {nomi[0]} (per {nome_campo(spec['data']).lower()}) "
+                         f"rispetto {PREPOSIZIONI_PERIODO.get(periodo, 'a')} {nomi[1]}")
         else:
             pezzi.append(f"{testo_misura} in tutto")
     elif "orizzonte" in spec:
