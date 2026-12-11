@@ -181,8 +181,10 @@ def _vendite():
         return [(o, f"v{o.validita:%Y%m%d}", {}) for o in aperti(azienda).filter(validita__gte=oggi, validita__lte=oggi + timedelta(days=giorni))]
 
     def senza_risposta(azienda, giorni):
-        """La chiave ha la data del documento: rimandato con una data nuova, il preventivo riparte."""
-        qs = aperti(azienda).filter(data__lte=timezone.localdate() - timedelta(days=giorni))
+        """Solo i preventivi a cui il cliente non ha risposto online: rifiutato (o accettato con la conferma bloccata
+        dal fido), il preventivo resta «Preventivo inviato». La chiave ha la data del documento: rimandato con una data
+        nuova, il preventivo riparte."""
+        qs = aperti(azienda).filter(risposta="", data__lte=timezone.localdate() - timedelta(days=giorni))
         return [(o, chiave_risposta(o.data), {}) for o in qs]
 
     return Dominio(
