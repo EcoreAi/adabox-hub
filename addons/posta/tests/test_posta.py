@@ -19,7 +19,7 @@ from posta import agenda, fornitori, sincronia
 from posta.fornitori.microsoft import _evento as evento_microsoft
 from posta.models import Casella, EmailSincronizzata, EventoCollegato, FeedCalendario, ServizioOAuth
 
-from .finti import FintoGoogle, FintoMicrosoft, messaggio
+from .finti import FintoGoogle, FintoMicrosoft, _ora, messaggio
 
 pytestmark = pytest.mark.django_db
 IO = "anna@miaditta.it"
@@ -278,6 +278,48 @@ def test_l_appuntamento_di_una_prenotazione_non_si_sposta_dal_calendario_esterno
     assert "1 aggiornati" in sincronia.giro(c.pk)
     e.refresh_from_db()
     assert timezone.localtime(e.inizio).hour == 17
+
+
+@pytest.mark.parametrize("tipo", ["google", "microsoft"])
+def test_l_appuntamento_di_una_prenotazione_spostato_fuori_torna_all_orario_della_prenotazione(
+        tipo, azienda, anna, servizi, monkeypatch, django_capture_on_commit_callbacks):
+    """Saltato dal giro, l'appuntamento spostato nel calendario esterno restava lì all'orario spostato: ora AdaBox lo
+    riscrive fuori con l'orario della prenotazione, e i due calendari tornano uguali."""
+    from calendario.models import Prenotazione, TipoAppuntamento
+    finto = FintoGoogle(IO) if tipo == "google" else FintoMicrosoft(IO)
+    monkeypatch.setattr(fornitori, "TRASPORTO", finto.trasporto())
+    c = _casella(azienda, anna, tipo=tipo, posta=False)
+    inizio = (timezone.localtime() + datetime.timedelta(days=5)).replace(hour=15, minute=0, second=0, microsecond=0)
+    with django_capture_on_commit_callbacks(execute=True):
+        e = Evento.objects.create(azienda=azienda, titolo="Consulenza: Mario Rossi", inizio=inizio,
+                                  fine=inizio + datetime.timedelta(minutes=30), organizzatore=anna)
+    tipo_app = TipoAppuntamento.objects.create(azienda=azienda, nome="Consulenza", codice="consulenza")
+    Prenotazione.objects.create(azienda=azienda, tipo=tipo_app, inizio=e.inizio, fine=e.fine, operatore=anna, evento=e,
+                                nome="Mario Rossi", email="mario@example.com")
+    id_esterno = EventoCollegato.objects.get(casella=c, evento=e).id_esterno
+    spostato = inizio + datetime.timedelta(hours=2)
+    if tipo == "google":
+        finto.eventi[id_esterno].update(start={"dateTime": spostato.isoformat()},
+                                        end={"dateTime": (spostato + datetime.timedelta(minutes=30)).isoformat()},
+                                        updated=_ora())
+    else:
+        utc = spostato.astimezone(datetime.timezone.utc)
+        finto.eventi[id_esterno].update(start={"dateTime": f"{utc:%Y-%m-%dT%H:%M:%S}", "timeZone": "UTC"},
+                                        end={"dateTime": f"{utc + datetime.timedelta(minutes=30):%Y-%m-%dT%H:%M:%S}",
+                                             "timeZone": "UTC"}, lastModifiedDateTime=_ora())
+    with django_capture_on_commit_callbacks(execute=True):
+        assert "prenotati dai clienti non spostati: 1" in sincronia.giro(c.pk)
+    fuori = finto.eventi[id_esterno]
+    assert len(finto.eventi) == 1
+    if tipo == "google":
+        assert datetime.datetime.fromisoformat(fuori["start"]["dateTime"]) == inizio
+    else:
+        assert fuori["start"]["dateTime"] == f"{inizio.astimezone(datetime.timezone.utc):%Y-%m-%dT%H:%M:%S}"
+    e.refresh_from_db()
+    assert e.inizio == inizio
+    with django_capture_on_commit_callbacks(execute=True):
+        esito = sincronia.giro(c.pk)                                    # torna uguale: niente da saltare o riscrivere
+    assert "0 nuovi, 0 aggiornati" in esito and "prenotati" not in esito
 
 
 def test_calendario_microsoft_nei_due_versi(azienda, anna, servizi, microsoft, django_capture_on_commit_callbacks):
