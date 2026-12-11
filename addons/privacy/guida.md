@@ -20,7 +20,8 @@ strumento: che cosa chiede la legge nel tuo caso lo decide chi in azienda si occ
   ancora aperte stanno in cima, in ordine di scadenza, e il filtro «Aperta» le separa dalle altre. In fondo a ogni
   richiesta ci sono i messaggi e le attività, come nelle altre schede.
 - [Finalità](url:privacy:finalita_lista): per che cosa si usano i dati; ogni consenso è per una finalità. All'inizio ci
-  sono «Comunicazioni commerciali e newsletter», «Profilazione» e «Comunicazione a partner».
+  sono «Comunicazioni commerciali e newsletter», «Profilazione» e «Comunicazione a partner»: si possono cambiare o
+  spegnere, e gli aggiornamenti di AdaBox non le rimettono come prima.
 - [Conservazione](url:privacy:conservazione_lista): per quanti giorni si tengono certi dati prima che AdaBox li
   cancelli, con «Dati», «Giorni», «Attiva», «Ultima esecuzione» e «Cancellati l'ultima volta».
 

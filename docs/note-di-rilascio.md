@@ -3,6 +3,16 @@
 Ciò che chi aggiorna un'istanza deve sapere: cambi di comportamento, azioni da fare, migrazioni. Il dettaglio è nei
 commit; qui solo ciò che si vede o che chiede un intervento.
 
+## 2026-12-11
+
+- **Privacy: le tre finalità di partenza non tornano più come prima a ogni aggiornamento** — Privacy 1.1.1, nessuna
+  migrazione. «Comunicazioni commerciali e newsletter», «Profilazione» e «Comunicazione a partner» si creano
+  all'installazione, solo se non c'è nessuna finalità; prima ogni `modulo aggiorna` le rimetteva come nel file,
+  riaccendendo quelle spente e annullando nome, descrizione e base giuridica cambiati dal Global Admin. Reinstallando
+  il modulo con i dati rimasti non si ricreano. `modulo aggiorna --tutti`; dopo l'aggiornamento non serve altro. Chi
+  aveva cambiato una delle tre e l'ha vista tornare come prima dopo un aggiornamento la rimette com'era: da qui in poi
+  resta.
+
 ## 2026-12-09
 
 - **Documenti e Acquisti: quota degli spazi personali, cartella delle richieste, messaggio di «Blocca», «Da
