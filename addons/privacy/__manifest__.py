@@ -1,7 +1,7 @@
 {
     "name": "Privacy",
     "summary": "GDPR: consensi dei contatti, richieste degli interessati, esportazione e anonimizzazione dei dati, tempi di conservazione",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Amministrazione",
     "depends": ["contatti"],
@@ -19,7 +19,7 @@
                                 "privacy.add_richiestainteressato", "privacy.change_richiestainteressato"],
         "Privacy / Responsabile": ["privacy.*"],
     },
-    "data": ["data/finalita.json"],
+    "hooks": "privacy.hooks",                    # le finalità di partenza, una volta sola
     "riepilogo": "privacy.riepilogo.voci",
     "cron": [
         {"nome": "Applica i tempi di conservazione", "funzione": "privacy.servizi.applica_conservazione", "ogni": "1d", "alle": "03:15"},
