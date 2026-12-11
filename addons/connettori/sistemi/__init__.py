@@ -34,17 +34,21 @@ def prova_di(collegamento):
     return PROVE[collegamento.sistema]
 
 
-def _odoo(collegamento, account, in_prova):
-    """Con «ogni utente con la sua chiave» la chiave è dell'account, se no quella tecnica del collegamento."""
-    if collegamento.per_utente:
+def _odoo(collegamento, account, in_prova, senza_chiave=False):
+    """Con «ogni utente con la sua chiave» la chiave è dell'account, se no quella tecnica del collegamento.
+    `senza_chiave`: solo per vedere se all'indirizzo risponde Odoo (Odoo.risponde)."""
+    if senza_chiave:
+        chiave = ""
+    elif collegamento.per_utente:
         if account is None:
             raise ErroreConnettore("Con «ogni utente con la sua chiave» si legge con l'account di un utente.")
         chiave = account.chiave() if account.chiave_cifrata else ""
     else:
         chiave = collegamento.token() if collegamento.token_cifrato else ""
     if in_prova:
-        return odoo.Odoo(prova_odoo.URL, prova_odoo.DATABASE, chiave or prova_odoo.chiave(2), transport=prova_odoo.trasporto(collegamento))
-    if not chiave:
+        return odoo.Odoo(prova_odoo.URL, prova_odoo.DATABASE, chiave or ("" if senza_chiave else prova_odoo.chiave(2)),
+                         transport=prova_odoo.trasporto(collegamento))
+    if not chiave and not senza_chiave:
         raise ErroreConnettore("Manca la chiave API di Odoo: inseriscila" + (" nel tuo account." if collegamento.per_utente else " nel collegamento."))
     from core import rete
     try:
@@ -52,6 +56,12 @@ def _odoo(collegamento, account, in_prova):
     except rete.Rifiutato as e:
         raise ErroreConnettore(f"Indirizzo di Odoo non valido: {e}.") from e
     return odoo.Odoo(collegamento.indirizzo, collegamento.database, chiave)
+
+
+def verifica_indirizzo(collegamento):
+    """Con «ogni utente con la sua chiave» il collegamento non ha una chiave sua: si verifica che all'indirizzo
+    risponda Odoo. La chiave la prova ognuno quando collega il suo account."""
+    _odoo(collegamento, None, collegamento.modalita == "prova", senza_chiave=True).risponde()
 
 
 def client(collegamento, account=None):

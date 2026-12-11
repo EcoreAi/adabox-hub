@@ -1,6 +1,8 @@
 import random
 
+from django import forms
 from django.apps import apps
+from django.contrib import messages
 from django.core.exceptions import ValidationError
 
 from core import lavori
@@ -12,8 +14,18 @@ from .forms import CollegamentoForm
 from .models import CollegamentoEsterno, ConsegnaWebhook, RiferimentoEsterno, Webhook
 from .sistemi.base import ErroreConnettore
 
+AIUTO_ID_ESTERNO = ("L'identificativo del record nel sistema esterno, di solito nell'indirizzo della sua pagina. Per un "
+                    "contatto di tipo azienda scrivi companies: davanti, per esempio companies:4711.")
+AIUTO_RECORD = "Il numero del record in adabox: è il numero in fondo all'indirizzo della sua scheda (in /contatti/contatti/42/ è 42)."
 NOMI_DI_PROVA = ["Giulia Ferrari", "Marco Galli", "Sara Conti", "Luca Moretti", "Elena Rizzo", "Paolo Greco"]
 DITTE_DI_PROVA = ["Verdi Arredamenti Srl", "Officine Lombarde Spa", "Bianco Logistica Srl", "Studio Neri Associati"]
+
+
+def aiuto_eventi():
+    """L'aiuto di «Eventi»: il formato e i tipi di record che mandano avvisi."""
+    return ("Uno per riga: tipo di record e azione (creato, aggiornato o eliminato), es. contatti.contatto.creato; "
+            "l'asterisco vale per qualsiasi cosa: contatti.contatto.*, *.eliminato, *. Tipi di record: "
+            + ", ".join(eventi.tipi_disponibili()) + ".")
 
 
 @register
@@ -28,6 +40,19 @@ class WebhookView(ModelView):
     readonly_fields = ["fallimenti_di_fila", "disattivato_il"]
     company_field = "azienda"
     buttons = ["prova", "nuovo_segreto"]
+
+    def get_form_class(self, request=None):
+        """«Eventi» con l'elenco dei tipi di record che in questa istanza mandano avvisi."""
+        base = super().get_form_class(request)
+
+        class Form(base):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                if "eventi" in self.fields:
+                    self.fields["eventi"].help_text = aiuto_eventi()
+        Form.__name__ = base.__name__
+        Form.base_fields = base.base_fields
+        return Form
 
     def save_model(self, request, obj, form, change):
         if change and obj.attivo and "attivo" in form.changed_data:      # riacceso: si riparte da zero, o al primo errore si rispegne
@@ -45,6 +70,9 @@ class WebhookView(ModelView):
         obj.save(update_fields=["segreto_cifrato"])
         return "Nuova chiave generata: aggiornala anche sul sistema che riceve."
     nuovo_segreto.short_description = "Cambia la chiave"
+    nuovo_segreto.chiede_testo = ("La chiave di adesso smette subito di valere: finché non metti quella nuova nel sistema che "
+                                  "riceve, i suoi controlli scartano gli avvisi. Per confermare premi «Cambia la chiave»; qui "
+                                  "non serve scrivere niente.")
     nuovo_segreto.rischio = "irreversibile"
     nuovo_segreto.ai = False
 
@@ -83,6 +111,8 @@ class ConsegnaView(ModelView):
     def riprova(self, request, obj):
         if obj.stato != ConsegnaWebhook.FALLITA:
             raise NonRiuscito("Si riprovano solo le consegne fallite.")
+        if not obj.webhook.attivo:                   # l'invio la segnerebbe subito «Saltata»
+            raise NonRiuscito("Il webhook è spento: riaccendilo prima (in «Modifica» spunta «Attivo»), poi premi «Riprova».")
         ConsegnaWebhook.objects.filter(pk=obj.pk).update(stato=ConsegnaWebhook.IN_CODA, tentativi=0, errore="")
         eventi._accoda(obj)
         return "Consegna rimessa in coda."
@@ -117,6 +147,14 @@ class RiferimentoView(ModelView):
                 super().__init__(*args, **kwargs)
                 if self.instance.azienda_id is None:
                     self.instance.azienda = azienda
+                if "sistema" in self.fields:          # solo i sistemi che adabox conosce, scritti come li scrive lui
+                    vecchio = self.fields["sistema"]
+                    self.fields["sistema"] = forms.ChoiceField(label=vecchio.label, choices=[("", "---------"), *CollegamentoEsterno.SISTEMI],
+                                                               help_text="Il sistema esterno del record.")
+                if "object_id" in self.fields:
+                    self.fields["object_id"].help_text = AIUTO_RECORD
+                if "id_esterno" in self.fields:
+                    self.fields["id_esterno"].help_text = AIUTO_ID_ESTERNO
 
             def validate_unique(self):
                 super().validate_unique()
@@ -154,15 +192,37 @@ class CollegamentoView(ModelView):
             return False                                   # uno per sistema
         return super().has_add_permission(request)
 
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if testo := getattr(form, "esito_prova", ""):         # passando al vero: che cosa della prova si è tolto
+            messages.info(request, testo)
+
     def get_buttons(self, request, obj):
         voci = super().get_buttons(request, obj)
-        return voci if obj.modalita == CollegamentoEsterno.PROVA else [v for v in voci if not v[0].startswith("simula")]
+        # le simulazioni scrivono sul sistema finto, e da lì i record arrivano solo quando comanda lui
+        simula = obj.modalita == CollegamentoEsterno.PROVA and obj.comanda == CollegamentoEsterno.ESTERNO
+        return voci if simula else [v for v in voci if not v[0].startswith("simula")]
+
+    def _simula_si_puo(self, obj):
+        if obj.modalita != CollegamentoEsterno.PROVA:
+            raise NonRiuscito("Solo in prova.")
+        if obj.comanda != CollegamentoEsterno.ESTERNO:
+            raise NonRiuscito("Le simulazioni servono quando comanda il sistema esterno: quando comanda adabox, ciò che nasce sul "
+                              "sistema finto non arriva qui.")
 
     def sincronizza(self, request, obj):
         if not apps.is_installed("contatti"):
             raise NonRiuscito("Serve il modulo Contatti.")
         if not obj.attivo:
             raise NonRiuscito("Il collegamento è spento.")
+        if obj.comanda == CollegamentoEsterno.ESTERNO and obj.per_utente:
+            account = obj.account.filter(utente__is_active=True).count()
+            if not account:
+                raise NonRiuscito("Nessun account collegato: con «ogni utente con la sua chiave» si legge con l'account di ognuno, "
+                                  "che si collega in «I miei account esterni».")
+            lavori.accoda("connettori.sincronia.giro", collegamento_id=obj.pk, azienda=obj.azienda, max_tentativi=3)
+            return (f"Lettura accodata per {account} account collegat{'o' if account == 1 else 'i'}: ognuno vede l'esito in «I miei "
+                    "account esterni».")
         if obj.comanda == CollegamentoEsterno.ESTERNO:
             lavori.accoda("connettori.sincronia.giro", collegamento_id=obj.pk, azienda=obj.azienda, max_tentativi=3)
             return "Lettura accodata: l'esito compare qui sotto."
@@ -186,6 +246,10 @@ class CollegamentoView(ModelView):
 
     def verifica(self, request, obj):
         try:
+            if obj.per_utente:                         # nessuna chiave del collegamento: si verifica l'indirizzo
+                sistemi.verifica_indirizzo(obj)
+                return (f"{obj.get_sistema_display()} risponde all'indirizzo. La chiave la prova ognuno quando collega il suo "
+                        "account in «I miei account esterni».")
             sincronia.client(obj).verifica()
         except ErroreConnettore as e:
             raise NonRiuscito(str(e)) from e
@@ -195,8 +259,7 @@ class CollegamentoView(ModelView):
 
     def simula_nuovo(self, request, obj):
         """Sul sistema finto: una persona nuova e, se il collegamento le comprende, la sua azienda e un'opportunità."""
-        if obj.modalita != CollegamentoEsterno.PROVA:
-            raise NonRiuscito("Solo in prova.")
+        self._simula_si_puo(obj)
         nome = random.choice(NOMI_DI_PROVA)
         primo, _, secondo = nome.partition(" ")
         ditta = random.choice(DITTE_DI_PROVA)
@@ -211,7 +274,8 @@ class CollegamentoView(ModelView):
 
     def simula_modifica(self, request, obj):
         ruolo = random.choice(["Responsabile acquisti", "Titolare", "Amministrazione"])
-        if obj.modalita != CollegamentoEsterno.PROVA or not sistemi.prova_di(obj).simula_modifica(obj, ruolo):
+        self._simula_si_puo(obj)
+        if not sistemi.prova_di(obj).simula_modifica(obj, ruolo):
             raise NonRiuscito("Nessun record da modificare.")
         return "Record modificato sul sistema finto: premi «Sincronizza ora»."
     simula_modifica.short_description = "Simula una modifica"

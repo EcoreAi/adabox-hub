@@ -2,6 +2,8 @@
 Chi vede e chi gestisce che cosa lo decidono i permessi dei Documenti (visibili.py)."""
 import random
 
+from django.contrib import messages
+
 from core import lavori
 from core.viste import ModelView, register
 from core.viste.azioni import NonRiuscito
@@ -18,8 +20,8 @@ class CollegamentoSharePointView(ModelView):
     model = CollegamentoSharePoint
     api = False                   # contiene segreti o credenziali: niente API
     slug = "collegamenti"
-    list_display = ["nome", "cartella", "verso", "modalita", "attivo", "ultimo_giro", "ultimo_esito"]
-    list_filter = ["verso", "modalita", "attivo"]
+    list_display = ["nome", "cartella", "verso", "modalita", "attivo", "in_errore", "ultimo_giro", "ultimo_esito"]
+    list_filter = ["verso", "modalita", "attivo", "in_errore"]
     search_fields = ["nome", "sito", "percorso"]
     form_class = CollegamentoForm
     form_layout = [("Collegamento", ["nome", ("cartella", "verso"), ("modalita", "attivo")]),
@@ -50,6 +52,11 @@ class CollegamentoSharePointView(ModelView):
 
     def has_delete_permission(self, request, obj=None):
         return super().has_delete_permission(request, obj) and (obj is None or visibili.gestisce(request, obj))
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if testo := getattr(form, "esito_prova", ""):         # passando al vero: i file della prova nel cestino
+            messages.info(request, testo)
 
     def get_buttons(self, request, obj):
         if not visibili.gestisce(request, obj):
@@ -85,7 +92,7 @@ class CollegamentoSharePointView(ModelView):
         prova.prepara(obj)
         base = obj.percorso.strip("/")
         nome = f"{random.randint(100, 999)} {random.choice(FILE_DI_PROVA)}"
-        prova.scrivi(obj, f"{base}/{nome}" if base else nome, f"Creato su SharePoint (finta): {nome}\n".encode())
+        prova.scrivi(obj, f"{base}/{nome}" if base else nome, f"Creato su SharePoint (finta): {nome}\n".encode(), nato_qui=True)
         return f"Sulla SharePoint finta c'è il file «{nome}». Premi «Sincronizza ora»."
     simula_nuovo.short_description = "Simula un file nuovo su SharePoint"
     simula_nuovo.ai = False

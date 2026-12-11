@@ -122,7 +122,7 @@ CAMPI_INTERNI_DECISI = {
     "rivendita.moduli": {"icona"},
     "connettori.webhook": {"creato"},
     "connettori.consegne": {"azienda", "uid"},
-    "connettori.riferimenti": {"per_utente"},
+    "connettori.riferimenti": {"nato_in_adabox", "per_utente"},
     "connettori.collegamenti": {"accesso_scade", "cursore", "cursori", "in_errore"},
     "pagamenti.fornitori": {"creato"},
     "cassa.movimenti": {"creato", "id_documento", "tipo_documento"},
@@ -130,8 +130,7 @@ CAMPI_INTERNI_DECISI = {
     "riparazioni.riparazioni": {"fattura_id"},
     "finanziamenti.rate": {"estinzione"},
     "posta.caselle_utenti": {"accesso_scade", "ambiti", "collegata_il", "cursore_calendario", "cursore_posta"},
-    "sharepoint.collegamenti": {"accesso_scade", "cartella_id_esterna", "creato", "drive_id", "in_corso_dal",
-                                "in_errore"},
+    "sharepoint.collegamenti": {"accesso_scade", "cartella_id_esterna", "creato", "drive_id", "in_corso_dal"},
     "sharepoint.file": {"percorso_adabox"},
 }
 DA_FARE = ("Per ognuno decidi: se è un segreto o un dato personale tecnico, rendilo sensibile (un nome che "

@@ -38,7 +38,8 @@ class CollegamentoSharePoint(AziendaMixin):
     ultimo_giro = models.DateTimeField("ultimo giro", null=True, blank=True, editable=False)
     # in breve, senza i nomi dei file: quelli stanno negli avvisi, che si mostrano a chi vede le loro cartelle
     ultimo_esito = models.CharField("ultimo esito", max_length=1000, blank=True, editable=False)
-    in_errore = models.BooleanField("in errore", default=False, editable=False)
+    in_errore = models.BooleanField("da controllare", default=False, editable=False,
+                                    help_text="l'ultimo giro non è riuscito: l'«Ultimo esito» dice che cosa sistemare")
     creato = models.DateTimeField("creato il", auto_now_add=True)
 
     class Meta(AziendaMixin.Meta):
@@ -121,6 +122,9 @@ class FileProva(models.Model):
     contenuto = models.BinaryField(default=b"")
     ctag = models.CharField(max_length=80, blank=True)
     modificato = models.DateTimeField(auto_now=True)
+    # nato sulla SharePoint finta (Benvenuto.txt, «Simula un file nuovo su SharePoint»), non caricato da adabox: è un
+    # file della prova, che va su questa SharePoint anche dai Documenti e che passando al vero si toglie dalla cartella
+    nato_su_sharepoint = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = "file di prova"

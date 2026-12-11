@@ -29,6 +29,9 @@ def muto():
     return getattr(_locale, "muto", False)
 
 
+AZIONI = ("creato", "aggiornato", "eliminato")
+
+
 def nome_evento(modello, azione):
     return f"{modello._meta.label_lower}.{azione}"
 
@@ -36,6 +39,20 @@ def nome_evento(modello, azione):
 def _vista(sender):
     vista = registry.per_modello(sender)
     return vista if vista is not None and vista.api and vista.company_field else None
+
+
+def tipi_disponibili():
+    """I tipi di record che mandano avvisi in questa istanza («contatti.contatto», …): quelli con una pagina per
+    azienda aperta all'API."""
+    from django.apps import apps
+    return sorted(m._meta.label_lower for m in apps.get_models() if _vista(m) is not None)
+
+
+def esiste(voce, tipi=None):
+    """Se la voce di «Eventi» (anche con l'asterisco) corrisponde ad almeno un evento che può arrivare."""
+    import fnmatch
+    tipi = tipi_disponibili() if tipi is None else tipi
+    return any(fnmatch.fnmatchcase(f"{t}.{a}", voce) for t in tipi for a in AZIONI)
 
 
 def _accoda(consegna):

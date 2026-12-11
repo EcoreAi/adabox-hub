@@ -22,7 +22,7 @@ from documenti import quote, servizi
 from documenti.models import Cartella, Documento
 
 from . import graph, prova
-from .models import AvvisoSharePoint, CollegamentoSharePoint, FileSharePoint
+from .models import AvvisoSharePoint, CollegamentoSharePoint, FileProva, FileSharePoint
 
 log = logging.getLogger("sharepoint")
 MAX_FILE_PER_GIRO = 200                 # copie per verso in un giro; il resto al giro dopo
@@ -30,6 +30,23 @@ BLOCCO_SCADE = datetime.timedelta(minutes=30)
 PROFONDITA = 20
 MAX_AVVISI = 100                        # avvisi tenuti per giro (l'esito li conta tutti)
 MAX_NOMI = 50                           # nomi nuovi provati: «Nome (2).pdf» … «Nome (50).pdf», o le copie di adabox
+MAX_NOME_CARTELLA = 120                 # i nomi delle cartelle dei Documenti (Cartella.nome)
+# in prova sulla SharePoint finta vanno solo i file della prova (FileProva.nato_su_sharepoint), non i documenti veri:
+# finirebbero nel database a ogni giro. I test del verso verso SharePoint la spengono, per usare la prova come trasporto
+PROVA_SOLO_I_SUOI_FILE = True
+
+
+def come_in_adabox(percorso):
+    """Il percorso di un file di SharePoint come lo ricalcola adabox dalle sue cartelle e dal nome del documento: le
+    cartelle accorciate come in Giro.cartella_per, i nomi con i caratteri ammessi da SharePoint. Due percorsi uguali
+    così sono lo stesso posto: il file non si sposta."""
+    *cartelle, nome = percorso.split("/")
+    pezzi = [graph.nome_per_sharepoint(servizi.nome_visibile(c)[:MAX_NOME_CARTELLA] or "senza nome") for c in cartelle if c]
+    return "/".join([*pezzi, graph.nome_per_sharepoint(servizi.nome_visibile(nome) or "senza nome")])
+
+
+def stesso_posto(su_sharepoint, in_adabox):
+    return su_sharepoint == in_adabox or come_in_adabox(su_sharepoint) == in_adabox
 
 
 def con_aggiunta(nome, aggiunta, massimo):
@@ -93,6 +110,25 @@ def verifica(collegamento, g=None):
     return sito["nome"]
 
 
+def togli_la_prova(collegamento):
+    """Passando dalla prova al collegamento vero: nel cestino dei Documenti i documenti arrivati dai file nati sulla
+    SharePoint finta (Benvenuto.txt, le simulazioni), tranne quelli bloccati o che qualcuno ha caricato. Da chiamare
+    prima di togliere gli abbinamenti. Il testo per chi ha salvato, vuoto se non c'era niente."""
+    nati = FileProva.objects.filter(collegamento=collegamento, cartella=False, nato_su_sharepoint=True).values("id_esterno")
+    documenti = list(Documento.objects.filter(file_sharepoint__collegamento=collegamento, file_sharepoint__id_esterno__in=nati,
+                                              cestinato_il__isnull=True, proprietario__isnull=True).order_by("nome", "pk"))
+    bloccati = [d for d in documenti if d.bloccato_da_id]
+    tolti = [d for d in documenti if not d.bloccato_da_id]
+    servizi.cestina(tolti)
+
+    def elenco(voci):
+        return ", ".join(f"«{d.nome}»" for d in voci[:20]) + (f" e altri {len(voci) - 20}" if len(voci) > 20 else "")
+    testo = f"Nel cestino dei Documenti i file della prova: {elenco(tolti)}." if tolti else ""
+    if bloccati:
+        testo += f" Restano, perché bloccati: {elenco(bloccati)}: se non servono, toglili dopo lo sblocco."
+    return testo.strip()
+
+
 # --- il giro ----------------------------------------------------------------------------------------------------------
 
 def _prendi(collegamento_id):
@@ -146,7 +182,7 @@ class Giro:
     def __init__(self, collegamento, g=None):
         self.c = collegamento
         self.g = g or client(collegamento)
-        self.copiati_qui = self.copiati_li = self.cestinati = 0
+        self.copiati_qui = self.copiati_li = self.cestinati = self.veri_in_prova = 0
         self.problemi = []
         self.max_byte = quote.max_file_mb(collegamento.azienda) * 1024 * 1024
 
@@ -174,6 +210,9 @@ class Giro:
         testo = testo[:1].upper() + testo[1:] + "."
         if not completo:
             testo += f" La cartella su SharePoint ha più di {graph.MAX_VOCI} voci: lette solo le prime, nessun documento cestinato."
+        if self.veri_in_prova:
+            testo += (f" In prova i documenti veri non vanno sulla SharePoint finta: {self.veri_in_prova} partiranno con il "
+                      "collegamento vero.")
         if self.problemi:                           # i nomi dei file solo negli avvisi: li vede chi vede le cartelle
             testo += f" Da guardare: {len(self.problemi)} file, nella scheda del collegamento."
         return testo
@@ -188,7 +227,7 @@ class Giro:
         """La cartella dei Documenti per il percorso relativo («A/B»), creata se manca, sotto quella collegata."""
         cartella = self.c.cartella
         for nome in [p for p in percorso.split("/") if p][:PROFONDITA]:
-            nome = servizi.nome_visibile(nome)[:120] or "senza nome"
+            nome = servizi.nome_visibile(nome)[:MAX_NOME_CARTELLA] or "senza nome"
             figlia = Cartella.objects.filter(padre=cartella, nome=nome).order_by("pk").first()
             cartella = figlia or Cartella.objects.create(azienda=cartella.azienda, padre=cartella, nome=nome)
         return cartella
@@ -264,11 +303,21 @@ class Giro:
             return False
         doc = legame.documento if legame is not None else None
         if doc is not None and doc.bloccato_da_id:
-            self.problema(f"«{percorso}» è bloccato in adabox da {doc.bloccato_da}: si aggiorna dopo lo sblocco", doc.cartella_id)
+            if self.c.scrive and doc.versione != legame.versione:      # scrivi non lo carica: niente si sovrascrive
+                self.problema(f"«{percorso}» cambiato da entrambe le parti, ma è bloccato in adabox da {doc.bloccato_da}: non va su "
+                              "SharePoint, e dopo lo sblocco arriva quello di SharePoint mentre quello di adabox resta tra le "
+                              "versioni precedenti (o in una copia, se i Documenti non tengono versioni)", doc.cartella_id)
+            else:
+                self.problema(f"«{percorso}» è bloccato in adabox da {doc.bloccato_da}: si aggiorna dopo lo sblocco", doc.cartella_id)
+            return False
+        cartella = self.cartella_per(percorso.rpartition("/")[0]) if doc is None else None
+        if cartella is not None and (omonimo := self._omonimo_bloccato(cartella, nome)) is not None:
+            self.problema(f"«{percorso}»: in adabox c'è un documento con lo stesso nome, bloccato da {omonimo.bloccato_da}: il "
+                          "file ne diventa una versione nuova dopo lo sblocco", cartella.pk)
             return False
         contenuto = ContentFile(self.g.scarica(self.c.drive_id, item["id"], self.max_byte), name=nome)
         if doc is None:
-            doc = servizi.carica(self.cartella_per(percorso.rpartition("/")[0]), contenuto, None)
+            doc = servizi.carica(cartella, contenuto, None)
         else:
             contenuto.name = allegati.valida(contenuto, max_mb=quote.max_file_mb(doc.azienda))
             quote.controlla(doc.cartella, contenuto.size)
@@ -287,6 +336,15 @@ class Giro:
         FileSharePoint.objects.update_or_create(collegamento=self.c, id_esterno=item["id"], defaults={
             "azienda": self.c.azienda, "documento": doc, "percorso": percorso, "ctag": item.get("cTag") or "", "versione": doc.versione})
         return True
+
+    def _omonimo_bloccato(self, cartella, nome):
+        """Il documento della cartella di cui un file nuovo di SharePoint diventerebbe una versione (come in
+        servizi.carica), se è bloccato: senza utente il blocco non lo fermerebbe."""
+        if not self._versioni():                       # senza versioni il file arriva come documento a parte
+            return None
+        doc = (Documento.objects.filter(cartella=cartella, nome=nome, cestinato_il__isnull=True, allegato__isnull=True)
+               .exclude(file="").select_related("bloccato_da").first())
+        return doc if doc is not None and doc.bloccato_da_id else None
 
     def _versioni(self):
         """Quante versioni precedenti tengono i Documenti dell'azienda (0 = nessuna)."""
@@ -318,13 +376,23 @@ class Giro:
         legami = {f.documento_id: f for f in FileSharePoint.objects.filter(collegamento=self.c)}
         documenti = (Documento.objects.filter(cartella_id__in=percorsi, cestinato_il__isnull=True, allegato__isnull=True)
                      .exclude(file="").order_by("pk"))
+        della_prova = None
+        if self.c.modalita == CollegamentoSharePoint.PROVA and PROVA_SOLO_I_SUOI_FILE:
+            della_prova = set(FileProva.objects.filter(collegamento=self.c, nato_su_sharepoint=True).values_list("id_esterno", flat=True))
         copiati = 0
         for doc in documenti.iterator():
             base = "/".join(graph.nome_per_sharepoint(p) for p in percorsi[doc.cartella_id].split("/") if p)
             percorso = f"{base}/{graph.nome_per_sharepoint(doc.nome)}" if base else graph.nome_per_sharepoint(doc.nome)
             legame = legami.get(doc.pk)
-            if legame is not None and legame.versione == doc.versione and legame.atteso == percorso and legame.id_esterno in presenti:
+            if della_prova is not None and (legame is None or legame.id_esterno not in della_prova):
+                self.veri_in_prova += 1                     # un documento vero: va sulla SharePoint vera, non su quella finta
                 continue
+            if (legame is not None and legame.versione == doc.versione and stesso_posto(legame.atteso, percorso)
+                    and legame.id_esterno in presenti):
+                continue
+            if (legame is not None and self.c.legge and legame.id_esterno in presenti
+                    and (presenti[legame.id_esterno]["item"].get("cTag") or "") != legame.ctag):
+                continue                    # cambiato anche su SharePoint e non copiato qui (bloccato, non passato): non si sovrascrive
             if copiati >= MAX_FILE_PER_GIRO:
                 break
             try:
@@ -346,21 +414,21 @@ class Giro:
     def _copia_li(self, doc, base, percorso, legame, presenti, cartelle_sp):
         """Il documento su SharePoint: il file già allineato si aggiorna (per id, anche se là l'hanno spostato), uno
         nuovo si carica senza mai sostituire un altro file con lo stesso nome."""
-        padre = self._cartella_sp(base, cartelle_sp)
-        nome = percorso.rpartition("/")[2]
         with doc.file.open("rb") as f:
             contenuto = f.read()
         item = None
         if legame is not None:
             reale = presenti[legame.id_esterno]["percorso"] if legame.id_esterno in presenti else legame.percorso
             try:
-                if legame.atteso != percorso:                  # rinominato o spostato in adabox: niente doppioni
+                if not stesso_posto(legame.atteso, percorso):  # rinominato o spostato in adabox: niente doppioni
+                    padre = self._cartella_sp(base, cartelle_sp)
                     _, reale = self._con_nome_libero(
                         doc, base, percorso, lambda n: self.g.sposta(self.c.drive_id, legame.id_esterno, padre, n))
                 item = self.g.aggiorna(self.c.drive_id, legame.id_esterno, contenuto)
             except graph.NonTrovato:                            # tolto da SharePoint: si ricarica come nuovo
                 item = None
         if item is None:
+            padre = self._cartella_sp(base, cartelle_sp)
             item, reale = self._con_nome_libero(doc, base, percorso, lambda n: self.g.carica(self.c.drive_id, padre, n, contenuto))
         FileSharePoint.objects.filter(collegamento=self.c, id_esterno=item["id"]).exclude(documento=doc).delete()
         FileSharePoint.objects.update_or_create(collegamento=self.c, documento=doc, defaults={

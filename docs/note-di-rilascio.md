@@ -5,6 +5,46 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Connettori e SharePoint: correzioni minori su conferme, eventi dei webhook, collegamenti a mano, passaggio dalla
+  prova al vero, errori temporanei e documenti bloccati** — Connettori 1.6.0, migrazioni
+  `connettori.0012_nato_in_adabox` e `connettori.0013_creato_in_adabox_nella_prova` (un campo nuovo ciascuna: chi è
+  nato in AdaBox tra i collegamenti esterni, quali record del sistema finto il giro in prova ha creato in AdaBox);
+  SharePoint 1.2.0, migrazioni `sharepoint.0004_da_controllare` (l'etichetta «Da controllare») e
+  `sharepoint.0005_file_nati_nella_prova` (un campo nuovo per i file nati sulla SharePoint finta).
+  `modulo aggiorna --tutti`, poi ricaricare gunicorn (cambiano viste e template, niente `collectstatic`). Dopo
+  l'aggiornamento non serve altro. I record arrivati in prova prima dell'aggiornamento non hanno il segno: passando al
+  vero restano, come prima, e si eliminano a mano. I record già scritti in Odoo con la chiave di un utente restano
+  visibili solo a chi li vede in Odoo: per renderli di tutti si elimina il loro collegamento esterno, come prima.
+  - **«Cambia la chiave»** (Webhook): chiede conferma in una finestra prima di cambiare la chiave.
+  - **«Riprova»** (Consegne): su un webhook spento la consegna resta «Fallita» e AdaBox dice «Il webhook è spento:
+    riaccendilo prima (in «Modifica» spunta «Attivo»), poi premi «Riprova».».
+  - **«Eventi»** (Webhook): l'aiuto elenca i tipi di record che mandano avvisi; un evento che non esiste non si salva
+    («Eventi che non esistono: …»).
+  - **Collegamenti esterni aggiunti a mano**: «Sistema» si sceglie tra «HubSpot», «Salesforce», «Zoho CRM» e «Odoo»;
+    su un contatto AdaBox controlla il prefisso `companies:` delle aziende e dice come scriverlo.
+  - **Dalla prova al collegamento vero** (Connettori): AdaBox toglie le persone, le aziende e le opportunità che il giro
+    in prova ha creato dal sistema finto, tranne quelle che altri dati usano, e un messaggio elenca le une e le altre.
+    Cambiando insieme sistema e modalità si tolgono i collegamenti esterni del sistema di prima, non del nuovo.
+  - **Odoo con «Ogni utente con la sua chiave»**: «Verifica il collegamento» controlla che all'indirizzo risponda
+    Odoo; «Sincronizza ora» senza account collegati risponde «Nessun account collegato: …». Una modifica che non va in
+    Odoo perché chi salva non ha collegato il suo account, o perché l'ha salvata un lavoro automatico, lo dice nei
+    messaggi del record. Un contatto o un'opportunità nati in AdaBox restano visibili ai colleghi anche dopo essere
+    stati scritti in Odoo.
+  - **Sistema che per un momento non risponde**: non compaiono più «Da controllare» né «Da ricollegare»; «Ultimo
+    esito» finisce con «si riprova più tardi».
+  - **Più persone con la stessa email nel sistema esterno**: AdaBox non ne crea un'altra e lo dice («Su … ci sono più
+    persone con l'email …: collegane una a mano.»).
+  - **«Simula un cliente nuovo» e «Simula una modifica»**: ci sono solo quando comanda il sistema esterno.
+  - **«Come funziona»** (Connettori): le opportunità passano solo con l'app CRM; da Odoo compaiono anche appuntamenti e
+    ordini di vendita, con quanti ne sono collegati.
+  - **SharePoint, «Nei due versi»**: un documento bloccato, cambiato da chi l'ha bloccato, non sostituisce più su
+    SharePoint il file cambiato là; un file nuovo con lo stesso nome di un documento bloccato aspetta lo sblocco.
+  - **SharePoint in prova**: sulla SharePoint finta vanno solo i file della prova; passando al vero Benvenuto.txt e i
+    file simulati vanno nel cestino dei Documenti, e AdaBox lo dice.
+  - **SharePoint, «Da controllare»**: colonna e filtro nell'elenco dei collegamenti.
+  - **SharePoint, permessi dell'app**: l'aiuto chiede l'accesso in scrittura solo per i versi che scrivono.
+  - **SharePoint, cartelle con nomi oltre 120 caratteri**: i loro file non si spostano più su SharePoint.
+
 - **Privacy: anonimizzazione più precisa, richieste aperte in cima e nel riepilogo, consensi da «Nuovo» tra i messaggi,
   finalità e regole di conservazione solo del Global Admin, esportazione da un pulsante** — Privacy 1.1.0, con la
   migrazione `privacy.0002_richiesta_aperta` (un campo nuovo, «Aperta», riempito per le richieste che ci sono già).

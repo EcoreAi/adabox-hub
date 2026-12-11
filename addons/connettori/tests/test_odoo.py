@@ -15,7 +15,7 @@ from connettori.forms import CollegamentoForm
 from connettori.models import AccountEsterno, CollegamentoEsterno, RiferimentoEsterno, VisibilitaEsterna
 from connettori.sistemi import odoo
 from connettori.sistemi import prova_odoo as finto
-from connettori.sistemi.base import AZIENDE, OPPORTUNITA, PERSONE, ErroreConnettore
+from connettori.sistemi.base import AZIENDE, OPPORTUNITA, PERSONE, ErroreConnettore, ErroreTemporaneo
 from contatti.models import Contatto
 from core import cifratura, regole
 from core.models import Azienda, Sequenza
@@ -88,6 +88,26 @@ def test_errori_di_odoo(stato, corpo, messaggio):
     sistema = odoo.Odoo("https://acme.odoo.com", "", "k", transport=httpx.MockTransport(lambda r: httpx.Response(stato, json=corpo)))
     with pytest.raises(ErroreConnettore, match=messaggio):
         sistema.utente()
+
+
+@pytest.mark.parametrize("stato,esito", [(401, True), (200, True), (404, "non risponde l'API di Odoo 19"),
+                                         (500, "Odoo risponde 500: controlla"), (503, ErroreTemporaneo)])
+def test_risponde_guarda_l_indirizzo_senza_chiave(stato, esito):
+    viste = []
+
+    def gestore(r):
+        viste.append(r)
+        return httpx.Response(stato, json={})
+    sistema = odoo.Odoo("https://acme.odoo.com", "acme", "", transport=httpx.MockTransport(gestore))
+    if esito is True:
+        assert sistema.risponde() is True
+    elif esito is ErroreTemporaneo:
+        with pytest.raises(ErroreTemporaneo):
+            sistema.risponde()
+    else:
+        with pytest.raises(ErroreConnettore, match=esito):
+            sistema.risponde()
+    assert str(viste[0].url) == "https://acme.odoo.com/json/2/res.users/context_get"
 
 
 def test_i_campi_vuoti_di_odoo_non_diventano_false():
@@ -179,6 +199,14 @@ def test_stessa_partita_iva_su_due_contatti_non_si_sceglie(s):
         Contatto.objects.create(azienda=s["azienda"], codice=f"C{i}", nome=f"Verdi {i}", tipo=Contatto.AZIENDA, partita_iva="01234567897")
     testo = sincronia.giro_account(s["conti"]["lucia"].pk)
     assert "saltate 1" in testo and Contatto.objects.filter(tipo=Contatto.AZIENDA).count() == 2
+
+
+def test_un_errore_temporaneo_non_chiede_di_ricollegare_l_account(s, monkeypatch):
+    monkeypatch.setattr(odoo.Odoo, "modificati", lambda *a, **k: (_ for _ in ()).throw(ErroreTemporaneo("Odoo risponde 503")))
+    with pytest.raises(ErroreTemporaneo):
+        sincronia.giro_account(s["conti"]["mario"].pk)
+    conto = AccountEsterno.objects.get(pk=s["conti"]["mario"].pk)
+    assert not conto.in_errore and conto.ultimo_esito == "Odoo risponde 503, si riprova più tardi"
 
 
 def test_il_cron_accoda_un_giro_per_account(s):
@@ -285,6 +313,47 @@ def test_senza_account_o_senza_utente_non_si_scrive(s, django_capture_on_commit_
         cambia("Dal sistema")()
     assert RecordProva.objects.get(collegamento=s["c"], tipo=OPPORTUNITA, id_esterno="2").proprieta["name"] == "Manutenzione (di Lucia)"
     assert Lavoro.objects.filter(funzione="connettori.sincronia.scrivi_opportunita").count() == 1     # solo quello del capo, saltato
+
+
+def test_senza_account_o_da_un_lavoro_il_record_dice_che_non_e_passato(s, django_capture_on_commit_callbacks):
+    from core.models import Messaggio
+    CollegamentoEsterno.objects.filter(pk=s["c"].pk).update(scrive_da_adabox=True)
+    _giro(s, "lucia")
+    sua = Opportunita.objects.get(titolo="Manutenzione (di Lucia)")
+
+    def cambia(titolo):
+        def f():
+            sua.titolo = titolo
+            sua.save()
+        return f
+
+    def note():
+        return list(Messaggio.objects.filter(object_id=sua.pk, content_type__model="opportunita", tipo=Messaggio.SISTEMA,
+                                             corpo__startswith="Non scritto").values_list("corpo", flat=True))
+    _salva(django_capture_on_commit_callbacks, s["capo"], cambia("Dal capo"))
+    assert note() == ["Non scritto in Odoo: capo non ha collegato il suo account in «I miei account esterni»."]
+    for titolo in ("Dal sistema", "Ancora dal sistema"):                         # la stessa nota una volta sola
+        with django_capture_on_commit_callbacks(execute=True):
+            cambia(titolo)()
+    assert note()[0] == "Non scritto in Odoo: l'ha salvato un lavoro automatico, che non ha la chiave di un utente."
+    assert len(note()) == 2
+
+
+def test_cio_che_nasce_in_adabox_resta_di_tutti_anche_dopo_odoo(s, django_capture_on_commit_callbacks):
+    """Scritto in Odoo con la chiave di chi salva, un contatto nato in adabox segue le regole di sempre: lo vedono
+    anche i colleghi, prima e dopo che torna dal giro."""
+    CollegamentoEsterno.objects.filter(pk=s["c"].pk).update(scrive_da_adabox=True)
+    ditta = _salva(django_capture_on_commit_callbacks, s["mario"], lambda: Contatto.objects.create(
+        azienda=s["azienda"], codice="C10", nome="Bianchi Srl", tipo=Contatto.AZIENDA, partita_iva="00743110157"))
+    _salva(django_capture_on_commit_callbacks, s["mario"], lambda: Contatto.objects.create(
+        azienda=s["azienda"], codice="C11", nome="Paolo Bianchi", tipo=Contatto.PERSONA, email="paolo@bianchi.it", societa=ditta))
+    nati = {"Bianchi Srl", "Paolo Bianchi"}
+    assert nati <= _vede(s["lucia"], s["azienda"], Contatto) and nati <= _vede(s["capo"], s["azienda"], Contatto)
+    assert RiferimentoEsterno.objects.filter(sistema=OD, nato_in_adabox=True, per_utente=False).count() == 2
+    _giro(s, "mario", "lucia")
+    capo = _vede(s["capo"], s["azienda"], Contatto)
+    assert nati <= capo and not {"Verdi Srl", "Anna Verdi"} & capo           # quelli arrivati da Odoo restano per utente
+    assert not RiferimentoEsterno.objects.filter(sistema=OD, nato_in_adabox=True, per_utente=True).exists()
 
 
 def test_azienda_creata_in_adabox_va_in_odoo_e_resta_visibile(s, django_capture_on_commit_callbacks):

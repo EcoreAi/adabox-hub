@@ -13,6 +13,8 @@ AIUTO_TOKEN = ("HubSpot: il token dell'app privata (Impostazioni, Integrazioni, 
                "dell'utente tecnico (Preferenze → Sicurezza dell'account → Chiavi API); con «ogni utente con la sua chiave» la "
                "inserisce ognuno nella sua pagina.")
 AIUTO_SEGRETO = "Salesforce: il consumer secret della Connected App. Zoho: il client secret del Self Client."
+AIUTO_MODALITA = ("Passando da prova a vera adabox toglie i contatti, le aziende e le opportunità creati dal sistema finto "
+                  "(tranne quelli che altri dati usano) e rilegge tutto da capo.")
 
 
 class CollegamentoForm(forms.ModelForm):
@@ -32,6 +34,8 @@ class CollegamentoForm(forms.ModelForm):
         gia = "Già inserito: lascia vuoto per non cambiarlo."
         self.fields["nuovo_token"].help_text = gia if self.instance.pk and self.instance.token_cifrato else AIUTO_TOKEN
         self.fields["nuovo_segreto"].help_text = gia if self.instance.pk and self.instance.segreto_cifrato else AIUTO_SEGRETO
+        if "modalita" in self.fields:
+            self.fields["modalita"].help_text = AIUTO_MODALITA
 
     def clean(self):
         dati = super().clean()
@@ -83,12 +87,17 @@ class CollegamentoForm(forms.ModelForm):
 
     def save(self, commit=True):
         i = self.instance
+        self.esito_prova = ""                                    # che cosa della prova si è tolto, per il messaggio della pagina
+        prima = CollegamentoEsterno.objects.filter(pk=i.pk).values("sistema", "modalita").first() if i.pk else None
         if i.pk and "per_utente" in self.changed_data:          # da tecnico a per utente o viceversa: si rilegge tutto
             i.cursore, i.cursori = None, {}
-        if i.pk and {"modalita", "sistema"} & set(self.changed_data):     # i dati di prova non valgono per il sistema vero, e viceversa
+        if prima and {"modalita", "sistema"} & set(self.changed_data):     # i dati di prova non valgono per il sistema vero, e viceversa
             i.cursore, i.cursori, i.accesso_cifrato, i.accesso_scade = None, {}, "", None
-            if "modalita" in self.changed_data:
-                RiferimentoEsterno.objects.filter(azienda_id=i.azienda_id, sistema=i.sistema).delete()
+            if "modalita" in self.changed_data:                  # i collegamenti esterni del sistema di prima, non di quello nuovo
+                if prima["modalita"] == CollegamentoEsterno.PROVA:
+                    from . import sincronia
+                    self.esito_prova = sincronia.togli_la_prova(i, prima["sistema"])
+                RiferimentoEsterno.objects.filter(azienda_id=i.azienda_id, sistema=prima["sistema"]).delete()
             if "sistema" in self.changed_data:
                 i.token_cifrato = i.segreto_cifrato = ""
         if {"indirizzo", "client_id"} & set(self.changed_data):

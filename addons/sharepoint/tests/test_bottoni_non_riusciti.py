@@ -8,7 +8,8 @@ from core.viste import registry
 from core.viste.azioni import NonRiuscito
 from sharepoint.models import CollegamentoSharePoint
 
-from .test_sharepoint import URL, _collegamento, _utente, azienda, cartella, file_privati  # noqa: F401  (fixture)
+from .test_sharepoint import (URL, _collegamento, _utente, azienda, cartella, file_privati,  # noqa: F401  (fixture)
+                              prova_come_trasporto)
 
 pytestmark = pytest.mark.django_db
 PERMESSI = ("view_collegamentosharepoint", "change_collegamentosharepoint")

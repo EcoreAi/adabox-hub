@@ -14,6 +14,7 @@ from core import cifratura, rete
 from core.mixins import AziendaMixin
 
 SCHEMA_EVENTO = re.compile(r"^[a-z0-9_*]+(\.[a-z0-9_*]+){0,2}$")
+PREFISSO_AZIENDE = "companies:"          # davanti agli identificativi esterni delle aziende (sincronia.chiave_azienda)
 
 
 class Webhook(AziendaMixin):
@@ -43,6 +44,11 @@ class Webhook(AziendaMixin):
         errate = [v for v in self.voci_eventi() if not SCHEMA_EVENTO.match(v)]
         if errate or not self.voci_eventi():
             raise ValidationError({"eventi": f"Eventi non validi: {', '.join(errate)}." if errate else "Indica almeno un evento."})
+        from . import eventi
+        tipi = eventi.tipi_disponibili()
+        if inesistenti := [v for v in self.voci_eventi() if not eventi.esiste(v, tipi)]:
+            raise ValidationError({"eventi": f"Eventi che non esistono: {', '.join(inesistenti)}. I tipi di record sono "
+                                             "nell'elenco sotto il campo."})
 
     def save(self, *args, **kwargs):
         if not self.segreto_cifrato:
@@ -97,14 +103,19 @@ class ConsegnaWebhook(models.Model):
 class RiferimentoEsterno(AziendaMixin):
     """Questo record di adabox corrisponde a quel record del sistema esterno (es. il contatto 123 in HubSpot).
 
-    `per_utente`: il record è arrivato (o è stato scritto) con la chiave di un utente, perché il sistema aveva un
-    collegamento «ogni utente con la sua chiave». Finché il riferimento esiste, in adabox lo vede solo chi lo vede
-    là (VisibilitaEsterna), anche se poi il collegamento si spegne, cambia o si elimina: la spunta non si toglie."""
+    `per_utente`: il record è arrivato con la chiave di un utente, perché il sistema aveva un collegamento «ogni
+    utente con la sua chiave». Finché il riferimento esiste, in adabox lo vede solo chi lo vede là
+    (VisibilitaEsterna), anche se poi il collegamento si spegne, cambia o si elimina: la spunta non si toglie.
+
+    `nato_in_adabox`: il record c'era già in adabox ed è stato scritto nel sistema con la chiave di chi l'ha salvato
+    («le modifiche fatte in adabox tornano lì»): segue le regole di sempre, quindi `per_utente` resta spenta, anche
+    quando poi il record torna dal sistema."""
     sistema = models.CharField("sistema", max_length=40, help_text="es. hubspot, salesforce, zoho")
     content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, verbose_name="tipo di record")
     object_id = models.PositiveBigIntegerField("record")
     id_esterno = models.CharField("identificativo esterno", max_length=200)
     per_utente = models.BooleanField("arrivato con la chiave di un utente", default=False, editable=False)
+    nato_in_adabox = models.BooleanField("nato in adabox", default=False, editable=False)
     creato = models.DateTimeField("creato il", auto_now_add=True)
 
     class Meta(AziendaMixin.Meta):
@@ -126,11 +137,22 @@ class RiferimentoEsterno(AziendaMixin):
         modello = self.content_type.model_class()
         if modello is None or not any(f.name == "azienda" for f in modello._meta.fields):
             raise ValidationError({"content_type": "Questo tipo di record non si può collegare."})
-        if not modello._default_manager.filter(pk=self.object_id, azienda_id=self.azienda_id).exists():
+        record = modello._default_manager.filter(pk=self.object_id, azienda_id=self.azienda_id).first()
+        if record is None:
             raise ValidationError({"object_id": "Il record non esiste in questa azienda."})
+        if self.content_type.app_label == "contatti" and self.content_type.model == "contatto" and self.id_esterno:
+            # persone e aziende sono entrambe Contatti: gli identificativi delle aziende hanno il prefisso (sincronia)
+            da_azienda = self.id_esterno.startswith(PREFISSO_AZIENDE)
+            if record.tipo == "azienda" and not da_azienda:
+                raise ValidationError({"id_esterno": f"Il contatto {self.object_id} è un'azienda: scrivi {PREFISSO_AZIENDE} davanti "
+                                                     f"all'identificativo, per esempio {PREFISSO_AZIENDE}{self.id_esterno.strip()}."})
+            if record.tipo != "azienda" and da_azienda:
+                raise ValidationError({"id_esterno": f"Il contatto {self.object_id} è una persona: {PREFISSO_AZIENDE} va solo davanti "
+                                                     "agli identificativi delle aziende."})
 
     def save(self, *args, **kwargs):
-        if not self.per_utente and CollegamentoEsterno.objects.filter(azienda_id=self.azienda_id, sistema=self.sistema, per_utente=True).exists():
+        if (not self.per_utente and not self.nato_in_adabox
+                and CollegamentoEsterno.objects.filter(azienda_id=self.azienda_id, sistema=self.sistema, per_utente=True).exists()):
             self.per_utente = True
             if kwargs.get("update_fields") is not None:
                 kwargs["update_fields"] = {*kwargs["update_fields"], "per_utente"}
@@ -243,6 +265,9 @@ class RecordProva(models.Model):
     proprieta = models.JSONField(default=dict)
     associazioni = models.JSONField(default=dict)           # {"companies": ["12"], ...}
     modificato_ms = models.BigIntegerField(default=0, db_index=True)
+    # il giro in prova ne ha creato il record in adabox (non l'ha trovato tra quelli che c'erano): passando al
+    # collegamento vero quel record si toglie, se nel frattempo non è stato usato altrove
+    creato_in_adabox = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = "record di prova"

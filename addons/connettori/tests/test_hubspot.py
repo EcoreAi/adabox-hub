@@ -6,6 +6,7 @@ import httpx2 as httpx
 import pytest
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
+from django.contrib.messages import get_messages
 from django.utils import timezone
 
 from connettori import eventi, riferimenti, sincronia
@@ -204,6 +205,22 @@ def test_errore_temporaneo_si_rilancia_per_ritentare(esterno, monkeypatch):
         sincronia.giro(esterno.pk)
 
 
+def test_un_errore_temporaneo_non_accende_da_controllare(esterno, azienda, monkeypatch):
+    """HubSpot per un momento non risponde: si riprova da solo, non serve che una persona controlli."""
+    monkeypatch.setattr(hubspot.HubSpot, "modificati", lambda *a, **k: (_ for _ in ()).throw(ErroreTemporaneo("HubSpot risponde 429")))
+    with pytest.raises(ErroreTemporaneo):
+        sincronia.giro(esterno.pk)
+    esterno.refresh_from_db()
+    assert not esterno.in_errore and esterno.ultimo_esito == "HubSpot risponde 429, si riprova più tardi"
+    monkeypatch.setattr(hubspot.HubSpot, "trova", lambda *a, **k: (_ for _ in ()).throw(ErroreTemporaneo("HubSpot non raggiungibile")))
+    c = Contatto.objects.create(azienda=azienda, nome="Mario", email="m@x.it", tipo=Contatto.PERSONA)
+    CollegamentoEsterno.objects.filter(pk=esterno.pk).update(comanda=CollegamentoEsterno.ADABOX)     # e scrivendo di là
+    with pytest.raises(ErroreTemporaneo):
+        sincronia.scrivi_fuori(esterno.pk, c.pk)
+    esterno.refresh_from_db()
+    assert not esterno.in_errore and esterno.ultimo_esito == "HubSpot non raggiungibile, si riprova più tardi"
+
+
 def test_vero_senza_token_si_ferma_prima_di_chiamare(azienda):
     c = CollegamentoEsterno.objects.create(azienda=azienda, modalita=CollegamentoEsterno.VERA)
     with pytest.raises(ErroreConnettore):
@@ -238,6 +255,15 @@ def test_email_gia_presente_di_la_non_crea_un_doppione(adabox, azienda, django_c
     r = prova.scrivi(adabox, {"email": "m@x.it", "firstname": "Vecchio"})
     c = _salva(azienda, django_capture_on_commit_callbacks, nome="Mario", email="M@x.it", tipo=Contatto.PERSONA)
     assert RecordProva.objects.count() == 1 and riferimenti.id_esterno(c, "hubspot") == r.id_esterno
+
+
+def test_due_persone_con_la_stessa_email_di_la_non_si_crea_un_doppione(adabox, azienda, django_capture_on_commit_callbacks):
+    for nome in ("Primo", "Secondo"):
+        prova.scrivi(adabox, {"email": "m@x.it", "firstname": nome})
+    c = _salva(azienda, django_capture_on_commit_callbacks, nome="Mario", email="M@x.it", tipo=Contatto.PERSONA)
+    assert RecordProva.objects.count() == 2 and riferimenti.id_esterno(c, "hubspot") is None
+    adabox.refresh_from_db()
+    assert adabox.in_errore and adabox.ultimo_esito.endswith("Su HubSpot ci sono più persone con l'email M@x.it: collegane una a mano.")
 
 
 def test_stessa_email_su_due_contatti_di_adabox_si_segnala(adabox, azienda, django_capture_on_commit_callbacks):
@@ -284,6 +310,57 @@ def test_passare_al_vero_azzera_i_dati_di_prova(esterno, azienda):
     esterno.refresh_from_db()
     assert esterno.cursore is None and not RiferimentoEsterno.objects.exists() and r.id_esterno
     assert esterno.token() == "pat-1" and "pat-1" not in esterno.token_cifrato and cifratura.decifra(esterno.token_cifrato) == "pat-1"
+
+
+def test_passare_al_vero_toglie_i_record_arrivati_dalla_prova(client, esterno, azienda):
+    """Via i contatti che il giro in prova ha creato; restano quelli che c'erano già e quelli che altri dati usano,
+    con chi rimanda a loro."""
+    from connettori.sistemi.base import AZIENDE
+    from core import chatter
+    from core.models import Messaggio
+    from documenti.models import Cartella, Documento
+    gia = Contatto.objects.create(azienda=azienda, tipo=Contatto.PERSONA, nome="Già qui", email="g@x.it")
+    prova.scrivi(esterno, {"firstname": "Gianni", "email": "g@x.it"})                       # c'era già: si aggancia
+    verdi = prova.scrivi(esterno, {"name": "Verdi Srl"}, tipo=AZIENDE)
+    bianchi = prova.scrivi(esterno, {"name": "Bianchi Srl"}, tipo=AZIENDE)
+    mario = prova.scrivi(esterno, {"firstname": "Mario", "lastname": "Rossi", "email": "m@x.it"})
+    anna = prova.scrivi(esterno, {"firstname": "Anna", "lastname": "Neri", "email": "a@x.it"})
+    prova.associa(esterno, mario, bianchi)
+    prova.associa(esterno, anna, verdi)
+    prova.scrivi(esterno, {"firstname": "Sara", "lastname": "Conti", "email": "s@x.it"})
+    sincronia.giro(esterno.pk)
+    assert Contatto.objects.count() == 6
+    chatter.scrivi(Contatto.objects.get(nome="Anna Neri"), None, "Richiamare lunedì", tipo=Messaggio.NOTA)   # usata: resta, e la sua azienda
+    offerte = Cartella.objects.create(azienda=azienda, nome="Offerte")
+    Documento.objects.create(azienda=azienda, cartella=offerte, nome="Offerta.pdf", content_type=ContentType.objects.get_for_model(Contatto),
+                             object_id=Contatto.objects.get(nome="Sara Conti").pk)             # con un documento collegato: resta
+    root = _root(azienda)
+    client.force_login(root)
+    r = client.post(f"/connettori/collegamenti/{esterno.pk}/modifica/", {
+        "sistema": "hubspot", "modalita": "vera", "comanda": "esterno", "aziende": "on", "opportunita": "on", "attivo": "on",
+        "nuovo_token": "pat-1"})
+    assert r.status_code == 302
+    testo = next(str(m) for m in get_messages(r.wsgi_request) if str(m).startswith("Tolti"))
+    assert testo == ("Tolti i record arrivati dal sistema finto durante la prova: «Mario Rossi (Bianchi Srl)», «Bianchi Srl». "
+                     "Restano, perché altri dati li usano: «Anna Neri (Verdi Srl)», «Sara Conti», «Verdi Srl»: se non servono, "
+                     "eliminali a mano.")
+    assert set(Contatto.objects.values_list("nome", flat=True)) == {"Gianni", "Anna Neri", "Sara Conti", "Verdi Srl"}
+    assert Contatto.objects.filter(pk=gia.pk).exists() and not RiferimentoEsterno.objects.exists()
+
+
+def test_cambiando_anche_sistema_si_tolgono_i_collegamenti_esterni_della_prova(esterno, azienda):
+    prova.scrivi(esterno, {"firstname": "Mario", "email": "m@x.it"})
+    sincronia.giro(esterno.pk)
+    vecchio = Contatto.objects.create(azienda=azienda, tipo=Contatto.PERSONA, nome="Da un Odoo di prima", email="o@x.it")
+    riferimenti.collega(vecchio, "odoo", "77")
+    esterno.refresh_from_db()
+    form = CollegamentoForm(data={"sistema": "odoo", "modalita": "vera", "comanda": "esterno", "attivo": "on", "aziende": "on",
+                                  "indirizzo": "https://acme.odoo.com", "database": "acme", "nuovo_token": "k"}, instance=esterno)
+    assert form.is_valid(), form.errors
+    form.save()
+    assert not RiferimentoEsterno.objects.filter(sistema="hubspot").exists() and not Contatto.objects.filter(nome="Mario").exists()
+    assert riferimenti.id_esterno(vecchio, "odoo") == "77"
+    assert form.esito_prova == "Tolti i record arrivati dal sistema finto durante la prova: «Mario»."
 
 
 def test_vero_senza_token_il_form_lo_dice(azienda):

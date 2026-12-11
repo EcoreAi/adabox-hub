@@ -20,7 +20,7 @@ from django.utils.dateparse import parse_datetime
 from core import lavori, sequenze
 
 from . import eventi, riferimenti, sistemi
-from .models import AccountEsterno, CollegamentoEsterno, RiferimentoEsterno, VisibilitaEsterna
+from .models import AccountEsterno, CollegamentoEsterno, RecordProva, RiferimentoEsterno, VisibilitaEsterna
 from .sistemi.base import AZIENDE, EVENTI, OPPORTUNITA, ORDINI, PERSONE, ErroreConnettore, ErroreTemporaneo, dominio
 
 CONTATTI = PERSONE
@@ -33,6 +33,8 @@ LUNGHEZZE = {"nome": 200, "ruolo": 100, "indirizzo": 200, "citta": 100, "cap": 1
 NOMI = {CONTATTI: ("persone", "create", "aggiornate"), AZIENDE: ("aziende", "create", "aggiornate"),
         OPPORTUNITA: ("opportunità", "create", "aggiornate"), EVENTI: ("appuntamenti", "creati", "aggiornati"),
         ORDINI: ("ordini di vendita", "creati", "aggiornati")}
+# i record che il giro in prova crea in adabox e che, passando al collegamento vero, si tolgono (togli_la_prova)
+DA_TOGLIERE_DOPO_LA_PROVA = (CONTATTI, AZIENDE, OPPORTUNITA)
 # campi che cambiano da soli (calcoli periodici): un salvataggio che tocca solo questi non riparte verso l'esterno
 SOLO_CALCOLATI = {"classe_abc", "fatturato_12_mesi", "vies_valido", "vies_il", "punteggio", "punteggio_fattori", "punteggio_il"}
 
@@ -46,7 +48,12 @@ def crm_attivo():
 
 
 def _esito(collegamento, testo, errore=False):
-    CollegamentoEsterno.objects.filter(pk=collegamento.pk).update(ultimo_giro=timezone.now(), ultimo_esito=testo[:500], in_errore=errore)
+    """L'esito sul collegamento; con `errore` None (sistema per un momento non raggiungibile) «Da controllare» resta
+    com'era: basta il giro dopo, non serve una persona."""
+    campi = {"ultimo_giro": timezone.now(), "ultimo_esito": testo[:500]}
+    if errore is not None:
+        campi["in_errore"] = errore
+    CollegamentoEsterno.objects.filter(pk=collegamento.pk).update(**campi)
 
 
 def chiave_azienda(id_est):
@@ -462,6 +469,8 @@ def _importa_tipo(collegamento, sistema, tipo, fasi=None, account=None):
                     esito = "rotto"
                     conti["rotti"].append(e.id_esterno)
                 conti[esito] += 1
+                if esito == "creato" and collegamento.modalita == CollegamentoEsterno.PROVA and tipo in DA_TOGLIERE_DOPO_LA_PROVA:
+                    RecordProva.objects.filter(collegamento=collegamento, tipo=tipo, id_esterno=str(r["id"])).update(creato_in_adabox=True)
                 istante = sistema.istante(tipo, r)
                 if istante is not None and (cursore is None or istante > cursore):
                     cursore = istante
@@ -525,6 +534,12 @@ def riconcilia(collegamento, sistema, account):
     return conti
 
 
+def _temporaneo(errore):
+    """Il testo di un errore temporaneo per «Ultimo esito»: si riprova da solo."""
+    testo = str(errore).rstrip(".")
+    return testo if "riprova" in testo else f"{testo}, si riprova più tardi"
+
+
 def rotti(conti):
     """Gli identificativi esterni saltati perché il loro collegamento esterno punta a un record che non c'è."""
     return [i for c in conti.values() for i in c.get("rotti", [])]
@@ -564,7 +579,7 @@ def giro(collegamento_id):
     try:
         conti = importa(collegamento)
     except ErroreTemporaneo as e:
-        _esito(collegamento, str(e), errore=True)
+        _esito(collegamento, _temporaneo(e), errore=None)
         raise
     except ErroreConnettore as e:
         _esito(collegamento, str(e), errore=True)
@@ -578,7 +593,11 @@ giro.senza_transazione = True
 
 
 def _esito_account(account, testo, errore=False):
-    AccountEsterno.objects.filter(pk=account.pk).update(ultimo_giro=timezone.now(), ultimo_esito=testo[:500], in_errore=errore)
+    """Come _esito: con `errore` None «Da ricollegare» resta com'era."""
+    campi = {"ultimo_giro": timezone.now(), "ultimo_esito": testo[:500]}
+    if errore is not None:
+        campi["in_errore"] = errore
+    AccountEsterno.objects.filter(pk=account.pk).update(**campi)
 
 
 def giro_account(account_id):
@@ -593,7 +612,7 @@ def giro_account(account_id):
         conti = importa(collegamento, sistema, account)
         visibilita = riconcilia(collegamento, sistema, account)
     except ErroreTemporaneo as e:
-        _esito_account(account, str(e), errore=True)
+        _esito_account(account, _temporaneo(e), errore=None)
         raise
     except ErroreConnettore as e:
         _esito_account(account, str(e), errore=True)
@@ -616,6 +635,76 @@ def giro_di_tutti():
     for pk in AccountEsterno.objects.filter(collegamento__attivo=True, collegamento__per_utente=True, collegamento__comanda=CollegamentoEsterno.ESTERNO,
                                             utente__is_active=True).values_list("pk", flat=True):
         lavori.accoda("connettori.sincronia.giro_account", account_id=pk, max_tentativi=3)
+
+
+# --- dalla prova al collegamento vero ------------------------------------------------------------------------------
+
+def _usato_altrove(obj, della_prova):
+    """Se altri dati rimandano al record: altri record collegati (ordini, fatture, opportunità, persone, appuntamenti…),
+    allegati, documenti, note e messaggi scritti da qualcuno, attività da fare. I record della prova tra loro non
+    contano. `della_prova`: {(modello, pk)}."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from core.models import Allegato, AttivitaPianificata, Messaggio
+    for rel in obj._meta.get_fields(include_hidden=True):
+        if not (rel.auto_created and not rel.concrete and (rel.one_to_many or rel.one_to_one or rel.many_to_many)):
+            continue
+        modello = rel.related_model
+        if modello._meta.auto_created:                # la tabella di un molti a molti: c'è già la relazione vera
+            continue
+        esclusi = [pk for m, pk in della_prova if m is modello]
+        if modello._base_manager.filter(**{rel.field.name: obj}).exclude(pk__in=esclusi).exists():
+            return True
+    tipo = ContentType.objects.get_for_model(obj)
+    generici = [Allegato.objects, AttivitaPianificata.objects, Messaggio.objects.filter(tipo__in=[Messaggio.NOTA, Messaggio.MESSAGGIO])]
+    if apps.is_installed("documenti"):
+        from documenti.models import Documento
+        generici.append(Documento.objects)
+    return any(qs.filter(content_type=tipo, object_id=obj.pk).exists() for qs in generici)
+
+
+def togli_la_prova(collegamento, sistema):
+    """Passando al collegamento vero: via i contatti, le aziende e le opportunità che il giro in prova ha creato in
+    adabox dal sistema finto (`sistema`, quello della prova), tranne quelli che altri dati usano. Da chiamare prima di
+    togliere i collegamenti esterni della prova. Il testo per chi ha salvato, vuoto se non c'era niente."""
+    if not apps.is_installed("contatti"):
+        return ""
+    from django.db.models import ProtectedError, RestrictedError
+
+    from contatti.models import Contatto
+    modelli = {CONTATTI: Contatto, AZIENDE: Contatto}
+    if crm_attivo():
+        from crm.models import Opportunita
+        modelli[OPPORTUNITA] = Opportunita
+    trovati = {}
+    for r in RecordProva.objects.filter(collegamento=collegamento, creato_in_adabox=True, tipo__in=list(modelli)).order_by("pk"):
+        obj = riferimenti.trova(modelli[r.tipo], collegamento.azienda, sistema, chiave_azienda(r.id_esterno) if r.tipo == AZIENDE else r.id_esterno)
+        if obj is not None:
+            trovati[(type(obj), obj.pk)] = obj
+    lasciati = []
+    while usati := [k for k, obj in trovati.items() if _usato_altrove(obj, set(trovati))]:
+        lasciati += [trovati.pop(k) for k in usati]       # un record che resta tiene anche quelli a cui rimanda
+    tolti = []
+    in_ordine = sorted(trovati.values(), key=lambda o: (isinstance(o, Contatto), getattr(o, "tipo", "") == Contatto.AZIENDA))
+    with eventi.senza_eventi(), transaction.atomic():
+        for obj in in_ordine:                             # le opportunità, poi le persone, poi le aziende
+            nome = str(obj)
+            try:
+                with transaction.atomic():
+                    obj.delete()
+            except (ProtectedError, RestrictedError):
+                lasciati.append(obj)
+                continue
+            tolti.append(nome)
+    if not tolti and not lasciati:
+        return ""
+
+    def elenco(nomi):
+        return ", ".join(f"«{n}»" for n in nomi[:20]) + (f" e altri {len(nomi) - 20}" if len(nomi) > 20 else "")
+    testo = f"Tolti i record arrivati dal sistema finto durante la prova: {elenco(tolti)}." if tolti else ""
+    if lasciati:
+        testo += (f" Restano, perché altri dati li usano: {elenco([str(o) for o in lasciati])}: se non servono, eliminali a mano.")
+    return testo.strip()
 
 
 # --- da adabox all'esterno -----------------------------------------------------------------------------------------
@@ -652,9 +741,10 @@ def _rendi_visibile(account, *oggetti):
             VisibilitaEsterna.objects.get_or_create(riferimento=rif, utente_id=account.utente_id)
 
 
-def _id_azienda_fuori(collegamento, sistema, contatto):
+def _id_azienda_fuori(collegamento, sistema, contatto, account=None):
     """L'id esterno dell'azienda: dal collegamento, poi dal dominio del sito, poi dal nome; se non c'è si crea.
-    ErroreConnettore se il nome porta a più aziende di là."""
+    ErroreConnettore se il nome porta a più aziende di là. Con `account` (la chiave di chi ha salvato) un'azienda
+    collegata adesso resta «nata in adabox»: segue le regole di sempre (RiferimentoEsterno)."""
     chiave = riferimenti.id_esterno(contatto, collegamento.sistema)
     proprieta = sistema.fuori(AZIENDE, contatto)
     if chiave and chiave.startswith(f"{AZIENDE}:"):
@@ -678,32 +768,51 @@ def _id_azienda_fuori(collegamento, sistema, contatto):
         else:
             id_est = sistema.crea(AZIENDE, proprieta)
     with eventi.senza_eventi():
-        riferimenti.collega(contatto, collegamento.sistema, chiave_azienda(id_est))
+        riferimenti.collega(contatto, collegamento.sistema, chiave_azienda(id_est), nato_in_adabox=account is not None)
     return id_est
 
 
-def _id_persona_fuori(collegamento, sistema, contatto):
-    """L'id esterno della persona (creata o aggiornata), con l'associazione alla sua azienda."""
+def _id_persona_fuori(collegamento, sistema, contatto, account=None):
+    """L'id esterno della persona (creata o aggiornata), con l'associazione alla sua azienda. ErroreConnettore se
+    l'email porta a più persone di là: non se ne crea un'altra."""
     proprieta = sistema.fuori(PERSONE, contatto)
     id_est = riferimenti.id_esterno(contatto, collegamento.sistema)
-    if not id_est and (id_est := sistema.trova(PERSONE, "email", contatto.email) or None):
-        riferimenti.controlla_libero(contatto, collegamento.sistema, id_est)          # non è di un altro contatto di adabox
+    if not id_est:
+        id_est = sistema.trova(PERSONE, "email", contatto.email)
+        if id_est is False:
+            raise ErroreConnettore(f"Su {collegamento.get_sistema_display()} ci sono più persone con l'email {contatto.email}: "
+                                   "collegane una a mano.")
+        if id_est:
+            riferimenti.controlla_libero(contatto, collegamento.sistema, id_est)      # non è di un altro contatto di adabox
     if id_est:
         sistema.aggiorna(PERSONE, id_est, proprieta)
     else:
         id_est = sistema.crea(PERSONE, proprieta)
     with eventi.senza_eventi():
-        riferimenti.collega(contatto, collegamento.sistema, id_est)
+        riferimenti.collega(contatto, collegamento.sistema, id_est, nato_in_adabox=account is not None)
     if collegamento.aziende and contatto.societa_id:
-        sistema.associa(CONTATTI, id_est, AZIENDE, _id_azienda_fuori(collegamento, sistema, contatto.societa))
+        sistema.associa(CONTATTI, id_est, AZIENDE, _id_azienda_fuori(collegamento, sistema, contatto.societa, account))
     return id_est
+
+
+def _non_scritto(collegamento, obj, motivo):
+    """Chi guarda il record vede che la modifica è rimasta solo in adabox, e perché; la stessa nota due volte di
+    seguito no (un lavoro che salva spesso lo stesso record)."""
+    from core import chatter
+    from core.models import Messaggio
+    corpo = f"Non scritto in {collegamento.get_sistema_display()}{motivo}"
+    ultimo = Messaggio.objects.filter(content_type=chatter.ct_di(obj), object_id=obj.pk).values_list("corpo", flat=True).first()
+    if ultimo == corpo:
+        return
+    with eventi.senza_eventi():
+        chatter.scrivi(obj, None, corpo, tipo=Messaggio.SISTEMA)
 
 
 def _scrivi(collegamento, cosa, funzione, account=None, obj=None):
     try:
         funzione()
     except ErroreTemporaneo as e:
-        (_esito_account(account, str(e), errore=True) if account else _esito(collegamento, str(e), errore=True))
+        (_esito_account(account, _temporaneo(e), errore=None) if account else _esito(collegamento, _temporaneo(e), errore=None))
         raise
     except ErroreConnettore as e:
         if account is None:
@@ -711,17 +820,38 @@ def _scrivi(collegamento, cosa, funzione, account=None, obj=None):
             return str(e)
         _esito_account(account, f"{cosa}: {e}")       # un rifiuto su un record non vuol dire chiave da rifare
         if obj is not None:                            # chi ha salvato lo vede sul record: non è passato di là
-            from core import chatter
-            from core.models import Messaggio
-            with eventi.senza_eventi():
-                chatter.scrivi(obj, None, f"Non scritto in {collegamento.get_sistema_display()} con l'account di {account.utente}: {e}",
-                               tipo=Messaggio.SISTEMA)
+            _non_scritto(collegamento, obj, f" con l'account di {account.utente}: {e}")
         return str(e)
     if account is None:
         _esito(collegamento, f"Scritto {cosa} su {collegamento.get_sistema_display()}")
     else:
         _esito_account(account, f"Scritto {cosa} su {collegamento.get_sistema_display()}")
     return "scritto"
+
+
+def _per_utente_che_scrive(collegamento_id, obj):
+    """Il collegamento per utente con «le modifiche fatte in adabox tornano lì» che avrebbe scritto il record."""
+    collegamento = CollegamentoEsterno.objects.filter(pk=collegamento_id, attivo=True, per_utente=True, scrive_da_adabox=True).first()
+    return collegamento if collegamento is not None and obj is not None and obj.azienda_id == collegamento.azienda_id else None
+
+
+def _da_scrivere(collegamento, obj):
+    """Se il collegamento scriverebbe il record: le persone con un'email, le aziende se le comprende, le opportunità se
+    le comprende."""
+    from contatti.models import Contatto
+    if isinstance(obj, Contatto):
+        return collegamento.aziende if obj.tipo == Contatto.AZIENDA else bool(obj.email)
+    return collegamento.opportunita
+
+
+def _senza_account(collegamento_id, obj, utente_id):
+    """Chi ha salvato non ha collegato il suo account: il record lo dice, come quando il sistema rifiuta."""
+    from django.contrib.auth import get_user_model
+    collegamento = _per_utente_che_scrive(collegamento_id, obj)
+    if collegamento is not None and _da_scrivere(collegamento, obj):
+        utente = get_user_model().objects.filter(pk=utente_id).first()
+        _non_scritto(collegamento, obj, f": {utente or 'chi ha salvato'} non ha collegato il suo account in «I miei account esterni».")
+    return "saltato: chi ha salvato non ha collegato il suo account"
 
 
 def scrivi_fuori(collegamento_id, contatto_id, utente_id=None):
@@ -731,7 +861,7 @@ def scrivi_fuori(collegamento_id, contatto_id, utente_id=None):
     contatto = Contatto.objects.select_related("societa").filter(pk=contatto_id).first()
     account = _account_di(collegamento_id, utente_id) if utente_id else None
     if utente_id and account is None:
-        return "saltato: chi ha salvato non ha collegato il suo account"
+        return _senza_account(collegamento_id, contatto, utente_id)
     collegamento = _collegamento_che_scrive(collegamento_id, contatto, account)
     if collegamento is None:
         return None
@@ -739,11 +869,11 @@ def scrivi_fuori(collegamento_id, contatto_id, utente_id=None):
     if contatto.tipo == Contatto.AZIENDA:
         if not collegamento.aziende:
             return "saltato: le aziende non passano in questo collegamento"
-        esito = _scrivi(collegamento, contatto, lambda: _id_azienda_fuori(collegamento, sistema, contatto), account, contatto)
+        esito = _scrivi(collegamento, contatto, lambda: _id_azienda_fuori(collegamento, sistema, contatto, account), account, contatto)
     elif not contatto.email:
         return "saltato: serve una persona con un'email"
     else:
-        esito = _scrivi(collegamento, contatto, lambda: _id_persona_fuori(collegamento, sistema, contatto), account, contatto)
+        esito = _scrivi(collegamento, contatto, lambda: _id_persona_fuori(collegamento, sistema, contatto, account), account, contatto)
     _rendi_visibile(account, contatto, contatto.societa)
     return esito
 
@@ -759,7 +889,7 @@ def scrivi_opportunita(collegamento_id, opportunita_id, utente_id=None):
     opportunita = Opportunita.objects.select_related("contatto__societa", "fase").filter(pk=opportunita_id).first()
     account = _account_di(collegamento_id, utente_id) if utente_id else None
     if utente_id and account is None:
-        return "saltato: chi ha salvato non ha collegato il suo account"
+        return _senza_account(collegamento_id, opportunita, utente_id)
     collegamento = _collegamento_che_scrive(collegamento_id, opportunita, account)
     if collegamento is None or not collegamento.opportunita:
         return None
@@ -773,18 +903,18 @@ def scrivi_opportunita(collegamento_id, opportunita_id, utente_id=None):
         else:
             id_est = sistema.crea(OPPORTUNITA, proprieta)
         with eventi.senza_eventi():
-            riferimenti.collega(opportunita, collegamento.sistema, id_est)
+            riferimenti.collega(opportunita, collegamento.sistema, id_est, nato_in_adabox=account is not None)
         cliente = opportunita.contatto
         if cliente is None:
             return
         if cliente.tipo == Contatto.AZIENDA:
             if collegamento.aziende:
-                sistema.associa(OPPORTUNITA, id_est, AZIENDE, _id_azienda_fuori(collegamento, sistema, cliente))
+                sistema.associa(OPPORTUNITA, id_est, AZIENDE, _id_azienda_fuori(collegamento, sistema, cliente, account))
             return
         if cliente.email:
-            sistema.associa(OPPORTUNITA, id_est, CONTATTI, _id_persona_fuori(collegamento, sistema, cliente))
+            sistema.associa(OPPORTUNITA, id_est, CONTATTI, _id_persona_fuori(collegamento, sistema, cliente, account))
         if collegamento.aziende and cliente.societa_id:
-            sistema.associa(OPPORTUNITA, id_est, AZIENDE, _id_azienda_fuori(collegamento, sistema, cliente.societa))
+            sistema.associa(OPPORTUNITA, id_est, AZIENDE, _id_azienda_fuori(collegamento, sistema, cliente.societa, account))
     esito = _scrivi(collegamento, f"l'opportunità {opportunita}", scrivi, account, opportunita)
     cliente = opportunita.contatto
     _rendi_visibile(account, opportunita, cliente, getattr(cliente, "societa", None))
@@ -811,24 +941,33 @@ def _per_utente_che_scrivono(azienda_id, **filtri):
                 .values_list("pk", flat=True))
 
 
-def _accoda_scritture(funzione, azienda_id, chiave, pk, **filtri):
-    for collegamento_id in _collegamenti_che_scrivono(azienda_id, **filtri):
+def _salvato_da_un_lavoro(collegamento_id, modello, pk):
+    """Un lavoro automatico ha salvato il record: senza la chiave di un utente non si scrive, e il record lo dice."""
+    obj = modello._default_manager.filter(pk=pk).first()
+    collegamento = _per_utente_che_scrive(collegamento_id, obj)
+    if collegamento is not None and _da_scrivere(collegamento, obj):
+        _non_scritto(collegamento, obj, ": l'ha salvato un lavoro automatico, che non ha la chiave di un utente.")
+
+
+def _accoda_scritture(funzione, obj, chiave, **filtri):
+    for collegamento_id in _collegamenti_che_scrivono(obj.azienda_id, **filtri):
         transaction.on_commit(lambda c=collegamento_id: lavori.accoda(f"connettori.sincronia.{funzione}", collegamento_id=c, max_tentativi=5,
-                                                                      **{chiave: pk}))
+                                                                      **{chiave: obj.pk}))
     from core import registro
     utente = registro.utente_corrente()                # senza un utente (lavori di sistema) non c'è una chiave con cui scrivere
-    if utente is None:
-        return
-    for collegamento_id in _per_utente_che_scrivono(azienda_id, **filtri):
-        transaction.on_commit(lambda c=collegamento_id, u=utente.pk: lavori.accoda(f"connettori.sincronia.{funzione}", collegamento_id=c,
-                                                                                  utente_id=u, max_tentativi=5, **{chiave: pk}))
+    for collegamento_id in _per_utente_che_scrivono(obj.azienda_id, **filtri):
+        if utente is None:
+            transaction.on_commit(lambda c=collegamento_id, m=type(obj), pk=obj.pk: _salvato_da_un_lavoro(c, m, pk))
+        else:
+            transaction.on_commit(lambda c=collegamento_id, u=utente.pk: lavori.accoda(f"connettori.sincronia.{funzione}", collegamento_id=c,
+                                                                                      utente_id=u, max_tentativi=5, **{chiave: obj.pk}))
 
 
 def contatto_salvato(sender, instance, raw=False, update_fields=None, **_):
     if _da_mandare(instance, raw, update_fields):
-        _accoda_scritture("scrivi_fuori", instance.azienda_id, "contatto_id", instance.pk)
+        _accoda_scritture("scrivi_fuori", instance, "contatto_id")
 
 
 def opportunita_salvata(sender, instance, raw=False, update_fields=None, **_):
     if _da_mandare(instance, raw, update_fields):
-        _accoda_scritture("scrivi_opportunita", instance.azienda_id, "opportunita_id", instance.pk, opportunita=True)
+        _accoda_scritture("scrivi_opportunita", instance, "opportunita_id", opportunita=True)

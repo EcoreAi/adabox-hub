@@ -75,3 +75,48 @@ def test_fuori_stato_non_riesce(rf, root, azienda):
         registry.per_modello(ConsegnaWebhook).riprova(richiesta, consegna)
     consegna.refresh_from_db()
     assert consegna.stato == ConsegnaWebhook.CONSEGNATA
+
+
+def test_riprova_con_il_webhook_spento_dice_di_riaccenderlo(client, root, azienda):
+    w = Webhook.objects.create(azienda=azienda, nome="CRM", url="https://crm.example.com/hook", eventi="contatti.*", attivo=False)
+    consegna = ConsegnaWebhook.objects.create(webhook=w, azienda=azienda, evento="contatti.contatto.creato", stato=ConsegnaWebhook.FALLITA,
+                                              tentativi=5, errore="HTTP 500")
+    r = client.post(f"/connettori/consegne/{consegna.pk}/bottone/riprova/")
+    assert _messaggi(r) == [("error", "Il webhook è spento: riaccendilo prima (in «Modifica» spunta «Attivo»), poi premi «Riprova».")]
+    consegna.refresh_from_db()
+    assert consegna.stato == ConsegnaWebhook.FALLITA and consegna.tentativi == 5 and consegna.errore == "HTTP 500"
+
+
+def test_verifica_con_ogni_utente_con_la_sua_chiave_guarda_l_indirizzo(client, root, azienda):
+    c = CollegamentoEsterno.objects.create(azienda=azienda, sistema=CollegamentoEsterno.ODOO, comanda=CollegamentoEsterno.ESTERNO,
+                                           per_utente=True)
+    r = client.post(f"/connettori/collegamenti/{c.pk}/bottone/verifica/")
+    assert _messaggi(r) == [("success", "Odoo risponde all'indirizzo. La chiave la prova ognuno quando collega il suo account in "
+                                        "«I miei account esterni».")]
+
+
+def test_le_simulazioni_solo_quando_comanda_il_sistema_esterno(client, root, azienda, rf):
+    c = CollegamentoEsterno.objects.create(azienda=azienda, comanda=CollegamentoEsterno.ESTERNO)
+    assert "Simula un cliente nuovo" in client.get(f"/connettori/collegamenti/{c.pk}/").content.decode()
+    CollegamentoEsterno.objects.filter(pk=c.pk).update(comanda=CollegamentoEsterno.ADABOX)
+    c.refresh_from_db()
+    pagina = client.get(f"/connettori/collegamenti/{c.pk}/").content.decode()
+    assert "Simula un cliente nuovo" not in pagina and "Simula una modifica" not in pagina
+    richiesta = rf.post("/")
+    richiesta.user = root
+    with pytest.raises(NonRiuscito, match="quando comanda adabox, ciò che nasce sul sistema finto non arriva qui"):
+        registry.per_modello(CollegamentoEsterno).simula_nuovo(richiesta, c)
+
+
+def test_sincronizza_senza_account_collegati_lo_dice(client, root, azienda):
+    from connettori.models import AccountEsterno
+    from connettori.sistemi import prova_odoo
+    from core import cifratura
+    c = CollegamentoEsterno.objects.create(azienda=azienda, sistema=CollegamentoEsterno.ODOO, comanda=CollegamentoEsterno.ESTERNO,
+                                           per_utente=True)
+    r = client.post(f"/connettori/collegamenti/{c.pk}/bottone/sincronizza/")
+    assert _messaggi(r) == [("error", "Nessun account collegato: con «ogni utente con la sua chiave» si legge con l'account di ognuno, "
+                                      "che si collega in «I miei account esterni».")]
+    AccountEsterno.objects.create(collegamento=c, utente=root, id_utente_esterno="2", chiave_cifrata=cifratura.cifra(prova_odoo.chiave(2)))
+    r = client.post(f"/connettori/collegamenti/{c.pk}/bottone/sincronizza/")
+    assert _messaggi(r)[-1] == ("success", "Lettura accodata per 1 account collegato: ognuno vede l'esito in «I miei account esterni».")

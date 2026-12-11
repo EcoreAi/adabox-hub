@@ -9,7 +9,10 @@ from .models import CollegamentoSharePoint, FileProva, FileSharePoint
 
 AIUTO_SEGRETO = ("Il valore (non l'ID) di un client secret dell'app registrata in Microsoft Entra ID → Registrazioni app → "
                  "Certificati e segreti. All'app servono i permessi applicativi di Microsoft Graph Sites.Selected, con "
-                 "l'accesso concesso al solo sito, oppure Sites.ReadWrite.All.")
+                 "l'accesso al solo sito, oppure Sites.Read.All: per «Da SharePoint ad adabox» basta leggere, per gli "
+                 "altri versi serve anche scrivere (Sites.Selected in scrittura, oppure Sites.ReadWrite.All).")
+AIUTO_MODALITA = ("Passando da prova a vera adabox mette nel cestino dei Documenti i file della prova (Benvenuto.txt e "
+                  "quelli simulati) e riallinea tutto da capo.")
 
 
 def _antenate(cartella):
@@ -35,6 +38,8 @@ class CollegamentoForm(forms.ModelForm):
                 Q(spazio__isnull=True) | Q(spazio__tipo="condiviso"))
         gia = self.instance.pk and self.instance.segreto_cifrato
         self.fields["nuovo_segreto"].help_text = "Già inserito: lascia vuoto per non cambiarlo." if gia else AIUTO_SEGRETO
+        if "modalita" in self.fields:
+            self.fields["modalita"].help_text = AIUTO_MODALITA
 
     def clean_percorso(self):
         try:
@@ -75,6 +80,11 @@ class CollegamentoForm(forms.ModelForm):
 
     def save(self, commit=True):
         i, cambiati = self.instance, set(self.changed_data)
+        self.esito_prova = ""                                # che cosa della prova si è tolto, per il messaggio della pagina
+        prima = CollegamentoSharePoint.objects.filter(pk=i.pk).values_list("modalita", flat=True).first() if i.pk else None
+        if "modalita" in cambiati and prima == CollegamentoSharePoint.PROVA:
+            from . import sincronia
+            self.esito_prova = sincronia.togli_la_prova(i)
         if i.pk and {"modalita", "sito", "libreria", "percorso", "cartella"} & cambiati:
             FileSharePoint.objects.filter(collegamento=i).delete()           # altri file, altra corrispondenza
             i.drive_id = i.cartella_id_esterna = ""
