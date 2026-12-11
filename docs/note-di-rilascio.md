@@ -5,6 +5,16 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-11
 
+- **Posta e calendario: l'appuntamento di una prenotazione spostato nel calendario Google o Microsoft torna anche lì
+  all'orario della prenotazione** — Posta e calendario 1.0.2, Calendario 1.3.1 (solo la guida), nessuna migrazione.
+  `modulo aggiorna --tutti`, poi ricaricare gunicorn (worker e stream ripartono da soli: cambiano i manifest). Dopo
+  l'aggiornamento non serve altro.
+  - Se l'operatore sposta nel suo calendario Google o Microsoft l'appuntamento di una prenotazione confermata, in
+    AdaBox resta all'orario della prenotazione, come prima, e ora AdaBox lo rimette a quell'orario anche nel suo
+    calendario: i due calendari tornano uguali. Prima fuori restava all'orario spostato finché qualcuno non lo
+    rimetteva a mano. L'esito del giro, nella pagina «Posta e calendario», lo conta ancora tra gli appuntamenti
+    prenotati dai clienti non spostati.
+
 - **Documenti: gli spazi personali dei colleghi restano privati anche nella pagina «Spazi»** — Documenti 1.3.8,
   nessuna migrazione. `modulo aggiorna --tutti`, poi ricaricare gunicorn (worker e stream ripartono da soli: cambiano i
   manifest). Dopo l'aggiornamento non serve altro.

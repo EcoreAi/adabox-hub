@@ -71,7 +71,7 @@ def _prenotato(evento, e):
 
 def importa(casella, e):
     """Un evento del calendario esterno: 'creato', 'aggiornato', 'uguale', 'saltato' o 'prenotazione' (l'appuntamento
-    di una prenotazione spostato fuori: resta com'è)."""
+    di una prenotazione spostato fuori: qui resta com'è, e scrivi_fuori lo rimette all'orario della prenotazione)."""
     from calendario.models import Evento
     if e["saltare"] or e["fine"] < e["inizio"]:
         return "saltato"
@@ -80,6 +80,8 @@ def importa(casella, e):
     if legame is not None and legame.impronta == nuova:
         return "uguale"
     if legame is not None and _prenotato(legame.evento, e):
+        argomenti = {"casella_id": casella.pk, "evento_id": legame.evento_id, "anche_uguale": True}
+        transaction.on_commit(lambda: lavori.accoda("posta.agenda.scrivi_fuori", max_tentativi=5, **argomenti))
         return "prenotazione"
     campi = {k: e[k] for k in ("titolo", "inizio", "fine", "tutto_il_giorno", "luogo", "descrizione")}
     with senza_eventi():
@@ -100,8 +102,10 @@ def importa(casella, e):
     return esito
 
 
-def scrivi_fuori(casella_id, evento_id):
-    """Lavoro: un evento organizzato in adabox verso il calendario della casella."""
+def scrivi_fuori(casella_id, evento_id, anche_uguale=False):
+    """Lavoro: un evento organizzato in adabox verso il calendario della casella. `anche_uguale`: fuori è cambiato
+    senza che cambiasse qui (l'appuntamento di una prenotazione spostato, che importa salta): si riscrive anche se
+    l'impronta è quella dell'ultima scrittura."""
     from calendario.models import Evento
 
     from . import fornitori
@@ -113,7 +117,7 @@ def scrivi_fuori(casella_id, evento_id):
     dati = dati_di(evento)
     nuova = impronta(dati)
     legame = EventoCollegato.objects.filter(casella=casella, evento=evento).first()
-    if legame is not None and legame.impronta == nuova:
+    if legame is not None and legame.impronta == nuova and not anche_uguale:
         return "uguale"
     try:
         f = fornitori.di(casella)

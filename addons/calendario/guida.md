@@ -47,8 +47,9 @@ Se hai collegato la tua casella nella pagina «Posta e calendario», gli appunta
 Microsoft arrivano qui come eventi privati tuoi, senza promemoria (li manda già il tuo calendario), e gli eventi che
 organizzi qui partono verso il tuo calendario. Gli eventi ricorrenti non passano, e non si cancella nulla in nessuno dei
 due versi. Gli appuntamenti prenotati dai clienti non cambiano orario da lì: se ne sposti uno nel tuo calendario, qui
-resta all'orario della prenotazione, e l'esito dell'ultimo giro, nella pagina «Posta e calendario», lo conta tra gli
-appuntamenti prenotati dai clienti non spostati.
+resta all'orario della prenotazione e AdaBox lo rimette a quell'orario anche nel tuo calendario, così i due tornano
+uguali. L'esito dell'ultimo giro, nella pagina «Posta e calendario», lo conta tra gli appuntamenti prenotati dai
+clienti non spostati.
 
 ## Come si fa
 
