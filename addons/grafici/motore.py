@@ -649,7 +649,7 @@ def destinazione(utente, valore, titolo_nuova="", azienda=None):
 def destinazioni(request, vista="", area=None):
     """[(valore, etichetta)] delle pagine in cui si può salvare un grafico: prima la dashboard dell'area di lavoro
     (se il grafico nasce in una sua chat), la scheda dell'app della vista, le pagine libere dell'utente, le altre app e
-    «Nuova pagina»."""
+    «Nuova pagina»; solo quelle in cui l'utente può metterlo (`puo_mettere_in`)."""
     app_vista = (vista or "").split(".", 1)[0]
     apps = app_con_indicatori(request.user)
     scelte = []
@@ -660,4 +660,14 @@ def destinazioni(request, vista="", area=None):
     scelte += [(str(p.pk), p.titolo) for p in Pagina.objects.filter(utente=request.user, app="", area__isnull=True)]
     scelte += [(f"app:{a['slug']}", f"Scheda {a['label']}") for a in apps if a["slug"] != app_vista]
     scelte.append(("nuova", "Nuova pagina…"))
-    return scelte
+    return [(v, e) for v, e in scelte if puo_mettere_in(request.user, v)]
+
+
+def puo_mettere_in(utente, valore):
+    """Se l'utente può mettere un grafico nel posto `valore` di `destinazione`: una pagina nuova chiede il permesso di
+    crearla, una che c'è già (anche la scheda di un'app o la dashboard di un'area) quello di modificarla; la libreria
+    e la Dashboard nessuno. Vale per i form e per gli strumenti di Ada."""
+    valore = (valore or "").strip()
+    if not valore or valore == PANORAMICA:
+        return True
+    return utente.has_perm("grafici.add_pagina" if valore == "nuova" else "grafici.change_pagina")
