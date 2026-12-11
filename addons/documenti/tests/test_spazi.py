@@ -218,6 +218,23 @@ def test_spazio_personale_senza_membri_e_quota_solo_dei_responsabili(client, sce
     assert not _disattivato(client.get(f"/documenti/spazi/{progetto.pk}/modifica/").content.decode(), "quota_mb")
 
 
+def test_quota_di_uno_spazio_personale_in_sola_lettura_anche_per_i_responsabili(client, scena):
+    """Per gli spazi personali vale la quota della persona, in «Quote»: la «Quota (MB)» dello spazio non si cambia,
+    nemmeno da un responsabile. Su uno spazio condiviso il responsabile la cambia come prima."""
+    azienda = scena["azienda"]
+    personale = spazio_personale(scena["anna"], azienda)
+    client.force_login(scena["resp"])
+    url = f"/documenti/spazi/{personale.pk}/modifica/"
+    html = client.get(url).content.decode()
+    assert _disattivato(html, "quota_mb") and "vale la quota della persona" in html
+    r = client.post(url, {"nome": "Il mio spazio", "descrizione": "", "quota_mb": "500"})
+    assert r.status_code == 302 and Spazio.objects.get(pk=personale.pk).quota_mb == 0
+    progetto = crea_spazio(azienda, scena["resp"], "Progetto", Spazio.CONDIVISO)
+    r = client.post(f"/documenti/spazi/{progetto.pk}/modifica/", {"nome": "Progetto", "descrizione": "",
+                                                                  "quota_mb": "500", **_righe()})
+    assert r.status_code == 302 and Spazio.objects.get(pk=progetto.pk).quota_mb == 500
+
+
 def test_spostare_nell_archivio_aziendale_non_conta_due_volte(client, scena):
     """I documenti già contati nello spazio dell'azienda, spostati in un'altra sua cartella, non pesano di nuovo."""
     azienda, anna = scena["azienda"], scena["anna"]

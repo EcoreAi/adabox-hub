@@ -142,7 +142,7 @@ class DocumentoView(ModelView):
     def blocca(self, request, obj):
         obj.bloccato_da = request.user
         obj.save(update_fields=["bloccato_da"])
-        return f"«{obj}» bloccato: solo tu puoi modificarlo."
+        return f"«{obj}» bloccato: ora lo modificano solo tu e i responsabili dei Documenti."
     blocca.short_description = "Blocca"
 
     def sblocca(self, request, obj):
@@ -262,6 +262,8 @@ class RichiestaView(ModelView):
         return schede.scheda(esito, sottotitolo=str(obj.cartella), persona=schede.persona(obj.destinatario))
 
     def get_form_class(self, request=None):
+        """«Dove va archiviato» offre le cartelle che si vedono, più quella che la richiesta ha già: chi non la vede più
+        (gruppi cambiati, tolto da uno spazio) salva la richiesta senza doverla cambiare, come per le condivisioni."""
         base = super().get_form_class(request)
         if request is None:
             return base
@@ -270,7 +272,8 @@ class RichiestaView(ModelView):
         class Form(base):
             def __init__(self, *args, **kwargs):
                 super().__init__(*args, **kwargs)
-                self.fields["cartella"].queryset = Cartella.objects.filter(pk__in=visibili)
+                attuale = [self.instance.cartella_id] if self.instance.pk and self.instance.cartella_id else []
+                self.fields["cartella"].queryset = Cartella.objects.filter(pk__in=visibili + attuale)
                 if not self.instance.pk:
                     self.initial.setdefault("scadenza", timezone.localdate() + datetime.timedelta(days=7))
         return Form
@@ -349,17 +352,25 @@ class SpazioView(ModelView):
         return accesso.gestore(request.user)
 
     def get_form_class(self, request=None):
-        """La «Quota (MB)» la cambiano solo i responsabili: gli altri la vedono in sola lettura."""
+        """La «Quota (MB)» di uno spazio condiviso la cambiano solo i responsabili: gli altri la vedono in sola lettura.
+        Quella di uno spazio personale non la cambia nessuno: per gli spazi personali vale la quota della persona."""
         base = super().get_form_class(request)
-        if request is None or accesso.gestore(request.user):
+        if request is None:
             return base
+        responsabile = accesso.gestore(request.user)
 
         class Form(base):
             def __init__(self, *args, **kwargs):
                 super().__init__(*args, **kwargs)
-                if "quota_mb" in self.fields:
-                    self.fields["quota_mb"].disabled = True
-                    self.fields["quota_mb"].help_text = "la decide un responsabile dei Documenti"
+                campo = self.fields.get("quota_mb")
+                if campo is None:
+                    return
+                if self.instance.personale:
+                    campo.disabled = True
+                    campo.help_text = "per gli spazi personali vale la quota della persona, in Documenti → Quote"
+                elif not responsabile:
+                    campo.disabled = True
+                    campo.help_text = "la decide un responsabile dei Documenti"
         return Form
 
     def formsets(self, request, obj, data=None, files=None):
@@ -370,7 +381,7 @@ class SpazioView(ModelView):
 
     def save_model(self, request, obj, form, change):
         prima = Spazio.objects.filter(pk=obj.pk).values("nome", "quota_mb").first() if change else None
-        if prima and not accesso.gestore(request.user):    # la quota la decidono i responsabili
+        if prima and (obj.personale or not accesso.gestore(request.user)):   # i responsabili, sugli spazi condivisi
             obj.quota_mb = prima["quota_mb"]
         super().save_model(request, obj, form, change)
         if prima and prima["nome"] != obj.nome:            # la cartella radice ha il nome dello spazio, nell'albero

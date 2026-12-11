@@ -5,6 +5,22 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-09
 
+- **Documenti e Acquisti: quota degli spazi personali, cartella delle richieste, messaggio di «Blocca», «Da
+  riordinare» spiegato** — Documenti 1.3.7, Acquisti 1.6.6 (testo della pagina «Da riordinare» e guida), nessuna
+  migrazione. `modulo aggiorna --tutti`, poi ricaricare gunicorn (worker e stream ripartono da soli: cambiano i
+  manifest). Dopo l'aggiornamento non serve altro.
+  - **Spazi**: la «Quota (MB)» di uno spazio personale è in sola lettura anche per i responsabili (prima si poteva
+    cambiare, ma non contava): per gli spazi personali vale la quota della persona, in «Quote». Sugli spazi condivisi
+    la cambiano i responsabili come prima.
+  - **Richieste**: in «Modifica», «Dove va archiviato» tiene la cartella che la richiesta ha già, anche se chi la
+    modifica non la vede più: la richiesta si salva, per esempio con la data nuova, senza dover cambiare cartella. Una
+    richiesta nuova offre solo le cartelle che si vedono.
+  - **«Blocca»** risponde ««…» bloccato: ora lo modificano solo tu e i responsabili dei Documenti.»: prima diceva
+    «solo tu», ma i responsabili dei Documenti lo modificano anche quando è bloccato.
+  - **«Da riordinare»** dice sotto il titolo che conta come in arrivo anche le richieste da inviare e gli ordini da
+    approvare. La guida degli Acquisti aggiunge che un prodotto con una richiesta da inviare non torna in «Da
+    riordinare», mentre nelle «Giacenze» del Magazzino resta «sotto scorta» finché la richiesta non è inviata.
+
 - **Kernel, Studio e Assistente AI: correzioni minori su campi personalizzati, etichette, importazione, guide, KPI e
   scritture di Ada** — kernel 1.27.5, Studio 1.1.2, Assistente AI 1.77.7, Analisi 1.18.1 (solo la guida), senza
   migrazioni. `modulo aggiorna --tutti`, `collectstatic` (cambia `studio/studio.js`), poi ricaricare gunicorn. Dopo

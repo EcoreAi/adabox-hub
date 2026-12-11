@@ -2,7 +2,7 @@
 {% block title %}Da riordinare · {{ theme.brand }}{% endblock %}
 {% block app_content %}
 <div class="ui-pagehead">
-  <div><h1>Da riordinare</h1><div class="sub">{{ voci|length }} prodott{{ voci|length|pluralize:"o,i" }} sotto il punto di riordino, contando ciò che è già in arrivo o impegnato</div></div>
+  <div><h1>Da riordinare</h1><div class="sub">{{ voci|length }} prodott{{ voci|length|pluralize:"o,i" }} sotto il punto di riordino, contando ciò che è già impegnato o in arrivo, anche nelle richieste da inviare e negli ordini da approvare</div></div>
   <div class="ui-pagehead-actions"><a class="ui-btn ui-btn-secondary" href="{% url 'acquisti:regole-riordino_lista' %}">Regole di riordino</a></div>
 </div>
 <div class="ui-card is-revealed">

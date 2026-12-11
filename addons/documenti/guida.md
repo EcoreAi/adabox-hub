@@ -87,10 +87,12 @@ ruolo; i responsabili dei Documenti vedono e modificano tutti gli spazi condivis
    «Legge e scrive» o «Gestisce (anche i membri)». Premi «Salva».
 
 Chi crea uno spazio condiviso ne è il primo membro, con «Gestisce (anche i membri)». Uno spazio personale non ha membri:
-lo vede solo il proprietario, e quando lo modifichi la sezione dei membri non c'è. La «Quota (MB)» di uno spazio la
-decide un responsabile: gli altri la vedono senza poterla cambiare. Se cambi il nome di uno spazio in
-[Spazi](url:documenti:spazi_lista), cambia anche quello della sua cartella nell'albero. Gli spazi della Wiki sono
-un'altra cosa, con i loro membri (vedi [la guida della Wiki](guida:wiki#creare-uno-spazio-e-sceglierne-i-membri)).
+lo vede solo il proprietario, e quando lo modifichi la sezione dei membri non c'è. La «Quota (MB)» di uno spazio
+condiviso la decide un responsabile: gli altri la vedono senza poterla cambiare. In uno spazio personale non la cambia
+nessuno, nemmeno un responsabile: vale la quota della persona, in [Quote](url:documenti:quote_lista). Se cambi il nome
+di uno spazio in [Spazi](url:documenti:spazi_lista), cambia anche quello della sua cartella nell'albero. Gli spazi
+della Wiki sono un'altra cosa, con i loro membri (vedi
+[la guida della Wiki](guida:wiki#creare-uno-spazio-e-sceglierne-i-membri)).
 
 > **Esempio.** Lo spazio condiviso «Gara Comune di Sassari» ha Marta con «Gestisce (anche i membri)», Luca con
 > «Legge e scrive» e il commercialista interno con «Legge»: Luca carica le offerte, il commercialista le scarica
@@ -108,7 +110,8 @@ un'altra cosa, con i loro membri (vedi [la guida della Wiki](guida:wiki#creare-u
 Finché è «Aperta», la richiesta la modificano chi l'ha fatta e i responsabili dei Documenti; «Annulla la richiesta»
 la chiude e toglie l'attività al collega. La annullano chi l'ha fatta, chi la deve consegnare o un responsabile dei
 Documenti. Se cambi la persona o la data con «Modifica», l'attività passa alla persona e alla data nuove, e la
-persona nuova segue la richiesta.
+persona nuova segue la richiesta. In «Dove va archiviato» resta la cartella scelta, anche se nel frattempo non la vedi
+più.
 
 ### Consegnare un documento che ti hanno chiesto
 
@@ -146,10 +149,10 @@ il link, anche con il livello «Lavoro», e i responsabili dei Documenti su tutt
   «Versioni precedenti», nell'anteprima, con «Scarica» e «Ripristina». «Ripristina» rimette quel contenuto come
   versione nuova, senza perdere nulla: ««…»: ripristinata la versione 2 (ora è la 4).». Si tengono le ultime 10
   versioni, o quante ne ha scelte l'azienda.
-- **Blocco**: nella scheda del documento premi «Blocca»: ««…» bloccato: solo tu puoi modificarlo.». Finché non premi
-  «Sblocca», gli altri non lo rinominano, non lo spostano, non lo cestinano e non ne caricano una versione nuova
-  (AdaBox risponde «… è bloccato da …: non si sovrascrive»); i responsabili dei Documenti sì. Nell'archivio il
-  documento ha il [[icona icon-lock|lucchetto]].
+- **Blocco**: nella scheda del documento premi «Blocca»: ««…» bloccato: ora lo modificano solo tu e i responsabili
+  dei Documenti.». Finché non premi «Sblocca», gli altri non lo rinominano, non lo spostano, non lo cestinano e non ne
+  caricano una versione nuova (AdaBox risponde «… è bloccato da …: non si sovrascrive»). Nell'archivio il documento
+  ha il [[icona icon-lock|lucchetto]].
 - **Cestino**: «Cestina» nella barra o «Sposta nel cestino» nella scheda lo mettono nel «Cestino». Da lì, spuntato,
   «Ripristina» lo rimette nella sua cartella ed «Elimina definitivamente» lo cancella con le sue versioni, dopo la
   conferma. Si elimina solo dal cestino.

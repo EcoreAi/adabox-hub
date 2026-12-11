@@ -348,6 +348,7 @@ def test_senza_fornitore_si_segnala_e_non_si_crea(client, superuser, scena, giac
     azienda, *_ = scena
     pagina = client.get("/acquisti/riordino/").content.decode()
     assert "senza fornitore" in pagina
+    assert "anche nelle richieste da inviare e negli ordini da approvare" in pagina      # contano come in arrivo
     client.post("/acquisti/riordino/crea/", {"prodotto": giacenza.pk})
     assert not OrdineAcquisto.objects.exists()
 

@@ -256,7 +256,9 @@ def test_il_global_admin_gestisce_il_provider_del_piano(client, superuser):
     assert client.get(f"/ai/modelli/{piano.pk}/modifica/").status_code == 200
     assert "Nuovo modello" in client.get(f"/ai/provider/{fornito.pk}/").content.decode()
     elenco = client.get("/ai/provider/").content.decode()
-    assert "del piano" in elenco and "3456" not in elenco           # della chiave del piano nemmeno le ultime cifre
+    # della chiave del piano nemmeno le ultime cifre: si cerca la forma in cui la pagina le mostrerebbe («••••3456»),
+    # non le sole cifre, che possono stare nella versione degli statici (?v=<timestamp>)
+    assert "del piano" in elenco and "k-123456" not in elenco and cifratura.mascherato("k-123456") not in elenco
 
 
 def test_i_consumi_non_si_eliminano(client, superuser):
