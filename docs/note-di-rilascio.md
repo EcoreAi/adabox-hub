@@ -5,6 +5,16 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-11
 
+- **Documenti: gli spazi personali dei colleghi restano privati anche nella pagina «Spazi»** — Documenti 1.3.8,
+  nessuna migrazione. `modulo aggiorna --tutti`, poi ricaricare gunicorn (worker e stream ripartono da soli: cambiano i
+  manifest). Dopo l'aggiornamento non serve altro.
+  - **Spazi**: con «I responsabili dei documenti vedono gli spazi personali» spenta (la partenza) un responsabile dei
+    Documenti vede gli spazi condivisi e i suoi, non più gli spazi personali dei colleghi: non li apre, non li rinomina
+    e non li elimina, come già per i loro documenti. Vale anche per Ada e la API. Accesa, li vede come prima. Quanto
+    usano le persone con una quota loro resta in «Quote».
+  - **Scheda di uno spazio personale**: non mostra più la sezione «Membri (solo per gli spazi condivisi)», vuota, come
+    già il form di «Modifica»; Ada non la legge.
+
 - **Kernel: i dati di partenza dei moduli non tornano più come nel file a ogni aggiornamento** — kernel 1.28.0,
   nessuna migrazione. Prima ogni `modulo aggiorna` ricaricava i dati di partenza dei moduli e li rimetteva come nel
   file, anche nei campi che il file non nomina (tornavano al valore iniziale) e negli elenchi di persone (si

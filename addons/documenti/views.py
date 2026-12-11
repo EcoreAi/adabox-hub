@@ -383,6 +383,10 @@ class SpazioView(ModelView):
             return []
         return super().formsets(request, obj, data, files)
 
+    def righe_della_scheda(self, request, obj):
+        """Come il form, la scheda di uno spazio personale (e Ada) non mostra la sezione dei membri."""
+        return [] if obj.personale else super().righe_della_scheda(request, obj)
+
     def save_model(self, request, obj, form, change):
         prima = Spazio.objects.filter(pk=obj.pk).values("nome", "quota_mb").first() if change else None
         if prima and (obj.personale or not accesso.gestore(request.user)):   # i responsabili, sugli spazi condivisi

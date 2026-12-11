@@ -218,6 +218,24 @@ def test_spazio_personale_senza_membri_e_quota_solo_dei_responsabili(client, sce
     assert not _disattivato(client.get(f"/documenti/spazi/{progetto.pk}/modifica/").content.decode(), "quota_mb")
 
 
+def test_scheda_di_uno_spazio_personale_senza_membri(client, scena):
+    """La scheda di uno spazio personale non ha la sezione dei membri, come il form, e Ada non la legge; quella di uno
+    spazio condiviso sì."""
+    from ai import strumenti
+    from ai.strumenti import viste
+    azienda, anna = scena["azienda"], scena["anna"]
+    personale = spazio_personale(anna, azienda)
+    progetto = crea_spazio(azienda, scena["resp"], "Progetto", Spazio.CONDIVISO)
+    MembroSpazio.objects.create(spazio=progetto, utente=anna, ruolo=MembroSpazio.GESTIONE)
+    sezione = "Membri (solo per gli spazi condivisi)"
+    client.force_login(anna)
+    assert sezione not in client.get(f"/documenti/spazi/{personale.pk}/").content.decode()
+    assert sezione in client.get(f"/documenti/spazi/{progetto.pk}/").content.decode()
+    contesto = strumenti.Contesto(utente=anna, azienda=azienda)
+    assert "righe" not in viste.leggi_record(contesto, "documenti.spazi", personale.pk)
+    assert sezione in viste.leggi_record(contesto, "documenti.spazi", progetto.pk)["righe"]
+
+
 def test_quota_di_uno_spazio_personale_in_sola_lettura_anche_per_i_responsabili(client, scena):
     """Per gli spazi personali vale la quota della persona, in «Quote»: la «Quota (MB)» dello spazio non si cambia,
     nemmeno da un responsabile. Su uno spazio condiviso il responsabile la cambia come prima."""
