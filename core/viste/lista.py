@@ -86,6 +86,8 @@ class ListaView(VistaBase):
             **contesto_testata(request, vista, "lista"),
             "filtri": filtri.specifiche(vista, request), "page_obj": page_obj,
             "q": request.GET.get("q", ""), "puo_aggiungere": vista.has_add_permission(request),
+            # come ImportaView: anche chi può solo modificare, se la vista aggiorna i record che ci sono (import_key)
+            "puo_importare": vista.has_add_permission(request) or bool(vista.import_key and vista.has_change_permission(request)),
             "azioni": azioni, "parziale": parziale(request), **salvate.contesto(request, vista),
         }
         return render(request, vista.template_tabella if parziale(request) else vista.template_lista, ctx)

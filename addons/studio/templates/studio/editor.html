@@ -46,6 +46,7 @@
 
 <div class="studio-pannello" data-pannello="form" hidden>
   {% if stato.form_modificabile %}
+  {% if campi_nuovi %}<div class="ui-alert" data-campi-nuovi>Campi nuovi arrivati con un aggiornamento dell'app, messi in fondo nella sezione «Campi nuovi»: {{ campi_nuovi|join:", " }}.{% if not stato.sola_lettura %} Spostali dove vuoi e premi «Salva».{% endif %}</div>{% endif %}
   <div class="ui-alert" data-mancanti hidden></div>
   <div data-layout></div>
   {% if not stato.sola_lettura %}<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" data-nuova-sezione><svg><use href="#icon-plus"/></svg> Nuova sezione</button>
@@ -56,7 +57,7 @@
 
 <div class="studio-pannello" data-pannello="etichette" hidden>
   <section class="ui-card is-revealed ui-section"><div class="ui-table-wrap"><table class="ui-table is-revealed">
-    <thead><tr><th>Campo</th><th>Etichetta originale</th><th>Etichetta</th></tr></thead>
+    <thead><tr><th>Campo</th><th>Etichetta</th></tr></thead>
     <tbody data-etichette></tbody></table></div></section>
 </div>
 

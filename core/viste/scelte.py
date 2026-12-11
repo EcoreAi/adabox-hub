@@ -1,6 +1,7 @@
 """Le scelte dei campi collegati nei form delle ModelView (righe comprese): solo ciò che chi compila vede.
 
-- verso un modello per azienda (con il campo `azienda`): i record dell'azienda corrente;
+- verso un modello per azienda (con il campo `azienda`): i record dell'azienda corrente e, se l'azienda è facoltativa,
+  quelli comuni senza azienda (es. uno sportello di Discuss che non addebita i costi a un'azienda);
 - verso un modello con una sua ModelView: i record che quella vista mostra a chi compila (get_queryset, con le regole
   di visibilità del modulo e dei ruoli), come nella sua lista. Vale anche per chi la lista non la apre (manca il
   permesso di vista): la scelta serve al suo lavoro (il cliente di una spesa da rifatturare), ma tra i record che le
@@ -8,8 +9,8 @@
 - verso gli utenti: quelli attivi, non esterni, che lavorano nell'azienda corrente;
 - verso un modello con SCELTA_SOLO_ATTIVI: i record attivi.
 
-Il valore che il record ha già resta tra le scelte (tranne se è di un'altra azienda): un record che punta a qualcosa che
-chi lo modifica non vede, o non vede più, si salva ancora. Il valore proposto da un indirizzo (?cliente=…) per un record
+Il valore che il record ha già resta sempre tra le scelte, anche se è di un'altra azienda: un record che punta a qualcosa
+che chi lo modifica non vede, o non vede più, si salva ancora. Il valore proposto da un indirizzo (?cliente=…) per un record
 nuovo invece no: non deve mostrare il nome di un record che chi compila non vede.
 
 I limiti si calcolano una volta quando si costruisce la classe del form (get_form_class, formsets) e diventano una
@@ -25,8 +26,8 @@ def utenti_azienda(azienda):
     return qs.filter(profilo__aziende=azienda) if azienda is not None else qs
 
 
-def _ha_azienda(modello):
-    return any(f.name == "azienda" and f.is_relation for f in modello._meta.get_fields())
+def _campo_azienda(modello):
+    return next((f for f in modello._meta.get_fields() if f.name == "azienda" and f.is_relation), None)
 
 
 class Limiti:
@@ -85,14 +86,15 @@ def applica(form, azienda_id, limiti):
         if queryset is None:
             continue
         modello = queryset.model
-        if _ha_azienda(modello):
-            campo.queryset = queryset.none() if azienda_id is None else queryset.filter(azienda_id=azienda_id)
+        gia = Q(**{f"{getattr(campo, 'to_field_name', None) or 'pk'}__in": _gia(form, nome, campo)})
+        if (azienda := _campo_azienda(modello)) is not None:
+            filtro = gia | Q(azienda_id=azienda_id) if azienda_id is not None else gia
+            if getattr(azienda, "null", False):                    # i record comuni, senza azienda
+                filtro |= Q(azienda__isnull=True)
+            campo.queryset = queryset.filter(filtro)
         ammessi = limiti(modello)
         if ammessi is not None:
-            filtro = Q(pk__in=ammessi)
-            if gia := _gia(form, nome, campo):
-                filtro |= Q(**{f"{getattr(campo, 'to_field_name', None) or 'pk'}__in": gia})
-            campo.queryset = campo.queryset.filter(filtro)
+            campo.queryset = campo.queryset.filter(Q(pk__in=ammessi) | gia)
         _solo_attivi(form, nome, campo)
 
 

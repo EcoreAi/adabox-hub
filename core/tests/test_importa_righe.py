@@ -30,7 +30,7 @@ def s(db):
 
 def test_documenti_con_righe(s):
     campi = dict(importa.campi(s["vista"]))
-    assert "riga.descrizione" in campi and campi["riga.quantita"].startswith("Riga ·")
+    assert "riga.descrizione" in campi and campi["riga.quantita"] == "Riga · Quantità"          # come negli errori
     intestazioni = ["Cliente", "Data", "Descrizione", "Quantità", "Prezzo"]
     righe = [["Rossi", "01/11/2026", "Sito", "1", "1000"], ["Rossi", "01/11/2026", "Hosting", "12", "10"],
              ["Verdi", "02/11/2026", "Logo", "1", "300"]]
@@ -44,7 +44,7 @@ def test_documenti_con_righe(s):
 def test_errori_con_riga(s):
     righe = [["Rossi", "Sito", "uno"]]
     _, _, errori = importa.esegui(s["vista"], s["r"], ["Cliente", "Descrizione", "Quantità"], righe, ["cliente", "riga.descrizione", "riga.quantita"], False)
-    assert errori == [{"riga": 2, "campo": "Riga · quantita", "messaggio": "Inserisci un numero."}] and not OrdineVendita.objects.exists()
+    assert errori == [{"riga": 2, "campo": "Riga · Quantità", "messaggio": "Inserisci un numero."}] and not OrdineVendita.objects.exists()
 
 
 def test_il_formset_non_cambia_i_campi_delle_righe(s):

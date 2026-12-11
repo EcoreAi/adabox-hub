@@ -67,9 +67,11 @@ c'è. Grafici e pagine si trovano anche con **Cerca ovunque**, nella barra in al
    «Grafico «…» salvato in «…».».
 
 Un «KPI» è un numero solo. Con un «Campo data del periodo» e un «Periodo» (giorno, settimana, mese o anno) mostra il
-valore del periodo in corso, la variazione in percentuale rispetto al periodo prima e l'andamento degli ultimi 12
-periodi; con «Nessuno: solo il totale» mostra il totale. Il periodo in corso conta fino a oggi, quello prima per
-intero: nei primi giorni del mese la variazione è quasi sempre in calo.
+valore del periodo in corso, la variazione in percentuale rispetto allo stesso tratto del periodo prima e l'andamento
+degli ultimi 12 periodi; con «Nessuno: solo il totale» mostra il totale. Il periodo in corso conta fino a oggi, e così
+il confronto: il 9 del mese, dal 1° al 9 del mese scorso; di mercoledì, da lunedì a mercoledì della settimana scorsa;
+per l'anno, dal 1° gennaio allo stesso giorno dell'anno scorso. Sotto il numero la card lo dice, per esempio «questo
+mese · stessi giorni del mese scorso».
 
 Se l'azienda ha il servizio di previsione, tra le forme c'è anche «Previsione»: dalla storia di un campo data (almeno 6
 periodi, quello in corso escluso) prevede i prossimi 3, 6, 12 o 24 periodi, con la mediana e la fascia 10–90 %. Con

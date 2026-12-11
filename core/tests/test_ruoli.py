@@ -121,6 +121,16 @@ def test_livello_dedotto_dai_gruppi(gruppi):
     assert ruoli.livello_dai_gruppi({"Vendite / Lettura"}, m) == "lettura" and ruoli.livello_dai_gruppi(set(), m) == "nessuno"
 
 
+def test_il_gruppo_lettura_dichiarato_accanto_a_quelli_di_base_vale_sola_lettura():
+    """Commesse dichiara «Commesse / Lettura» accanto a «Commesse / Utente»: chi ha solo il primo è in «Sola lettura»,
+    chi ha i gruppi del livello «Lavoro» resta in «Lavoro»."""
+    import commesse
+    m = manifest.leggi(Path(commesse.__file__).parent)
+    assert ruoli.livello_dai_gruppi({"Commesse / Lettura"}, m) == ruoli.LETTURA
+    assert ruoli.livello_dai_gruppi({"Commesse / Utente"}, m) == ruoli.LAVORO
+    assert ruoli.livello_dai_gruppi(ruoli.gruppi_per_livello(m, ruoli.LAVORO), m) == ruoli.LAVORO
+
+
 @pytest.fixture
 def capo(gruppi, client):
     u = _utente("capo", gruppi["Admin"])

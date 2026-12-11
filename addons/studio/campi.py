@@ -121,6 +121,33 @@ def obbligatori(vista):
     return sorted(risultato)
 
 
+# Insieme al form personalizzato si salvano i campi che il form del modulo aveva in quel momento: un campo che il
+# modulo aggiunge dopo, con un aggiornamento, si riconosce come nuovo (servizi.salva, campi_nuovi).
+CAMPI_DEL_MODULO = "campi_form_modulo"
+SEZIONE_NUOVI = "Campi nuovi"
+
+
+def campi_del_form(vista):
+    """I campi del form come lo dichiara il modulo, in ordine."""
+    return [c for _, righe in valori_originali(vista)["form_layout"] for r in righe for c in r]
+
+
+def campi_nuovi(vista, dati):
+    """I campi del form del modulo che il form personalizzato in `dati` non ha e che vanno messi lo stesso, in fondo:
+    quelli obbligatori, sempre (senza, il salvataggio dei record non riuscirebbe), e quelli arrivati con un
+    aggiornamento del modulo dopo il salvataggio (non tra CAMPI_DEL_MODULO). Un campo tolto apposta resta tolto."""
+    layout = (dati or {}).get("form_layout")
+    if not isinstance(layout, list) or originale(vista).form_class:
+        return []
+    presenti = {c for sezione in layout if isinstance(sezione, list) and len(sezione) == 2 and isinstance(sezione[1], list)
+                for r in sezione[1] if isinstance(r, list) for c in r if isinstance(c, str)}
+    noti = dati.get(CAMPI_DEL_MODULO)
+    noti = set(noti) if isinstance(noti, list) else None          # personalizzazioni di prima: solo gli obbligatori
+    obbligatori_ = set(obbligatori(vista))
+    return [c for c in campi_del_form(vista)
+            if c not in presenti and (c in obbligatori_ or (noti is not None and c not in noti))]
+
+
 def _ammessi(disp, attributo):
     return {n for n, _ in disp["form" if attributo == "form_layout" else attributo]}
 
@@ -148,6 +175,8 @@ def pulisci(vista, dati):
             righe = [[c for c in r if isinstance(c, str) and c in ammessi] for r in sezione[1] if isinstance(r, list)]
             sezioni.append([str(sezione[0])[:80], [r for r in righe if r]])
         if sezioni:
+            if nuovi := campi_nuovi(vista, dati):            # arrivati con un aggiornamento, o obbligatori: in fondo
+                sezioni.append([SEZIONE_NUOVI, [[c] for c in nuovi]])
             risultato["form_layout"] = sezioni
     if isinstance(dati.get("etichette"), dict):
         nomi = _ammessi(disp, "list_display") | _ammessi(disp, "form_layout")
@@ -155,14 +184,34 @@ def pulisci(vista, dati):
     return risultato
 
 
+# i riquadri dell'editor, come li vede la persona
+RIQUADRI = {"list_display": "Colonne", "list_filter": "Filtri", "search_fields": "Ricerca nei campi",
+            "list_group_by": "Raggruppamenti", "list_sum": "Totali", "ordering": "Ordinamento predefinito",
+            "kanban_fields": "Campi nella card"}
+
+
+def _nomi(dati, disp, nomi):
+    """I nomi dei campi come li vede la persona: l'etichetta data nell'editor, quella del campo, il nome tecnico solo
+    per ciò che non si riconosce."""
+    noti = {n: e for voci in disp.values() for n, e in voci}
+    etichette = dati.get("etichette") if isinstance(dati.get("etichette"), dict) else {}
+    risultato = []
+    for n in nomi:
+        base = str(n).lstrip("-")
+        risultato.append(str(etichette.get(base) or noti.get(base) or base))
+    return ", ".join(risultato)
+
+
 def errori(vista, dati):
-    """Messaggi per una personalizzazione inviata dall'editor (vuoto se va bene)."""
+    """Messaggi per una personalizzazione inviata dall'editor (vuoto se va bene), con i nomi dei campi e dei riquadri
+    che la persona vede."""
     problemi = []
     disp = disponibili(vista)
     for attributo in LISTE:
         sconosciuti = [n for n in dati.get(attributo, []) if n.lstrip("-") not in _ammessi(disp, attributo)]
         if sconosciuti:
-            problemi.append(f"{attributo}: campi sconosciuti {', '.join(map(str, sconosciuti))}.")
+            problemi.append(f"«{RIQUADRI[attributo]}»: questi campi qui non si possono usare: "
+                            f"{_nomi(dati, disp, sconosciuti)}.")
     if "list_display" in dati and not dati["list_display"]:
         problemi.append("La lista deve avere almeno una colonna.")
     if "per_page" in dati and not (isinstance(dati["per_page"], int) and 10 <= dati["per_page"] <= 500):
@@ -174,8 +223,9 @@ def errori(vista, dati):
             nel_form = {c for s in dati["form_layout"] for r in s[1] for c in r}
             sconosciuti = nel_form - _ammessi(disp, "form_layout")
             if sconosciuti:
-                problemi.append(f"Form: campi sconosciuti {', '.join(sorted(sconosciuti))}.")
+                problemi.append(f"«Form»: questi campi qui non si possono usare: "
+                                f"{_nomi(dati, disp, sorted(sconosciuti))}.")
             mancanti = [n for n in obbligatori(vista) if n not in nel_form]
             if mancanti:
-                problemi.append(f"Il form deve contenere i campi obbligatori: {', '.join(mancanti)}.")
+                problemi.append(f"Il form deve contenere i campi obbligatori: {_nomi(dati, disp, mancanti)}.")
     return problemi

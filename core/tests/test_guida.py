@@ -281,3 +281,28 @@ def test_un_link_al_menu_puo_avere_una_query(contesto_con_voci):
     assert '<a href="/vendite/ordini/?giro=1">giro</a>' in str(rendi(testo, contesto_con_voci))
     assert in_testo(testo, contesto_con_voci) == "Rifai il [giro](/vendite/ordini/?giro=1)."
     assert riferimenti(testo)["url"] == ["vendite:ordini_lista"]
+
+
+def test_la_guida_anche_a_chi_usa_il_modulo_senza_vederne_il_menu(tmp_path, monkeypatch, semplice, client):
+    """Un permesso del modulo senza voci di menu (il pulsante «Chiedi ad Ada») o una voce del menu del profilo
+    («I miei account esterni» di Connettori) bastano per la guida del modulo: nella pagina Guida e per Ada."""
+    from django.contrib.auth.models import Permission
+    cartelle = {}
+    for slug, testo in ((fonti.KERNEL, "Le basi."), ("askada", "Le domande ad Ada."), ("connettori", "Gli account.")):
+        cartelle[slug] = tmp_path / slug
+        cartelle[slug].mkdir()
+        (cartelle[slug] / "guida.md").write_text(testo)
+    monkeypatch.setattr(fonti, "_cartelle", lambda: cartelle)
+    fonti.tutte.cache_clear()
+    try:
+        assert [g.slug for g in fonti.visibili(semplice)] == [fonti.KERNEL, "connettori"]
+        semplice.user_permissions.add(Permission.objects.get(content_type__app_label="askada", codename="add_domanda"))
+        semplice = User.objects.get(pk=semplice.pk)
+        assert [g.slug for g in fonti.visibili(semplice)] == [fonti.KERNEL, "askada", "connettori"]
+        assert fonti.per("askada", semplice).titolo == "Chiedi ad Ada"
+        client.force_login(semplice)
+        assert "Le domande ad Ada." in client.get("/guida/askada/").content.decode()
+        monkeypatch.setattr("core.registry.modules.disattivati", lambda: frozenset({"askada", "connettori"}))
+        assert [g.slug for g in fonti.visibili(semplice)] == [fonti.KERNEL]
+    finally:
+        fonti.tutte.cache_clear()

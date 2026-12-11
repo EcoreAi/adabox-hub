@@ -382,3 +382,33 @@ def test_il_filtro_di_una_vista_va_nel_calcolo_e_nel_confronto(monkeypatch, db):
             "scelti": {"stato": {"chiave": "aperta", "etichetta": "Aperta"}}}
     assert misure.spec_per_calcolo(spec)["filtri"] == {"tag": 3, "stato": "aperta", "scadenza__gte": "2026-01-01", "scadenza__lte": "2026-12-31"}
     assert misure.spec_anno_prima(spec)["filtri"]["stato"] == "aperta"
+
+
+def test_il_tratto_precedente_di_ogni_periodo():
+    """Il KPI confronta il periodo in corso con lo stesso tratto del periodo prima, non con il periodo intero."""
+    from core.viste.interroga import tratto_precedente
+    d = datetime.date
+    assert tratto_precedente(d(2026, 12, 9), "mese") == (d(2026, 11, 1), d(2026, 11, 9))
+    assert tratto_precedente(d(2026, 3, 31), "mese") == (d(2026, 2, 1), d(2026, 2, 28))       # il mese corto si ferma
+    assert tratto_precedente(d(2026, 12, 9), "settimana") == (d(2026, 11, 30), d(2026, 12, 2))  # da lunedì a mercoledì
+    assert tratto_precedente(d(2026, 12, 9), "anno") == (d(2025, 1, 1), d(2025, 12, 9))
+    assert tratto_precedente(d(2028, 2, 29), "anno") == (d(2027, 1, 1), d(2027, 2, 28))
+    assert tratto_precedente(d(2026, 12, 9), "giorno") == (d(2026, 12, 8), d(2026, 12, 8))
+
+
+def test_kpi_confrontati_con_lo_stesso_tratto_del_mese_prima(registro, capo, monkeypatch):
+    """Il 17 novembre il KPI del mese confronta dal 1° al 17 novembre con dal 1° al 17 ottobre; la sparkline resta
+    sui mesi interi. Vale per i KPI delle viste e per quelli delle misure aziendali."""
+    from core.viste import interroga
+    _netto(registro)
+    monkeypatch.setattr(misure, "_oggi", lambda: OGGI)
+    monkeypatch.setattr(interroga.timezone, "localdate", lambda *a, **k: OGGI)
+    _attivita("questo mese", "aperta", datetime.date(2026, 11, 3))
+    _attivita("ottobre, entro il 17", "aperta", datetime.date(2026, 10, 10))
+    _attivita("ottobre, dopo il 17", "aperta", datetime.date(2026, 10, 25))
+    request = richiesta_di(capo)
+    for r in (interroga.kpi({"vista": "todo.attivita", "misura": "count", "data": "scadenza", "periodo": "mese"}, request),
+              misure.kpi({"misura_aziendale": "prova.netto", "periodo": "mese"}, request)):
+        assert (r["valore"], r["precedente"], r["delta"]) == (1, 1, 0.0)
+        assert r["storico"][-2][1] == 2 and r["storico"][-1][1] == 1
+    assert interroga.NOMI_PERIODO["mese"] == ("questo mese", "stessi giorni del mese scorso")

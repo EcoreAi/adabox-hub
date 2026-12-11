@@ -43,12 +43,13 @@ def _genera_lista(report, request):
     vista = _vista(report.riferimento)
     if vista is None or not vista.has_view_permission(request):
         raise ErroreReport("la vista non c'è più o il proprietario non la vede più")
+    vista = vista.personalizzata(request)              # le colonne come le ha adattate Studio, come nella pagina
     request.GET = QueryDict(report.parametri or "")
     formato = report.formato if report.formato in ("xlsx", "csv") else "xlsx"
     qs = esporta.queryset(vista, request)
     tipo, estensione = esporta.FORMATI[formato]
     nome = f"{vista.slug}-{timezone.localdate():%Y%m%d}.{estensione}"
-    return nome, esporta.contenuto(vista, qs, formato, regole.nascosti(vista, request)), tipo
+    return nome, esporta.contenuto(vista, qs, formato, regole.nascosti(vista, request), request), tipo
 
 
 def prossimo(report, dopo=None):

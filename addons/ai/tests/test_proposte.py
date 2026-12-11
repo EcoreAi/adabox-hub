@@ -255,3 +255,26 @@ def test_il_cambio_tra_due_record_omonimi_si_vede_nella_scheda(scena):
     assert len(solo) == 1 and f"(n. {due.pk})" in solo[0]["dopo"]
     with pytest.raises(strumenti.ErroreStrumento, match="Nessuna modifica"):
         anteprima_modifica(ctx, "crm.opportunita", o.pk, {"contatto": uno.pk})
+
+
+def test_i_segreti_non_si_scrivono_dalla_chat(scena, monkeypatch):
+    """Token, client secret e gli altri campi password (PasswordInput) o che la regola SENSIBILE prende non si
+    impostano con gli strumenti di scrittura: finirebbero nella conversazione. Gli altri campi sì."""
+    from django import forms
+
+    from ai.strumenti.scritture import anteprima_crea, anteprima_modifica
+    from core.viste import registry
+    ctx = strumenti.Contesto(utente=scena["capo"], azienda=scena["azienda"], conversazione=scena["conversazione"])
+    with pytest.raises(strumenti.ErroreStrumento, match="«nuovo_token» è un segreto"):
+        anteprima_crea(ctx, "connettori.collegamenti", {"sistema": "hubspot", "nuovo_token": "pat-123"})
+    vista = registry.per_modello(Azienda)
+    originale = vista.get_form_class
+
+    def con_segreti(request=None):
+        return type("ConSegreti", (originale(request),), {"parola": forms.CharField(required=False, widget=forms.PasswordInput),
+                                                           "chiave_api": forms.CharField(required=False)})
+    monkeypatch.setattr(vista, "get_form_class", con_segreti)
+    for campo in ("parola", "chiave_api"):
+        with pytest.raises(strumenti.ErroreStrumento, match=f"«{campo}» è un segreto"):
+            anteprima_modifica(ctx, "core.aziende", 1, {campo: "x"})
+    assert anteprima_modifica(ctx, "core.aziende", 1, {"citta": "Bari"})["dettagli"][0]["dopo"] == "Bari"

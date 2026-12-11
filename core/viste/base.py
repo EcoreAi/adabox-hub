@@ -336,6 +336,11 @@ class ModelView:
             risultato.append((inline, classe(data, files, instance=istanza, prefix=f"righe{i}")))
         return risultato
 
+    def righe_della_scheda(self, request, obj):
+        """Le sezioni di righe (inline) che la scheda di `obj` mostra, e che Ada legge: tutte. Una vista che per alcuni
+        record toglie una sezione dal form (formsets) la toglie anche qui, per non mostrare righe che lì non ci sono."""
+        return list(self.inlines)
+
     def dopo_righe(self, request, obj):
         """Chiamato dopo il salvataggio di documento e righe (es. per ricalcolare i totali)."""
 

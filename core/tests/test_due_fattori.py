@@ -199,3 +199,10 @@ def test_ricordami_passa_dal_secondo_fattore(client, mario):
 
 def test_casella_ricordami_nel_login(client, db):
     assert 'name="ricordami"' in client.get(reverse("login")).content.decode()
+
+
+def test_codici_di_recupero_sensibili():
+    """I codici di recupero (le loro impronte) sono un segreto: fuori da interrogazioni, registro e file della privacy."""
+    from core.viste.interroga import SENSIBILE, _sensibile
+    campo = DueFattori._meta.get_field("codici_recupero")
+    assert _sensibile(campo) and SENSIBILE.search(campo.name)

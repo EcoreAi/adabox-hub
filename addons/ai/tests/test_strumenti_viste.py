@@ -192,3 +192,15 @@ def test_operatore_di_testo_su_un_collegamento(capo, aziende):
     """«utente__icontains» su un collegamento: un messaggio che dice come correggere il filtro, non un'eccezione."""
     with pytest.raises(strumenti.ErroreStrumento, match="collegamento a un altro record.*utente__id"):
         viste.cerca_record(_contesto(capo, aziende), "core.profili", filtri={"utente__icontains": "rossi"})
+
+
+def test_ada_legge_solo_le_righe_che_la_scheda_mostra(capo, aziende, monkeypatch):
+    """righe_della_scheda vale anche per leggi_record: le righe tolte dalla scheda di un record Ada non le legge."""
+    from core.models import CatenaApprovazione, PassoApprovazione
+    from core.viste import registry
+    catena = CatenaApprovazione.objects.create(nome="Ordini grandi", vista="vendite.ordini", bottone="conferma")
+    PassoApprovazione.objects.create(catena=catena, utente=capo)
+    c = _contesto(capo, aziende)
+    assert len(viste.leggi_record(c, "core.catene_approvazione", catena.pk)["righe"]["Passi"]) == 1
+    monkeypatch.setattr(registry.per_modello(CatenaApprovazione), "righe_della_scheda", lambda request, obj: [])
+    assert "righe" not in viste.leggi_record(c, "core.catene_approvazione", catena.pk)

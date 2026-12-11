@@ -449,8 +449,8 @@ def serie(spec, request):
 
 
 def kpi(spec, request, storia=12):
-    """Il KPI di una misura: valore del periodo in corso, quello prima, delta % e gli ultimi `storia` periodi
-    (stessa forma di interroga.kpi)."""
+    """Il KPI di una misura: valore del periodo in corso, quello dello stesso tratto del periodo prima
+    (interroga.tratto_precedente), delta % e gli ultimi `storia` periodi (stessa forma di interroga.kpi)."""
     nome = spec["misura_aziendale"]
     m = per_nome(nome)
     if not m.periodo_su:
@@ -467,7 +467,8 @@ def kpi(spec, request, storia=12):
     valori = {g["chiave"]: g["valore"] for g in r["gruppi"]}
     periodi = [interroga.avanti_periodo(primo, periodo, i) for i in range(storia)]
     valore = valori.get(attuale.isoformat(), 0)
-    precedente = valori.get(interroga.avanti_periodo(attuale, periodo, -1).isoformat(), 0)
+    dal, al = interroga.tratto_precedente(_oggi(), periodo)
+    precedente = calcola(nome, request, dal=dal, al=al, di=spec.get("di", ""), aziende=spec.get("aziende"))["valore"] or 0
     delta = round((valore - precedente) * 100 / precedente, 1) if precedente else None
     return {"valore": valore, "precedente": precedente, "delta": delta, "periodo": periodo, "unita": m.unita,
             "storico": [(interroga.etichetta_periodo(p, periodo), valori.get(p.isoformat(), 0)) for p in periodi]}

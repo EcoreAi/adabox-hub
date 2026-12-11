@@ -154,7 +154,8 @@
       campo.addEventListener('input', () => {
         if (campo.value.trim()) dati.etichette[n] = campo.value; else delete dati.etichette[n];
       });
-      tabellaEtichette.append(el('tr', {}, el('td', { class: 'ui-help' }, n), el('td', {}, base), el('td', {}, campo)));
+      // «Campo»: il nome che il campo ha nell'app, non il nome tecnico
+      tabellaEtichette.append(el('tr', {}, el('td', {}, base), el('td', {}, campo)));
     });
   }
 

@@ -35,6 +35,6 @@ class EsportaView(VistaBase):
             return redirect(vista.url("lista"))
         tipo, _ = esporta.FORMATI[formato]
         from core import regole
-        risposta = HttpResponse(esporta.contenuto(vista, qs, formato, regole.nascosti(vista, request)), content_type=tipo)
+        risposta = HttpResponse(esporta.contenuto(vista, qs, formato, regole.nascosti(vista, request), request), content_type=tipo)
         risposta["Content-Disposition"] = f'attachment; filename="{esporta.nome_file(vista, formato)}"'
         return risposta

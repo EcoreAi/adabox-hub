@@ -18,7 +18,8 @@ from urllib.parse import urlencode
 
 from django.core.exceptions import FieldDoesNotExist, FieldError, ValidationError
 from django.db import models
-from django.db.models import Avg, Count, F, Max, Min, Q, Sum
+from django.db.models import Avg, Case, Count, F, Max, Min, Q, Sum, Value, When
+from django.db.models.fields.json import KT
 from django.db.models.functions import TruncDay, TruncMonth, TruncWeek, TruncYear
 from django.http import HttpRequest
 from django.utils import timezone
@@ -28,8 +29,10 @@ from .gruppi import MESI
 
 ESCLUSE = {"ai"}                                         # le viste dell'assistente (provider, chiavi...) mai
 # I segreti non entrano mai: né nelle interrogazioni, né nel registro delle modifiche, né nel file della privacy. Con
-# loro le impronte (un hash: del PIN, di un token, di un documento) e «verifica», il token di verifica di un webhook.
-SENSIBILE = re.compile(r"password|chiave|token|segret|secret|cifrat|hash|impronta|^verifica$", re.IGNORECASE)
+# loro le impronte (un hash: del PIN, di un token, di un documento), «verifica», il token di verifica di un webhook, e
+# i codici di recupero dei due fattori.
+SENSIBILE = re.compile(r"password|chiave|token|segret|secret|cifrat|hash|impronta|^verifica$|codici_recupero",
+                       re.IGNORECASE)
 # I dati personali tecnici, come l'indirizzo IP da cui il cliente ha accettato un preventivo: non sono segreti (il
 # registro delle modifiche e il file della privacy li tengono), ma nelle interrogazioni non si leggono, non si filtrano,
 # non si sommano, non si raggruppano e non servono a ordinare.
@@ -206,12 +209,94 @@ def _controlla_raggruppabile(vista, parti, collegato):
                                        f"(raggruppa per «{parti[0]}»).")
 
 
-def _percorso(vista, chiave, con_operatore=True, per_raggruppare=False):
+# ---------- campi personalizzati ----------
+# Si filtrano, si raggruppano e si contano come i campi della vista, con il nome «prop_<nome>»: solo quelli che la
+# persona vede (per tutte le aziende e della sua azienda: ModelView.proprieta) e solo quando chi chiama passa la
+# richiesta (filtri e «per» di aggrega, ordine di Ada). Non si sommano e non fanno da data di un KPI.
+PROP = "prop_"
+
+
+def _definizione(vista, request, nome):
+    """La definizione del campo personalizzato «prop_<nome>» che la persona della richiesta vede, o None."""
+    if request is None or not nome.startswith(PROP) or not hasattr(vista, "proprieta"):
+        return None
+    return next((d for d in vista.proprieta(request) if f"{PROP}{d.nome}" == nome), None)
+
+
+def _campo_proprieta(d):
+    """Un campo del modello, non legato a nessuna tabella, che fa le veci del campo personalizzato `d` nei controlli
+    comuni: il tipo, le scelte (i nomi dei gruppi), l'etichetta, il record collegato (gli utenti)."""
+    from django.contrib.auth import get_user_model
+
+    from core.models import CampoPersonalizzato as C
+    comuni = {"verbose_name": d.label, "null": True, "blank": True}
+    modello = d.collega_a.model_class() if d.tipo == C.COLLEGAMENTO and d.collega_a_id else None
+    if d.tipo == C.SCELTA:
+        f = models.CharField(max_length=500, choices=d.elenco_scelte(), **comuni)
+    elif d.tipo == C.BOOLEANO:
+        f = models.BooleanField(**comuni)
+    elif d.tipo == C.INTERO:
+        f = models.IntegerField(**comuni)
+    elif d.tipo == C.DECIMALE:
+        f = models.DecimalField(max_digits=20, decimal_places=6, **comuni)
+    elif d.tipo == C.DATA:
+        f = models.DateField(**comuni)
+    elif d.tipo in (C.UTENTE, C.COLLEGAMENTO) and (d.tipo == C.UTENTE or modello is not None):
+        f = models.ForeignKey(get_user_model() if d.tipo == C.UTENTE else modello, on_delete=models.DO_NOTHING,
+                              related_name="+", **comuni)
+    else:
+        f = models.CharField(max_length=500, **comuni)
+    f.name = f.attname = f"{PROP}{d.nome}"
+    f.proprieta = d
+    return f
+
+
+def _valore_proprieta(f, valore):
+    """Il valore di un filtro com'è salvato nel campo personalizzato: numeri e utenti come numeri, Sì/No come vero o
+    falso (Ada scrive spesso "3" o "sì"), i decimali come testo."""
+    if isinstance(valore, (list, tuple)):
+        return [_valore_proprieta(f, v) for v in valore]
+    if isinstance(f, models.BooleanField) and isinstance(valore, str):
+        return valore.strip().lower() in ("1", "true", "sì", "si", "vero", "yes")
+    if isinstance(f, (models.IntegerField, models.ForeignKey)) and isinstance(valore, str) and valore.strip().isdigit():
+        return int(valore)
+    if isinstance(f, models.DecimalField) and valore not in (None, ""):
+        try:
+            return str(Decimal(str(valore)))
+        except ArithmeticError:
+            raise ErroreInterrogazione(f"Valore non valido per «{f.verbose_name}»: serve un numero.")
+    return valore
+
+
+def _filtro_proprieta(lookup, f, operatore, valore, chiave):
+    """Il Q di un filtro su un campo personalizzato. Un campo lasciato vuoto è salvato come null: per «isnull» vale
+    come mancante. I decimali sono salvati come testo: si confrontano solo per valore esatto."""
+    if operatore == "isnull":
+        vuoto = Q(**{f"{lookup}__isnull": True}) | Q(**{lookup: None})
+        return vuoto if valore in (True, 1) or str(valore).lower() in ("true", "1", "sì", "si") else ~vuoto
+    if operatore in ("year", "month"):
+        raise ErroreInterrogazione(f"«{chiave}»: per un campo personalizzato usa gte e lte con le date (AAAA-MM-GG).")
+    if isinstance(f, models.DecimalField) and operatore not in ("", "exact", "in"):
+        raise ErroreInterrogazione(f"«{chiave}»: un campo personalizzato decimale si filtra solo per valore esatto.")
+    filtro = Q(**{f"{lookup}__{operatore}" if operatore else lookup: _valore_proprieta(f, valore)})
+    if operatore in ("gt", "gte", "lt", "lte"):              # il vuoto (null) non è né più grande né più piccolo
+        filtro &= ~Q(**{lookup: None})
+    return filtro
+
+
+def _percorso(vista, chiave, con_operatore=True, per_raggruppare=False, request=None):
     """'cliente__nome__icontains' → (lookup Django, campo finale, operatore). Al massimo un salto su una relazione.
     Con `per_raggruppare` (il «per» di aggrega, gli assi del pivot, la data di un KPI) solo i campi che la vista mostra:
-    i valori del raggruppamento diventano i nomi dei gruppi (_controlla_raggruppabile)."""
+    i valori del raggruppamento diventano i nomi dei gruppi (_controlla_raggruppabile). Con la richiesta anche i campi
+    personalizzati che la persona vede («prop_<nome>», lookup «proprieta__<nome>»)."""
     parti = chiave.split("__")
     operatore = parti.pop() if con_operatore and len(parti) > 1 and parti[-1] in OPERATORI else ""
+    if len(parti) == 1 and (d := _definizione(vista, request, parti[0])) is not None:
+        f = _campo_proprieta(d)
+        if per_raggruppare and f.is_relation and d.tipo != "utente":       # i nomi di record di altre aziende, mai
+            raise ErroreInterrogazione(f"Non si raggruppa per «{d.label}»: è un collegamento a un record, filtra per il "
+                                       f"suo id ({parti[0]}: id).")
+        return f"proprieta__{d.nome}", f, operatore
     if not 1 <= len(parti) <= 2:
         raise ErroreInterrogazione(f"Campo «{chiave}» non valido: al massimo un salto su una relazione (es. cliente__nome).")
     f = _campo(vista.model, parti[0])
@@ -292,9 +377,15 @@ def filtra(vista, request, qs, testo="", filtri=None, lista=None):
     distinti = False
     for chiave, valore in _decodifica(filtri, "filtri").items():
         controlla_nascosti(vista, request, chiave)
-        lookup, f, operatore = _percorso(vista, chiave)
+        lookup, f, operatore = _percorso(vista, chiave, request=request)
         if operatore == "in" and not isinstance(valore, list):
             raise ErroreInterrogazione(f"Il filtro «{chiave}» vuole una lista di valori.")
+        if hasattr(f, "proprieta"):                       # un campo personalizzato: un valore dentro «proprieta»
+            try:
+                qs = qs.filter(_filtro_proprieta(lookup, f, operatore, valore, chiave))
+            except (ValueError, TypeError, ValidationError, FieldError) as e:
+                raise ErroreInterrogazione(f"Filtro non valido per «{chiave}»: {e}")
+            continue
         if isinstance(f, models.DateTimeField) and operatore in ("", "exact", "gt", "gte", "lt", "lte") \
                 and isinstance(valore, str) and SOLO_DATA.fullmatch(valore.strip()):
             lookup = f"{lookup}__date"                    # «2026-07-01» su data e ora: il giorno, nel fuso locale
@@ -343,6 +434,21 @@ def _etichette_gruppi(f, parte, valori):
     return risultato
 
 
+def _etichette_proprieta(f, valori):
+    """Come _etichette_gruppi per un campo personalizzato, raggruppato sul suo valore come testo (aggrega: il vuoto
+    salvato come null e il campo mai scritto stanno nello stesso gruppo «—»). Sì/No arrivano come true/false o 1/0,
+    numeri e utenti come numero o testo, secondo il database."""
+    vuoti = (None, "")
+    if isinstance(f, models.BooleanField):
+        return {v: "—" if v in vuoti else "sì" if str(v).lower() in ("1", "true") else "no" for v in valori}
+    if f.is_relation:                                     # gli utenti (i collegamenti a un record non si raggruppano)
+        numeri = {v: int(v) for v in valori if v not in vuoti and str(v).isdigit()}
+        persone = f.related_model._default_manager.in_bulk(set(numeri.values()))
+        return {v: "—" if v in vuoti else (persone[numeri[v]].get_full_name() or persone[numeri[v]].username)
+                if numeri.get(v) in persone else str(v) for v in valori}
+    return _etichette_gruppi(f, "", valori)
+
+
 def _misura(vista, misura):
     """'count' | 'sum:campo' | 'avg:campo' | 'min:campo' | 'max:campo' → (espressione, campo o None)."""
     if misura in ("", "count"):
@@ -350,6 +456,9 @@ def _misura(vista, misura):
     funzione, _, nome = misura.partition(":")
     if funzione not in AGGREGATI or not nome:
         raise ErroreInterrogazione("«misura» è count oppure sum:, avg:, min:, max: seguiti da un campo numerico.")
+    if nome.startswith(PROP) and _campo(vista.model, nome) is None:
+        raise ErroreInterrogazione("sum:, avg:, min: e max: valgono per i campi della vista: i campi personalizzati si "
+                                   "filtrano, si raggruppano e si contano.")
     lookup, f, _ = _percorso(vista, nome, con_operatore=False)
     numerico = isinstance(f, (models.IntegerField, models.DecimalField, models.FloatField))
     if not numerico and not (funzione in ("min", "max") and isinstance(f, models.DateField)):
@@ -482,7 +591,10 @@ def aggrega(vista, request, per="", misura="count", filtri=None, testo="", lista
     if not per:
         return risultato
     nome, _, parte = per.partition(":")
-    lookup, f, _ = _percorso(vista, nome, con_operatore=False, per_raggruppare=True)
+    lookup, f, _ = _percorso(vista, nome, con_operatore=False, per_raggruppare=True, request=request)
+    if parte and hasattr(f, "proprieta"):
+        raise ErroreInterrogazione(f"«{nome}» è un campo personalizzato: si raggruppa per valore, senza :giorno, :mese "
+                                   "o :anno (per un periodo filtra con gte e lte).")
     if parte:
         if parte not in TRONCATURE or not isinstance(f, (models.DateField, models.DateTimeField)):
             raise ErroreInterrogazione("«per» con :giorno, :settimana, :mese o :anno vale solo per i campi data.")
@@ -491,6 +603,9 @@ def aggrega(vista, request, per="", misura="count", filtri=None, testo="", lista
         raise ErroreInterrogazione(f"Raggruppa «{nome}» per :giorno, :settimana, :mese o :anno.")
     elif isinstance(f, models.TextField):
         raise ErroreInterrogazione("Non si raggruppa per un testo lungo.")
+    elif hasattr(f, "proprieta"):                       # il valore come testo; vuoto (null) e mai scritto: un gruppo
+        vuoto = Q(**{f"{lookup}__isnull": True}) | Q(**{lookup: None})
+        chiave = Case(When(vuoto, then=Value(None)), default=KT(lookup), output_field=models.CharField())
     else:
         chiave = F(lookup)
     righe = qs.annotate(_g=chiave).values("_g").annotate(_v=espressione)
@@ -500,7 +615,8 @@ def aggrega(vista, request, per="", misura="count", filtri=None, testo="", lista
     else:                                       # massimo=None: tutti (i primi N veri, le serie lunghe)
         righe = list(righe.order_by("_g")[:massimo + 1] if massimo else righe.order_by("_g"))
         troppi, righe = bool(massimo) and len(righe) > massimo, righe[:massimo] if massimo else righe
-    etichette = _etichette_gruppi(f, parte, [r["_g"] for r in righe])
+    etichette = (_etichette_proprieta if hasattr(f, "proprieta") else
+                 lambda f, valori: _etichette_gruppi(f, parte, valori))(f, [r["_g"] for r in righe])
     gruppi = [{"gruppo": etichette[r["_g"]], "valore": _numero(r["_v"], f_misura)} for r in righe]
     if con_chiavi:
         for g, r in zip(gruppi, righe):
@@ -704,8 +820,25 @@ def etichetta_periodo(data, periodo):
     return f"{data:%d/%m}"
 
 
-NOMI_PERIODO = {"giorno": ("oggi", "ieri"), "settimana": ("questa settimana", "la settimana scorsa"),
-                "mese": ("questo mese", "il mese scorso"), "anno": ("quest'anno", "l'anno scorso")}
+def tratto_precedente(oggi, periodo):
+    """Lo stesso tratto del periodo prima, con cui un KPI confronta il periodo in corso (che non è finito): dal suo
+    inizio al giorno che corrisponde a oggi. Il 9 del mese, dal 1° al 9 del mese scorso (un mese più corto si ferma al
+    suo ultimo giorno); di mercoledì, da lunedì a mercoledì della settimana scorsa; il 9 dicembre, dal 1° gennaio al 9
+    dicembre dell'anno scorso (il 29 febbraio, al 28); oggi, ieri. (dal, al), compresi."""
+    attuale = inizio_periodo(oggi, periodo)
+    dal = avanti_periodo(attuale, periodo, -1)
+    if periodo == "mese":
+        return dal, dal.replace(day=min(oggi.day, (attuale - datetime.timedelta(days=1)).day))
+    if periodo == "anno":
+        return dal, (oggi.replace(year=oggi.year - 1, day=28) if (oggi.month, oggi.day) == (2, 29)
+                     else oggi.replace(year=oggi.year - 1))
+    return dal, dal + (oggi - attuale)
+
+
+# come la card di un KPI nomina il periodo in corso e il tratto con cui si confronta (tratto_precedente)
+NOMI_PERIODO = {"giorno": ("oggi", "ieri"), "settimana": ("questa settimana", "stessi giorni della settimana scorsa"),
+                "mese": ("questo mese", "stessi giorni del mese scorso"),
+                "anno": ("quest'anno", "stesso periodo dell'anno scorso")}
 
 
 def _come_data(valore):
@@ -715,8 +848,9 @@ def _come_data(valore):
 
 
 def kpi(spec, request, storia=12):
-    """Il numero di un KPI: la misura nel periodo in corso, quella del periodo prima (per il delta %) e gli ultimi
-    `storia` periodi (per la sparkline), sul campo data della specifica; senza campo data, solo il totale.
+    """Il numero di un KPI: la misura nel periodo in corso, quella dello stesso tratto del periodo prima (per il
+    delta %: tratto_precedente) e gli ultimi `storia` periodi interi (per la sparkline), sul campo data della
+    specifica; senza campo data, solo il totale.
     {"valore", "precedente", "delta", "storico": [(etichetta, valore)], "periodo", "unita"}
     Con spec["aziende"] il consolidato di più aziende (somme e conteggi sommati, medie da somma e conteggio)."""
     aziende = aziende_di(request, spec.get("aziende"))
@@ -740,13 +874,16 @@ def kpi(spec, request, storia=12):
     lookup, f, _ = _percorso(vista, data, con_operatore=False, per_raggruppare=True)     # i periodi sono gruppi
     if not isinstance(f, (models.DateField, models.DateTimeField)):
         raise ErroreInterrogazione(f"«{data}» non è un campo data.")
-    attuale = inizio_periodo(timezone.localdate(), periodo)
+    oggi = timezone.localdate()
+    attuale = inizio_periodo(oggi, periodo)
     primo = avanti_periodo(attuale, periodo, -(storia - 1))
     campo = f"{lookup}__date" if isinstance(f, models.DateTimeField) else lookup
     righe = qs.filter(**{f"{campo}__gte": primo}).annotate(_p=PERIODI[periodo](lookup)).values("_p").annotate(_v=espressione).order_by("_p")
     valori = {_come_data(r["_p"]): _numero(r["_v"], f_misura) for r in righe if r["_p"] is not None}
     periodi = [avanti_periodo(primo, periodo, i) for i in range(storia)]
-    valore, precedente = valori.get(attuale, 0), valori.get(avanti_periodo(attuale, periodo, -1), 0)
+    dal, al = tratto_precedente(oggi, periodo)
+    tratto = qs.filter(**{f"{campo}__gte": dal, f"{campo}__lte": al}).aggregate(_v=espressione)["_v"]
+    valore, precedente = valori.get(attuale, 0), _numero(tratto, f_misura)
     delta = round((valore - precedente) * 100 / precedente, 1) if precedente else None
     return {"valore": valore, "precedente": precedente, "delta": delta, "periodo": periodo, "unita": unita,
             "storico": [(etichetta_periodo(p, periodo), valori.get(p, 0)) for p in periodi]}

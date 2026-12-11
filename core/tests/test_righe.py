@@ -46,3 +46,13 @@ def test_riga_non_valida_non_salva_niente(client, superuser):
     r = client.post("/prova/documenti/nuovo/", _dati("Doc", [{"funzione": "a.uno", "max_tentativi": "tanti"}]))
     assert r.status_code == 200 and "ui-field-error" in r.content.decode()
     assert not Azienda.objects.filter(nome="Doc").exists()
+
+
+def test_una_vista_toglie_una_sezione_di_righe_anche_dalla_scheda(client, superuser, monkeypatch):
+    """righe_della_scheda: la vista che per un record toglie una sezione dal form la toglie anche dalla scheda."""
+    doc = Azienda.objects.create(nome="Doc")
+    Lavoro.objects.create(azienda=doc, funzione="a.uno")
+    assert "a.uno" in client.get(f"/prova/documenti/{doc.pk}/").content.decode()
+    monkeypatch.setattr(VISTA, "righe_della_scheda", lambda request, obj: [] if obj.nome == "Doc" else VISTA.inlines)
+    html = client.get(f"/prova/documenti/{doc.pk}/").content.decode()
+    assert "a.uno" not in html and "ui-righe" not in html

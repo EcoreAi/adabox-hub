@@ -15,14 +15,14 @@ from grafici.models import Grafico, Pagina
 
 @pytest.fixture
 def attivita(db):
-    """Quattro attività: due con scadenza in questo mese, una nel mese scorso, una senza."""
+    """Quattro attività: due con scadenza in questo mese, una il primo del mese scorso, una senza."""
     from todo.models import Attivita
     az = Azienda.objects.get(pk=1)
     oggi = timezone.localdate()
     inizio_mese = oggi.replace(day=1)
     Attivita.objects.create(azienda=az, titolo="Alfa", scadenza=oggi)
     Attivita.objects.create(azienda=az, titolo="Beta", scadenza=inizio_mese, stato=Attivita.FATTA)
-    Attivita.objects.create(azienda=az, titolo="Gamma", scadenza=inizio_mese - datetime.timedelta(days=1), stato=Attivita.FATTA)
+    Attivita.objects.create(azienda=az, titolo="Gamma", scadenza=interroga.avanti_periodo(inizio_mese, "mese", -1), stato=Attivita.FATTA)
     Attivita.objects.create(azienda=az, titolo="Delta")
     return az
 
