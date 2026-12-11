@@ -7,9 +7,11 @@ from pathlib import Path
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.models import Group
+from django.core import serializers
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
-from django.db import transaction
+from django.core.management.color import no_style
+from django.db import connection, transaction
 from django.utils import timezone
 
 from core.lavori import sincronizza_pianificazioni
@@ -21,10 +23,41 @@ from core.registry.groups import crea_gruppi
 
 
 def carica_fixture(manifest, demo=False):
-    """loaddata delle fixture `data` (e `demo` se richiesto), con i percorsi assoluti."""
-    file = list(manifest.data) + (list(manifest.demo) if demo else [])
-    if file:
-        call_command("loaddata", *[str(Path(manifest.percorso) / f) for f in file], verbosity=1)
+    """I dati di partenza (`data`), solo nelle tabelle ancora vuote; poi, se richieste, le fixture `demo`.
+
+    I dati di partenza sono di chi usa il modulo: li cambia, li spegne, li elimina. Rimetterli come nel file a ogni
+    passaggio annullava quelle modifiche, compresi i campi che il file non nomina (tornavano al default) e le relazioni
+    molti a molti (si svuotavano). Per questo si caricano solo all'installazione e, modello per modello, solo se la sua
+    tabella è vuota: reinstallando con i dati rimasti non tornano. Gli aggiornamenti non li caricano: le righe nuove
+    per gli impianti esistenti le aggiunge il `post_upgrade` del modulo (come fanno Fiscale e Prodotti)."""
+    cartella = Path(manifest.percorso)
+    carica_se_vuote([cartella / f for f in manifest.data])
+    if demo and manifest.demo:
+        call_command("loaddata", *[str(cartella / f) for f in manifest.demo], verbosity=1)
+
+
+def carica_se_vuote(file):
+    """Carica le righe dei file per i soli modelli che non hanno ancora nessuna riga; restituisce quei modelli."""
+    righe = {}
+    for f in file:
+        with open(f, encoding="utf-8") as testo:
+            for riga in serializers.deserialize(Path(f).suffix.lstrip("."), testo, handle_forward_references=True):
+                righe.setdefault(type(riga.object), []).append(riga)
+    vuoti = [modello for modello in righe if not modello._base_manager.exists()]   # prima di salvare qualcosa
+    with transaction.atomic():
+        rimandate = []
+        for modello in vuoti:
+            for riga in righe[modello]:
+                riga.save()
+                if riga.deferred_fields:
+                    rimandate.append(riga)
+        for riga in rimandate:
+            riga.save_deferred_fields()
+        if vuoti:                                       # i pk sono quelli del file: i contatori ripartono dopo (Postgres)
+            with connection.cursor() as cursore:
+                for sql in connection.ops.sequence_reset_sql(no_style(), vuoti):
+                    cursore.execute(sql)
+    return vuoti
 
 
 def esegui_hook(manifest, nome, modulo, *args):
@@ -99,8 +132,7 @@ class Command(BaseCommand):
         da = riga.versione_installata if riga else ""
         self._migra(slug)
         with transaction.atomic():
-            carica_fixture(m)
-            gruppi = crea_gruppi(m) + ruoli.gruppi_del_kernel(m)
+            gruppi = crea_gruppi(m) + ruoli.gruppi_del_kernel(m)      # i dati di partenza no: vedi carica_fixture
             sincronizza_pianificazioni(slug, m.cron)
             sequenze.crea(m.sequences)
             riga = aggiorna_riga(m)

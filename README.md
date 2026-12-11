@@ -119,8 +119,11 @@ Un'app minima non scrive né viste né template: bastano modello, `ModelView` e 
    standard (`/.well-known/…`). Stanno alla radice senza namespace: nomi unici, e la vista controlla
    da sé se il modulo è acceso, perché i middleware dei moduli lì non arrivano.
 4. **Gruppi, fixture, hook** — i gruppi del manifest si creano all'installazione (`app.*` =
-   tutti i permessi dell'app); le fixture `data` si caricano a ogni installazione e
-   aggiornamento (pk fissi), quelle `demo` solo con `--demo`; `hooks.py` può definire
+   tutti i permessi dell'app); le fixture `data` sono i dati di partenza (pk fissi): si
+   caricano all'installazione, per ogni modello solo se la sua tabella è vuota, e gli aggiornamenti non le
+   ricaricano (dal kernel 1.28: prima le rimettevano come nel file a ogni aggiornamento); le righe nuove per gli
+   impianti già installati le aggiunge `post_upgrade` con `get_or_create`, come Fiscale e Prodotti. Quelle `demo`
+   solo con `--demo`; `hooks.py` può definire
    `post_install(modulo)`, `post_upgrade(modulo, da_versione)`, `pre_uninstall(modulo)` e
    `demo(modulo)` (solo con `--demo`, dopo le fixture: per i dati demo che citano record di altre app).
 5. **Righe dei documenti** (one2many) — `inlines = [Inline(Riga, "documento", ["prodotto", "quantita"])]`

@@ -5,6 +5,27 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-11
 
+- **Kernel: i dati di partenza dei moduli non tornano più come nel file a ogni aggiornamento** — kernel 1.28.0,
+  nessuna migrazione. Prima ogni `modulo aggiorna` ricaricava i dati di partenza dei moduli e li rimetteva come nel
+  file, anche nei campi che il file non nomina (tornavano al valore iniziale) e negli elenchi di persone (si
+  svuotavano). Ora si caricano solo all'installazione, e per ogni tabella solo se è vuota: reinstallando un modulo con
+  i dati rimasti non tornano. Riguarda:
+  - **Helpdesk**: il team «Assistenza» perdeva i membri a ogni aggiornamento, e con loro gli avvisi SLA e le email
+    destinate al team;
+  - **Spese**: le categorie tornavano con limite, ricevuta obbligatoria e tariffa al km del file, e quelle spente si
+    riaccendevano;
+  - **Impostazioni fiscali**: aliquote IVA e termini di pagamento spenti si riaccendevano, le descrizioni tornavano
+    come nel file;
+  - **CRM**: fasi (nome, ordine, probabilità, colore), motivi di perdita ed etichette; le fasi eliminate ricomparivano;
+  - **To-Do**: un tag riservato a un'azienda tornava di tutte le aziende;
+  - **Prodotti** (nome e fattore delle unità di misura), **Progetti** (fasi e tipi di compito), **Helpdesk** (fasi dei
+    ticket), **Contatti** (categorie), **Documenti** (tag).
+
+  Basta aggiornare il codice e ricaricare gunicorn: `modulo applica` gira in un processo nuovo, quindi la regola vale
+  dal primo `modulo aggiorna`. Ciò che un aggiornamento passato ha già rimesso come nel file non torna da solo:
+  chi aveva cambiato quei dati li rimette com'erano (i membri del team «Assistenza», le tariffe delle spese), e da qui
+  in poi restano.
+
 - **Privacy: le tre finalità di partenza non tornano più come prima a ogni aggiornamento** — Privacy 1.1.1, nessuna
   migrazione. «Comunicazioni commerciali e newsletter», «Profilazione» e «Comunicazione a partner» si creano
   all'installazione, solo se non c'è nessuna finalità; prima ogni `modulo aggiorna` le rimetteva come nel file,
