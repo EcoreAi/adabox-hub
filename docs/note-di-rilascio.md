@@ -3,6 +3,16 @@
 Ciò che chi aggiorna un'istanza deve sapere: cambi di comportamento, azioni da fare, migrazioni. Il dettaglio è nei
 commit; qui solo ciò che si vede o che chiede un intervento.
 
+## 2026-12-12
+
+- **Django 6.1.4, aggiornamento di sicurezza** — nessuna migrazione, nessun modulo cambia versione. **Va ricostruita
+  l'immagine** (`docker compose build`, o `deploy/flotta.py aggiorna` per le istanze dei clienti), poi vanno riavviati
+  web, worker e stream: non basta aggiornare il codice e ricaricare gunicorn, perché Django sta nell'immagine.
+  - Django 6.1.4 corregge sette vulnerabilità. Due sono gravi: una SQL injection nei lookup `range` e `in` con alias o
+    chiavi JSON che contengono `%`, e una scrittura di file con `RasterField` di GIS, che AdaBox non usa.
+  - Per chi usa l'app non cambia niente. I filtri `__range` di AdaBox hanno sempre due valori, come ora chiede Django;
+    la cache è quella in memoria di ogni processo e si svuota da sola con il riavvio.
+
 ## 2026-12-11
 
 - **Analisi: mettere un grafico in una pagina chiede i permessi della pagina, la descrizione dei KPI dice «rispetto
