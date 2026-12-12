@@ -85,8 +85,11 @@ Gli eventi che non sono a tempo fanno agire la regola pochi secondi dopo il salv
 fatto, anche Ada. Gli eventi a tempo li controlla AdaBox ogni ora, dalle 8 di mattina in poi; solo «Un ticket supera il
 tempo di risposta» anche di notte. Su ogni record e scadenza una regola a tempo agisce una volta sola, al massimo 100
 volte a ogni controllo: le altre al controllo dopo. «Un ticket è ancora aperto» riparte se il ticket viene riaperto, e i
-giorni si contano dalla riapertura; «Un preventivo inviato resta senza risposta» riparte se il preventivo cambia data,
-per esempio quando lo rimandi con la data nuova. Le azioni di una regola non fanno scattare altre regole. Una regola
+giorni si contano dalla riapertura. «Un preventivo inviato sta per scadere» e «Un preventivo inviato resta senza
+risposta» non agiscono sui preventivi che il cliente ha già accettato o rifiutato online. Nella seconda i giorni si
+contano dall'ultimo invio (**Inviato il** nella scheda del preventivo), e ogni volta che lo rimandi la regola riparte;
+per i preventivi inviati prima che le Vendite segnassero l'invio, i giorni si contano dalla data del documento e la
+regola riparte se il preventivo cambia data. Le azioni di una regola non fanno scattare altre regole. Una regola
 appena salvata o accesa agisce sui salvataggi al più tardi dopo 10 secondi.
 
 #### Che cosa può fare
@@ -98,6 +101,8 @@ appena salvata o accesa agisce sui salvataggi al più tardi dopo 10 secondi.
   [Le mie attività](url:core:attivita).
 - «Scrivi una nota»: il testo resta tra i messaggi della scheda del record.
 - «Assegna»: assegna il record alla persona scelta: il ticket, l'opportunità, il preventivo o l'attività diventa suo.
+  Succede quello che succede assegnando dalla scheda: un'attività, per esempio, la segue chi la riceve, che trova nei
+  messaggi la nota «Attività assegnata a @…» con la sua menzione.
 - «Cambia un campo»: mette al valore scelto o scritto uno dei campi che si cambiano dal form della scheda. Non ci
   sono i collegamenti ad altri record, lo stato (si cambia con i pulsanti, come «Emetti») e i campi in sola lettura.
   Su un record che dalla scheda non si modifica più, come una fattura emessa, l'azione salta.

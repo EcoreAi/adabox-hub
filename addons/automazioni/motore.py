@@ -240,9 +240,29 @@ def _assegna(azione, regola, dominio, record, valori, simula):
     if not simula:
         vecchi = chatter.valori(record, [dominio.assegna])
         setattr(record, dominio.assegna, persona)
-        record.save(update_fields=[dominio.assegna])
-        chatter.traccia(record, vecchi, None)
+        if dominio.assegna in catalogo._campi_del_form(vista):
+            # come l'assegnazione dalla scheda: il save_model della vista fa anche quello che la segue (un'attività del
+            # To-Do, per esempio, la segue chi la riceve, con la nota che lo menziona) e traccia il campo, se lo traccia
+            vista.save_model(finta, record, _FormVuoto(dominio.assegna), True)
+            tracciato = vista.chatter and dominio.assegna in vista.tracked_fields
+        else:
+            # un campo che il form della scheda non cambia (come «Inserita da» di una timbratura): il save_model della
+            # vista non è fatto per questo, e si scrive solo il campo
+            record.save(update_fields=[dominio.assegna])
+            tracciato = False
+        if not tracciato:
+            chatter.traccia(record, vecchi, None)
     return f"Assegnato a {catalogo._nome(persona)}"
+
+
+class _FormVuoto:
+    """Il form che save_model riceve da «Assegna»: niente dati dal form, è cambiato solo il campo dell'assegnatario."""
+
+    def __init__(self, campo):
+        self.cleaned_data, self.changed_data = {}, [campo]
+
+    def save_m2m(self):
+        pass
 
 
 def _campo(azione, regola, dominio, record, valori, simula):

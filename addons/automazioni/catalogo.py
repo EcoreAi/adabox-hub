@@ -6,7 +6,7 @@ installati; chi può usare un tipo lo decide la sua vista (vista_di, e automazio
 solo i campi che il form della vista lascia modificare, mai lo stato (si cambia con i suoi pulsanti), e il motore non
 scrive su un record che la vista non lascia modificare: una fattura emessa, per esempio, non si tocca."""
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Callable
 
 from django.apps import apps
@@ -177,13 +177,21 @@ def _vendite():
         return OrdineVendita.objects.filter(azienda=azienda, stato=OrdineVendita.INVIATO).select_related("cliente", "commerciale")
 
     def in_scadenza(azienda, giorni):
+        """Solo i preventivi a cui il cliente non ha risposto online, come «resta senza risposta»: a chi ha già
+        rifiutato (o accettato con la conferma bloccata dal fido) non va il promemoria della scadenza."""
         oggi = timezone.localdate()
-        return [(o, f"v{o.validita:%Y%m%d}", {}) for o in aperti(azienda).filter(validita__gte=oggi, validita__lte=oggi + timedelta(days=giorni))]
+        qs = aperti(azienda).filter(risposta="", validita__gte=oggi, validita__lte=oggi + timedelta(days=giorni))
+        return [(o, f"v{o.validita:%Y%m%d}", {}) for o in qs]
 
     def senza_risposta(azienda, giorni):
-        """La chiave ha la data del documento: rimandato con una data nuova, il preventivo riparte."""
-        qs = aperti(azienda).filter(data__lte=timezone.localdate() - timedelta(days=giorni))
-        return [(o, chiave_risposta(o.data), {}) for o in qs]
+        """Solo i preventivi a cui il cliente non ha risposto online: rifiutato (o accettato con la conferma bloccata
+        dal fido), il preventivo resta «Preventivo inviato». I giorni si contano dall'ultimo invio («Inviato il»), e la
+        chiave è quella dell'invio: rimandato, il preventivo riparte. Per quelli inviati prima che Vendite registrasse
+        l'invio vale la data del documento, come prima."""
+        qs = aperti(azienda).filter(
+            Q(inviato_il__lte=timezone.now() - timedelta(days=giorni))
+            | Q(inviato_il__isnull=True, data__lte=timezone.localdate() - timedelta(days=giorni)), risposta="")
+        return [(o, chiave_risposta(o.inviato_il or o.data), {}) for o in qs]
 
     return Dominio(
         "ordine", "Preventivo o ordine", "vendite",
@@ -304,9 +312,10 @@ def chiave_aperto(riaperto_il):
     return f"aperto{riaperto_il:%Y%m%d%H%M}" if riaperto_il else "aperto"
 
 
-def chiave_risposta(data):
-    """La chiave di «Un preventivo inviato resta senza risposta»: una per data del documento."""
-    return f"r{data:%Y%m%d}"
+def chiave_risposta(quando):
+    """La chiave di «Un preventivo inviato resta senza risposta»: una per invio («Inviato il», data e ora) oppure, per
+    i preventivi inviati prima che Vendite registrasse l'invio, una per data del documento (com'era prima)."""
+    return f"r{quando:%Y%m%d%H%M}" if isinstance(quando, datetime) else f"r{quando:%Y%m%d}"
 
 
 FONTI = {"fatturazione": _fatture, "helpdesk": _ticket, "vendite": _vendite, "crm": _crm, "todo": _attivita,

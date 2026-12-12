@@ -34,6 +34,8 @@ class OrdineVendita(AziendaMixin, ProprietaMixin):
     imposta = models.DecimalField("IVA", max_digits=14, decimal_places=2, default=0, editable=False)
     totale = models.DecimalField("totale", max_digits=14, decimal_places=2, default=0, editable=False)
     confermato_il = models.DateField("confermato il", null=True, blank=True, editable=False)
+    inviato_il = models.DateTimeField("inviato il", null=True, blank=True, editable=False,
+                                      help_text="l'ultimo invio al cliente con «Invia per email»")
     risposta = models.CharField("risposta del cliente", max_length=10, blank=True, editable=False,
                                 choices=[(ACCETTATO, "Accettato online"), (RIFIUTATO, "Rifiutato online")])
     risposta_il = models.DateTimeField("risposta il", null=True, blank=True, editable=False)

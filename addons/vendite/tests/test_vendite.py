@@ -111,6 +111,28 @@ def test_invia_per_email(client, superuser, scena):
     assert "inviato a ordini@rossi.it" in chatter.messaggi_di(o).filter(tipo="nota").first().corpo
 
 
+def test_inviato_il_si_scrive_a_ogni_invio(client, superuser, scena):
+    """«Inviato il» è l'ultimo invio, anche di un preventivo già inviato; nella scheda si legge e non si modifica."""
+    import datetime
+    azienda, cliente, monitor, _ = scena
+    o = OrdineVendita.objects.create(azienda=azienda, cliente=cliente, numero="PV/X/4")
+    RigaVendita.objects.create(ordine=o, prodotto=monitor)
+    assert o.inviato_il is None
+    prima = timezone.now()
+    client.post(f"/vendite/ordini/{o.pk}/bottone/invia/")
+    o.refresh_from_db()
+    assert o.stato == "inviato" and prima <= o.inviato_il <= timezone.now()
+    vecchio = o.inviato_il - datetime.timedelta(days=5)
+    OrdineVendita.objects.filter(pk=o.pk).update(inviato_il=vecchio)
+    client.post(f"/vendite/ordini/{o.pk}/bottone/invia/")           # rimandato: la data riparte
+    o.refresh_from_db()
+    assert o.stato == "inviato" and o.inviato_il >= prima > vecchio
+    assert "Inviato il" in client.get(f"/vendite/ordini/{o.pk}/").content.decode()
+    from core.viste import registry
+    vista = registry.per_modello(OrdineVendita)
+    assert "inviato_il" in vista.readonly_fields and "inviato_il" not in vista.campi_form()
+
+
 def test_invia_dal_mittente_dell_azienda(client, superuser, scena):
     """Il preventivo inviato da Vendite parte dal mittente dell'azienda dell'ordine (richiesta 7 di Zen Park)."""
     azienda, cliente, monitor, _ = scena

@@ -1,5 +1,6 @@
 """Invio del preventivo o dell'ordine al cliente, con il PDF allegato (nel worker)."""
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from core import chatter, modelli_email, report
 from core.viste.gruppi import numero
@@ -27,6 +28,8 @@ def invia(ordine_id, utente_id=None):
     except report.ReportNonDisponibile:
         allegato = "senza PDF (stampa non disponibile su questo server)"
     email.send()
+    ordine.inviato_il = timezone.now()          # l'ultimo invio: anche rimandato, la data riparte (Automazioni)
+    ordine.save(update_fields=["inviato_il"])
     chatter.scrivi(ordine, utente, f"{ordine.titolo_documento} inviato a {ordine.cliente.email} {allegato}.",
                    tipo="nota")
     return ordine.cliente.email
