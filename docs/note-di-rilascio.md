@@ -15,6 +15,29 @@ commit; qui solo ciò che si vede o che chiede un intervento.
 
 ## 2026-12-11
 
+- **Kernel, Riepilogo e Connettori: titolo delle novità, «Cambia la chiave» con la sola conferma, nome del sistema nei
+  collegamenti esterni, vuoti in fondo ordinando per colonna** — kernel 1.29.0, Riepilogo giornaliero 1.2.1,
+  Connettori 1.7.0 (migrazione `connettori.0014`: solo le scelte e l'aiuto del campo «Sistema», i dati non cambiano;
+  Connettori vuole il kernel 1.29), solo la guida di To-Do 1.4.1, Discuss 1.18.1, Note spese 1.2.3, Documenti
+  1.3.9, Helpdesk 1.3.2 e Progetti 1.3.2. `modulo aggiorna --tutti` (applica la migrazione), poi ricaricare gunicorn.
+  Cambia un template del kernel (`core/vista/_form_testo_bottone.html`, la finestra dei bottoni), nessun CSS o
+  JavaScript: `collectstatic` non serve. Dopo l'aggiornamento non serve altro.
+  - **Riepilogo**: la sezione delle novità si chiama «Dall'ultima apertura» (prima «Dall'ultimo accesso», ma contava
+    già dall'ultima apertura del riepilogo). Scegliendo in alto un altro periodo prende il suo nome: «Da ieri»,
+    «Dagli ultimi 7 giorni», «Dagli ultimi 30 giorni»; la prima volta che apri il riepilogo si chiama «Da ieri». Le
+    guide che la citano usano il nome nuovo.
+  - **Webhook**: «Cambia la chiave» apre una finestra con l'avviso, «Annulla» e «Cambia la chiave», senza più il campo
+    di testo che non serviva. Dalla scheda di un webhook citato in Discuss chiede la conferma del browser, come gli
+    altri pulsanti delle schede. Per chi sviluppa moduli: `chiede_conferma = "…"` sul metodo del bottone fa lo stesso
+    (README); dalla API e da Ada il bottone parte come uno senza testo.
+  - **Collegamenti esterni**: la colonna «Sistema», il filtro e la scheda mostrano «HubSpot», «Salesforce», «Zoho
+    CRM» e «Odoo» invece di hubspot, salesforce…. Un valore diverso scritto prima resta com'è e si vede così; il
+    filtro «Sistema» offre solo i quattro sistemi.
+  - **Liste**: premendo l'intestazione di una colonna, le righe senza valore (una data vuota, un collegamento non
+    scelto) stanno in fondo sia in ordine crescente sia decrescente; prima dipendeva dal database (con Postgres, in
+    ordine decrescente, andavano in cima). Vale anche per l'esportazione e per la API con `o`. Le colonne che non sono
+    mai vuote si ordinano come prima.
+
 - **Analisi: mettere un grafico in una pagina chiede i permessi della pagina, la descrizione dei KPI dice «rispetto
   agli stessi giorni del mese scorso»** — Analisi 1.18.2, nessuna migrazione. `modulo aggiorna --tutti`, poi
   ricaricare gunicorn. Dopo l'aggiornamento non serve altro. Con i livelli di oggi non cambia nulla («Lavoro» e

@@ -1,6 +1,5 @@
 import random
 
-from django import forms
 from django.apps import apps
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -70,9 +69,8 @@ class WebhookView(ModelView):
         obj.save(update_fields=["segreto_cifrato"])
         return "Nuova chiave generata: aggiornala anche sul sistema che riceve."
     nuovo_segreto.short_description = "Cambia la chiave"
-    nuovo_segreto.chiede_testo = ("La chiave di adesso smette subito di valere: finché non metti quella nuova nel sistema che "
-                                  "riceve, i suoi controlli scartano gli avvisi. Per confermare premi «Cambia la chiave»; qui "
-                                  "non serve scrivere niente.")
+    nuovo_segreto.chiede_conferma = ("La chiave di adesso smette subito di valere: finché non metti quella nuova nel sistema "
+                                     "che riceve, i suoi controlli scartano gli avvisi.")
     nuovo_segreto.rischio = "irreversibile"
     nuovo_segreto.ai = False
 
@@ -147,10 +145,6 @@ class RiferimentoView(ModelView):
                 super().__init__(*args, **kwargs)
                 if self.instance.azienda_id is None:
                     self.instance.azienda = azienda
-                if "sistema" in self.fields:          # solo i sistemi che adabox conosce, scritti come li scrive lui
-                    vecchio = self.fields["sistema"]
-                    self.fields["sistema"] = forms.ChoiceField(label=vecchio.label, choices=[("", "---------"), *CollegamentoEsterno.SISTEMI],
-                                                               help_text="Il sistema esterno del record.")
                 if "object_id" in self.fields:
                     self.fields["object_id"].help_text = AIUTO_RECORD
                 if "id_esterno" in self.fields:

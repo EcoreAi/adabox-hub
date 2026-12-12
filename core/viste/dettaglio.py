@@ -6,7 +6,7 @@ from core import proprieta as proprieta_srv
 from core import registro
 from core.registry import hooks
 
-from .azioni import chiede_testo
+from .azioni import apre_finestra
 from .chatter import contesto_chatter
 from .lista import VistaBase, urls_di
 
@@ -54,7 +54,8 @@ class DettaglioView(VistaBase):
             "vista": vista, "urls": urls_di(vista), "obj": obj, "sezioni": sezioni,
             "bottoni": [(nome, etichetta, vista.url("bottone", pk=obj.pk, nome=nome))
                         for nome, etichetta in bottoni],
-            "bottoni_con_testo": {nome for nome, _ in bottoni if chiede_testo(getattr(vista, nome))},   # finestra prima
+            # chiedono un testo o una conferma: prima si apre la finestra
+            "bottoni_con_testo": {nome for nome, _ in bottoni if apre_finestra(getattr(vista, nome))},
             "puo_modificare": vista.has_change_permission(request, obj),
             "puo_eliminare": vista.has_delete_permission(request, obj),
             "url_modifica": vista.url("modifica", pk=obj.pk), "url_elimina": vista.url("elimina", pk=obj.pk),

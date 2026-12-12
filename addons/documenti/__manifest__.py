@@ -1,7 +1,7 @@
 {
     "name": "Documenti",
     "summary": "Archivio di file per cartelle con permessi, tag, anteprima, condivisione e richieste",
-    "version": "1.3.8",
+    "version": "1.3.9",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Produttività",
     "depends": [],

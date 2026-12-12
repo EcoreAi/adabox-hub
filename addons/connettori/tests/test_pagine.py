@@ -43,6 +43,8 @@ def test_cambia_la_chiave_chiede_conferma(client, root, azienda):
     assert f'href="{url}" hx-get="{url}"' in client.get(f"/connettori/webhook/{w.pk}/").content.decode()     # apre la finestra
     finestra = client.get(url, HTTP_HX_REQUEST="true").content.decode()
     assert "La chiave di adesso smette subito di valere" in finestra and "Cambia la chiave" in finestra
+    # chiede solo la conferma: niente campo da scrivere e niente avviso che non serve scrivere
+    assert "<textarea" not in finestra and "non serve scrivere" not in finestra and "Annulla" in finestra
     w.refresh_from_db()
     assert w.segreto_cifrato == prima                                   # aprire la finestra non cambia niente
     client.post(url)
@@ -87,6 +89,24 @@ def test_il_collegamento_esterno_a_mano_vuole_un_sistema_noto_e_il_prefisso_gius
     assert not RiferimentoEsterno.objects.exists()
     assert crea("hubspot", ditta, "companies:4711")[0] == 302 and crea("hubspot", persona, "12")[0] == 302
     assert riferimenti.trova(Contatto, azienda, "hubspot", sincronia.chiave_azienda("4711")) == ditta
+
+
+def test_collegamenti_esterni_mostrano_il_nome_del_sistema(client, root, azienda):
+    """La colonna «Sistema» e la scheda mostrano «HubSpot», non il valore scritto nel database; un valore che non è tra i
+    sistemi noti, salvato prima, resta e si vede com'è."""
+    ditta = Contatto.objects.create(azienda=azienda, nome="Rossi Srl", tipo=Contatto.AZIENDA)
+    persona = Contatto.objects.create(azienda=azienda, nome="Anna Rossi", tipo=Contatto.PERSONA)
+    ct = ContentType.objects.get_for_model(Contatto)
+    noto = RiferimentoEsterno.objects.create(azienda=azienda, sistema="hubspot", content_type=ct, object_id=persona.pk,
+                                             id_esterno="4711")
+    altro = RiferimentoEsterno.objects.create(azienda=azienda, sistema="pipedrive", content_type=ct, object_id=ditta.pk,
+                                              id_esterno="companies:9")
+    lista = client.get("/connettori/riferimenti/").content.decode()
+    assert "HubSpot" in lista and "pipedrive" in lista and "hubspot" not in lista.replace('value="hubspot"', "")
+    scheda = client.get(f"/connettori/riferimenti/{noto.pk}/").content.decode()
+    assert "HubSpot: 4711" in scheda and ">hubspot<" not in scheda
+    assert "pipedrive: companies:9" in client.get(f"/connettori/riferimenti/{altro.pk}/").content.decode()
+    assert str(noto) == "HubSpot: 4711" and noto.get_sistema_display() == "HubSpot" and altro.get_sistema_display() == "pipedrive"
 
 
 # --- «Come funziona» -----------------------------------------------------------------------------------------------------

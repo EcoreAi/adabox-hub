@@ -4,7 +4,7 @@ from functools import reduce
 
 from django.core.exceptions import FieldDoesNotExist, ValidationError
 from django.db import models
-from django.db.models import Q
+from django.db.models import Case, Q, Value, When
 
 LIMITE_OPZIONI = 200
 
@@ -88,6 +88,18 @@ def ordinabili(vista):
             if (f := _campo(vista, c)) is not None and f.concrete and not f.many_to_many]
 
 
+def _puo_essere_vuoto(vista, nome):
+    """La colonna può non avere un valore (NULL): il campo lo ammette, o ci si arriva da un collegamento che può
+    mancare. Un campo mai vuoto (un testo senza null, un numero obbligatorio) no."""
+    opts = vista.opts
+    for parte in nome.split("__"):
+        campo = opts.get_field(parte)
+        if campo.null:
+            return True
+        opts = campo.related_model._meta if campo.is_relation and campo.related_model else None
+    return False
+
+
 def _filtra(qs, **lookup):
     try:
         return qs.filter(**lookup)
@@ -135,6 +147,11 @@ def applica(vista, request, qs, parametri=None):
         else:
             qs = qs.filter(**{f"proprieta__{d.nome}": valore})
     o = p.get("o", "")
-    if o and o.lstrip("-") in ordinabili(vista):
-        qs = qs.order_by(o, "pk")
+    nome = o.lstrip("-")
+    if o and nome in ordinabili(vista):
+        # i vuoti in fondo, in ordine crescente e decrescente, su ogni database (Postgres e SQLite da soli li mettono
+        # in punti diversi); l'ordine resta per nome del campo, così un campo collegato segue l'ordine del suo modello
+        vuoti = ([Case(When(**{f"{nome}__isnull": True}, then=Value(1)), default=Value(0))]
+                 if _puo_essere_vuoto(vista, nome) else [])
+        qs = qs.order_by(*vuoti, o, "pk")
     return qs.distinct() if distinti else qs

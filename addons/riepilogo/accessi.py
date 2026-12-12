@@ -1,6 +1,6 @@
 """Quando il riepilogo si apre da solo e da quando contano le novità: tutto parte dalle sue aperture, non dal login.
 Si apre da solo alla prima pagina del giorno, se oggi non è ancora stato aperto e l'utente lo vuole; le novità di
-«Dall'ultimo accesso» contano dall'ultima volta che l'ha aperto in un giorno precedente."""
+«Dall'ultima apertura» contano dall'ultima volta che l'ha aperto in un giorno precedente."""
 from django.utils import timezone
 
 from .models import Preferenza

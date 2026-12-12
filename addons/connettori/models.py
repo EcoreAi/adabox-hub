@@ -15,6 +15,7 @@ from core.mixins import AziendaMixin
 
 SCHEMA_EVENTO = re.compile(r"^[a-z0-9_*]+(\.[a-z0-9_*]+){0,2}$")
 PREFISSO_AZIENDE = "companies:"          # davanti agli identificativi esterni delle aziende (sincronia.chiave_azienda)
+SISTEMI = [("hubspot", "HubSpot"), ("salesforce", "Salesforce"), ("zoho", "Zoho CRM"), ("odoo", "Odoo")]
 
 
 class Webhook(AziendaMixin):
@@ -110,7 +111,8 @@ class RiferimentoEsterno(AziendaMixin):
     `nato_in_adabox`: il record c'era già in adabox ed è stato scritto nel sistema con la chiave di chi l'ha salvato
     («le modifiche fatte in adabox tornano lì»): segue le regole di sempre, quindi `per_utente` resta spenta, anche
     quando poi il record torna dal sistema."""
-    sistema = models.CharField("sistema", max_length=40, help_text="es. hubspot, salesforce, zoho")
+    # con i nomi dei sistemi («HubSpot»); un valore fuori elenco scritto prima resta e si vede com'è
+    sistema = models.CharField("sistema", max_length=40, choices=SISTEMI, help_text="Il sistema esterno del record.")
     content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, verbose_name="tipo di record")
     object_id = models.PositiveBigIntegerField("record")
     id_esterno = models.CharField("identificativo esterno", max_length=200)
@@ -129,7 +131,7 @@ class RiferimentoEsterno(AziendaMixin):
         ]
 
     def __str__(self):
-        return f"{self.sistema}: {self.id_esterno}"
+        return f"{self.get_sistema_display()}: {self.id_esterno}"
 
     def clean(self):
         if not (self.content_type_id and self.object_id and self.azienda_id):
@@ -163,7 +165,7 @@ class CollegamentoEsterno(AziendaMixin):
     """Il legame di un'azienda con un sistema esterno: quale, con quale token, che cosa passa (persone, aziende,
     opportunità) e chi comanda."""
     HUBSPOT, SALESFORCE, ZOHO, ODOO = "hubspot", "salesforce", "zoho", "odoo"
-    SISTEMI = [(HUBSPOT, "HubSpot"), (SALESFORCE, "Salesforce"), (ZOHO, "Zoho CRM"), (ODOO, "Odoo")]
+    SISTEMI = SISTEMI                        # gli stessi dei collegamenti esterni (RiferimentoEsterno)
     PROVA, VERA = "prova", "vera"
     MODALITA = [(PROVA, "Prova, senza uscire in rete"), (VERA, "Vera")]
     ESTERNO, ADABOX = "esterno", "adabox"

@@ -108,11 +108,14 @@ Un'app minima non scrive né viste né template: bastano modello, `ModelView` e 
    comparirebbe come messaggio di successo, in verde. Con
    `metodo.chiede_testo = "Motivo del rifiuto (facoltativo)"` il bottone, prima di partire, apre una finestra con un
    campo di testo facoltativo; la vista lo legge con `core.viste.azioni.testo(request)`, che vale anche per la API
-   (`{"testo": "..."}`) e per Ada (parametro `testo` di `esegui_bottone`). Un record che il ruolo potrebbe eliminare ma
-   che adesso non si elimina (è usato altrove) lo dice `motivo_non_eliminabile(request, obj)` della vista: una frase
-   con il motivo e che cosa fare, che «Elimina» mostra al posto della conferma, la API dà con 409 e Ada come errore. I
-   riferimenti PROTECT e RESTRICT del database danno «altri dati vi fanno riferimento», anche dalla API (409, kernel
-   1.27).
+   (`{"testo": "..."}`) e per Ada (parametro `testo` di `esegui_bottone`). Con
+   `metodo.chiede_conferma = "La chiave di adesso smette subito di valere."` (kernel 1.29) la finestra ha solo la
+   frase, «Annulla» e il bottone, senza campo: per un bottone che va solo confermato. Dalla API e da Ada parte come un
+   bottone senza testo (Ada lo propone e chi scrive lo conferma, come ogni scrittura). Un record che il ruolo potrebbe
+   eliminare ma che adesso non si elimina (è usato altrove) lo dice `motivo_non_eliminabile(request, obj)` della vista:
+   una frase con il motivo e che cosa fare, che «Elimina» mostra al posto della conferma, la API dà con 409 e Ada come
+   errore. I riferimenti PROTECT e RESTRICT del database danno «altri dati vi fanno riferimento», anche dalla API (409,
+   kernel 1.27).
    Pagine proprie: `urls.py` del modulo (montato sotto lo stesso prefisso)
    e template che estendono `core/base_app.html`. Dal kernel 1.2 `urls.py` può dichiarare anche
    `urlpatterns_radice`: indirizzi fuori dal prefisso, per i casi in cui il percorso lo fissa uno

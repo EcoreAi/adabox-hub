@@ -1,7 +1,7 @@
 {
     "name": "Riepilogo giornaliero",
     "summary": "Ogni giorno, alla prima pagina, che cosa è successo mentre non c'eri e che cosa aspetta te oggi: vendite, messaggi, appuntamenti, scadenze, approvazioni",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Produttività",
     "depends": [],

@@ -1,7 +1,7 @@
 {
     "name": "Helpdesk",
     "summary": "Richieste di assistenza dei clienti, anche per email, con tempi di risposta (SLA)",
-    "version": "1.3.1",
+    "version": "1.3.2",
     "author": "ICHNOBYTE S.R.L.",
     "category": "Servizi",
     "depends": ["contatti"],

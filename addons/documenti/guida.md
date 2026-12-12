@@ -43,7 +43,7 @@ collegato a quel tipo di elemento.
 
 Tra i numeri della [Dashboard](url:core:dashboard) ci sono «documenti», «caricati negli ultimi 7 giorni», «spazio
 usato» (come nell'archivio: documenti, versioni e cestino) e «documenti richiesti a te».
-[Il mio riepilogo](url:riepilogo:pagina) ti dice in «Dall'ultimo accesso» quali documenti nuovi ti hanno chiesto, in
+[Il mio riepilogo](url:riepilogo:pagina) ti dice in «Dall'ultima apertura» quali documenti nuovi ti hanno chiesto, in
 «Oggi» quelli da consegnare oggi e in «Da fare» quelli in ritardo.
 
 ## Come si fa
